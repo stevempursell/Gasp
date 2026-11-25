@@ -1,0 +1,78 @@
+// Capture harness (backlog S6): the state table and its helpers.
+
+#include "Play/Capture/GaspCaptureStates.h"
+
+#include "Misc/Parse.h"
+
+const TArray<FGaspCaptureState>& GaspCapture::GetStates()
+{
+	// One line per state: name, map, camera location (cm), camera rotation (pitch, yaw, roll), field of view.
+	static const TArray<FGaspCaptureState> States = {
+		{ TEXT("empty"), TEXT("/Game/Maps/Capture/L_Empty"), FVector(-900.f, -700.f, 320.f), FRotator(-12.f, 38.f, 0.f), 90.f },
+	};
+	return States;
+}
+
+const FGaspCaptureState* GaspCapture::FindState(const FString& Name)
+{
+	if (Name.IsEmpty())
+	{
+		return nullptr;
+	}
+	const FName Wanted(*Name, FNAME_Find);
+	if (Wanted.IsNone())
+	{
+		return nullptr;
+	}
+	return GetStates().FindByPredicate([&Wanted](const FGaspCaptureState& State) { return State.Name == Wanted; });
+}
+
+FString GaspCapture::ListStateNames()
+{
+	TArray<FString> Names;
+	for (const FGaspCaptureState& State : GetStates())
+	{
+		Names.Add(State.Name.ToString());
+	}
+	return FString::Join(Names, TEXT(", "));
+}
+
+bool GaspCapture::ParseStateName(const TCHAR* CommandLine, FString& OutName)
+{
+	OutName.Reset();
+	// FParse::Value reads past an empty value into the next switch, so a value starting with "-" counts as empty.
+	return CommandLine && FParse::Value(CommandLine, TEXT("-state="), OutName) && !OutName.IsEmpty() && !OutName.StartsWith(TEXT("-"));
+}
+
+bool GaspCapture::ParseOutputPath(const TCHAR* CommandLine, FString& OutPath)
+{
+	OutPath.Reset();
+	return CommandLine && FParse::Value(CommandLine, TEXT("-CaptureOut="), OutPath) && !OutPath.IsEmpty() && !OutPath.StartsWith(TEXT("-"));
+}
+
+bool GaspCapture::IsImageBlank(const TArray<FColor>& Pixels)
+{
+	if (Pixels.IsEmpty())
+	{
+		return true;
+	}
+
+	// Sample about 4,000 pixels spread across the image.
+	const int32 Step = FMath::Max(1, Pixels.Num() / 4000);
+	const FColor First = Pixels[0];
+	uint64 Sum = 0;
+	int32 Count = 0;
+	bool bVaries = false;
+	for (int32 Index = 0; Index < Pixels.Num(); Index += Step)
+	{
+		const FColor& Pixel = Pixels[Index];
+		Sum += (uint64)Pixel.R + Pixel.G + Pixel.B;
+		++Count;
+		if (FMath::Abs(Pixel.R - First.R) > 2 || FMath::Abs(Pixel.G - First.G) > 2 || FMath::Abs(Pixel.B - First.B) > 2)
+		{
+			bVaries = true;
+		}
+	}
+	const double MeanBrightness = (double)Sum / (3.0 * Count);
+	return MeanBrightness < 8.0 || !bVaries;
+}
