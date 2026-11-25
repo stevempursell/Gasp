@@ -1,0 +1,41 @@
+# Unreal generated folders
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Receipts/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# IDE and generated project files
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.code-workspace
+.ignore
+
+# Compiled output
+*.pdb
+*.dll
+*.exe
+*.lib
+*.o
+*.ipch
+
+# Test run output from tools/run-tests.ps1
+TestResults/
+
+# OS clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
