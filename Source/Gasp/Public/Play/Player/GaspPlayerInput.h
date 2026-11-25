@@ -86,6 +86,9 @@ public:
 	TObjectPtr<UInputAction> HelmZoom;
 
 	UPROPERTY()
+	TObjectPtr<UInputAction> HelmMode;
+
+	UPROPERTY()
 	TObjectPtr<UInputAction> HelmReactor;
 
 	UPROPERTY()

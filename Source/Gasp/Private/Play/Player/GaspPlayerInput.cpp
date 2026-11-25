@@ -60,6 +60,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->HelmStand = MakeAction(Input, TEXT("IA_HelmStand"), EInputActionValueType::Boolean);
 	Input->HelmHold = MakeAction(Input, TEXT("IA_HelmHold"), EInputActionValueType::Boolean);
 	Input->HelmZoom = MakeAction(Input, TEXT("IA_HelmZoom"), EInputActionValueType::Boolean);
+	Input->HelmMode = MakeAction(Input, TEXT("IA_HelmMode"), EInputActionValueType::Boolean);
 	Input->HelmReactor = MakeAction(Input, TEXT("IA_HelmReactor"), EInputActionValueType::Axis1D);
 	Input->HelmBurner = MakeAction(Input, TEXT("IA_HelmBurner"), EInputActionValueType::Axis1D);
 	Input->HelmVent = MakeAction(Input, TEXT("IA_HelmVent"), EInputActionValueType::Axis1D);
@@ -71,6 +72,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmStand, EKeys::Gamepad_FaceButton_Right);
 	Helm->MapKey(Input->HelmHold, EKeys::Gamepad_FaceButton_Top);
 	Helm->MapKey(Input->HelmZoom, EKeys::Gamepad_RightShoulder);
+	Helm->MapKey(Input->HelmMode, EKeys::Gamepad_FaceButton_Left);
 	Helm->MapKey(Input->HelmReactor, EKeys::Gamepad_DPad_Up);
 	FEnhancedActionKeyMapping& ReactorDown = Helm->MapKey(Input->HelmReactor, EKeys::Gamepad_DPad_Down);
 	ReactorDown.Modifiers.Add(NewObject<UInputModifierNegate>(Helm));

@@ -178,6 +178,15 @@ bool FGaspHelmControlsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("let go, it shuts"), Heat.IsBallastDumpOpen());
 
 	// Altitude hold: Y holds where the rig is; the left stick moves the target; a held control is the player's.
+	// X while seated: the hold's mode, round the list and back to normal.
+	TestTrue(TEXT("hold starts in normal mode"), Hold.GetMode() == EHoldMode::Normal);
+	TestTrue(TEXT("the readout shows the mode with hold off"), Helm->GetReadoutLines()[0].Contains(TEXT("mode: normal")));
+	Helm->CycleHoldMode();
+	TestTrue(TEXT("X picks economy"), Hold.GetMode() == EHoldMode::Economy);
+	TestTrue(TEXT("and the readout says so"), Helm->GetReadoutLines()[0].Contains(TEXT("economy")));
+	Helm->CycleHoldMode();
+	TestTrue(TEXT("X again is back to normal"), Hold.GetMode() == EHoldMode::Normal);
+
 	Helm->ToggleAltitudeHold();
 	TestTrue(TEXT("Y turns altitude hold on"), Hold.IsEngaged());
 	TestEqual(TEXT("holding the altitude the rig is at"), Hold.GetTarget(), Scene.Sim->GetAltitude(), 1e-9);
@@ -209,7 +218,7 @@ bool FGaspHelmControlsTest::RunTest(const FString& Parameters)
 	{
 		AddInfo(Line);
 	}
-	TestTrue(TEXT("the readout says hold is on and shows the target"), Lines.Num() >= 3 && Lines[0].Contains(TEXT("ALT HOLD ON")) && Lines[0].Contains(TEXT("target")));
+	TestTrue(TEXT("the readout says hold is on and shows the target"), Lines.Num() >= 3 && Lines[0].Contains(TEXT("ALT HOLD ON (normal)")) && Lines[0].Contains(TEXT("target")));
 
 	Helm->ToggleAltitudeHold();
 	Scene.RunFrames(1);

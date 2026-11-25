@@ -210,6 +210,16 @@ void UGaspHelmComponent::ToggleAltitudeHold()
 	UE_LOG(LogGaspHelm, Display, TEXT("Helm: altitude hold %s (target %.1f m)."), Hold.IsEngaged() ? TEXT("on") : TEXT("off"), Hold.GetTarget());
 }
 
+void UGaspHelmComponent::CycleHoldMode()
+{
+	if (Gasp::Sim::FRigSim* Sim = GetSim())
+	{
+		Gasp::Sim::FAltitudeHold& Hold = Sim->GetAltitudeHold();
+		Hold.CycleMode();
+		UE_LOG(LogGaspHelm, Display, TEXT("Helm: altitude hold mode %s."), Hold.GetModeSettings().Name);
+	}
+}
+
 void UGaspHelmComponent::ApplyControls(float DeltaSeconds)
 {
 	using namespace Gasp::Sim;
@@ -301,12 +311,12 @@ TArray<FString> UGaspHelmComponent::GetReadoutLines() const
 	const double Altitude = Sim->GetAltitude();
 	const double Climb = Sim->IsFlying() ? Sim->GetState().VerticalSpeed : 0.0;
 
-	FString HoldText = TEXT("ALT HOLD OFF");
+	FString HoldText = FString::Printf(TEXT("ALT HOLD OFF (mode: %s)"), Hold.GetModeSettings().Name);
 	if (Hold.IsEngaged())
 	{
 		const double Off = Altitude - Hold.GetTarget();
 		const TCHAR* Doing = FMath::Abs(Off) <= AltitudeHoldTuning::HoldingBand ? TEXT("holding") : Off < 0.0 ? TEXT("climbing to it") : TEXT("descending to it");
-		HoldText = FString::Printf(TEXT("ALT HOLD ON, target %+.1f m (%s)"), Hold.GetTarget(), Doing);
+		HoldText = FString::Printf(TEXT("ALT HOLD ON (%s), target %+.1f m (%s)"), Hold.GetModeSettings().Name, Hold.GetTarget(), Doing);
 	}
 	Lines.Add(FString::Printf(TEXT("HELM    alt %+.1f m  climb %+.3f m/s  %s"), Altitude, Climb, *HoldText));
 
@@ -329,5 +339,5 @@ TArray<FString> UGaspHelmComponent::GetReadoutLines() const
 
 FString UGaspHelmComponent::GetHintLine()
 {
-	return TEXT("[D-pad] reactor   [RT] burner   [LT] vent   [LB] ballast   [Y] alt hold   [L-stick] target   [R-stick] look   [RB] zoom   [B] stand");
+	return TEXT("[D-pad] reactor   [RT] burner   [LT] vent   [LB] ballast   [Y] alt hold   [X] hold mode   [L-stick] target   [R-stick] look   [RB] zoom   [B] stand");
 }

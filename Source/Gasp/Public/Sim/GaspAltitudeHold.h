@@ -18,11 +18,11 @@
 // That heat is shared out in order of cost:
 // - The reactor first. Its throttle leads the coolant loop (it is set above the heat wanted while the loop lags
 //   behind), so heat arrives sooner than the loop's two-minute lag alone would allow.
-// - The burner only when the reactor is at full and the rig still needs lifting: by default (BurnerRule) while it is
-//   sinking, or while it is more than the holding band below its target and climbing slower than planned. It makes
-//   up what the exchanger isn't delivering, and burns about 40 kg of oxygen a minute at full. The reactor alone, at
-//   full, climbs the starter rig at about 0.006 m/s, so without the second case a rig knocked 40 m down by a load
-//   would take over an hour to get back (F9 report).
+// - The burner only when the reactor is at full and the rig still needs lifting, by the mode's burner rule
+//   (EHoldMode, FHoldModeSettings). Normal: while it is sinking, or while it is more than 2 m below its target and
+//   climbing slower than planned. Economy: only while it is sinking. It makes up what the exchanger isn't
+//   delivering, and burns about 40 kg of oxygen a minute at full. The reactor alone, at full, climbs the starter rig
+//   at about 0.006 m/s, so in economy a rig knocked 40 m down by a load takes over an hour to get back (F9 report).
 // - The vent only to stop an overshoot: above the target, still climbing, with the reactor already off.
 //
 // Units: game metres of altitude, m/s, K, W, s. Every number: FAltitudeHoldConfig's defaults (AltitudeHoldTuning).
@@ -49,11 +49,33 @@ namespace Gasp::Sim
 	{
 		/** Only while the rig is sinking. It stops a fall, then leaves the slow climb back to the reactor. */
 		OnlyWhenSinking,
-		/** Also while it is more than the holding band below its target and climbing slower than planned: it climbs
-		 *  back on the burner, then trims on the reactor. The default. */
+		/** Also while it is more than its mode's BurnBelow under the target and climbing slower than planned: it
+		 *  climbs back on the burner, then trims on the reactor. */
 		WhenBelowBand,
 		/** Also whenever it is climbing slower than planned: faster climbs and target changes, more oxygen. */
 		WhenBehindPlan,
+	};
+
+	/** The hold's modes, picked at the helm (Steve, 2026-11-25). Add a mode here and a row in AltitudeHoldTuning. */
+	enum class EHoldMode : uint8
+	{
+		/** Burns to stop a fall and to climb back to the target. The default. */
+		Normal,
+		/** Burns only to stop a fall, then lets the reactor creep back (slow, about 0.36 m a minute, but cheap). */
+		Economy,
+		Count
+	};
+	inline constexpr int32 HoldModeCount = static_cast<int32>(EHoldMode::Count);
+
+	/** What a mode changes. Everything else is shared (FAltitudeHoldConfig). Add a field here for a new knob. */
+	struct FHoldModeSettings
+	{
+		/** Shown at the helm. */
+		const TCHAR* Name = TEXT("");
+		/** When the burner may run (always only with the reactor at full). */
+		EHoldBurnerRule BurnerRule = EHoldBurnerRule::OnlyWhenSinking;
+		/** For WhenBelowBand: how far under the target, game m, before the burner may climb the rig back. */
+		double BurnBelow = 0.0;
 	};
 
 	namespace AltitudeHoldTuning
@@ -82,6 +104,12 @@ namespace Gasp::Sim
 		inline constexpr double VentMax = 0.25;
 		/** The band the helm calls "holding", game m either side of the target. */
 		inline constexpr double HoldingBand = 2.0;
+
+		/** The modes, in EHoldMode order. Normal: back within the band about 11 minutes after a 380 kg tank, for
+		 *  about 170 kg of oxygen. Economy: about 50 kg to stop the fall, then still 17 m low an hour later (F9 report). */
+		inline constexpr FHoldModeSettings NormalMode{ TEXT("normal"), EHoldBurnerRule::WhenBelowBand, HoldingBand };
+		inline constexpr FHoldModeSettings EconomyMode{ TEXT("economy"), EHoldBurnerRule::OnlyWhenSinking, HoldingBand };
+		inline constexpr EHoldMode DefaultMode = EHoldMode::Normal;
 	}
 
 	/** The autopilot's tuning. Defaults are AltitudeHoldTuning's; tests may change them. */
@@ -98,7 +126,8 @@ namespace Gasp::Sim
 		double BurnerRise = AltitudeHoldTuning::BurnerRise;
 		double VentBand = AltitudeHoldTuning::VentBand;
 		double VentMax = AltitudeHoldTuning::VentMax;
-		EHoldBurnerRule BurnerRule = EHoldBurnerRule::WhenBelowBand;
+		/** Each mode's settings, in EHoldMode order. */
+		FHoldModeSettings Modes[HoldModeCount] = { AltitudeHoldTuning::NormalMode, AltitudeHoldTuning::EconomyMode };
 	};
 
 	/** What the autopilot worked out at its last step, for the helm readout, tests and tuning. */
@@ -134,6 +163,13 @@ namespace Gasp::Sim
 		void SetHeld(EHoldControl Control, bool bHeld) { Held[static_cast<int32>(Control)] = bHeld; }
 		bool IsHeld(EHoldControl Control) const { return Held[static_cast<int32>(Control)]; }
 
+		/** The mode, picked at the helm. It can change while engaged; it takes effect at the next step. */
+		void SetMode(EHoldMode InMode) { Mode = InMode; }
+		EHoldMode GetMode() const { return Mode; }
+		/** The next mode, round to the first. */
+		void CycleMode() { Mode = static_cast<EHoldMode>((static_cast<int32>(Mode) + 1) % HoldModeCount); }
+		const FHoldModeSettings& GetModeSettings() const { return Config.Modes[static_cast<int32>(Mode)]; }
+
 		const FAltitudeHoldConfig& GetConfig() const { return Config; }
 		void SetConfig(const FAltitudeHoldConfig& InConfig) { Config = InConfig; }
 
@@ -145,6 +181,7 @@ namespace Gasp::Sim
 	private:
 		FAltitudeHoldConfig Config;
 		FAltitudeHoldReadout Readout;
+		EHoldMode Mode = AltitudeHoldTuning::DefaultMode;
 		double Target = 0.0;
 		bool bEngaged = false;
 		bool bReleasePending = false;

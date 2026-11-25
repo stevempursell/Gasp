@@ -90,6 +90,7 @@ private:
 	void OnHelmStand(const FInputActionValue& Value);
 	void OnHelmHold(const FInputActionValue& Value);
 	void OnHelmZoom(const FInputActionValue& Value);
+	void OnHelmMode(const FInputActionValue& Value);
 	void OnHelmReactor(const FInputActionValue& Value);
 	void OnHelmBurner(const FInputActionValue& Value);
 	void OnHelmVent(const FInputActionValue& Value);

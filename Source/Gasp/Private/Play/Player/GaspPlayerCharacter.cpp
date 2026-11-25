@@ -130,6 +130,7 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->HelmStand, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmStand);
 	Enhanced->BindAction(Input->HelmHold, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmHold);
 	Enhanced->BindAction(Input->HelmZoom, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmZoom);
+	Enhanced->BindAction(Input->HelmMode, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmMode);
 	Enhanced->BindAction(Input->HelmReactor, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmReactor);
 	Enhanced->BindAction(Input->HelmBurner, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmBurner);
 	Enhanced->BindAction(Input->HelmVent, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmVent);
@@ -179,6 +180,7 @@ void AGaspPlayerCharacter::SetHelmControls(bool bSeated)
 void AGaspPlayerCharacter::OnHelmStand(const FInputActionValue& Value) { Helm->Stand(); }
 void AGaspPlayerCharacter::OnHelmHold(const FInputActionValue& Value) { Helm->ToggleAltitudeHold(); }
 void AGaspPlayerCharacter::OnHelmZoom(const FInputActionValue& Value) { Helm->CycleZoom(); }
+void AGaspPlayerCharacter::OnHelmMode(const FInputActionValue& Value) { Helm->CycleHoldMode(); }
 void AGaspPlayerCharacter::OnHelmReactor(const FInputActionValue& Value) { Helm->SetReactorInput(Value.Get<float>()); }
 void AGaspPlayerCharacter::OnHelmBurner(const FInputActionValue& Value) { Helm->SetBurnerInput(Value.Get<float>()); }
 void AGaspPlayerCharacter::OnHelmVent(const FInputActionValue& Value) { Helm->SetVentInput(Value.Get<float>()); }

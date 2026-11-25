@@ -3,11 +3,13 @@
 // tank from the piece table (hydrogen at 200 bar, oxygen at 100 bar), at rest at its heated float. Then a load is set
 // down and the hour after is measured.
 //
-// The rules checked: with hold on, the rig gets back to its target after a 380 kg tank and stays there for an hour;
-// without hold it sinks away as F8 found; the burner is only lit with the reactor at full and the rig sinking (or
-// more than the holding band below its target, climbing slower than planned); a new
-// target is reached at a steady rate without overshooting; and the frame rate changes nothing.
-// Gasp.Sim.Autopilot.Report prints the numbers for the design: the 380 kg tank and a tonne, hold off and on.
+// The rules checked: with hold on (normal mode), the rig gets back to its target after a 380 kg tank and stays there
+// for an hour; in economy it stops the fall and creeps back; without hold it sinks away as F8 found; the burner is
+// only lit by each mode's rule (normal: reactor at full and the rig sinking, or more than 2 m below its target and
+// climbing slower than planned; economy: reactor at full and the rig sinking); a new target is reached at a steady
+// rate without overshooting; and the frame rate changes nothing.
+// Gasp.Sim.Autopilot.Report prints the numbers for the design: the 380 kg tank and a tonne, hold off and in each mode,
+// and a 50 m target change each way in each mode.
 
 #include "GaspPlayTestWorld.h"
 
@@ -128,7 +130,7 @@ namespace GaspAutopilotTest
 				{
 					const bool bReactorFull = Sim.GetHeat().GetReactorThrottle() >= 1.0;
 					const bool bSinking = SpeedBefore < 0.0;
-					const bool bBelowBand = AltitudeBefore < Hold.GetTarget() - AltitudeHoldTuning::HoldingBand
+					const bool bBelowBand = AltitudeBefore < Hold.GetTarget() - Hold.GetModeSettings().BurnBelow
 						&& SpeedBefore < Hold.GetReadout().PlannedClimb;
 					Run.BurnerRuleBroken += bReactorFull && (bSinking || bBelowBand) ? 0 : 1;
 					Run.BurnerLitNotSinking += bReactorFull && bSinking ? 0 : 1;
@@ -179,41 +181,39 @@ bool FGaspAutopilotReportTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("Test rig: the starter rig plus a burner between a hydrogen tank (200 bar) and an oxygen tank (100 bar): %.0f kg, reactor %.0f%%, at rest at its float, %.2f m"),
 			Rig.Sim->GetTotalMass(), 100.0 * Rig.Sim->GetHeat().GetReactorThrottle(), Rig.Start));
 	}
-	struct FCase { const TCHAR* Name; double Kg; bool bHold; EHoldBurnerRule Rule; };
-	const FCase Cases[] = {
-		{ TEXT("+380 kg, hold off"), 380.0, false, EHoldBurnerRule::WhenBelowBand },
-		{ TEXT("+380 kg, hold on"), 380.0, true, EHoldBurnerRule::WhenBelowBand },
-		{ TEXT("+380 kg, hold on, burner only while sinking"), 380.0, true, EHoldBurnerRule::OnlyWhenSinking },
-		{ TEXT("+1 t, hold off"), 1000.0, false, EHoldBurnerRule::WhenBelowBand },
-		{ TEXT("+1 t, hold on"), 1000.0, true, EHoldBurnerRule::WhenBelowBand },
-		{ TEXT("+1 t, hold on, burner only while sinking"), 1000.0, true, EHoldBurnerRule::OnlyWhenSinking },
-	};
 	const double Minutes[] = { 1.0, 5.0, 10.0, 20.0, 30.0, 60.0 };
-	for (const FCase& Case : Cases)
+	for (const double Kg : { 380.0, 1000.0 })
 	{
 		FAutopilotRig Rig;
-		FAltitudeHoldConfig Config;
-		Config.BurnerRule = Case.Rule;
-		Rig.Sim->GetAltitudeHold().SetConfig(Config);
-		if (Case.bHold)
-		{
-			Rig.Sim->GetAltitudeHold().Engage(Rig.Start);
-		}
-		Rig.Sim->AddLoad(Case.Kg, FVector(0.0, 0.0, 1.0));
+		Rig.Sim->AddLoad(Kg, FVector(0.0, 0.0, 1.0));
 		FAutopilotRun Run;
-		AddInfo(FString::Printf(TEXT("%s:"), Case.Name) + AutopilotDescribe(Rig, Rig.Start, Minutes, Run));
+		AddInfo(FString::Printf(TEXT("+%.0f kg, hold off:"), Kg) + AutopilotDescribe(Rig, Rig.Start, Minutes, Run));
 	}
-
-	// Moving the target 50 m up and down from rest.
-	for (const double Move : { 50.0, -50.0 })
+	// Every mode: the same loads, then moving the target 50 m up and down from rest.
+	for (int32 ModeIndex = 0; ModeIndex < HoldModeCount; ++ModeIndex)
 	{
-		FAutopilotRig Rig;
-		Rig.Sim->GetAltitudeHold().Engage(Rig.Start + Move);
-		FAutopilotRun Run;
-		const FString Line = AutopilotDescribe(Rig, Rig.Start + Move, Minutes, Run);
-		AddInfo(FString::Printf(TEXT("Target %+.0f m: overshoot %.2f m, fastest climb %.3f m/s, descent %.3f m/s;"), Move,
-			Move > 0.0 ? FMath::Max(0.0, Run.Highest - Rig.Start - Move) : FMath::Max(0.0, Rig.Start + Move - Run.Lowest),
-			Run.FastestClimb, Run.FastestDescent) + Line);
+		const EHoldMode Mode = static_cast<EHoldMode>(ModeIndex);
+		const TCHAR* ModeName = FAltitudeHoldConfig().Modes[ModeIndex].Name;
+		for (const double Kg : { 380.0, 1000.0 })
+		{
+			FAutopilotRig Rig;
+			Rig.Sim->GetAltitudeHold().SetMode(Mode);
+			Rig.Sim->GetAltitudeHold().Engage(Rig.Start);
+			Rig.Sim->AddLoad(Kg, FVector(0.0, 0.0, 1.0));
+			FAutopilotRun Run;
+			AddInfo(FString::Printf(TEXT("+%.0f kg, hold on (%s):"), Kg, ModeName) + AutopilotDescribe(Rig, Rig.Start, Minutes, Run));
+		}
+		for (const double Move : { 50.0, -50.0 })
+		{
+			FAutopilotRig Rig;
+			Rig.Sim->GetAltitudeHold().SetMode(Mode);
+			Rig.Sim->GetAltitudeHold().Engage(Rig.Start + Move);
+			FAutopilotRun Run;
+			const FString Line = AutopilotDescribe(Rig, Rig.Start + Move, Minutes, Run);
+			AddInfo(FString::Printf(TEXT("Target %+.0f m (%s): overshoot %.2f m, fastest climb %.3f m/s, descent %.3f m/s;"), Move, ModeName,
+				Move > 0.0 ? FMath::Max(0.0, Run.Highest - Rig.Start - Move) : FMath::Max(0.0, Rig.Start + Move - Run.Lowest),
+				Run.FastestClimb, Run.FastestDescent) + Line);
+		}
 	}
 	return true;
 }
@@ -251,6 +251,20 @@ bool FGaspAutopilotHoldsAfterTankTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("it never falls more than 60 m"), OnRun.Lowest - On.Start > -60.0);
 	TestTrue(TEXT("and it never overshoots above the target by more than 1 m"), OnRun.Highest - On.Start < 1.0);
 	TestTrue(TEXT("holding on the reactor at the end, not the burner"), On.Sim->GetHeat().GetBurnerThrottle() == 0.0 && On.Sim->GetHeat().GetReactorThrottle() < 1.0);
+
+	// Economy: it stops the fall as fast, then creeps back on the reactor.
+	FAutopilotRig Economy;
+	Economy.Sim->GetAltitudeHold().SetMode(EHoldMode::Economy);
+	Economy.Sim->GetAltitudeHold().Engage(Economy.Start);
+	Economy.Sim->AddLoad(TankKg, FVector(0.0, 0.0, 1.0));
+	FAutopilotRun EconomyRun;
+	AutopilotRunTo(Economy, AutopilotMinutes(60.0), Economy.Start, EconomyRun);
+	AddInfo(FString::Printf(TEXT("Economy: lowest %+.1f m, %+.1f m after an hour, climbing %+.4f m/s; %.0f kg of oxygen burned"),
+		EconomyRun.Lowest - Economy.Start, Economy.Sim->GetState().Altitude - Economy.Start, Economy.Sim->GetState().VerticalSpeed, Economy.OxygenKg()));
+	TestTrue(TEXT("economy: it never falls more than 60 m"), EconomyRun.Lowest - Economy.Start > -60.0);
+	TestTrue(TEXT("economy: it is climbing back after an hour, at least 10 m off its lowest"),
+		Economy.Sim->GetState().VerticalSpeed > 0.0 && Economy.Sim->GetState().Altitude - EconomyRun.Lowest > 10.0);
+	TestTrue(TEXT("economy: it burns less than half the oxygen of normal"), Economy.OxygenKg() < 0.5 * On.OxygenKg());
 	return true;
 }
 
@@ -278,33 +292,33 @@ bool FGaspAutopilotBurnerLastTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("and never lights the burner"), Run.BurnerSeconds, 0.0);
 	}
 
-	// Loaded: 380 kg and a tonne. The burner is needed, but only by the rule.
-	for (const double Kg : { 380.0, 1000.0 })
+	// Loaded: 380 kg and a tonne, in each mode. The burner is needed, but only by the mode's rule. Normal: reactor at
+	// full and the rig sinking or below its band. Economy: reactor at full and the rig sinking.
+	TestTrue(TEXT("normal is the default mode"), FAltitudeHold().GetMode() == EHoldMode::Normal);
+	for (const EHoldMode Mode : { EHoldMode::Normal, EHoldMode::Economy })
 	{
-		FAutopilotRig Rig;
-		Rig.Sim->GetAltitudeHold().Engage(Rig.Start);
-		Rig.Sim->AddLoad(Kg, FVector(0.0, 0.0, 1.0));
-		FAutopilotRun Run;
-		AutopilotRunTo(Rig, AutopilotMinutes(30.0), Rig.Start, Run);
-		AddInfo(FString::Printf(TEXT("+%.0f kg: burner %.0f s, lit %d times; %d steps lit while not sinking (climbing back from below the band); %.0f kg of oxygen"),
-			Kg, Run.BurnerSeconds, Run.BurnerLightings, Run.BurnerLitNotSinking, Rig.OxygenKg()));
-		TestTrue(FString::Printf(TEXT("+%.0f kg: the burner is used"), Kg), Run.BurnerSeconds > 0.0);
-		TestEqual(FString::Printf(TEXT("+%.0f kg: only with the reactor at full and the rig sinking or below its band"), Kg), Run.BurnerRuleBroken, 0);
-		TestTrue(FString::Printf(TEXT("+%.0f kg: the burner doesn't flicker (lit at most 3 times)"), Kg), Run.BurnerLightings <= 3);
-	}
-
-	// The literal rule, for comparison: only while sinking.
-	{
-		FAutopilotRig Rig;
-		FAltitudeHoldConfig Config;
-		Config.BurnerRule = EHoldBurnerRule::OnlyWhenSinking;
-		Rig.Sim->GetAltitudeHold().SetConfig(Config);
-		Rig.Sim->GetAltitudeHold().Engage(Rig.Start);
-		Rig.Sim->AddLoad(380.0, FVector(0.0, 0.0, 1.0));
-		FAutopilotRun Run;
-		AutopilotRunTo(Rig, AutopilotMinutes(30.0), Rig.Start, Run);
-		TestTrue(TEXT("burner only while sinking: it is used"), Run.BurnerSeconds > 0.0);
-		TestEqual(TEXT("burner only while sinking: only with the reactor at full and the rig sinking"), Run.BurnerLitNotSinking, 0);
+		const TCHAR* ModeName = Mode == EHoldMode::Normal ? TEXT("normal") : TEXT("economy");
+		for (const double Kg : { 380.0, 1000.0 })
+		{
+			FAutopilotRig Rig;
+			Rig.Sim->GetAltitudeHold().SetMode(Mode);
+			Rig.Sim->GetAltitudeHold().Engage(Rig.Start);
+			Rig.Sim->AddLoad(Kg, FVector(0.0, 0.0, 1.0));
+			FAutopilotRun Run;
+			AutopilotRunTo(Rig, AutopilotMinutes(30.0), Rig.Start, Run);
+			AddInfo(FString::Printf(TEXT("%s, +%.0f kg: burner %.0f s, lit %d times; %d steps lit while not sinking (climbing back from below the band); %.0f kg of oxygen"),
+				ModeName, Kg, Run.BurnerSeconds, Run.BurnerLightings, Run.BurnerLitNotSinking, Rig.OxygenKg()));
+			TestTrue(FString::Printf(TEXT("%s, +%.0f kg: the burner is used"), ModeName, Kg), Run.BurnerSeconds > 0.0);
+			TestTrue(FString::Printf(TEXT("%s, +%.0f kg: the burner doesn't flicker (lit at most 3 times)"), ModeName, Kg), Run.BurnerLightings <= 3);
+			if (Mode == EHoldMode::Normal)
+			{
+				TestEqual(FString::Printf(TEXT("normal, +%.0f kg: lit only with the reactor at full and the rig sinking or below its band"), Kg), Run.BurnerRuleBroken, 0);
+			}
+			else
+			{
+				TestEqual(FString::Printf(TEXT("economy, +%.0f kg: lit only with the reactor at full and the rig sinking"), Kg), Run.BurnerLitNotSinking, 0);
+			}
+		}
 	}
 
 	// A held burner is the player's: the hold leaves it alone.

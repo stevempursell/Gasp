@@ -91,18 +91,17 @@ namespace Gasp::Sim
 		const double Reactor = Heat.GetReactorThrottle();
 		const bool bReactorFull = !bHasReactor || Reactor >= 1.0;
 
-		// The burner: only with the reactor at full and the rig still sinking (or, by rule, behind its plan). It makes
-		// up what the exchanger isn't delivering.
+		// The burner: only with the reactor at full and the rig still needing lift, by the mode's rule. It makes up
+		// what the exchanger isn't delivering.
+		const FHoldModeSettings& ModeSettings = GetModeSettings();
 		const bool bSinking = State.VerticalSpeed < 0.0;
 		const bool bBehindPlan = State.VerticalSpeed < Planned;
 		bool bBehind = bSinking;
-		if (Config.BurnerRule == EHoldBurnerRule::WhenBelowBand)
+		switch (ModeSettings.BurnerRule)
 		{
-			bBehind = bSinking || (bBehindPlan && State.Altitude < Target - AltitudeHoldTuning::HoldingBand);
-		}
-		else if (Config.BurnerRule == EHoldBurnerRule::WhenBehindPlan)
-		{
-			bBehind = bBehindPlan;
+		case EHoldBurnerRule::WhenBelowBand: bBehind = bSinking || (bBehindPlan && State.Altitude < Target - ModeSettings.BurnBelow); break;
+		case EHoldBurnerRule::WhenBehindPlan: bBehind = bBehindPlan; break;
+		case EHoldBurnerRule::OnlyWhenSinking: default: break;
 		}
 		const bool bBurnerAllowed = Sim.HasBurner() && bReactorFull && bBehind;
 		if (!IsHeld(EHoldControl::Burner))
