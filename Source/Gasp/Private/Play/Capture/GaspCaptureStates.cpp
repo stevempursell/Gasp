@@ -22,6 +22,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("sky"), TEXT("/Game/Maps/L_Deck"), FVector(-5000.f, -3500.f, 302200.f), FRotator(-12.f, 35.f, 0.f), 90.f },
 		// Diving (F11): the rig held at game -1,500 m (world Z ~150,400 cm with the held motion), 60 m above the water deck, from the same viewpoint.
 		{ TEXT("dive"), TEXT("/Game/Maps/L_Deck"), FVector(-4000.f, -3500.f, 151900.f), FRotator(-14.f, 35.f, 0.f), 90.f, false, TEXT("gasp.Rig.HoldTime 5; gasp.Sky.PlaceRig -1500") },
+		// Seated at the helm (F9): the outside rig camera from the stern's port quarter, altitude hold on, with the helm readout and seated controls.
+		{ TEXT("helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 2") },
 	};
 	return States;
 }

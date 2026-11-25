@@ -9,6 +9,9 @@
 //   RT / LT       build: place the ghost piece / remove the piece under the crosshair (F7)
 //   LB / RB       build: turn the ghost a quarter turn anticlockwise / clockwise (F7)
 //   D-pad down    build: put the tool away (F7)
+//   X             also: sit at the helm in reach (F9)
+//
+// Seated at the helm (F9) a second mapping replaces this one; its buttons are listed in GaspHelmComponent.h.
 //
 // Steam Deck: the same buttons through Steam Input's gamepad layout. Nothing needs a mouse or a keyboard.
 
@@ -71,6 +74,38 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Gamepad;
+
+	/** F9 helm, while seated: see GaspHelmComponent.h. The right stick drives Look (the camera's orbit). */
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmStand;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmHold;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmZoom;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmMode;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmReactor;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmBurner;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmVent;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmBallast;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmTarget;
+
+	/** The seated mapping, used instead of Gamepad while at the helm. */
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> Helm;
 };
 
 namespace GaspLook

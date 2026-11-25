@@ -19,8 +19,10 @@ class UGaspPlayerInput;
 class UGaspTetherComponent;
 class UGaspVitalsComponent;
 class UGaspBuildToolComponent;
+class UGaspHelmComponent;
 class AGaspO2Canister;
 struct FInputActionValue;
+struct FInputActionInstance;
 
 UCLASS()
 class GASP_API AGaspPlayerCharacter : public ACharacter
@@ -46,6 +48,10 @@ public:
 	UGaspTetherComponent* GetTether() const { return Tether; }
 	UGaspVitalsComponent* GetVitals() const { return Vitals; }
 	UGaspBuildToolComponent* GetBuildTool() const { return BuildTool; }
+	UGaspHelmComponent* GetHelm() const { return Helm; }
+
+	/** Swaps the gamepad mapping between walking and seated at the helm (F9). The helm component calls this. */
+	void SetHelmControls(bool bSeated);
 
 	/** The oxygen canister the player could use now (in reach, in view), or nullptr. */
 	AGaspO2Canister* FindCanisterInReach() const;
@@ -80,6 +86,18 @@ private:
 	void OnJumpReleased(const FInputActionValue& Value);
 	void OnCrouch(const FInputActionValue& Value);
 	void OnUse(const FInputActionValue& Value);
+	// F9 helm, while seated.
+	void OnHelmStand(const FInputActionValue& Value);
+	void OnHelmHold(const FInputActionValue& Value);
+	void OnHelmZoom(const FInputActionValue& Value);
+	void OnHelmMode(const FInputActionValue& Value);
+	void OnHelmReactor(const FInputActionValue& Value);
+	void OnHelmBurner(const FInputActionValue& Value);
+	void OnHelmVent(const FInputActionValue& Value);
+	void OnHelmBallast(const FInputActionValue& Value);
+	void OnHelmTarget(const FInputActionValue& Value);
+	/** A held helm control let go: it counts as zero. */
+	void OnHelmReleased(const FInputActionInstance& Instance);
 
 	void UpdateViewTilt(float DeltaSeconds);
 	void UpdateEyeHeight(float DeltaSeconds);
@@ -95,6 +113,13 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Gasp")
 	TObjectPtr<UGaspBuildToolComponent> BuildTool;
+
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UGaspHelmComponent> Helm;
+
+	/** The helm's outside camera (F9): inactive until the player sits at the helm. */
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UCameraComponent> RigCamera;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGaspPlayerInput> Input;

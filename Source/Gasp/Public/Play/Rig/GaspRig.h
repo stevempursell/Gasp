@@ -17,6 +17,7 @@
 
 class UBoxComponent;
 class AGaspO2Canister;
+class AGaspHelm;
 class UGaspRigBuildComponent;
 class UGaspRigSimComponent;
 class UGaspRigMotionSource;
@@ -66,6 +67,22 @@ public:
 
 	/** The canisters this rig placed, in O2CanisterSpots order. */
 	const TArray<TObjectPtr<AGaspO2Canister>>& GetO2Canisters() const { return O2Canisters; }
+
+	/** Where the helm stands at play, deck-local cm, facing the bow (F9 greybox: port of the centre line, just aft
+	 *  of the cabin). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig")
+	FVector HelmSpot = FVector(330.f, -120.f, 0.f);
+
+	/** The helm this rig placed at play (game worlds only), or nullptr. */
+	AGaspHelm* GetHelm() const { return Helm; }
+
+	/**
+	 * Shows or hides the greybox envelope (F9). It is drawn where the simulation has it: a sphere of the envelope's
+	 * volume about its centre of lift. Hidden in first person for now, since that sphere's bottom would sit 1.2 m
+	 * over the deck; the helm's outside camera shows it.
+	 */
+	void SetEnvelopeShown(bool bShown);
+	bool IsEnvelopeShown() const;
 
 	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
@@ -138,6 +155,13 @@ private:
 
 	void StartMotion();
 	void PlaceO2Canisters();
+	void PlaceHelm();
+
+	UPROPERTY(VisibleAnywhere, Category = "Rig")
+	TObjectPtr<UStaticMeshComponent> Envelope;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AGaspHelm> Helm;
 
 	UPROPERTY(VisibleAnywhere, Category = "Rig")
 	TObjectPtr<USceneComponent> DeckRoot;

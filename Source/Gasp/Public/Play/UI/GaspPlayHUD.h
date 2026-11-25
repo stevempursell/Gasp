@@ -4,6 +4,9 @@
 //
 // F7 adds the build tool: a crosshair, the piece wheel while Y is held, and a line of build hints at the bottom.
 //
+// F9 adds the helm: while seated, its readout (altitude, target, climb, hold, reactor, burner, vent) shows top left
+// whatever gasp.Vitals.Show says, with the seated controls along the bottom.
+//
 // The real HUD (altimeter, attitude, oxygen, temperature, water) is F12, to UX's spec.
 
 #pragma once
@@ -28,9 +31,13 @@ public:
 	/** The build hint line for the current pawn (piece, turn, and why a placement is refused). Empty when not building. */
 	FString BuildBuildHint() const;
 
+	/** The helm readout while the pawn is seated at the helm (F9); empty otherwise. */
+	TArray<FString> BuildHelmLines() const;
+
 	virtual void DrawHUD() override;
 
 private:
 	void DrawVitals();
+	void DrawHelmHints();
 	void DrawBuildTool();
 };

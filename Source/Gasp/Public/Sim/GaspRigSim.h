@@ -18,6 +18,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sim/GaspAltitudeHold.h"
 #include "Sim/GaspBuoyancy.h"
 #include "Sim/GaspFluids.h"
 #include "Sim/GaspHeat.h"
@@ -102,6 +103,13 @@ namespace Gasp::Sim
 		 *  totals, what an element balance checks. */
 		FFluidContents GetAllFluid() const;
 
+		// --- Altitude hold (F9) -------------------------------------------------------------------------------------
+
+		/** The helm's autopilot. It runs at the start of every fixed step while flying (and does nothing unless
+		 *  engaged). */
+		FAltitudeHold& GetAltitudeHold() { return AltitudeHold; }
+		const FAltitudeHold& GetAltitudeHold() const { return AltitudeHold; }
+
 		// --- Flying ------------------------------------------------------------------------------------------------
 
 		/** Starts flying at rest at the heated float altitude for the current loads and reactor throttle. */
@@ -168,6 +176,8 @@ namespace Gasp::Sim
 		bool bScoopsRunning = false;
 
 		FFluidContents Supplied;
+
+		FAltitudeHold AltitudeHold;
 
 		bool bFlying = false;
 		double GroundAltitude = 0.0;
