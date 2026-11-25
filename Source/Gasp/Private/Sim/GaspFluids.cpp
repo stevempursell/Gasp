@@ -806,6 +806,15 @@ namespace Gasp::Sim
 		Sinks.FindOrAdd(Sink).Add(Added);
 	}
 
+	bool FFluidSystem::AddToPiece(int32 PieceId, const FFluidContents& Added)
+	{
+		FFluidVolume* Network = FindNetwork(GetNetworkOf(PieceId));
+		if (!Network) { return false; }
+		Network->AddContents(Added);
+		Network->Equilibrate();
+		return true;
+	}
+
 	int32 FFluidSystem::Advance(double FrameSeconds)
 	{
 		// Same accumulator as FRigBuoyancy::Advance, so both models take the same steps for the same frames.

@@ -86,6 +86,8 @@ namespace Gasp::Sim
 		WaterMade = 0.0;
 		GasVented = 0.0;
 		BallastDumped = 0.0;
+		PendingGasHeat = 0.0;
+		OtherHeatTotal = 0.0;
 		Accumulator = 0.0;
 		StepCount = 0;
 
@@ -338,10 +340,14 @@ namespace Gasp::Sim
 		// temperature, so it does not change the temperature of what stays.
 		const double SkinLoss = Config.EnvelopeSkinLossCoefficient * GetSkinArea() * (GasTemperature - Air.Temperature);
 		Readout.SkinLoss = SkinLoss;
+		const double OtherHeat = PendingGasHeat / Dt;
+		Readout.OtherHeat = OtherHeat;
+		OtherHeatTotal += PendingGasHeat;
+		PendingGasHeat = 0.0;
 		const double Capacity = GasHeatCapacityAtConstantPressure();
 		if (Capacity > 0.0)
 		{
-			GasTemperature = FMath::Max(GasTemperature + (ExchangerHeat + BurnerHeat - SkinLoss) * Dt / Capacity, HeatTuning::MinTemperature);
+			GasTemperature = FMath::Max(GasTemperature + (ExchangerHeat + BurnerHeat + OtherHeat - SkinLoss) * Dt / Capacity, HeatTuning::MinTemperature);
 		}
 
 		// Crown vent: hot gas out at the top, driven by the buoyant head over the envelope's height.

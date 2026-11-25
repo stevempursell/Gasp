@@ -1,16 +1,20 @@
 // Building on the rig (backlog F7): what has been built on a rig, and the rules for building there.
 //
-// Lives on AGaspRig. It owns the placed pieces and the rig's plumbing, an F3 FFluidSystem:
+// Lives on AGaspRig. It owns the placed pieces; the plumbing they form is the rig's one F3 FFluidSystem, which lives
+// in the rig's simulation (F8: UGaspRigSimComponent's FRigSim, beside the heat model that steps it):
 // - Placing a piece that carries fluid adds its volume(s) to the plumbing, and every end that meets a free end of a
 //   piece already placed (same point, facing the other way) is joined, so connected pipes, tanks and scoops form one
-//   F3 network. A valve is two volumes with an F3 valve between them; it is placed open.
+//   F3 network. A valve is two volumes with an F3 valve between them; it is placed open. A burner is two volumes
+//   (fuel, oxygen) with nothing between them; a condenser one.
+// - Placing a machine wires it to the simulation (F8): a scoop's F3 scoop, a condenser, the burner's feeds, the
+//   reactor. Only one reactor and one burner per rig.
 // - Removing a piece calls F3's DeconstructPiece for each of its volumes: the piece's share of the fluid goes to the
 //   sink GaspBuild::RemovedSink(), the rest stays in the pipes on either side (split by volume share, per F3), and
-//   nothing is orphaned.
-// - Every placed piece registers its mass (dry plus its share of the fluid) with the rig's point-mass list
-//   (AGaspRig::SetPointMass). Feeding that list into FRigBuoyancy is F8's.
+//   nothing is orphaned. Its machine is unwired.
+// - Every placed piece is a load on the simulation (dry mass plus its volumes' share of the fluid, re-read every fixed
+//   step, at the piece's centre), and is mirrored on the rig's point-mass list (AGaspRig::SetPointMass) each tick.
 //
-// The plumbing steps with the frame (F3's fixed step) and takes the rig's altitude for its scoops.
+// The simulation steps the plumbing, not this component.
 
 #pragma once
 
@@ -18,6 +22,7 @@
 #include "Components/ActorComponent.h"
 #include "Play/Build/GaspBuildPieces.h"
 #include "Sim/GaspFluids.h"
+#include "Sim/GaspRigSim.h"
 
 #include "GaspRigBuildComponent.generated.h"
 
@@ -39,6 +44,9 @@ struct FGaspPlacedPiece
 	int32 ValveId = 0;
 	bool bValveOpen = false;
 	int32 ScoopId = 0;
+	/** The piece's load on the rig's simulation (F8). */
+	int32 LoadId = 0;
+	int32 CondenserId = 0;
 };
 
 UCLASS(ClassGroup = (Gasp))
@@ -88,8 +96,14 @@ public:
 	void GetFreePorts(TArray<TPair<FVector, FVector>>& OutPorts) const;
 
 	/** The rig's plumbing. Mutable so F8 (and the tests) can run scoops, valves and heat through F3's own API. */
-	Gasp::Sim::FFluidSystem& GetFluids() { return Fluids; }
-	const Gasp::Sim::FFluidSystem& GetFluids() const { return Fluids; }
+	Gasp::Sim::FFluidSystem& GetFluids();
+	const Gasp::Sim::FFluidSystem& GetFluids() const;
+
+	/** The rig's simulation (F8), which owns the plumbing. */
+	Gasp::Sim::FRigSim& GetSim() const;
+
+	/** The placed pieces of a kind, in the order they were placed. */
+	TArray<const FGaspPlacedPiece*> GetPlacedOfKind(EGaspPieceKind Kind) const;
 
 	/** A piece's mass now: dry plus its share of the fluid, kg. */
 	double GetPieceMass(const FGaspPlacedPiece& Piece) const;
@@ -109,6 +123,5 @@ private:
 	bool FramesStayConnectedWithout(int32 IgnoreHandle) const;
 
 	TArray<FGaspPlacedPiece> Placed;
-	Gasp::Sim::FFluidSystem Fluids;
 	int32 NextHandle = 1;
 };

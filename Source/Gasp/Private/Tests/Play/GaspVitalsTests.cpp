@@ -252,12 +252,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsAmbientTest, "Gasp.Play.Vitals.Ambie
 bool FGaspVitalsAmbientTest::RunTest(const FString& Parameters)
 {
 	using namespace Gasp::Sim;
-	const FGaspAmbient AtZero = UGaspVitalsComponent::SampleAmbientAt(0.0);
-	TestEqual(TEXT("world Z 0 is the 1 bar level"), AtZero.Pressure, 1.0e5, 1.0);
-	TestEqual(TEXT("world Z 0 is 165 K"), AtZero.Temperature, 165.0, 0.01);
+	// F8's mapping: world Z 300,000 cm (3 km) is game altitude 0, the 1 bar level; world Z 0 is the table's bottom.
+	const FGaspAmbient AtWorking = UGaspVitalsComponent::SampleAmbientAt(300000.0);
+	TestEqual(TEXT("world Z 3 km is the 1 bar level"), AtWorking.Pressure, 1.0e5, 1.0);
+	TestEqual(TEXT("world Z 3 km is 165 K"), AtWorking.Temperature, 165.0, 0.01);
+	TestEqual(TEXT("world Z 0 is the bottom of the atmosphere table"), UGaspVitalsComponent::SampleAmbientAt(0.0).ModelAltitude,
+		FAtmosphereModel::Get().TableBottom(), 1e-6);
 
-	// 300 game metres (30,000 cm) is 30 km of model altitude.
-	const FGaspAmbient Up = UGaspVitalsComponent::SampleAmbientAt(30000.0);
+	// 300 game metres above the 1 bar level (30,000 cm higher) is 30 km of model altitude.
+	const FGaspAmbient Up = UGaspVitalsComponent::SampleAmbientAt(330000.0);
 	const FAtmosphereSample Model = FAtmosphereModel::Get().Sample(300.0 * BuoyancyTuning::GameToModelAltitudeScale);
 	TestEqual(TEXT("game altitude is scaled into the model"), Up.ModelAltitude, 30000.0, 1e-6);
 	TestEqual(TEXT("temperature from the model"), Up.Temperature, Model.Temperature, 1e-9);

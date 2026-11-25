@@ -267,6 +267,10 @@ namespace Gasp::Sim
 		/** Puts fluid into a named sink (a burner's exhaust), so it stays counted. */
 		void AddToSink(FName Sink, const FFluidContents& Added);
 
+		/** Adds fluid with its energy to a piece's network and settles it (F8: a test or debug fill of a tank). The
+		 *  caller keeps count of where it came from. False if the piece is unknown. */
+		bool AddToPiece(int32 PieceId, const FFluidContents& Added);
+
 		// --- Stepping --------------------------------------------------------------------------------------------
 
 		/** Runs as many fixed steps as the frame time covers (at most FluidTuning::MaxStepsPerFrame), like

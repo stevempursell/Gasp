@@ -3,6 +3,9 @@
 #include "Play/Rig/GaspRigMotionSource.h"
 
 #include "HAL/IConsoleManager.h"
+#include "Play/Rig/GaspRig.h"
+#include "Play/Rig/GaspRigSimComponent.h"
+#include "Sim/GaspWorldAltitude.h"
 
 namespace
 {
@@ -71,4 +74,38 @@ FTransform UGaspScriptedRigMotion::Evaluate(double T) const
 float UGaspScriptedRigMotion::GetHoldTime()
 {
 	return CVarRigHoldTime.GetValueOnGameThread();
+}
+
+void UGaspSimRigMotion::Start(const FTransform& InStartTransform)
+{
+	Super::Start(InStartTransform);
+	if (AGaspRig* Rig = GetTypedOuter<AGaspRig>())
+	{
+		if (UGaspRigSimComponent* Sim = Rig->GetRigSim())
+		{
+			Sim->StartFlight();
+		}
+	}
+}
+
+FTransform UGaspSimRigMotion::DeckTransformFor(const FTransform& Placed, double GameAltitude, double PitchRadians, double RollRadians)
+{
+	const FVector Location(Placed.GetLocation().X, Placed.GetLocation().Y, Gasp::Sim::WorldAltitude::WorldZFromGameAltitude(GameAltitude));
+	// F2's pitch is nose up positive and its roll right side down positive, as FRotator's are; both about the rig's own
+	// axes, after its heading.
+	const FQuat Heading = FRotator(0.0, Placed.Rotator().Yaw, 0.0).Quaternion();
+	const FQuat Tilt = FRotator(FMath::RadiansToDegrees(PitchRadians), 0.0, FMath::RadiansToDegrees(RollRadians)).Quaternion();
+	return FTransform(Heading * Tilt, Location);
+}
+
+FTransform UGaspSimRigMotion::GetDeckTransform() const
+{
+	const AGaspRig* Rig = GetTypedOuter<AGaspRig>();
+	const UGaspRigSimComponent* Sim = Rig ? Rig->GetRigSim() : nullptr;
+	if (!Sim || !Sim->IsFlying())
+	{
+		return StartTransform;
+	}
+	const Gasp::Sim::FRigFlightState State = Sim->GetSim().GetInterpolatedState();
+	return DeckTransformFor(StartTransform, State.Altitude, State.Pitch, State.Roll);
 }

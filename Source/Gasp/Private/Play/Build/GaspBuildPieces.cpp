@@ -14,6 +14,12 @@ namespace
 	const FLinearColor BuildScoopColour(0.85f, 0.42f, 0.08f);
 	const FLinearColor BuildFrameColour(0.32f, 0.33f, 0.35f);
 	const FLinearColor BuildFrameEdgeColour(0.85f, 0.62f, 0.05f);
+	const FLinearColor BuildReactorColour(0.22f, 0.36f, 0.30f);
+	const FLinearColor BuildReactorBandColour(0.95f, 0.80f, 0.10f);
+	const FLinearColor BuildBurnerColour(0.55f, 0.16f, 0.10f);
+	const FLinearColor BuildFuelNozzleColour(0.85f, 0.15f, 0.10f);
+	const FLinearColor BuildOxygenNozzleColour(0.15f, 0.45f, 0.90f);
+	const FLinearColor BuildCondenserColour(0.55f, 0.72f, 0.85f);
 
 	// Pipe look: 16 cm bore line with 24 cm flanges at each end, on a stand.
 	constexpr float BuildPipeDiameter = 16.f;
@@ -162,6 +168,49 @@ namespace
 		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cone, FVector(0.f, 0.f, 148.f), FVector(130.f, 130.f, 84.f), BuildScoopColour, FRotator(180.f, 0.f, 0.f)));
 		return Def;
 	}
+
+	FGaspPieceDef BuildReactor()
+	{
+		// F4's 2.5 MW reactor with its pumps; the helium loop runs up to the exchanger in the envelope's mouth, so there
+		// are no pipe ends on the deck. 1.2 t is a game number: a real micro-reactor with full shielding weighs ten
+		// times that; this one is assumed to rely on a shadow shield and the deck's distance from the cabin.
+		FGaspPieceDef Def = BuildMachine(TEXT("Reactor"), TEXT("Reactor"), EGaspPieceKind::Reactor, 1200.0, 0.0, 220.f, {});
+		Def.bOnePerRig = true;
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(0.f, 0.f, 10.f), FVector(146.f, 146.f, 20.f), BuildStandColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(0.f, 0.f, 110.f), FVector(126.f, 126.f, 180.f), BuildReactorColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(0.f, 0.f, 150.f), FVector(130.f, 130.f, 14.f), BuildReactorBandColour));
+		// The coolant risers, going up towards the envelope.
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(30.f, 0.f, 210.f), FVector(16.f, 16.f, 20.f), BuildFlangeColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(-30.f, 0.f, 210.f), FVector(16.f, 16.f, 20.f), BuildFlangeColour));
+		return Def;
+	}
+
+	FGaspPieceDef BuildBurner()
+	{
+		// F4's 10 MW hydrogen-oxygen burner: fuel in at the first end (red flange), oxygen at the second (blue), and a
+		// flue that points up into the envelope's mouth.
+		FGaspPieceDef Def = BuildMachine(TEXT("Burner"), TEXT("Burner"), EGaspPieceKind::Burner, 300.0, 0.004, 190.f, { FVector(-1.f, 0.f, 0.f), FVector(1.f, 0.f, 0.f) });
+		Def.bOnePerRig = true;
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(0.f, 0.f, 45.f), FVector(100.f, 100.f, 90.f), BuildBurnerColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(0.f, 0.f, 140.f), FVector(50.f, 50.f, 100.f), BuildFlangeColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cone, FVector(0.f, 0.f, 175.f), FVector(70.f, 70.f, 30.f), BuildBurnerColour, FRotator(180.f, 0.f, 0.f)));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(-62.f, 0.f, 50.f), FVector(6.f, 30.f, 30.f), BuildFuelNozzleColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(62.f, 0.f, 50.f), FVector(6.f, 30.f, 30.f), BuildOxygenNozzleColour));
+		return Def;
+	}
+
+	FGaspPieceDef BuildCondenser()
+	{
+		// A finned cold coil in a 0.2 m^3 shell, pipe ends at both ends; whatever it is piped into, it cools.
+		FGaspPieceDef Def = BuildMachine(TEXT("Condenser"), TEXT("Condenser"), EGaspPieceKind::Condenser, 350.0, 0.2, 160.f, { FVector(1.f, 0.f, 0.f), FVector(-1.f, 0.f, 0.f) });
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(0.f, 0.f, 50.f), FVector(60.f, 60.f, 110.f), BuildFlangeColour, FRotator(90.f, 0.f, 0.f)));
+		for (int32 Fin = 0; Fin < 7; ++Fin)
+		{
+			const float X = -54.f + 18.f * Fin;
+			Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(X, 0.f, 95.f), FVector(6.f, 120.f, 120.f), BuildCondenserColour));
+		}
+		return Def;
+	}
 }
 
 const TCHAR* LexToString(EGaspBuildCheck Check)
@@ -176,6 +225,7 @@ const TCHAR* LexToString(EGaspBuildCheck Check)
 	case EGaspBuildCheck::OverlapsPiece: return TEXT("overlaps another piece");
 	case EGaspBuildCheck::BlocksRig: return TEXT("in the way of the rig's railing, cabin or canisters");
 	case EGaspBuildCheck::BlocksPlayer: return TEXT("in the way of the player");
+	case EGaspBuildCheck::OnlyOnePerRig: return TEXT("the rig already has one");
 	default: return TEXT("?");
 	}
 }
@@ -198,6 +248,9 @@ const TArray<FGaspPieceDef>& GaspBuild::GetPieces()
 		BuildValve(),
 		BuildTank(),
 		BuildScoop(),
+		BuildCondenser(),
+		BuildBurner(),
+		BuildReactor(),
 	};
 	return Pieces;
 }

@@ -10,6 +10,8 @@
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
+#include "Play/Rig/GaspRig.h"
+#include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsComponent.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
@@ -62,6 +64,15 @@ TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 		Component->GetDeathCount() > 0 ? *FString::Printf(TEXT(" (last: %s)"), LexToString(Component->GetLastDeathCause())) : TEXT("")));
 	Lines.Add(FString::Printf(TEXT("AIR     %.1f K  %.2f kPa  at model altitude %.1f km%s"),
 		Air.Temperature, Air.Pressure / 1000.0, Air.ModelAltitude / 1000.0, Air.bClamped ? TEXT(" (past the table, clamped)") : TEXT("")));
+
+	// F8: the rig the player is on, from its simulation.
+	if (const AGaspRig* Rig = AGaspRig::FindNearestRig(GetWorld(), Pawn->GetActorLocation()))
+	{
+		if (const UGaspRigSimComponent* RigSim = Rig->GetRigSim())
+		{
+			Lines.Append(RigSim->GetReadoutLines());
+		}
+	}
 
 	if (const AGaspPlayerCharacter* Player = Cast<AGaspPlayerCharacter>(Pawn))
 	{

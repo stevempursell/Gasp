@@ -11,6 +11,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Rig/GaspRigMotionSource.h"
+#include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -39,6 +40,7 @@ AGaspRig::AGaspRig()
 
 	MotionSource = CreateDefaultSubobject<UGaspScriptedRigMotion>(TEXT("MotionSource"));
 	Build = CreateDefaultSubobject<UGaspRigBuildComponent>(TEXT("Build"));
+	RigSim = CreateDefaultSubobject<UGaspRigSimComponent>(TEXT("RigSim"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
@@ -168,6 +170,10 @@ void AGaspRig::BeginPlay()
 
 	StartMotion();
 	PlaceO2Canisters();
+	if (GetWorld() && GetWorld()->IsGameWorld() && RigSim->IsFlying())
+	{
+		RigSim->PlaceStarterPieces();
+	}
 }
 
 void AGaspRig::PlaceO2Canisters()
@@ -208,6 +214,11 @@ void AGaspRig::StartMotion()
 	{
 		return;
 	}
+	// F8: a game rig flies on its simulation, unless told not to or held for a capture of the scripted motion.
+	if (bUseSimulation && GetWorld() && GetWorld()->IsGameWorld() && UGaspScriptedRigMotion::GetHoldTime() < 0.f)
+	{
+		MotionSource = NewObject<UGaspSimRigMotion>(this, TEXT("SimMotionSource"));
+	}
 	if (!MotionSource)
 	{
 		MotionSource = NewObject<UGaspScriptedRigMotion>(this, TEXT("MotionSource"));
@@ -246,6 +257,8 @@ void AGaspRig::StepRig(float DeltaSeconds)
 		return;
 	}
 
+	// The simulation first (plumbing, and the flight when it flies), so the source reads this frame's state.
+	RigSim->AdvanceSim(DeltaSeconds);
 	MotionSource->Advance(DeltaSeconds);
 	const FTransform Target = MotionSource->GetDeckTransform();
 

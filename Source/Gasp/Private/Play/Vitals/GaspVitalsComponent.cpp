@@ -10,6 +10,7 @@
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAtmosphere.h"
 #include "Sim/GaspBuoyancyTuning.h"
+#include "Sim/GaspWorldAltitude.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGaspVitals, Log, All);
 
@@ -65,8 +66,8 @@ EGaspActivity UGaspVitalsComponent::ClassifyActivity(const ACharacter& Character
 
 FGaspAmbient UGaspVitalsComponent::SampleAmbientAt(double WorldZ)
 {
-	const double GameAltitude = WorldZ / 100.0;
-	const double ModelAltitude = GameAltitude * Gasp::Sim::BuoyancyTuning::GameToModelAltitudeScale;
+	// F8's one mapping: world Z -> game altitude -> model altitude.
+	const double ModelAltitude = Gasp::Sim::WorldAltitude::ModelAltitudeFromWorldZ(WorldZ);
 	const Gasp::Sim::FAtmosphereSample Air = Gasp::Sim::FAtmosphereModel::Get().Sample(ModelAltitude);
 	FGaspAmbient Result;
 	Result.Temperature = Air.Temperature;

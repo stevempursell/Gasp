@@ -16,6 +16,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("vitals"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Vitals.Show 1") },
 		// Building (F7): a tank, valve, pipe and scoop laid out across the view, the wheel held open on the tee, and its ghost on the pipe's free end.
 		{ TEXT("build"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
+		// The rig flying on its simulation (F8), with a small plant built (scoop, condenser and tank to port; hydrogen tank, burner and oxygen tank to starboard) and the debug readout's rig lines.
+		{ TEXT("rig"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-14.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Vitals.Show 1; gasp.Rig.Demo 1") },
 	};
 	return States;
 }
