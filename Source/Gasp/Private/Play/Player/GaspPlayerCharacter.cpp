@@ -10,8 +10,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
+#include "InputAction.h"
 #include "InputActionValue.h"
 #include "Play/Build/GaspBuildToolComponent.h"
+#include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspPlayerInput.h"
 #include "Play/Player/GaspTetherComponent.h"
 #include "Play/Rig/GaspRig.h"
@@ -40,6 +42,17 @@ AGaspPlayerCharacter::AGaspPlayerCharacter()
 	Tether = CreateDefaultSubobject<UGaspTetherComponent>(TEXT("Tether"));
 	Vitals = CreateDefaultSubobject<UGaspVitalsComponent>(TEXT("Vitals"));
 	BuildTool = CreateDefaultSubobject<UGaspBuildToolComponent>(TEXT("BuildTool"));
+
+	// F9: the helm and its outside camera, placed in the world by the helm each frame (not by the capsule).
+	Helm = CreateDefaultSubobject<UGaspHelmComponent>(TEXT("Helm"));
+	RigCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("RigCamera"));
+	RigCamera->SetupAttachment(GetCapsuleComponent());
+	RigCamera->SetUsingAbsoluteLocation(true);
+	RigCamera->SetUsingAbsoluteRotation(true);
+	RigCamera->bUsePawnControlRotation = false;
+	RigCamera->SetFieldOfView(GaspHelmTuning::CameraFieldOfView);
+	RigCamera->SetAutoActivate(false);
+	Helm->SetRigCamera(RigCamera);
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -113,7 +126,64 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->BuildRotateLeft, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateLeft);
 	Enhanced->BindAction(Input->BuildRotateRight, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateRight);
 	Enhanced->BindAction(Input->BuildPutAway, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::PutAway);
+	// F9 helm (only mapped while seated). Held controls take their value each frame and drop to zero on release.
+	Enhanced->BindAction(Input->HelmStand, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmStand);
+	Enhanced->BindAction(Input->HelmHold, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmHold);
+	Enhanced->BindAction(Input->HelmZoom, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmZoom);
+	Enhanced->BindAction(Input->HelmReactor, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmReactor);
+	Enhanced->BindAction(Input->HelmBurner, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmBurner);
+	Enhanced->BindAction(Input->HelmVent, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmVent);
+	Enhanced->BindAction(Input->HelmBallast, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmBallast);
+	Enhanced->BindAction(Input->HelmTarget, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmTarget);
+	for (const ETriggerEvent Event : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
+	{
+		for (UInputAction* Action : { Input->HelmReactor.Get(), Input->HelmBurner.Get(), Input->HelmVent.Get(), Input->HelmBallast.Get(), Input->HelmTarget.Get() })
+		{
+			Enhanced->BindAction(Action, Event, this, &AGaspPlayerCharacter::OnHelmReleased);
+		}
+	}
 }
+
+void AGaspPlayerCharacter::OnHelmReleased(const FInputActionInstance& Instance)
+{
+	const UInputAction* Action = Instance.GetSourceAction();
+	if (Action == Input->HelmReactor) { Helm->SetReactorInput(0.f); }
+	else if (Action == Input->HelmBurner) { Helm->SetBurnerInput(0.f); }
+	else if (Action == Input->HelmVent) { Helm->SetVentInput(0.f); }
+	else if (Action == Input->HelmBallast) { Helm->SetBallastInput(false); }
+	else if (Action == Input->HelmTarget) { Helm->SetTargetInput(0.f); }
+}
+
+void AGaspPlayerCharacter::SetHelmControls(bool bSeated)
+{
+	const APlayerController* PlayerController = Cast<APlayerController>(Controller);
+	if (!PlayerController || !Input)
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
+	{
+		if (bSeated)
+		{
+			Subsystem->RemoveMappingContext(Input->Gamepad);
+			Subsystem->AddMappingContext(Input->Helm, 0);
+		}
+		else
+		{
+			Subsystem->RemoveMappingContext(Input->Helm);
+			Subsystem->AddMappingContext(Input->Gamepad, 0);
+		}
+	}
+}
+
+void AGaspPlayerCharacter::OnHelmStand(const FInputActionValue& Value) { Helm->Stand(); }
+void AGaspPlayerCharacter::OnHelmHold(const FInputActionValue& Value) { Helm->ToggleAltitudeHold(); }
+void AGaspPlayerCharacter::OnHelmZoom(const FInputActionValue& Value) { Helm->CycleZoom(); }
+void AGaspPlayerCharacter::OnHelmReactor(const FInputActionValue& Value) { Helm->SetReactorInput(Value.Get<float>()); }
+void AGaspPlayerCharacter::OnHelmBurner(const FInputActionValue& Value) { Helm->SetBurnerInput(Value.Get<float>()); }
+void AGaspPlayerCharacter::OnHelmVent(const FInputActionValue& Value) { Helm->SetVentInput(Value.Get<float>()); }
+void AGaspPlayerCharacter::OnHelmBallast(const FInputActionValue& Value) { Helm->SetBallastInput(Value.Get<bool>()); }
+void AGaspPlayerCharacter::OnHelmTarget(const FInputActionValue& Value) { Helm->SetTargetInput(Value.Get<float>()); }
 
 void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
 {
@@ -217,6 +287,11 @@ void AGaspPlayerCharacter::UpdateEyeHeight(float DeltaSeconds)
 
 void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
 {
+	if (Helm && Helm->IsSeated())
+	{
+		// The outside camera stays level; the first-person lean waits until the player stands.
+		return;
+	}
 	// Lean the view by a share of the deck's tilt: the rotation that takes world up to the deck's up.
 	FQuat Target = FQuat::Identity;
 	if (AGaspRig* Rig = Tether ? Tether->GetRig() : nullptr)
@@ -240,7 +315,16 @@ void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
 	{
 		return;
 	}
-	UseCanisterInReach();
+	if (FindCanisterInReach())
+	{
+		UseCanisterInReach();
+		return;
+	}
+	// F9: the helm in reach.
+	if (Helm)
+	{
+		Helm->SitAtHelmInReach();
+	}
 }
 
 AGaspO2Canister* AGaspPlayerCharacter::FindCanisterInReach() const

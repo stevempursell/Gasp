@@ -254,6 +254,8 @@ namespace Gasp::Sim
 		if (bFlying)
 		{
 			PreviousState = GetState();
+			// F9: the autopilot trims the controls first, from the state the last step left.
+			AltitudeHold.Update(*this, HeatTuning::FixedStep);
 			// Buoyancy, then the plumbing at the new altitude (scoops, valves, phases), then the burner and heat.
 			Heat.Step();
 		}

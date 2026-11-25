@@ -149,6 +149,8 @@ namespace Gasp::Sim
 		double GetGasMoles() const;
 		double GetGasMoles(EGasSpecies Species) const { return GasMoles[static_cast<int32>(Species)]; }
 		double GetGasMolarMass() const;
+		/** Heat capacity of the envelope gas at constant pressure, J/K (F9's altitude hold reads it). */
+		double GetGasHeatCapacity() const { return GasHeatCapacityAtConstantPressure(); }
 		const FRigHeatReadout& GetReadout() const { return Readout; }
 
 		/** Totals since Initialise, mol: what the burner burned and made, and gas that left the envelope. */

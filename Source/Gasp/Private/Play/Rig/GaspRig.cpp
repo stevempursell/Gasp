@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Play/Build/GaspRigBuildComponent.h"
+#include "Play/Helm/GaspHelm.h"
 #include "Play/Rig/GaspRigMotionSource.h"
 #include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/Vitals/GaspO2Canister.h"
@@ -25,6 +26,7 @@ namespace
 	const FLinearColor RailColour(0.85f, 0.62f, 0.05f);
 	const FLinearColor CabinColour(0.55f, 0.60f, 0.66f);
 	const FLinearColor ClipColour(0.90f, 0.25f, 0.05f);
+	const FLinearColor EnvelopeColour(0.80f, 0.74f, 0.62f);
 
 	const FName ColourTag(TEXT("GaspColour"));
 }
@@ -109,6 +111,61 @@ AGaspRig::AGaspRig()
 			}
 		}
 	}
+
+	// F9: the greybox envelope, where the simulation has it, hidden until the helm's outside camera shows it.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	const Gasp::Sim::FEnvelopeConfig& EnvelopeConfig = RigSim->GetSim().GetBuoyancy().GetEnvelope();
+	const double EnvelopeRadiusCm = FMath::Pow(3.0 * EnvelopeConfig.Volume / (4.0 * UE_DOUBLE_PI), 1.0 / 3.0) * 100.0;
+	Envelope = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Envelope"));
+	Envelope->SetupAttachment(DeckRoot);
+	Envelope->SetMobility(EComponentMobility::Movable);
+	Envelope->SetRelativeLocation(EnvelopeConfig.CentreOfLift * 100.0);
+	// The engine sphere is 100 cm across.
+	Envelope->SetRelativeScale3D(FVector(2.0 * EnvelopeRadiusCm / CubeSize));
+	Envelope->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Envelope->SetCanEverAffectNavigation(false);
+	Envelope->SetGenerateOverlapEvents(false);
+	Envelope->SetCastShadow(false);
+	Envelope->ComponentTags.Add(TEXT("Envelope"));
+	if (SphereFinder.Succeeded())
+	{
+		Envelope->SetStaticMesh(SphereFinder.Object);
+	}
+	if (Material)
+	{
+		Envelope->SetMaterial(0, Material);
+	}
+	Envelope->SetVisibility(false);
+}
+
+void AGaspRig::SetEnvelopeShown(bool bShown)
+{
+	if (Envelope)
+	{
+		Envelope->SetVisibility(bShown);
+	}
+}
+
+bool AGaspRig::IsEnvelopeShown() const
+{
+	return Envelope && Envelope->IsVisible();
+}
+
+void AGaspRig::PlaceHelm()
+{
+	if (!GetWorld() || !GetWorld()->IsGameWorld() || Helm)
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Helm = GetWorld()->SpawnActor<AGaspHelm>(AGaspHelm::StaticClass(), FTransform(GetDeckTransform().GetRotation(), DeckToWorld(HelmSpot)), Params);
+	if (Helm)
+	{
+		// Ride the deck.
+		Helm->AttachToComponent(DeckRoot, FAttachmentTransformRules::KeepWorldTransform);
+	}
 }
 
 UBoxComponent* AGaspRig::AddCollisionBox(FName Name, const FVector& Centre, const FVector& HalfSize)
@@ -161,6 +218,7 @@ void AGaspRig::BeginPlay()
 		const FLinearColor Colour = Mesh->ComponentHasTag(TEXT("Rail")) ? RailColour
 			: Mesh->ComponentHasTag(TEXT("Cabin")) ? CabinColour
 			: Mesh->ComponentHasTag(TEXT("Clip")) ? ClipColour
+			: Mesh->ComponentHasTag(TEXT("Envelope")) ? EnvelopeColour
 			: DeckColour;
 		if (UMaterialInstanceDynamic* Instance = Mesh->CreateAndSetMaterialInstanceDynamic(0))
 		{
@@ -170,6 +228,7 @@ void AGaspRig::BeginPlay()
 
 	StartMotion();
 	PlaceO2Canisters();
+	PlaceHelm();
 	if (GetWorld() && GetWorld()->IsGameWorld() && RigSim->IsFlying())
 	{
 		RigSim->PlaceStarterPieces();
@@ -334,6 +393,12 @@ TArray<FBox> AGaspRig::GetBuildObstacles() const
 			const FVector Base = WorldToDeck(Canister->GetActorLocation());
 			Boxes.Add(FBox(Base + FVector(-20.f, -20.f, 0.f), Base + FVector(20.f, 20.f, 70.f)));
 		}
+	}
+	// The helm (F9): its seat and console.
+	if (Helm)
+	{
+		const FTransform HelmToDeck = Helm->GetActorTransform().GetRelativeTransform(GetDeckTransform());
+		Boxes.Add(AGaspHelm::GetFootprint().TransformBy(HelmToDeck));
 	}
 	return Boxes;
 }

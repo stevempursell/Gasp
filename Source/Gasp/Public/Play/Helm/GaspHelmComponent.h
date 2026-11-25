@@ -1,0 +1,134 @@
+// Flying the rig from the helm (backlog F9), on the player.
+//
+// X at the helm sits the player down and switches to an outside camera that orbits the whole rig and its envelope
+// (in the style of Space Engineers). B stands up again, beside the seat, in first person. The suit's vitals keep
+// running while seated (the player rests).
+//
+// Seated controls (gamepad; the walking and building buttons are off while seated):
+//   Right stick        orbit the camera round the rig
+//   RB                 zoom: near, middle, far, and round again
+//   D-pad up / down    reactor throttle up / down, while held (25% a second)
+//   RT                 burner, as far as the trigger is pulled, while held
+//   LT                 crown vent, as far as the trigger is pulled, while held
+//   LB                 ballast dump, open while held
+//   Y                  altitude hold on / off (on: holds the altitude the rig is at)
+//   Left stick up/down move the altitude hold's target up / down (up to 2 m a second)
+//   B                  stand up
+// The controls work on the rig's simulation through the same calls as the gasp.Rig.* console commands. While a
+// control is held it is the player's: the altitude hold leaves it alone until it is let go (Sim/GaspAltitudeHold.h).
+// Letting go of the burner or the vent shuts it (the hold may open it again).
+//
+// Steam Deck: the same buttons through Steam Input's gamepad layout.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+
+#include "GaspHelmComponent.generated.h"
+
+class AGaspHelm;
+class AGaspRig;
+class UCameraComponent;
+class UGaspRigSimComponent;
+
+namespace Gasp::Sim { class FRigSim; }
+
+namespace GaspHelmTuning
+{
+	/** Reactor throttle change while the D-pad is held, per second. */
+	inline constexpr double ReactorRate = 0.25;
+	/** Target change at full stick, game m per second. */
+	inline constexpr double TargetRate = 2.0;
+	/** Trigger travel below which the burner or vent counts as let go. */
+	inline constexpr float TriggerDeadZone = 0.05f;
+	/** The camera orbits this point, deck-frame cm: on the centre line, between the deck and the envelope. */
+	inline const FVector OrbitFocus(0.0, 0.0, 1500.0);
+	/** Orbit distances, cm, near to far: the whole rig and its 58 m envelope in view from the middle one. */
+	inline constexpr float ZoomDistances[] = { 9000.f, 14000.f, 22000.f };
+	inline constexpr int32 ZoomLevelCount = UE_ARRAY_COUNT(ZoomDistances);
+	inline constexpr int32 DefaultZoom = 1;
+	/** Orbit pitch limits, degrees (the camera may look up at the envelope from a little below the deck). */
+	inline constexpr float OrbitPitchMin = -75.f;
+	inline constexpr float OrbitPitchMax = 20.f;
+	/** The view on sitting down: from behind and above the stern quarter, degrees from the rig's heading. */
+	inline constexpr float StartOrbitYaw = 35.f;
+	inline constexpr float StartOrbitPitch = -15.f;
+	inline constexpr float CameraFieldOfView = 70.f;
+}
+
+UCLASS(ClassGroup = (Gasp))
+class GASP_API UGaspHelmComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UGaspHelmComponent();
+
+	// --- Sitting ------------------------------------------------------------------------------------------------
+
+	/** Sits at a helm: the player is placed on its seat and the view switches to the rig camera. */
+	bool Sit(AGaspHelm* Helm);
+	/** Sits at the helm in reach (X), if any. */
+	bool SitAtHelmInReach();
+	/** Stands up beside the seat, back in first person. */
+	void Stand();
+	bool IsSeated() const { return Helm.IsValid(); }
+	AGaspHelm* GetHelm() const { return Helm.Get(); }
+	AGaspRig* GetRig() const;
+	/** The rig's simulation, while seated; else nullptr. */
+	Gasp::Sim::FRigSim* GetSim() const;
+
+	/** The outside camera (active only while seated). */
+	UCameraComponent* GetRigCamera() const { return RigCamera; }
+	int32 GetZoomLevel() const { return ZoomLevel; }
+	void CycleZoom();
+
+	// --- Seated controls (bound in AGaspPlayerCharacter; tests call them directly) --------------------------------
+
+	/** D-pad: +1 up, -1 down, 0 let go. */
+	void SetReactorInput(float Value) { ReactorInput = Value; }
+	/** RT, 0-1. */
+	void SetBurnerInput(float Value) { BurnerInput = Value; }
+	/** LT, 0-1. */
+	void SetVentInput(float Value) { VentInput = Value; }
+	/** LB held. */
+	void SetBallastInput(bool bHeld) { bBallastInput = bHeld; }
+	/** Left stick up/down, -1 to 1. */
+	void SetTargetInput(float Value) { TargetInput = Value; }
+	/** Y: altitude hold on (at the altitude now) or off. */
+	void ToggleAltitudeHold();
+
+	/** Applies the held controls for a frame. Ticking does this; tests may call it. */
+	void ApplyControls(float DeltaSeconds);
+
+	/** Readout lines while seated (the HUD shows them): altitude, target, climb, hold, and each control. */
+	TArray<FString> GetReadoutLines() const;
+	/** The control hints line while seated. */
+	static FString GetHintLine();
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	/** The character gives the helm its outside camera (made in its constructor). */
+	void SetRigCamera(UCameraComponent* Camera) { RigCamera = Camera; }
+
+private:
+	void PlaceOnSeat();
+	void UpdateRigCamera();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCameraComponent> RigCamera;
+
+	TWeakObjectPtr<AGaspHelm> Helm;
+	FRotator SavedControlRotation = FRotator::ZeroRotator;
+	int32 ZoomLevel = GaspHelmTuning::DefaultZoom;
+
+	float ReactorInput = 0.f;
+	float BurnerInput = 0.f;
+	float VentInput = 0.f;
+	bool bBallastInput = false;
+	float TargetInput = 0.f;
+	bool bBurnerWasHeld = false;
+	bool bVentWasHeld = false;
+	bool bBallastWasHeld = false;
+	bool bAutoSatDone = false;
+};

@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspTetherComponent.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
@@ -53,6 +54,11 @@ EGaspActivity UGaspVitalsComponent::ClassifyActivity(const ACharacter& Character
 {
 	const UCharacterMovementComponent* Movement = Character.GetCharacterMovement();
 	if (!Movement)
+	{
+		return EGaspActivity::Rest;
+	}
+	// F9: sitting at the helm is resting.
+	if (const UGaspHelmComponent* Helm = Character.FindComponentByClass<UGaspHelmComponent>(); Helm && Helm->IsSeated())
 	{
 		return EGaspActivity::Rest;
 	}

@@ -9,6 +9,10 @@
 #include "Play/Build/GaspBuildPiece.h"
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Build/GaspBuildToolComponent.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/Controller.h"
+#include "Play/Helm/GaspHelm.h"
+#include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
@@ -79,6 +83,11 @@ TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 		if (const AGaspO2Canister* Canister = Player->FindCanisterInReach())
 		{
 			Lines.Add(FString::Printf(TEXT("[X] Take oxygen from the canister (%.2f kg in it)"), Canister->GetOxygenKg()));
+		}
+		else if (Player->GetHelm() && !Player->GetHelm()->IsSeated() && AGaspHelm::FindInReach(GetWorld(), Player->GetCamera()->GetComponentLocation(),
+			(Player->GetController() ? Player->GetController()->GetControlRotation() : Player->GetActorRotation()).Vector()))
+		{
+			Lines.Add(TEXT("[X] Sit at the helm"));
 		}
 	}
 	return Lines;
@@ -184,15 +193,43 @@ void AGaspPlayHUD::DrawHUD()
 	}
 	DrawBuildTool();
 	DrawVitals();
+	DrawHelmHints();
+}
+
+TArray<FString> AGaspPlayHUD::BuildHelmLines() const
+{
+	const APawn* Pawn = GetOwningPawn();
+	const UGaspHelmComponent* Helm = Pawn ? Pawn->FindComponentByClass<UGaspHelmComponent>() : nullptr;
+	return Helm && Helm->IsSeated() ? Helm->GetReadoutLines() : TArray<FString>();
+}
+
+void AGaspPlayHUD::DrawHelmHints()
+{
+	const APawn* Pawn = GetOwningPawn();
+	const UGaspHelmComponent* Helm = Pawn ? Pawn->FindComponentByClass<UGaspHelmComponent>() : nullptr;
+	if (!Helm || !Helm->IsSeated())
+	{
+		return;
+	}
+	// Along the bottom, 10 px clear of the edge, centred, as the build hints.
+	UFont* Font = GEngine->GetMediumFont();
+	const FString Hint = UGaspHelmComponent::GetHintLine();
+	float W = 0.f, H = 0.f;
+	GetTextSize(Hint, W, H, Font, 1.f);
+	const float CentreX = Canvas->ClipX * 0.5f;
+	const float Top = Canvas->ClipY - 10.f - H - 8.f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CentreX - W * 0.5f - 8.f, Top, W + 16.f, H + 8.f);
+	DrawText(Hint, FLinearColor(0.85f, 1.f, 0.85f), CentreX - W * 0.5f, Top + 4.f, Font, 1.f);
 }
 
 void AGaspPlayHUD::DrawVitals()
 {
-	if (!IsVitalsReadoutShown())
+	// Seated at the helm (F9), its readout comes first and always shows; the vitals follow when shown.
+	TArray<FString> Lines = BuildHelmLines();
+	if (IsVitalsReadoutShown())
 	{
-		return;
+		Lines.Append(BuildVitalsLines());
 	}
-	const TArray<FString> Lines = BuildVitalsLines();
 	if (Lines.IsEmpty())
 	{
 		return;

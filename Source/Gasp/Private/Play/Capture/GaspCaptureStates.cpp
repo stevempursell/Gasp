@@ -18,6 +18,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("build"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
 		// The rig flying on its simulation (F8), with a small plant built (scoop, condenser and tank to port; hydrogen tank, burner and oxygen tank to starboard) and the debug readout's rig lines.
 		{ TEXT("rig"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-14.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Vitals.Show 1; gasp.Rig.Demo 1") },
+		// Seated at the helm (F9): the outside rig camera from the stern's port quarter, altitude hold on, with the helm readout and seated controls.
+		{ TEXT("helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 2") },
 	};
 	return States;
 }
