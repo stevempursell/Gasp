@@ -28,7 +28,11 @@ Art files (Art's), UX specs (UX's), site and store copy (Content's), `main` (the
 One Art, UX or Playtest delegate at a time for your task, with a free roster slot and the PM's go-ahead (which needs
 Steve's yes).
 
-## Current state (2026-11-24)
-- No Unreal project exists yet. The first task is S4 (create the C++ project with `.gitignore` and LFS), then S5
-  (headless tests).
-- Blocked on Steve's setup: Visual Studio 2022 with C++. (Disk space and OneDrive are fixed: the checkout is `F:\Dev\gasp-survivalcraft`.)
+## Current state (2026-11-25)
+- S4 and S5 are merged into `main`: the Unreal 5.8 C++ project `Gasp` (one runtime module, no starter content),
+  `.gitignore`, Git LFS rules in `.gitattributes`, and one smoke test.
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1`. It builds the editor target and
+  runs the `Gasp` tests headless. Exit 0 is a pass, 1 a test failure, 2 a build failure or another editor open.
+  `-SkipBuild` and `-Filter` are available.
+- Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
+- Next up: F1 (Sim lane) and S6 (Play lane). Neither has started.

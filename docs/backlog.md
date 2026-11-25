@@ -14,9 +14,9 @@ other's files and assets.
 |---|---|---|---|---|
 | S1 | Free disk space or choose a drive for the project | Steve | done (2026-11-24: project on F:, 401 GB free; Unreal cache at `F:\UnrealDDC`) | 100 GB+ free where the project, engine cache and builds live |
 | S2 | Move the checkout out of OneDrive | Steve + PM | done (2026-11-24: `F:\Dev\gasp-survivalcraft`) | The repo lives outside OneDrive sync; OneDrive locks and re-uploads Unreal's thousands of cache files |
-| S3 | Install Visual Studio 2022 (Community) with "Game development with C++" and the Windows SDK | Steve | open | `vswhere` finds it; Unreal compiles a blank C++ project |
-| S4 | Unreal C++ project `Gasp` created; `.gitignore` for Unreal; `.gitattributes` sending `.uasset`/`.umap` and binaries to LFS | Dev (Sim) | open | Clean clone builds headless; no Intermediate/Saved/DerivedDataCache in git |
-| S5 | Headless test run from the command line (Unreal automation, `-nullrhi`) and one passing smoke test | Dev (Sim) | open | One command runs every suite and reports pass or fail |
+| S3 | Install Visual Studio 2022 (Community) with "Game development with C++" and the Windows SDK | Steve | done (2026-11-24: VS Community 2022 17.14 at `F:\VS2022`) | `vswhere` finds it; Unreal compiles a blank C++ project |
+| S4 | Unreal C++ project `Gasp` created; `.gitignore` for Unreal; `.gitattributes` sending `.uasset`/`.umap` and binaries to LFS | Dev (Sim) | done (2026-11-25, merged) | Clean clone builds headless; no Intermediate/Saved/DerivedDataCache in git |
+| S5 | Headless test run from the command line (Unreal automation, `-nullrhi`) and one passing smoke test | Dev (Sim) | done (2026-11-25, merged) | One command runs every suite and reports pass or fail |
 | S6 | Capture harness: launch the game into a named state from the command line and save a screenshot | Dev (Play) | open | `-state=<name>` produces a PNG; used for every milestone screenshot |
 
 ## 1. Float test (greybox), the first playable

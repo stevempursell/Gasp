@@ -31,11 +31,12 @@ Game code and art on Devs' or Art's branches, except by merging.
 - Steam Deck for testing. Steamworks sign-ins are Steve's.
 - A private itch.io page exists for test builds (never linked or called a demo). The Mac isn't needed for Steam.
 
-## Current state (2026-11-24)
-- Design brief agreed (draft 2) and written to `docs/brief.md`.
-- Setup docs written, not yet committed: brief, backlog, RELEASES, licences, roster, role briefs and rulebooks.
-- The checkout lives at `F:\Dev\gasp-survivalcraft` (moved off C: and out of OneDrive, 2026-11-24). Unreal's local
-  cache is `F:\UnrealDDC` (user variable `UE-LocalDataCachePath`).
-- Still blocked before any Dev starts: Visual Studio 2022 with C++ isn't installed.
-- No other agents running.
+## Current state (2026-11-25)
+- Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
+- The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
+  `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.
+- S1 to S5 are done. Dev A's S4 and S5 branch is merged into `main` and the full test run passed on `main`.
+- Nothing is pushed to GitHub yet.
+- No other agents running. Next: ask Steve about starting F1 (Sim) and S6 (Play).
+- Open question for Steve: keep the MIT `LICENSE` or switch to all rights reserved (PM recommends the latter).
 - Version 0.1.0-dev. No builds.

@@ -42,3 +42,11 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** the PC has 32 GB of memory and a 6 GB GTX 1060; two editors plus compiles will thrash it.
 - **How to apply:** schedule editor time between Devs. Review after the float test.
 - **Source:** PM, 2026-11-24, PC check.
+
+### Start sessions only from the project's real folder
+- **Why:** after the checkout moved to F:, this session's own folder move hadn't taken, so a Dev session started from
+  it opened in the retired OneDrive folder (2026-11-24). Dev A worked around it; the PM wrongly stopped it.
+- **How to apply:** before starting any session, check this session's working folder is `F:\Dev\gasp-survivalcraft`.
+  Check a new session's folder with `get_session` before assuming where it is working. Read a session's transcript
+  before stopping it.
+- **Source:** PM, 2026-11-24.

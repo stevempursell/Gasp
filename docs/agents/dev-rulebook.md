@@ -42,3 +42,22 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **How to apply:** the simulation runs on a fixed timestep with damping, separate from rendering. Visual bob and tilt
   are smoothed from the simulation state, never fed back into it.
 - **Source:** GASP brief, 2026-11-24.
+
+### Commit the config the editor writes on its first run
+- **Why:** a new project's first editor start wrote `Config/DefaultInput.ini`, so every test run dirtied git until it
+  was committed.
+- **How to apply:** after creating a project or adding a plugin, run the editor headless once and commit any config it
+  writes.
+- **Source:** Dev A, 2026-11-24, S4.
+
+### Unreal's ignore rules need care
+- **Why:** Unreal's build tool also writes `.slnx` (VS 2026) solution files; and an `*.obj` ignore pattern would block
+  Wavefront `.obj` models from reaching LFS.
+- **How to apply:** ignore `*.slnx` as well as `*.sln`. Never ignore `*.obj` in an Unreal repo; compiled objects
+  already live under `Intermediate/`.
+- **Source:** Dev A, 2026-11-24, S4.
+
+### PowerShell 5.1 adds a byte-order mark
+- **Why:** `Set-Content -Encoding utf8` in PowerShell 5.1 writes a BOM, which can break config and scripts.
+- **How to apply:** after a scripted edit, check the bytes, or edit with a different tool.
+- **Source:** Dev A, 2026-11-24, S5.
