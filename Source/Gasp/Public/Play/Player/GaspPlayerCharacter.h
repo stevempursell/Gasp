@@ -1,0 +1,85 @@
+// The first-person player (backlog F5).
+//
+// Unreal's character movement does the walking. The rig is a moving base, so a player on the deck is carried with
+// it, position and heading, and walks relative to it: the deck is the reference frame. The body stays upright in the
+// world while the deck pitches and rolls under it, as a person's would.
+//
+// The view leans a little with the deck (DeckTiltInView), smoothed, so the tilt reads without making anyone sick.
+// That lean is camera only; it never touches movement or the rig.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+
+#include "GaspPlayerCharacter.generated.h"
+
+class UCameraComponent;
+class UGaspPlayerInput;
+class UGaspTetherComponent;
+struct FInputActionValue;
+
+UCLASS()
+class GASP_API AGaspPlayerCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AGaspPlayerCharacter();
+
+	/** Walking and crouching speeds, in cm/s. */
+	static constexpr float WalkSpeed = 400.f;
+	static constexpr float CrouchSpeed = 180.f;
+
+	/** How much of the deck's tilt the view takes on, 0 to 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gasp|View", meta = (ClampMin = 0, ClampMax = 1))
+	float DeckTiltInView = 0.3f;
+
+	/** Time constant of the view's lean, in seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gasp|View", meta = (ClampMin = 0))
+	float DeckTiltSmoothing = 0.4f;
+
+	UCameraComponent* GetCamera() const { return Camera; }
+	UGaspTetherComponent* GetTether() const { return Tether; }
+
+	/** Moves by a left-stick value (already past the dead zone), relative to where the view faces. */
+	void ApplyMoveStick(const FVector2D& Stick);
+
+	/** Moves by a left-stick value relative to a given view yaw, in degrees. Used without a controller (tests). */
+	void ApplyMoveStickAtYaw(const FVector2D& Stick, float ViewYaw);
+
+	/** Turns the view by a right-stick value over one frame. */
+	void ApplyLookStick(const FVector2D& Stick, float DeltaSeconds);
+
+	void ToggleCrouch();
+
+	/** The current lean of the view, as a world rotation. */
+	FQuat GetViewTilt() const { return ViewTilt; }
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void NotifyControllerChanged() override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+private:
+	void OnMove(const FInputActionValue& Value);
+	void OnLook(const FInputActionValue& Value);
+	void OnJumpPressed(const FInputActionValue& Value);
+	void OnJumpReleased(const FInputActionValue& Value);
+	void OnCrouch(const FInputActionValue& Value);
+
+	void UpdateViewTilt(float DeltaSeconds);
+	void UpdateEyeHeight(float DeltaSeconds);
+
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UGaspTetherComponent> Tether;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UGaspPlayerInput> Input;
+
+	FQuat ViewTilt = FQuat::Identity;
+};

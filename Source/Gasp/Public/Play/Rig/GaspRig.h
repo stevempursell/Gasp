@@ -1,0 +1,104 @@
+// The greybox rig (backlog F5): a 20 x 12 m deck with railings and a small cabin, moved through the sky by a rig
+// motion source.
+//
+// The actor's origin is the middle of the deck's top surface; X points to the bow, Y to starboard, Z up. Everything
+// on the rig is rigid and moves with the actor, and the player stands on it as a moving base, so the deck is the
+// player's reference frame.
+//
+// The rig reads its motion source and smooths what it gets before moving (the visual bob and tilt). Nothing flows
+// back the other way: the rig never writes to its source.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+
+#include "GaspRig.generated.h"
+
+class UBoxComponent;
+class UGaspRigMotionSource;
+class UStaticMeshComponent;
+
+UCLASS()
+class GASP_API AGaspRig : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AGaspRig();
+
+	/** Deck size, in cm. */
+	static constexpr float DeckLength = 2000.f;
+	static constexpr float DeckWidth = 1200.f;
+	static constexpr float DeckThickness = 40.f;
+	static constexpr float RailHeight = 110.f;
+
+	/** The gap in the port railing (a gate for a future ladder), as deck-local X from and to, in cm. */
+	static constexpr float GateFromX = -800.f;
+	static constexpr float GateToX = -600.f;
+
+	/** What drives the rig. Defaults to the scripted F5 test motion; F8 will swap in the simulation. */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadOnly, Category = "Rig")
+	TObjectPtr<UGaspRigMotionSource> MotionSource;
+
+	/** Time constant of the smoothing between the motion source and the deck, in seconds. 0 follows it exactly. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig", meta = (ClampMin = 0))
+	float SmoothingTime = 0.1f;
+
+	/** The tether's clip point, in deck-local cm (on the deck surface). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig")
+	FVector ClipPointLocal = FVector(300.f, 0.f, 0.f);
+
+	virtual void PostInitializeComponents() override;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Where the rig was placed in the map, before its motion source took over. */
+	FTransform GetPlacedTransform() const { return PlacedTransform; }
+
+	/** True when a world point was over the deck where the rig was placed (within a margin, at any height). */
+	bool WasPlacedOver(const FVector& WorldPoint, float Margin = 0.f) const;
+
+	/**
+	 * Takes a transform placed relative to the rig in the map (a player start on its deck, say) to where it is now
+	 * that the rig has moved. Only the yaw of the rotation is kept, so a character stays upright.
+	 */
+	FTransform CarryFromPlaced(const FTransform& PlacedWorldTransform) const;
+
+	/** The deck frame in world space (no scale). */
+	FTransform GetDeckTransform() const;
+
+	FVector DeckToWorld(const FVector& LocalPoint) const;
+	FVector WorldToDeck(const FVector& WorldPoint) const;
+	FVector GetClipPointWorld() const { return DeckToWorld(ClipPointLocal); }
+
+	/** True when a deck-local point lies over the deck's floor (inside its outline, at any height). */
+	static bool IsOverDeck(const FVector& LocalPoint, float Margin = 0.f);
+
+	/** World velocity of a world point carried by the rig, in cm/s, from the last frame's move. */
+	FVector GetPointVelocity(const FVector& WorldPoint) const;
+
+	FVector GetLinearVelocity() const { return LinearVelocity; }
+	FVector GetAngularVelocityRadians() const { return AngularVelocity; }
+
+	/** The rig nearest a point, or nullptr when the world has none. */
+	static AGaspRig* FindNearestRig(const UWorld* World, const FVector& Point);
+
+	/** Moves the rig on by one frame. Tick calls this. */
+	void StepRig(float DeltaSeconds);
+
+private:
+	UBoxComponent* AddCollisionBox(FName Name, const FVector& Centre, const FVector& HalfSize);
+	UStaticMeshComponent* AddVisualBox(FName Name, const FVector& Centre, const FVector& HalfSize, UMaterialInterface* Material);
+
+	void StartMotion();
+
+	UPROPERTY(VisibleAnywhere, Category = "Rig")
+	TObjectPtr<USceneComponent> DeckRoot;
+
+	FTransform PlacedTransform = FTransform::Identity;
+
+	FVector LinearVelocity = FVector::ZeroVector;
+	FVector AngularVelocity = FVector::ZeroVector;
+	bool bStarted = false;
+};

@@ -1,0 +1,214 @@
+// The first-person player (backlog F5). See GaspPlayerCharacter.h.
+
+#include "Play/Player/GaspPlayerCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+#include "Play/Player/GaspPlayerInput.h"
+#include "Play/Player/GaspTetherComponent.h"
+#include "Play/Rig/GaspRig.h"
+
+AGaspPlayerCharacter::AGaspPlayerCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	// A 1.76 m person; eyes at 1.62 m standing.
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+	BaseEyeHeight = 74.f;
+	CrouchedEyeHeight = 40.f;
+
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+	Camera->bUsePawnControlRotation = true;
+	Camera->SetFieldOfView(90.f);
+
+	Tether = CreateDefaultSubobject<UGaspTetherComponent>(TEXT("Tether"));
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->MaxWalkSpeed = WalkSpeed;
+	Movement->MaxWalkSpeedCrouched = CrouchSpeed;
+	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Movement->bCanWalkOffLedgesWhenCrouching = true;
+	Movement->JumpZVelocity = 420.f;
+	Movement->AirControl = 0.25f;
+	Movement->GroundFriction = 8.f;
+	Movement->BrakingDecelerationWalking = 2000.f;
+	Movement->MaxStepHeight = 40.f;
+	Movement->bOrientRotationToMovement = false;
+	// Ride the deck: keep its speed when stepping off or jumping, including the swing of its pitch and roll.
+	Movement->bImpartBaseVelocityX = true;
+	Movement->bImpartBaseVelocityY = true;
+	Movement->bImpartBaseVelocityZ = true;
+	Movement->bImpartBaseAngularVelocity = true;
+	Movement->bIgnoreBaseRotation = false;
+	// Lets tests drive the character without a player controller. Harmless in play.
+	Movement->bRunPhysicsWithNoController = true;
+}
+
+void AGaspPlayerCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	APlayerController* PlayerController = Cast<APlayerController>(Controller);
+	if (!PlayerController)
+	{
+		return;
+	}
+	if (!Input)
+	{
+		Input = UGaspPlayerInput::Create(this);
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
+	{
+		Subsystem->AddMappingContext(Input->Gamepad, 0);
+	}
+	if (PlayerController->PlayerCameraManager)
+	{
+		PlayerController->PlayerCameraManager->ViewPitchMin = -GaspLook::PitchLimit;
+		PlayerController->PlayerCameraManager->ViewPitchMax = GaspLook::PitchLimit;
+	}
+}
+
+void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	UEnhancedInputComponent* Enhanced = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Enhanced)
+	{
+		return;
+	}
+	if (!Input)
+	{
+		Input = UGaspPlayerInput::Create(this);
+	}
+	Enhanced->BindAction(Input->Move, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnMove);
+	Enhanced->BindAction(Input->Look, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnLook);
+	Enhanced->BindAction(Input->Jump, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnJumpPressed);
+	Enhanced->BindAction(Input->Jump, ETriggerEvent::Completed, this, &AGaspPlayerCharacter::OnJumpReleased);
+	Enhanced->BindAction(Input->Crouch, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnCrouch);
+}
+
+void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
+{
+	ApplyMoveStick(Value.Get<FVector2D>());
+}
+
+void AGaspPlayerCharacter::OnLook(const FInputActionValue& Value)
+{
+	ApplyLookStick(Value.Get<FVector2D>(), GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f);
+}
+
+void AGaspPlayerCharacter::OnJumpPressed(const FInputActionValue& Value)
+{
+	if (bIsCrouched)
+	{
+		UnCrouch();
+		return;
+	}
+	Jump();
+}
+
+void AGaspPlayerCharacter::OnJumpReleased(const FInputActionValue& Value)
+{
+	StopJumping();
+}
+
+void AGaspPlayerCharacter::OnCrouch(const FInputActionValue& Value)
+{
+	ToggleCrouch();
+}
+
+void AGaspPlayerCharacter::ApplyMoveStick(const FVector2D& Stick)
+{
+	ApplyMoveStickAtYaw(Stick, Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw);
+}
+
+void AGaspPlayerCharacter::ApplyMoveStickAtYaw(const FVector2D& Stick, float ViewYaw)
+{
+	if (Tether && Tether->IsReeling())
+	{
+		return;
+	}
+	const FRotator Yaw(0.f, ViewYaw, 0.f);
+	AddMovementInput(Yaw.RotateVector(FVector::ForwardVector), Stick.Y);
+	AddMovementInput(Yaw.RotateVector(FVector::RightVector), Stick.X);
+}
+
+void AGaspPlayerCharacter::ApplyLookStick(const FVector2D& Stick, float DeltaSeconds)
+{
+	if (Controller)
+	{
+		Controller->SetControlRotation(GaspLook::ApplyStick(Controller->GetControlRotation(), Stick, DeltaSeconds));
+	}
+}
+
+void AGaspPlayerCharacter::ToggleCrouch()
+{
+	if (bIsCrouched)
+	{
+		UnCrouch();
+	}
+	else
+	{
+		Crouch();
+	}
+}
+
+void AGaspPlayerCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateEyeHeight(DeltaSeconds);
+	UpdateViewTilt(DeltaSeconds);
+}
+
+void AGaspPlayerCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	// The capsule shrank about its bottom; keep the eyes where they were, then ease them down.
+	Camera->AddRelativeLocation(FVector(0.f, 0.f, ScaledHalfHeightAdjust));
+}
+
+void AGaspPlayerCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	Camera->AddRelativeLocation(FVector(0.f, 0.f, -ScaledHalfHeightAdjust));
+}
+
+void AGaspPlayerCharacter::UpdateEyeHeight(float DeltaSeconds)
+{
+	const float Target = bIsCrouched ? CrouchedEyeHeight : BaseEyeHeight;
+	FVector Relative = Camera->GetRelativeLocation();
+	Relative.Z = FMath::Lerp((float)Relative.Z, Target, 1.f - FMath::Exp(-DeltaSeconds / 0.08f));
+	Camera->SetRelativeLocation(Relative);
+}
+
+void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
+{
+	// Lean the view by a share of the deck's tilt: the rotation that takes world up to the deck's up.
+	FQuat Target = FQuat::Identity;
+	if (AGaspRig* Rig = Tether ? Tether->GetRig() : nullptr)
+	{
+		const FVector DeckUp = Rig->GetDeckTransform().GetRotation().GetUpVector();
+		Target = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FVector::UpVector, DeckUp), DeckTiltInView);
+	}
+	const float Alpha = DeckTiltSmoothing > 0.f ? 1.f - FMath::Exp(-DeltaSeconds / DeckTiltSmoothing) : 1.f;
+	ViewTilt = FQuat::Slerp(ViewTilt, Target, Alpha).GetNormalized();
+
+	// The camera's additive offset is in the camera's own frame: offset = view^-1 * tilt * view.
+	const FQuat View = (Controller ? Controller->GetControlRotation() : GetActorRotation()).Quaternion();
+	Camera->ClearAdditiveOffset();
+	Camera->AddAdditiveOffset(FTransform(View.Inverse() * ViewTilt * View), 0.f);
+}
