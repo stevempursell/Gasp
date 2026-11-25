@@ -10,5 +10,8 @@ public class Gasp : ModuleRules
 
 		// GameMapsSettings: the capture harness (S6) starts the game in the requested state's map.
 		PrivateDependencyModuleNames.Add("EngineSettings");
+
+		// RHI: the sky (F11) reads the GPU frame time for its cost log (gasp.Sky.LogCost).
+		PrivateDependencyModuleNames.Add("RHI");
 	}
 }
