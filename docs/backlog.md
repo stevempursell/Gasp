@@ -26,10 +26,10 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | # | Task | Lane | Status | Done means |
 |---|---|---|---|---|
 | F1 | Atmosphere table: pressure, temperature, density and composition by altitude; two layers plus crush depth | Sim | done (2026-11-25, merged) | Tests: density falls with height; layer boundary and crush depth where the table says |
-| F2 | Buoyancy core (convert game altitude to model altitude at about 1:100, per the brief): rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | open | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
+| F2 | Buoyancy core (convert game altitude to model altitude at about 1:100, per the brief): rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | done (2026-11-25, merged) | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
 | F3 | Fluid volumes: tanks and pipe networks as lumped volumes; 5–6 gases; pressure, temperature, mass conserved; condensing gas to liquid | Sim | open | Tests: mass conserved through join, split, condense and detach; no orphaned fluid on deconstruct |
 | F4 | Heat: reactor to heat exchanger to envelope temperature; burner boost that consumes hydrogen and oxygen | Sim | open | Tests: reactor alone holds a light rig; a heavy rig needs burn; burn uses oxygen at the stated rate |
-| F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | open | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |
+| F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |
 | F6 | Suit vitals: oxygen, suit temperature, water; canisters refill oxygen | Play | open | Tests: vitals drain and refill at stated rates; empty oxygen kills the player |
 | F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | open | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
 | F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | open | Each machine reads and writes its volume; changes show in the rig's mass and lift |
@@ -51,6 +51,12 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 
 ## 3. Later (logged, not scheduled)
 
+- **Design question for Steve:** should the starting rig be expandable, should it be steerable around the map like an
+  airship, and can players spend resources to build a new, larger airship? (Steve, 2026-11-25, raised after F5.)
+- Rig feel from F2, for the float-test playtest: it settles slowly (about 2 minutes), and a tonne 15 m off centre
+  leans it only about 2° because the envelope sits 40 m above the deck. Knobs: damping, the altitude scale, envelope
+  height.
+- F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).
 - Wreck logs and stories (Steve, 2026-11-24).
 - Hydroponics bay, after Early Access (Steve, 2026-11-24).

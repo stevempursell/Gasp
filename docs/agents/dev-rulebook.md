@@ -84,3 +84,33 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** the engine's default map is the heavy OpenWorld template and loads slowly.
 - **How to apply:** set the project's default map, or have the launch path open a named map directly.
 - **Source:** Dev B, 2026-11-25, S6.
+### Check a solver's function is monotonic before bisecting
+- **Why:** F2's first float-altitude search bisected the whole atmosphere table assuming lift always falls with
+  height; deep down lift reverses, so every rig landed at the table bottom. An independent script caught it.
+- **How to apply:** before bisecting, check the function is monotonic over the range, or bracket the root first.
+- **Source:** Dev A, 2026-11-25, F2.
+
+### Compare frame-rate tests at the same step count
+- **Why:** comparing at the same elapsed time only gives "close"; at the same fixed-step count the results must be
+  identical, which is the real test.
+- **How to apply:** feed small frames near the end so every run lands exactly on the target step, then require
+  bit-identical state.
+- **Source:** Dev A, 2026-11-25, F2.
+
+### A test world you tick yourself needs `++GFrameCounter`
+- **Why:** tick functions skip a frame number they have already run, so nothing ticked after the first frame and
+  every movement test read zero.
+- **How to apply:** increment `GFrameCounter` after every manual `World->Tick`, as the engine's own test-world
+  wrapper does.
+- **Source:** Dev B, 2026-11-25, F5.
+
+### Place an upright character with world up, not deck up
+- **Why:** the character stays upright on a tilted deck; using deck up put the tether landing 15 cm off the clip at
+  10° of tilt.
+- **How to apply:** to put a character above a deck point, offset along world up.
+- **Source:** Dev B, 2026-11-25, F5.
+
+### Carry spawn points with the moving actor they stand on
+- **Why:** holding the rig at 5 s for a capture also moved it 10 m by drift; a fixed spawn point missed the deck.
+- **How to apply:** attach player starts and capture cameras to the rig, or compute them in its frame.
+- **Source:** Dev B, 2026-11-25, F5.

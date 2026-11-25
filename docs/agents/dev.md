@@ -29,8 +29,11 @@ One Art, UX or Playtest delegate at a time for your task, with a free roster slo
 Steve's yes).
 
 ## Current state (2026-11-25)
-- Merged into `main`: S4 and S5 (project, LFS, tests), F1 (atmosphere model) and S6 (capture harness).
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (14 tests pass). Exit 0 is a
+- Merged into `main`: S4 and S5 (project, LFS, tests), F1 (atmosphere), S6 (capture harness), F2 (buoyancy,
+  `FRigBuoyancy` in `Sim/`) and F5 (player on a moving rig, `Play/Rig` and `Play/Player`, map `L_Deck`).
+- The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
+  F8 plugs `FRigBuoyancy` in through that interface.
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (30 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -39,4 +42,4 @@ Steve's yes).
 - **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F2 (Sim) and F5 (Play). Neither has started.
+- Next up: F3 (Sim, fluid volumes) and F6 or F7 (Play). None started.
