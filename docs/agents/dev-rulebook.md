@@ -114,3 +114,39 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** holding the rig at 5 s for a capture also moved it 10 m by drift; a fixed spawn point missed the deck.
 - **How to apply:** attach player starts and capture cameras to the rig, or compute them in its frame.
 - **Source:** Dev B, 2026-11-25, F5.
+### Build with unity files merged before handing back
+- **Why:** Unreal's adaptive unity build compiles files you have changed on their own, so name clashes between .cpp
+  files only appear once the work is committed. F6 passed in its own worktree but failed in the PM's re-run with
+  C4459 and ambiguous-symbol errors (`Tuning`, `FrameSeconds`, `Top`).
+- **How to apply:** after committing, run the test script again from a clean `git status` (or build with
+  `-DisableAdaptiveUnity`) before reporting done.
+- **Source:** PM, 2026-11-25, F6 re-run.
+
+### Don't reuse common names in Sim or Play headers
+- **Why:** with `using namespace Gasp::Sim`, F3's `ElementCount` hid an engine parameter of the same name; Unreal
+  treats C4459 as an error.
+- **How to apply:** give public names a distinct prefix (`ChemicalElementCount`).
+- **Source:** Dev A, 2026-11-25, F3.
+
+### Give .cpp helpers their own prefix
+- **Why:** unity builds merge .cpp files, so a `namespace Tuning = …` alias or an unnamed-namespace helper with the
+  same name in two files clashes.
+- **How to apply:** write the full name (`FluidTuning::`, `VitalsTuning::`), or give each file's helpers a unique
+  prefix.
+- **Source:** Dev A, 2026-11-25, F3; confirmed by F6.
+
+### Keep scripted test actions on the same step in every run
+- **Why:** a frame-rate test that acts mid-run must act at the same step count in every run to compare exactly.
+- **How to apply:** act every N steps, and shorten the frame to 1 ms as it nears each of those steps.
+- **Source:** Dev A, 2026-11-25, F3.
+
+### `TestEqual` traps
+- **Why:** `TestEqual` has no overload for enums or pointers, and `FMath::RoundToInt(double)` returns int64, which
+  makes it ambiguous against an int32.
+- **How to apply:** use `TestTrue(a == b)` and cast.
+- **Source:** Dev B, 2026-11-25, F6.
+
+### Log expected game events at Display, not Warning
+- **Why:** a Warning-level line during a test marks it "passed with warnings".
+- **How to apply:** use Warning only for things that are actually wrong.
+- **Source:** Dev B, 2026-11-25, F6.
