@@ -220,6 +220,22 @@ namespace Gasp::Sim
 		return Taken;
 	}
 
+	FFluidContents FFluidVolume::TakeSpeciesGasFlow(EGasSpecies Species, double Moles)
+	{
+		FFluidContents Taken;
+		const int32 Index = FluidSpeciesIndex(Species);
+		const double Leaving = FMath::Clamp(Moles, 0.0, Contents.GasMoles[Index]);
+		if (Leaving <= 0.0)
+		{
+			return Taken;
+		}
+		Taken.GasMoles[Index] = Leaving;
+		Contents.GasMoles[Index] -= Leaving;
+		Taken.InternalEnergy = Leaving * (GasMolarEnergy(Species, Temperature) + GasConstant * Temperature);
+		Contents.InternalEnergy -= Taken.InternalEnergy;
+		return Taken;
+	}
+
 	// --- FFluidVolume: phase equilibrium --------------------------------------------------------------------------
 
 	double FFluidVolume::PhaseSplitAt(double Kelvin, double OutGasMoles[GasSpeciesCount], double& OutGasVolume, bool& bOutOverfull) const
@@ -774,6 +790,20 @@ namespace Gasp::Sim
 		if (!Network) { return false; }
 		Network->AddHeat(Joules);
 		return true;
+	}
+
+	FFluidContents FFluidSystem::TakeGas(int32 PieceId, EGasSpecies Species, double Moles)
+	{
+		FFluidVolume* Network = FindNetwork(GetNetworkOf(PieceId));
+		if (!Network) { return {}; }
+		FFluidContents Taken = Network->TakeSpeciesGasFlow(Species, Moles);
+		Network->Equilibrate();
+		return Taken;
+	}
+
+	void FFluidSystem::AddToSink(FName Sink, const FFluidContents& Added)
+	{
+		Sinks.FindOrAdd(Sink).Add(Added);
 	}
 
 	int32 FFluidSystem::Advance(double FrameSeconds)
