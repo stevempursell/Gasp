@@ -35,8 +35,8 @@ Game code and art on Devs' or Art's branches, except by merging.
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
   `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.
-- S1 to S6, F1, F2, F3, F5 and F6 are done and merged; 46 tests pass on `main`. The game starts in `L_Deck`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
+- S1 to S6, F1 to F7 are done and merged; 61 tests pass on `main`. The game starts in `L_Deck`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
 - Nothing is pushed to GitHub yet.
-- No other agents running. Next: ask Steve about F4 (Sim) and F7 (Play). Open design question logged in the backlog: expandable, steerable rig and building a bigger airship.
+- No other agents running. Next: ask Steve about F8. Design calls waiting in the backlog: burner oxygen cost and the F4 stability finding. Open design question logged in the backlog: expandable, steerable rig and building a bigger airship.
 - Open question for Steve: keep the MIT `LICENSE` or switch to all rights reserved (PM recommends the latter).
 - Version 0.1.0-dev. No builds.

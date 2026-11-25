@@ -28,10 +28,10 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F1 | Atmosphere table: pressure, temperature, density and composition by altitude; two layers plus crush depth | Sim | done (2026-11-25, merged) | Tests: density falls with height; layer boundary and crush depth where the table says |
 | F2 | Buoyancy core (convert game altitude to model altitude at about 1:100, per the brief): rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | done (2026-11-25, merged) | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
 | F3 | Fluid volumes: tanks and pipe networks as lumped volumes; 5–6 gases; pressure, temperature, mass conserved; condensing gas to liquid | Sim | done (2026-11-25, merged) | Tests: mass conserved through join, split, condense and detach; no orphaned fluid on deconstruct |
-| F4 | Heat: reactor to heat exchanger to envelope temperature; burner boost that consumes hydrogen and oxygen | Sim | open | Tests: reactor alone holds a light rig; a heavy rig needs burn; burn uses oxygen at the stated rate |
+| F4 | Heat: reactor to heat exchanger to envelope temperature; burner boost that consumes hydrogen and oxygen | Sim | done (2026-11-25, merged) | Tests: reactor alone holds a light rig; a heavy rig needs burn; burn uses oxygen at the stated rate |
 | F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |
 | F6 | Suit vitals: oxygen, suit temperature, water; canisters refill oxygen | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Tests: vitals drain and refill at stated rates; empty oxygen kills the player |
-| F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | open | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
+| F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
 | F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | open | Each machine reads and writes its volume; changes show in the rig's mass and lift |
 | F9 | Helm seat: sitting switches to the outside rig camera; burner, vent and ballast-dump controls | Play | open | Sit, fly, trim and stand up again on a gamepad |
 | F10 | One piece of wreckage with a grapple and tow line; its mass joins the rig | Play | open | Towing it visibly drags and tilts the rig |
@@ -62,6 +62,11 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   and the suit battery lasts about 26 min in the cold with nothing to recharge it yet.
 - F3 simplifications: liquid doesn't pool at the bottom of a tank; ammonia condenses slightly too easily when warm;
   no burst pressure. Cost 0.37 µs per volume per step on the PC, not measured on a Deck.
+- **Design question for Steve (F4):** one minute of full burn uses about 40 kg of oxygen, which is 3,400 minutes of
+  suit breathing. Options: bigger oxygen stores, a smaller burner, or burning stays rare.
+- **F4 stability:** the rig is almost neutrally buoyant over minutes and only returns to its float altitude over hours.
+  A sinking rig keeps sinking until heat catches up. Dev A recommends an altitude-hold autopilot on the F9 helm.
+- F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
 - F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).
 - Wreck logs and stories (Steve, 2026-11-24).

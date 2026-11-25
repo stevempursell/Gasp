@@ -150,3 +150,24 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** a Warning-level line during a test marks it "passed with warnings".
 - **How to apply:** use Warning only for things that are actually wrong.
 - **Source:** Dev B, 2026-11-25, F6.
+### Check whether the atmosphere's lapse rate is adiabatic before trusting a stability result
+- **Why:** in an adiabatic atmosphere an open-mouthed gas envelope is almost neutrally buoyant, so stability comes
+  only from slow effects such as the heat budget (F4 found a 2.6-hour time constant).
+- **How to apply:** when testing a "holds altitude" claim, test both the minute scale and the hour scale.
+- **Source:** Dev A, 2026-11-25, F4.
+
+### Size test tanks from the model's own numbers
+- **Why:** a 1 m³ oxygen tank at 200 bar holds 466 kg, enough for about 10 minutes of full burn, so a flame-out test
+  only worked once the tank was shrunk to 0.2 m³.
+- **How to apply:** work out how long a test's supply lasts before choosing its size.
+- **Source:** Dev A, 2026-11-25, F4.
+
+### Aim removal rays at a piece's top from above in tests
+- **Why:** a 2 m tank between the eye and a pipe silently became the removal target.
+- **How to apply:** in build tests, aim straight down at the piece you mean.
+- **Source:** Dev B, 2026-11-25, F7.
+
+### End-snap needs a direction rule
+- **Why:** without one, aiming at a pipe snapped to its free end, so overlapping placements could never be refused.
+- **How to apply:** snap to an end only when the aim point lies beyond that end.
+- **Source:** Dev B, 2026-11-25, F7.
