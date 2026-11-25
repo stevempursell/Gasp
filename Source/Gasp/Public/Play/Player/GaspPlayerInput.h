@@ -4,7 +4,11 @@
 //   Right stick   look
 //   A (bottom)    jump
 //   B (right)     crouch, press to toggle
-//   X (left)      use: take oxygen from a canister in reach (F6)
+//   X (left)      use: turn a valve in reach (F7), or take oxygen from a canister in reach (F6)
+//   Y (top)       hold for the build wheel (F7); the right stick picks a piece, letting go takes it
+//   RT / LT       build: place the ghost piece / remove the piece under the crosshair (F7)
+//   LB / RB       build: turn the ghost a quarter turn anticlockwise / clockwise (F7)
+//   D-pad down    build: put the tool away (F7)
 //
 // Steam Deck: the same buttons through Steam Input's gamepad layout. Nothing needs a mouse or a keyboard.
 
@@ -45,6 +49,25 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<UInputAction> Use;
+
+	/** F7 building: see GaspBuildToolComponent.h. */
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildWheel;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildPlace;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildRemove;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildRotateLeft;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildRotateRight;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> BuildPutAway;
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Gamepad;

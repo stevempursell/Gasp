@@ -14,6 +14,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("deck"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5") },
 		// The same spot looking down at the first oxygen canister, with the vitals debug readout on (F6).
 		{ TEXT("vitals"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Vitals.Show 1") },
+		// Building (F7): a tank, valve, pipe and scoop laid out across the view, the wheel held open on the tee, and its ghost on the pipe's free end.
+		{ TEXT("build"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
 	};
 	return States;
 }

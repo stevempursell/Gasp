@@ -11,6 +11,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
+#include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Player/GaspPlayerInput.h"
 #include "Play/Player/GaspTetherComponent.h"
 #include "Play/Rig/GaspRig.h"
@@ -38,6 +39,7 @@ AGaspPlayerCharacter::AGaspPlayerCharacter()
 
 	Tether = CreateDefaultSubobject<UGaspTetherComponent>(TEXT("Tether"));
 	Vitals = CreateDefaultSubobject<UGaspVitalsComponent>(TEXT("Vitals"));
+	BuildTool = CreateDefaultSubobject<UGaspBuildToolComponent>(TEXT("BuildTool"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -103,6 +105,14 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->Jump, ETriggerEvent::Completed, this, &AGaspPlayerCharacter::OnJumpReleased);
 	Enhanced->BindAction(Input->Crouch, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnCrouch);
 	Enhanced->BindAction(Input->Use, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnUse);
+	// F7 building: the tool takes the actions directly.
+	Enhanced->BindAction(Input->BuildWheel, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::WheelPressed);
+	Enhanced->BindAction(Input->BuildWheel, ETriggerEvent::Completed, BuildTool.Get(), &UGaspBuildToolComponent::WheelReleased);
+	Enhanced->BindAction(Input->BuildPlace, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::Place);
+	Enhanced->BindAction(Input->BuildRemove, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::Remove);
+	Enhanced->BindAction(Input->BuildRotateLeft, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateLeft);
+	Enhanced->BindAction(Input->BuildRotateRight, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateRight);
+	Enhanced->BindAction(Input->BuildPutAway, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::PutAway);
 }
 
 void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
@@ -112,6 +122,12 @@ void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
 
 void AGaspPlayerCharacter::OnLook(const FInputActionValue& Value)
 {
+	// While the build wheel is open the right stick picks a piece instead of looking.
+	if (BuildTool && BuildTool->IsWheelOpen())
+	{
+		BuildTool->WheelStick(Value.Get<FVector2D>());
+		return;
+	}
 	ApplyLookStick(Value.Get<FVector2D>(), GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f);
 }
 
@@ -219,6 +235,11 @@ void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
 
 void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
 {
+	// A valve under the crosshair comes first (F7), then a canister in reach (F6).
+	if (BuildTool && BuildTool->UseValveInReach())
+	{
+		return;
+	}
 	UseCanisterInReach();
 }
 

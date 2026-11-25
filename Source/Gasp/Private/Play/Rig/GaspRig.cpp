@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Rig/GaspRigMotionSource.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "UObject/ConstructorHelpers.h"
@@ -37,6 +38,7 @@ AGaspRig::AGaspRig()
 	RootComponent = DeckRoot;
 
 	MotionSource = CreateDefaultSubobject<UGaspScriptedRigMotion>(TEXT("MotionSource"));
+	Build = CreateDefaultSubobject<UGaspRigBuildComponent>(TEXT("Build"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
@@ -295,6 +297,54 @@ bool AGaspRig::IsOverDeck(const FVector& LocalPoint, float Margin)
 FVector AGaspRig::GetPointVelocity(const FVector& WorldPoint) const
 {
 	return LinearVelocity + (AngularVelocity ^ (WorldPoint - GetActorLocation()));
+}
+
+TArray<FBox> AGaspRig::GetBuildObstacles() const
+{
+	TArray<FBox> Boxes;
+	for (const UActorComponent* Component : GetComponents())
+	{
+		const UBoxComponent* Box = Cast<UBoxComponent>(Component);
+		if (!Box || Box->GetAttachParent() != DeckRoot || Box->GetFName() == TEXT("DeckCollision"))
+		{
+			continue;
+		}
+		const FVector Centre = Box->GetRelativeLocation();
+		const FVector Extent = Box->GetUnscaledBoxExtent();
+		Boxes.Add(FBox(Centre - Extent, Centre + Extent));
+	}
+	// Oxygen canisters: a 40 cm square, 70 cm high, around each one's base.
+	for (const AGaspO2Canister* Canister : O2Canisters)
+	{
+		if (Canister)
+		{
+			const FVector Base = WorldToDeck(Canister->GetActorLocation());
+			Boxes.Add(FBox(Base + FVector(-20.f, -20.f, 0.f), Base + FVector(20.f, 20.f, 70.f)));
+		}
+	}
+	return Boxes;
+}
+
+void AGaspRig::SetPointMass(int32 Key, const FVector& DeckLocation, double Kg)
+{
+	FPointMass& Mass = PointMasses.FindOrAdd(Key);
+	Mass.DeckLocation = DeckLocation;
+	Mass.Kg = Kg;
+}
+
+void AGaspRig::RemovePointMass(int32 Key)
+{
+	PointMasses.Remove(Key);
+}
+
+double AGaspRig::GetAddedMassKg() const
+{
+	double Kg = 0.0;
+	for (const TPair<int32, FPointMass>& Pair : PointMasses)
+	{
+		Kg += Pair.Value.Kg;
+	}
+	return Kg;
 }
 
 AGaspRig* AGaspRig::FindNearestRig(const UWorld* World, const FVector& Point)
