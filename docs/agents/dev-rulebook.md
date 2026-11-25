@@ -61,3 +61,26 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** `Set-Content -Encoding utf8` in PowerShell 5.1 writes a BOM, which can break config and scripts.
 - **How to apply:** after a scripted edit, check the bytes, or edit with a different tool.
 - **Source:** Dev A, 2026-11-24, S5.
+
+### Check numbers the design depends on against an independent script
+- **Why:** F1's layer spacing (about 170 km at real scale) decides whether the turbine cable works; a model bug there
+  would mislead a design call.
+- **How to apply:** when a model's output is a number the design rests on, print it in a test report entry and check
+  it with a separate script before reporting it.
+- **Source:** Dev A, 2026-11-25, F1.
+
+### Unreal's command-line parser reads past an empty value
+- **Why:** `-state= -windowed` came back as `-windowed`.
+- **How to apply:** reject switch values that start with `-`.
+- **Source:** Dev B, 2026-11-25, S6.
+
+### Regenerate a map by clearing it, not recreating it
+- **Why:** in a headless commandlet, creating a level at a path that already exists fails, even after deleting the
+  asset.
+- **How to apply:** to rebuild a generated map, open it and clear its actors.
+- **Source:** Dev B, 2026-11-25, S6.
+
+### Start the game in its own map
+- **Why:** the engine's default map is the heavy OpenWorld template and loads slowly.
+- **How to apply:** set the project's default map, or have the launch path open a named map directly.
+- **Source:** Dev B, 2026-11-25, S6.

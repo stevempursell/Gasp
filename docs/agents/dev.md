@@ -29,10 +29,14 @@ One Art, UX or Playtest delegate at a time for your task, with a free roster slo
 Steve's yes).
 
 ## Current state (2026-11-25)
-- S4 and S5 are merged into `main`: the Unreal 5.8 C++ project `Gasp` (one runtime module, no starter content),
-  `.gitignore`, Git LFS rules in `.gitattributes`, and one smoke test.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1`. It builds the editor target and
-  runs the `Gasp` tests headless. Exit 0 is a pass, 1 a test failure, 2 a build failure or another editor open.
-  `-SkipBuild` and `-Filter` are available.
+- Merged into `main`: S4 and S5 (project, LFS, tests), F1 (atmosphere model) and S6 (capture harness).
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (14 tests pass). Exit 0 is a
+  pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
+- Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
+  Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
+- Atmosphere: `FAtmosphereModel::Get().Sample(altitudeMetres)` in `Source/Gasp/Public/Sim/`; every tunable number
+  is in `GaspAtmosphereTuning.h`. The model works in real metres.
+- **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
+  game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F1 (Sim lane) and S6 (Play lane). Neither has started.
+- Next up: F2 (Sim) and F5 (Play). Neither has started.

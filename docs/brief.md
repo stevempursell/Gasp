@@ -27,6 +27,10 @@ vertical dive is the core risk.
   Earth's; the sun looks small and sharp; the upper clouds are far below freezing.
 - Stacked cloud layers: light gases and thin cold air high up, ammonia ices in the middle, water clouds deeper, and
   hot, crushing, corrosive layers carrying metal and silicate dust at the bottom. Below them is crush depth.
+- **Vertical scale is compressed** (Steve, 2026-11-25). The atmosphere model works in real metres, where the working
+  layer and the water clouds are about 170 km apart. The game maps one game metre of altitude to about 100 real
+  metres, so that dive is about 1.7 km and a cable can reach the faster layer. The conversion happens where game
+  code calls the model; the model itself stays physically honest.
 
 ## The loop
 

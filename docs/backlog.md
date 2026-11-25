@@ -17,7 +17,7 @@ other's files and assets.
 | S3 | Install Visual Studio 2022 (Community) with "Game development with C++" and the Windows SDK | Steve | done (2026-11-24: VS Community 2022 17.14 at `F:\VS2022`) | `vswhere` finds it; Unreal compiles a blank C++ project |
 | S4 | Unreal C++ project `Gasp` created; `.gitignore` for Unreal; `.gitattributes` sending `.uasset`/`.umap` and binaries to LFS | Dev (Sim) | done (2026-11-25, merged) | Clean clone builds headless; no Intermediate/Saved/DerivedDataCache in git |
 | S5 | Headless test run from the command line (Unreal automation, `-nullrhi`) and one passing smoke test | Dev (Sim) | done (2026-11-25, merged) | One command runs every suite and reports pass or fail |
-| S6 | Capture harness: launch the game into a named state from the command line and save a screenshot | Dev (Play) | open | `-state=<name>` produces a PNG; used for every milestone screenshot |
+| S6 | Capture harness: launch the game into a named state from the command line and save a screenshot | Dev (Play) | done (2026-11-25, merged: `tools/capture.ps1 -State <name>`) | `-state=<name>` produces a PNG; used for every milestone screenshot |
 
 ## 1. Float test (greybox), the first playable
 
@@ -25,8 +25,8 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 
 | # | Task | Lane | Status | Done means |
 |---|---|---|---|---|
-| F1 | Atmosphere table: pressure, temperature, density and composition by altitude; two layers plus crush depth | Sim | open | Tests: density falls with height; layer boundary and crush depth where the table says |
-| F2 | Buoyancy core: rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | open | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
+| F1 | Atmosphere table: pressure, temperature, density and composition by altitude; two layers plus crush depth | Sim | done (2026-11-25, merged) | Tests: density falls with height; layer boundary and crush depth where the table says |
+| F2 | Buoyancy core (convert game altitude to model altitude at about 1:100, per the brief): rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | open | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
 | F3 | Fluid volumes: tanks and pipe networks as lumped volumes; 5–6 gases; pressure, temperature, mass conserved; condensing gas to liquid | Sim | open | Tests: mass conserved through join, split, condense and detach; no orphaned fluid on deconstruct |
 | F4 | Heat: reactor to heat exchanger to envelope temperature; burner boost that consumes hydrogen and oxygen | Sim | open | Tests: reactor alone holds a light rig; a heavy rig needs burn; burn uses oxygen at the stated rate |
 | F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | open | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |

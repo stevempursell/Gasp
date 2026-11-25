@@ -35,8 +35,8 @@ Game code and art on Devs' or Art's branches, except by merging.
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
   `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.
-- S1 to S5 are done. Dev A's S4 and S5 branch is merged into `main` and the full test run passed on `main`.
+- S1 to S6 and F1 are done and merged; 14 tests pass on `main`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
 - Nothing is pushed to GitHub yet.
-- No other agents running. Next: ask Steve about starting F1 (Sim) and S6 (Play).
+- No other agents running. Next: ask Steve about starting F2 (Sim) and F5 (Play).
 - Open question for Steve: keep the MIT `LICENSE` or switch to all rights reserved (PM recommends the latter).
 - Version 0.1.0-dev. No builds.
