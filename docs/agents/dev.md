@@ -41,11 +41,16 @@ Steve's yes).
 - **Altitude mapping** (`Sim/GaspWorldAltitude.h`): game altitude (m) = world Z (cm) / 100 − 3000; model altitude (m) =
   game altitude × 100. World Z 0 is the bottom of the atmosphere table; world Z 3 km is the 1 bar level. The starter
   rig (9,925 kg) floats at game +7.1 m.
-- **Altitude hold (Steve, 2026-11-25):** the F9 helm gets an autopilot that trims reactor, burner and vent to hold a
-  set altitude; any added load otherwise sinks the rig away.
+- F9 (merged): helm seat placed by the rig (`Play/Helm`), outside rig camera, seated controls (D-pad reactor, RT burner,
+  LT vent, LB ballast, Y hold, X hold mode, left stick target, right stick orbit, RB zoom, B stand). `FAltitudeHold`
+  (`Sim/GaspAltitudeHold.h`, owned by `FRigSim`) with modes as table rows (normal, economy). `gasp.Helm.Sit 1|2`.
+  The envelope sphere shows only while seated (Steve).
+- F11 (merged): `AGaspSky` (`Play/Sky`) places the ammonia deck, water deck and crush-depth haze from F1 at runtime, and
+  sets light and fog by altitude. `gasp.Sky.PlaceRig <game m>`, `gasp.Sky.Hide`, `gasp.Sky.LogCost 1`.
+- Capture states: empty, deck, vitals, build, rig, helm, sky, dive.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (70 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (82 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -54,4 +59,4 @@ Steve's yes).
 - **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F9 (helm and altitude hold) and F11 (greybox sky). Not started.
+- Next up: F12 (HUD, needs a UX spec first) and F13 (failure at crush depth and restart). Not started.

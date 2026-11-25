@@ -33,9 +33,9 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F6 | Suit vitals: oxygen, suit temperature, water; canisters refill oxygen | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Tests: vitals drain and refill at stated rates; empty oxygen kills the player |
 | F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
 | F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | done (2026-11-25, merged) | Each machine reads and writes its volume; changes show in the rig's mass and lift |
-| F9 | Helm seat: sitting switches to the outside rig camera; reactor, burner, vent and ballast-dump controls; altitude-hold autopilot (Steve, 2026-11-25) | Play | open | Sit, fly, trim and stand up again on a gamepad; with altitude hold on, the rig holds a set altitude within a stated band after a load is added |
+| F9 | Helm seat: sitting switches to the outside rig camera; reactor, burner, vent and ballast-dump controls; altitude-hold autopilot (Steve, 2026-11-25) | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Sit, fly, trim and stand up again on a gamepad; with altitude hold on, the rig holds a set altitude within a stated band after a load is added |
 | F10 | One piece of wreckage with a grapple and tow line; its mass joins the rig | Play | open | Towing it visibly drags and tilts the rig |
-| F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | open | Layers readable from the helm camera at 1280×800 |
+| F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | done (2026-11-25, merged; not checked on a Deck) | Layers readable from the helm camera at 1280×800 |
 | F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
 | F13 | Failure: crush depth loses the rig; restart | Sim + Play | open | Sinking past crush depth ends the run and offers a restart |
 | F14 | Deck performance check of the float test | Dev + Distribution | open | Frame rate measured on a Deck (or Deck settings on PC) and written down |
@@ -69,6 +69,15 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   chose an altitude-hold autopilot on the F9 helm (2026-11-25).
 - F8 gaps: only one reactor and one burner per rig; the condenser's heat-pump work isn't modelled; the sim rig doesn't
   drift with the wind; console commands not typed into a running game.
+- Altitude hold modes (Steve, 2026-11-25, F9): a helm setting. Normal (default) burns, with the reactor at full, while
+  sinking or more than 2 m below target and climbing too slowly; it recovers from +380 kg in about 11 min for 168 kg of O2.
+  Economy burns only to stop a fall, then creeps back on the reactor over hours. Built to grow: more automation modes later.
+- Envelope visual (Steve, 2026-11-25): for now a greybox sphere shows only from the helm camera. Drawn at the sim's
+  size and place (100,000 m³, 57.6 m across, centre 30 m above the deck) its bottom sits 1.2 m above the deck, through
+  the 2.6 m cabin roof. Art must resolve it: reshape the envelope or cabin, or raise the envelope.
+- F9 gaps: no rig carries ballast yet, so the ballast dump does nothing; one tank pair can't recover a 1 t load (tanks
+  run dry at 46 min). F11 gaps: the water deck seen from above is the weakest look; no shot from above the ammonia deck;
+  not checked with Lumen off or on a Deck; sky planes cost about 0.8 ms on the GTX 1060.
 - F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
 - F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).

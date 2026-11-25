@@ -185,3 +185,25 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** in a unity build an unnamed namespace's `using namespace` leaks into the other files merged with it.
 - **How to apply:** put test helpers in a named namespace, and put `using namespace` inside it or inside test bodies.
 - **Source:** Dev A, 2026-11-25, F8.
+### Sky-scale fog needs sky-scale values
+- **Why:** Unreal's default height-fog density, 0.02, cuts visibility to about 1/e every 500 m and turned the F11 view
+  one flat colour.
+- **How to apply:** use densities around 0.0004–0.005 at sky scale, and work fog out per pixel on very wide
+  see-through planes, or the fog at their far corners covers the whole plane.
+- **Source:** Dev A, 2026-11-25, F11.
+
+### Write your own band function for huge planes
+- **Why:** Unreal's built-in noise node gave only fine grain on planes hundreds of kilometres wide.
+- **How to apply:** build cloud bands from a few sines or your own function.
+- **Source:** Dev A, 2026-11-25, F11.
+
+### Look up an `FName` with `FNAME_Find` only after its table exists
+- **Why:** capture `FindState` looked a name up before the state table that creates the names was built, so a new name
+  like "sky" came back unknown.
+- **How to apply:** build the table first, or use `FName(...)` rather than `FNAME_Find`.
+- **Source:** Dev A, 2026-11-25, F11.
+
+### Python editor API: create a `CustomInput`, then set it
+- **Why:** `unreal.CustomInput(input_name=…)` fails.
+- **How to apply:** create it empty, then call `set_editor_property`.
+- **Source:** Dev A, 2026-11-25, F11.
