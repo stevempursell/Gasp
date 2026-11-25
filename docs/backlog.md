@@ -1,0 +1,60 @@
+# Backlog
+
+The PM owns this file. Steve sets the priorities. Check items against the game before calling them done or open.
+
+Status: `open`, `in progress (<agent>)`, `blocked (<why>)`, `done (<date>)`.
+Lanes: **Sim** = Dev A (simulation core), **Play** = Dev B (player, building, camera). The two Devs stay out of each
+other's files and assets.
+
+---
+
+## 0. Setup (before any Dev starts)
+
+| # | Task | Owner | Status | Done means |
+|---|---|---|---|---|
+| S1 | Free disk space or choose a drive for the project | Steve | done (2026-11-24: project on F:, 401 GB free; Unreal cache at `F:\UnrealDDC`) | 100 GB+ free where the project, engine cache and builds live |
+| S2 | Move the checkout out of OneDrive | Steve + PM | done (2026-11-24: `F:\Dev\gasp-survivalcraft`) | The repo lives outside OneDrive sync; OneDrive locks and re-uploads Unreal's thousands of cache files |
+| S3 | Install Visual Studio 2022 (Community) with "Game development with C++" and the Windows SDK | Steve | open | `vswhere` finds it; Unreal compiles a blank C++ project |
+| S4 | Unreal C++ project `Gasp` created; `.gitignore` for Unreal; `.gitattributes` sending `.uasset`/`.umap` and binaries to LFS | Dev (Sim) | open | Clean clone builds headless; no Intermediate/Saved/DerivedDataCache in git |
+| S5 | Headless test run from the command line (Unreal automation, `-nullrhi`) and one passing smoke test | Dev (Sim) | open | One command runs every suite and reports pass or fail |
+| S6 | Capture harness: launch the game into a named state from the command line and save a screenshot | Dev (Play) | open | `-state=<name>` produces a PNG; used for every milestone screenshot |
+
+## 1. Float test (greybox), the first playable
+
+Order below is the build order. Sim and Play run side by side after S4–S5.
+
+| # | Task | Lane | Status | Done means |
+|---|---|---|---|---|
+| F1 | Atmosphere table: pressure, temperature, density and composition by altitude; two layers plus crush depth | Sim | open | Tests: density falls with height; layer boundary and crush depth where the table says |
+| F2 | Buoyancy core: rig mass, centre of mass, envelope lift from hot hydrogen versus ambient air, drag, damping, fixed timestep | Sim | open | Tests: a balanced rig holds altitude without bouncing; added mass sinks it; uneven mass tilts it toward the load |
+| F3 | Fluid volumes: tanks and pipe networks as lumped volumes; 5–6 gases; pressure, temperature, mass conserved; condensing gas to liquid | Sim | open | Tests: mass conserved through join, split, condense and detach; no orphaned fluid on deconstruct |
+| F4 | Heat: reactor to heat exchanger to envelope temperature; burner boost that consumes hydrogen and oxygen | Sim | open | Tests: reactor alone holds a light rig; a heavy rig needs burn; burn uses oxygen at the stated rate |
+| F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | open | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |
+| F6 | Suit vitals: oxygen, suit temperature, water; canisters refill oxygen | Play | open | Tests: vitals drain and refill at stated rates; empty oxygen kills the player |
+| F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | open | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
+| F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | open | Each machine reads and writes its volume; changes show in the rig's mass and lift |
+| F9 | Helm seat: sitting switches to the outside rig camera; burner, vent and ballast-dump controls | Play | open | Sit, fly, trim and stand up again on a gamepad |
+| F10 | One piece of wreckage with a grapple and tow line; its mass joins the rig | Play | open | Towing it visibly drags and tilts the rig |
+| F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | open | Layers readable from the helm camera at 1280×800 |
+| F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
+| F13 | Failure: crush depth loses the rig; restart | Sim + Play | open | Sinking past crush depth ends the run and offers a restart |
+| F14 | Deck performance check of the float test | Dev + Distribution | open | Frame rate measured on a Deck (or Deck settings on PC) and written down |
+| F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open | P0–P3 report; Steve answers "is trimming fun?" |
+
+## 2. Right after the float test
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| A1 | Credits and licences screen in the pause menu | open | Reads `docs/licenses.md` entries; includes the Unreal notice; a test fails when a font or asset is added without a credit. Square One shipped without one and needed 1.0.1 |
+| A2 | Save and load (first save format) | open | Every store release adds a test save that later versions must load |
+| A3 | Raise team limits if the PC copes | open | PM reviews with Steve |
+
+## 3. Later (logged, not scheduled)
+
+- Easier mode (Steve, 2026-11-24).
+- Wreck logs and stories (Steve, 2026-11-24).
+- Hydroponics bay, after Early Access (Steve, 2026-11-24).
+- Check the June 2027 Steam Next Fest dates and sign-up deadline.
+- Check the working title "Aetherdrift" and the final title for clashes before the store page.
+- Decide where private test builds go: a password-protected Steam beta branch or the private itch.io page.
+- Decide whether GASP gets a website, and whether a Content agent runs it.

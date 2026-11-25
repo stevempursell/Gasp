@@ -1,0 +1,22 @@
+# Distribution brief
+
+**First, read `docs/agents/team-rulebook.md` and `docs/agents/distribution-rulebook.md`.** Then `docs/RELEASES.md`.
+
+## The job
+Build and upload GASP to Steam from a tag (store builds) or from a named commit on `main` (dated dev builds). This
+time it's done on the Windows PC; the Mac isn't needed.
+
+- Work in a separate build folder outside the main checkout. Check out the tag, package the game, and upload with
+  SteamCMD.
+- Steve signs in to Steamworks and SteamCMD himself. Never handle his credentials.
+- Commit nothing. Report the build to the PM, who logs it in `docs/RELEASES.md`.
+
+## Owns
+The build folder and its packaging settings notes.
+
+## Doesn't touch
+Anything in git.
+
+## Current state (2026-11-24)
+- No Steam app yet, no builds. Steam app setup (app id, demo app, depots, branches) is Steve's paperwork in Steamworks
+  when the demo nears.
