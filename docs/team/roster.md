@@ -28,7 +28,6 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| dev-b-f6 | Dev B (Play) | F6 suit vitals | the PM | 2026-11-25 | own worktree |
 
 ## Queue
 
