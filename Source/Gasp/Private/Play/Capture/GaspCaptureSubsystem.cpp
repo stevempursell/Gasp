@@ -67,8 +67,14 @@ void UGaspCaptureSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	if (State->SetupCommand && *State->SetupCommand && GEngine)
 	{
-		UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: running '%s'"), State->SetupCommand);
-		GEngine->Exec(nullptr, State->SetupCommand);
+		TArray<FString> Commands;
+		FString(State->SetupCommand).ParseIntoArray(Commands, TEXT(";"), true);
+		for (FString& Command : Commands)
+		{
+			Command.TrimStartAndEndInline();
+			UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: running '%s'"), *Command);
+			GEngine->Exec(nullptr, *Command);
+		}
 	}
 
 	if (GaspCapture::ParseOutputPath(FCommandLine::Get(), OutputPath))

@@ -4,6 +4,7 @@
 //   Right stick   look
 //   A (bottom)    jump
 //   B (right)     crouch, press to toggle
+//   X (left)      use: take oxygen from a canister in reach (F6)
 //
 // Steam Deck: the same buttons through Steam Input's gamepad layout. Nothing needs a mouse or a keyboard.
 
@@ -41,6 +42,9 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<UInputAction> Crouch;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> Use;
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Gamepad;

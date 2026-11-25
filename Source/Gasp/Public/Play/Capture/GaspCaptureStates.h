@@ -25,7 +25,7 @@ struct GASP_API FGaspCaptureState
 	 */
 	bool bPlayerView = false;
 
-	/** Console command run before the map loads, for example "gasp.Rig.HoldTime 5". Empty for none. */
+	/** Console commands run before the map loads, separated by ";", for example "gasp.Rig.HoldTime 5". Empty for none. */
 	const TCHAR* SetupCommand = TEXT("");
 };
 

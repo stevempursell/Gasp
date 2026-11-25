@@ -34,12 +34,14 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->Look = MakeAction(Input, TEXT("IA_Look"), EInputActionValueType::Axis2D);
 	Input->Jump = MakeAction(Input, TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	Input->Crouch = MakeAction(Input, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
+	Input->Use = MakeAction(Input, TEXT("IA_Use"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_Gamepad"));
 	MapStick(Context, Input->Move, EKeys::Gamepad_Left2D);
 	MapStick(Context, Input->Look, EKeys::Gamepad_Right2D);
 	Context->MapKey(Input->Jump, EKeys::Gamepad_FaceButton_Bottom);
 	Context->MapKey(Input->Crouch, EKeys::Gamepad_FaceButton_Right);
+	Context->MapKey(Input->Use, EKeys::Gamepad_FaceButton_Left);
 	Input->Gamepad = Context;
 	return Input;
 }
