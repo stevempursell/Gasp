@@ -18,6 +18,15 @@ struct GASP_API FGaspCaptureState
 	FVector CameraLocation = FVector::ZeroVector;
 	FRotator CameraRotation = FRotator::ZeroRotator;
 	float CameraFOV = 90.f;
+
+	/**
+	 * Shoot through the player's own first-person camera instead of a fixed one. CameraLocation is then unused,
+	 * CameraRotation becomes the player's view direction and CameraFOV the player camera's field of view.
+	 */
+	bool bPlayerView = false;
+
+	/** Console command run before the map loads, for example "gasp.Rig.HoldTime 5". Empty for none. */
+	const TCHAR* SetupCommand = TEXT("");
 };
 
 namespace GaspCapture

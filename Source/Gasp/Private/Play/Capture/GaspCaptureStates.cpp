@@ -6,9 +6,12 @@
 
 const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 {
-	// One line per state: name, map, camera location (cm), camera rotation (pitch, yaw, roll), field of view.
+	// One line per state: name, map, camera location (cm), camera rotation (pitch, yaw, roll), field of view, and
+	// optionally whether to look through the player's eyes and a console command to run first.
 	static const TArray<FGaspCaptureState> States = {
 		{ TEXT("empty"), TEXT("/Game/Maps/Capture/L_Empty"), FVector(-900.f, -700.f, 320.f), FRotator(-12.f, 38.f, 0.f), 90.f },
+		// Standing on the rig's deck looking towards the bow (20 degrees to starboard), held 5 s into its motion: bow up 8 degrees, rolled 7.5.
+		{ TEXT("deck"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5") },
 	};
 	return States;
 }

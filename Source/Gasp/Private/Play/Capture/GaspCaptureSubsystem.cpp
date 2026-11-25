@@ -63,6 +63,13 @@ void UGaspCaptureSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	CameraLocation = State->CameraLocation;
 	CameraRotation = State->CameraRotation;
 	CameraFOV = State->CameraFOV;
+	bPlayerView = State->bPlayerView;
+
+	if (State->SetupCommand && *State->SetupCommand && GEngine)
+	{
+		UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: running '%s'"), State->SetupCommand);
+		GEngine->Exec(nullptr, State->SetupCommand);
+	}
 
 	if (GaspCapture::ParseOutputPath(FCommandLine::Get(), OutputPath))
 	{
@@ -184,6 +191,25 @@ bool UGaspCaptureSubsystem::SetUpCamera(UWorld* World)
 	if (!PlayerController)
 	{
 		return false;
+	}
+
+	if (bPlayerView)
+	{
+		// Look through the player's own camera: wait for the pawn, then point its view.
+		APawn* Pawn = PlayerController->GetPawn();
+		UCameraComponent* PawnCamera = Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+		if (!PawnCamera)
+		{
+			return false;
+		}
+		PawnCamera->SetFieldOfView(CameraFOV);
+		PawnCamera->SetConstraintAspectRatio(false);
+		PlayerController->SetControlRotation(CameraRotation);
+		PlayerController->SetViewTarget(Pawn);
+		GAreScreenMessagesEnabled = false;
+		UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: through the player's eyes at %s looking %s"),
+			*Pawn->GetActorLocation().ToString(), *CameraRotation.ToString());
+		return true;
 	}
 
 	FActorSpawnParameters Params;

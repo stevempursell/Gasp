@@ -44,6 +44,7 @@ private:
 	FVector CameraLocation = FVector::ZeroVector;
 	FRotator CameraRotation = FRotator::ZeroRotator;
 	float CameraFOV = 90.f;
+	bool bPlayerView = false;
 
 	EStep Step = EStep::WaitForMap;
 	bool bOpenLevelRequested = false;

@@ -1,0 +1,61 @@
+// Player controls (backlog F5). See GaspPlayerInput.h.
+
+#include "Play/Player/GaspPlayerInput.h"
+
+#include "InputAction.h"
+#include "InputCoreTypes.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+
+namespace
+{
+	UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* Action = NewObject<UInputAction>(Outer, Name);
+		Action->ValueType = Type;
+		return Action;
+	}
+
+	void MapStick(UInputMappingContext* Context, UInputAction* Action, const FKey& Key)
+	{
+		FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
+		UInputModifierDeadZone* DeadZone = NewObject<UInputModifierDeadZone>(Context);
+		DeadZone->LowerThreshold = UGaspPlayerInput::StickDeadZone;
+		DeadZone->UpperThreshold = 1.f;
+		DeadZone->Type = EDeadZoneType::Radial;
+		Mapping.Modifiers.Add(DeadZone);
+	}
+}
+
+UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
+{
+	UGaspPlayerInput* Input = NewObject<UGaspPlayerInput>(Outer, TEXT("GaspPlayerInput"));
+	Input->Move = MakeAction(Input, TEXT("IA_Move"), EInputActionValueType::Axis2D);
+	Input->Look = MakeAction(Input, TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	Input->Jump = MakeAction(Input, TEXT("IA_Jump"), EInputActionValueType::Boolean);
+	Input->Crouch = MakeAction(Input, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
+
+	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_Gamepad"));
+	MapStick(Context, Input->Move, EKeys::Gamepad_Left2D);
+	MapStick(Context, Input->Look, EKeys::Gamepad_Right2D);
+	Context->MapKey(Input->Jump, EKeys::Gamepad_FaceButton_Bottom);
+	Context->MapKey(Input->Crouch, EKeys::Gamepad_FaceButton_Right);
+	Input->Gamepad = Context;
+	return Input;
+}
+
+FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds)
+{
+	const double Size = FMath::Min(1.0, Stick.Size());
+	if (Size <= UE_KINDA_SMALL_NUMBER || DeltaSeconds <= 0.f)
+	{
+		return Current;
+	}
+	// Curve the deflection but keep the stick's direction.
+	const FVector2D Curved = Stick / Stick.Size() * FMath::Pow(Size, (double)CurveExponent);
+	FRotator Result = Current;
+	Result.Yaw = FRotator::NormalizeAxis(Current.Yaw + Curved.X * YawRate * DeltaSeconds);
+	Result.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Current.Pitch) + Curved.Y * PitchRate * DeltaSeconds, -PitchLimit, PitchLimit);
+	Result.Roll = 0.0;
+	return Result;
+}
