@@ -4,10 +4,12 @@
 
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
+#include "Play/UI/GaspPlayHUD.h"
 
 AGaspPlayGameMode::AGaspPlayGameMode()
 {
 	DefaultPawnClass = AGaspPlayerCharacter::StaticClass();
+	HUDClass = AGaspPlayHUD::StaticClass();
 }
 
 APawn* AGaspPlayGameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer, const FTransform& SpawnTransform)

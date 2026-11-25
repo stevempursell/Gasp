@@ -16,6 +16,7 @@
 #include "GaspRig.generated.h"
 
 class UBoxComponent;
+class AGaspO2Canister;
 class UGaspRigMotionSource;
 class UStaticMeshComponent;
 
@@ -48,6 +49,13 @@ public:
 	/** The tether's clip point, in deck-local cm (on the deck surface). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig")
 	FVector ClipPointLocal = FVector(300.f, 0.f, 0.f);
+
+	/** Where oxygen canisters stand on the deck at play, deck-local cm (F6 greybox: a row just ahead of the player start). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig")
+	TArray<FVector> O2CanisterSpots = { FVector(-250.f, 60.f, 0.f), FVector(-250.f, 120.f, 0.f), FVector(-250.f, 180.f, 0.f) };
+
+	/** The canisters this rig placed, in O2CanisterSpots order. */
+	const TArray<TObjectPtr<AGaspO2Canister>>& GetO2Canisters() const { return O2Canisters; }
 
 	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
@@ -92,9 +100,13 @@ private:
 	UStaticMeshComponent* AddVisualBox(FName Name, const FVector& Centre, const FVector& HalfSize, UMaterialInterface* Material);
 
 	void StartMotion();
+	void PlaceO2Canisters();
 
 	UPROPERTY(VisibleAnywhere, Category = "Rig")
 	TObjectPtr<USceneComponent> DeckRoot;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AGaspO2Canister>> O2Canisters;
 
 	FTransform PlacedTransform = FTransform::Identity;
 

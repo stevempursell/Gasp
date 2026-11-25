@@ -1,6 +1,8 @@
 // Tests for the first-person player on the moving rig (backlog F5). They run headless: each builds a small game
 // world with no renderer, spawns the rig and the player, and ticks it at 60 Hz.
 
+#include "GaspPlayTestWorld.h"
+
 #include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -19,111 +21,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace
-{
-	constexpr EAutomationTestFlags PlayTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-	constexpr float FrameSeconds = 1.f / 60.f;
-
-	// High in the sky, well away from the world origin, as the rig will be.
-	const FVector RigStart(0.f, 0.f, 300000.f);
-
-	/** A headless game world with a rig in it. Destroys everything when it goes out of scope. */
-	class FPlayWorld
-	{
-	public:
-		FPlayWorld()
-		{
-			// A capture run may have held the rig; tests always run it.
-			HoldVar = IConsoleManager::Get().FindConsoleVariable(TEXT("gasp.Rig.HoldTime"));
-			if (HoldVar)
-			{
-				SavedHold = HoldVar->GetFloat();
-				HoldVar->Set(-1.f, ECVF_SetByCode);
-			}
-
-			const FName WorldName = MakeUniqueObjectName(nullptr, UWorld::StaticClass(), TEXT("GaspPlayTestWorld"));
-			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
-			World = UWorld::CreateWorld(EWorldType::Game, false, WorldName, GetTransientPackage());
-			World->AddToRoot();
-			Context.SetCurrentWorld(World);
-			World->InitializeActorsForPlay(FURL());
-			World->GetWorldSettings()->NotifyBeginPlay();
-			SavedFrameCounter = GFrameCounter;
-		}
-
-		~FPlayWorld()
-		{
-			World->BeginTearingDown();
-			World->EndPlay(EEndPlayReason::Quit);
-			GFrameCounter = SavedFrameCounter;
-			GEngine->ShutdownWorldNetDriver(World);
-			World->DestroyWorld(true);
-			World->SetPhysicsScene(nullptr);
-			GEngine->DestroyWorldContext(World);
-			World->RemoveFromRoot();
-			if (HoldVar)
-			{
-				HoldVar->Set(SavedHold, ECVF_SetByCode);
-			}
-		}
-
-		/** Spawns the rig with its default scripted motion, after letting a test change the motion first. */
-		AGaspRig* SpawnRig(TFunctionRef<void(UGaspScriptedRigMotion&)> Configure)
-		{
-			AGaspRig* Rig = World->SpawnActorDeferred<AGaspRig>(AGaspRig::StaticClass(), FTransform(RigStart));
-			if (UGaspScriptedRigMotion* Scripted = Cast<UGaspScriptedRigMotion>(Rig->MotionSource))
-			{
-				Configure(*Scripted);
-			}
-			Rig->FinishSpawning(FTransform(RigStart));
-			return Rig;
-		}
-
-		AGaspRig* SpawnRig()
-		{
-			return SpawnRig([](UGaspScriptedRigMotion&) {});
-		}
-
-		/** Spawns the player standing at a deck-local point, facing a deck-local yaw. */
-		AGaspPlayerCharacter* SpawnPlayer(AGaspRig* Rig, const FVector& LocalFeet, float LocalYaw = 0.f)
-		{
-			const float HalfHeight = GetDefault<AGaspPlayerCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-			const FVector Location = Rig->DeckToWorld(LocalFeet + FVector(0.f, 0.f, HalfHeight + 2.f));
-			const FRotator Rotation(0.f, Rig->GetActorRotation().Yaw + LocalYaw, 0.f);
-			FActorSpawnParameters Params;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			return World->SpawnActor<AGaspPlayerCharacter>(AGaspPlayerCharacter::StaticClass(), Location, Rotation, Params);
-		}
-
-		void Tick()
-		{
-			World->Tick(LEVELTICK_All, FrameSeconds);
-			// Tick functions run once per engine frame number, so step it as the engine would (as the engine's own
-			// FTestWorldWrapper does). Put back when the world goes.
-			++GFrameCounter;
-		}
-
-		UWorld* World = nullptr;
-
-	private:
-		IConsoleVariable* HoldVar = nullptr;
-		float SavedHold = -1.f;
-		uint64 SavedFrameCounter = 0;
-	};
-
-	/** The player's feet (bottom of the capsule) in the deck's frame. */
-	FVector FeetOnDeck(const AGaspRig* Rig, const AGaspPlayerCharacter* Player)
-	{
-		const float HalfHeight = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		return Rig->WorldToDeck(Player->GetActorLocation() - FVector(0.f, 0.f, HalfHeight));
-	}
-
-	bool IsOnRig(const AGaspRig* Rig, const AGaspPlayerCharacter* Player)
-	{
-		const UPrimitiveComponent* Base = Cast<UPrimitiveComponent>(Player->GetMovementBaseObject());
-		return Player->GetCharacterMovement()->IsMovingOnGround() && Base && Base->GetOwner() == Rig;
-	}
-}
+using namespace GaspPlayTest;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The scripted rig motion.
@@ -557,7 +455,7 @@ bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s is a gamepad key"), *Mapping.Key.ToString()), Mapping.Key.IsGamepadKey());
 		TestFalse(FString::Printf(TEXT("%s is not a mouse key"), *Mapping.Key.ToString()), Mapping.Key.IsMouseButton() || Mapping.Key.IsTouch());
 	}
-	for (const UInputAction* Action : { Input->Move.Get(), Input->Look.Get(), Input->Jump.Get(), Input->Crouch.Get() })
+	for (const UInputAction* Action : { Input->Move.Get(), Input->Look.Get(), Input->Jump.Get(), Input->Crouch.Get(), Input->Use.Get() })
 	{
 		TestTrue(FString::Printf(TEXT("%s is mapped"), *GetNameSafe(Action)), Mapped.Contains(Action));
 	}

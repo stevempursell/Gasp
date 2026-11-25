@@ -14,6 +14,8 @@
 #include "Play/Player/GaspPlayerInput.h"
 #include "Play/Player/GaspTetherComponent.h"
 #include "Play/Rig/GaspRig.h"
+#include "Play/Vitals/GaspO2Canister.h"
+#include "Play/Vitals/GaspVitalsComponent.h"
 
 AGaspPlayerCharacter::AGaspPlayerCharacter()
 {
@@ -35,6 +37,7 @@ AGaspPlayerCharacter::AGaspPlayerCharacter()
 	Camera->SetFieldOfView(90.f);
 
 	Tether = CreateDefaultSubobject<UGaspTetherComponent>(TEXT("Tether"));
+	Vitals = CreateDefaultSubobject<UGaspVitalsComponent>(TEXT("Vitals"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -99,6 +102,7 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->Jump, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnJumpPressed);
 	Enhanced->BindAction(Input->Jump, ETriggerEvent::Completed, this, &AGaspPlayerCharacter::OnJumpReleased);
 	Enhanced->BindAction(Input->Crouch, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnCrouch);
+	Enhanced->BindAction(Input->Use, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnUse);
 }
 
 void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
@@ -211,4 +215,22 @@ void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
 	const FQuat View = (Controller ? Controller->GetControlRotation() : GetActorRotation()).Quaternion();
 	Camera->ClearAdditiveOffset();
 	Camera->AddAdditiveOffset(FTransform(View.Inverse() * ViewTilt * View), 0.f);
+}
+
+void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
+{
+	UseCanisterInReach();
+}
+
+AGaspO2Canister* AGaspPlayerCharacter::FindCanisterInReach() const
+{
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Forward = (Controller ? Controller->GetControlRotation() : GetActorRotation()).Vector();
+	return AGaspO2Canister::FindInReach(GetWorld(), Eye, Forward);
+}
+
+double AGaspPlayerCharacter::UseCanisterInReach()
+{
+	AGaspO2Canister* Canister = FindCanisterInReach();
+	return Canister && Vitals ? Canister->UseOn(*Vitals) : 0.0;
 }

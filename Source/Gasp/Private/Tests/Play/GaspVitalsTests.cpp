@@ -1,0 +1,474 @@
+// Tests for the suit vitals (backlog F6). The model tests drive FGaspSuitVitals directly; the rest build a headless
+// game world with the rig and the player (GaspPlayTestWorld.h) and tick it at 60 Hz, so they read the activity, the
+// air and the canisters the game itself produces.
+
+#include "GaspPlayTestWorld.h"
+
+#include "Camera/CameraComponent.h"
+#include "Play/Player/GaspPlayerCharacter.h"
+#include "Play/Vitals/GaspO2Canister.h"
+#include "Play/Vitals/GaspSuitVitals.h"
+#include "Play/Vitals/GaspVitalsComponent.h"
+#include "Play/Vitals/GaspVitalsTuning.h"
+#include "Sim/GaspAtmosphere.h"
+#include "Sim/GaspBuoyancyTuning.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace GaspPlayTest;
+namespace Tuning = GaspVitalsTuning;
+
+namespace
+{
+	/** The air where L_Deck's rig and the test rig fly, from the atmosphere model, as the component reads it. */
+	FGaspAmbient DeckAmbient()
+	{
+		return UGaspVitalsComponent::SampleAmbientAt(RigStart.Z);
+	}
+
+	FGaspAmbient AmbientAt(double Kelvin)
+	{
+		FGaspAmbient Air;
+		Air.Temperature = Kelvin;
+		return Air;
+	}
+
+	/** Runs whole seconds of fixed steps on the model. */
+	void RunSeconds(FGaspSuitVitals& Vitals, double Seconds, EGaspActivity Activity, const FGaspAmbient& Air)
+	{
+		const int32 Steps = (int32)FMath::RoundToInt(Seconds / Tuning::FixedStep);
+		for (int32 Index = 0; Index < Steps; ++Index)
+		{
+			Vitals.Step(Activity, Air);
+		}
+	}
+
+	bool BitIdentical(const FGaspSuitVitals& A, const FGaspSuitVitals& B)
+	{
+		return A.OxygenKg == B.OxygenKg && A.WaterLitres == B.WaterLitres && A.SuitTemperature == B.SuitTemperature
+			&& A.BatteryJoules == B.BatteryJoules && A.Health == B.Health && A.HypoxiaSeconds == B.HypoxiaSeconds
+			&& A.StepCount == B.StepCount && A.DeathCause == B.DeathCause;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Oxygen and water drain at their stated rates, at rest and in each activity.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsDrainRatesTest, "Gasp.Play.Vitals.DrainRates", PlayTestFlags)
+
+bool FGaspVitalsDrainRatesTest::RunTest(const FString& Parameters)
+{
+	// The stated rates come from the real figures and the body time scale.
+	const double RestO2 = 0.84 / 86400.0 * Tuning::BodyTimeScale;
+	TestEqual(TEXT("oxygen at rest is 0.84 kg/day in body time"), FGaspSuitVitals::OxygenRate(EGaspActivity::Rest), RestO2, 1e-15);
+	TestEqual(TEXT("oxygen while moving is the moving multiple of rest"),
+		FGaspSuitVitals::OxygenRate(EGaspActivity::Moving), RestO2 * Tuning::MovingMetabolicMultiplier, 1e-15);
+	TestTrue(TEXT("breathing is harder in the air than walking, and walking than resting"),
+		FGaspSuitVitals::OxygenRate(EGaspActivity::Airborne) > FGaspSuitVitals::OxygenRate(EGaspActivity::Moving)
+		&& FGaspSuitVitals::OxygenRate(EGaspActivity::Moving) > FGaspSuitVitals::OxygenRate(EGaspActivity::Rest));
+	TestEqual(TEXT("resting body heat is about 137 W"), FGaspSuitVitals::MetabolicHeat(EGaspActivity::Rest), 136.8, 0.5);
+
+	AddInfo(FString::Printf(TEXT("A full suit lasts %.1f min at rest, %.1f min moving; water lasts %.1f min at rest"),
+		Tuning::SuitOxygenCapacity / FGaspSuitVitals::OxygenRate(EGaspActivity::Rest) / 60.0,
+		Tuning::SuitOxygenCapacity / FGaspSuitVitals::OxygenRate(EGaspActivity::Moving) / 60.0,
+		Tuning::WaterReserve / FGaspSuitVitals::WaterRate(EGaspActivity::Rest) / 60.0));
+
+	for (const EGaspActivity Activity : { EGaspActivity::Rest, EGaspActivity::Moving, EGaspActivity::Airborne })
+	{
+		FGaspSuitVitals Vitals;
+		RunSeconds(Vitals, 60.0, Activity, DeckAmbient());
+		const FString Name = LexToString(Activity);
+		TestEqual(FString::Printf(TEXT("%s: one minute takes 60 s of oxygen"), *Name),
+			Tuning::SuitOxygenCapacity - Vitals.OxygenKg, FGaspSuitVitals::OxygenRate(Activity) * 60.0, 1e-12);
+		TestEqual(FString::Printf(TEXT("%s: one minute takes 60 s of water"), *Name),
+			Tuning::WaterReserve - Vitals.WaterLitres, FGaspSuitVitals::WaterRate(Activity) * 60.0, 1e-12);
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// In the world: the player at rest on the moving deck breathes at the resting rate; walking and jumping cost more.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsDrainOnDeckTest, "Gasp.Play.Vitals.DrainOnDeck", PlayTestFlags)
+
+bool FGaspVitalsDrainOnDeckTest::RunTest(const FString& Parameters)
+{
+	FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-500.f, -300.f, 0.f));
+	UGaspVitalsComponent* Vitals = Player ? Player->GetVitals() : nullptr;
+	if (!TestNotNull(TEXT("the player has vitals"), Vitals))
+	{
+		return false;
+	}
+	// Settle onto the deck.
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Play.Tick();
+	}
+
+	// Each phase: the oxygen used must equal the sum of each frame's rate (one fixed step per 60 Hz frame).
+	auto RunPhase = [&](const TCHAR* Phase, int32 Frames, TFunctionRef<void(int32)> Drive, EGaspActivity Expected, double MinShare)
+	{
+		const double O2Before = Vitals->GetVitals().OxygenKg;
+		const double WaterBefore = Vitals->GetVitals().WaterLitres;
+		const int64 StepsBefore = Vitals->GetVitals().StepCount;
+		double ExpectedO2 = 0.0, ExpectedWater = 0.0;
+		int32 InActivity = 0;
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Drive(Frame);
+			Play.Tick();
+			ExpectedO2 += FGaspSuitVitals::OxygenRate(Vitals->GetActivity()) * Tuning::FixedStep;
+			ExpectedWater += FGaspSuitVitals::WaterRate(Vitals->GetActivity()) * Tuning::FixedStep;
+			InActivity += Vitals->GetActivity() == Expected ? 1 : 0;
+		}
+		TestEqual(FString::Printf(TEXT("%s: one fixed step per frame"), Phase), Vitals->GetVitals().StepCount - StepsBefore, (int64)Frames);
+		TestEqual(FString::Printf(TEXT("%s: oxygen used matches each frame's rate"), Phase), O2Before - Vitals->GetVitals().OxygenKg, ExpectedO2, 1e-9);
+		TestEqual(FString::Printf(TEXT("%s: water used matches each frame's rate"), Phase), WaterBefore - Vitals->GetVitals().WaterLitres, ExpectedWater, 1e-9);
+		const double Share = (double)InActivity / Frames;
+		TestTrue(FString::Printf(TEXT("%s: %s most of the time (%.0f%%)"), Phase, LexToString(Expected), Share * 100.0), Share >= MinShare);
+		return O2Before - Vitals->GetVitals().OxygenKg;
+	};
+
+	// Standing still on a deck that drifts at 2 m/s and heaves: rest, every frame.
+	const double RestUsed = RunPhase(TEXT("standing"), 120, [](int32) {}, EGaspActivity::Rest, 1.0);
+	TestEqual(TEXT("standing two seconds uses exactly the resting rate"), RestUsed, FGaspSuitVitals::OxygenRate(EGaspActivity::Rest) * 2.0, 1e-12);
+
+	// Walking forward along the deck.
+	const double WalkUsed = RunPhase(TEXT("walking"), 120, [&](int32) { Player->ApplyMoveStickAtYaw(FVector2D(0.f, 1.f), Rig->GetActorRotation().Yaw); },
+		EGaspActivity::Moving, 0.8);
+	TestTrue(TEXT("walking uses more oxygen than standing"), WalkUsed > RestUsed * 2.0);
+
+	// Let the walk stop, then jump: airborne for the jump.
+	for (int32 Frame = 0; Frame < 60; ++Frame)
+	{
+		Play.Tick();
+	}
+	RunPhase(TEXT("jumping"), 40, [&](int32 Frame) { if (Frame == 0) { Player->Jump(); } else if (Frame == 5) { Player->StopJumping(); } },
+		EGaspActivity::Airborne, 0.7);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The suit holds comfort on battery; a flat battery in cold air drifts toward ambient at the stated rate.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsSuitTemperatureTest, "Gasp.Play.Vitals.SuitTemperature", PlayTestFlags)
+
+bool FGaspVitalsSuitTemperatureTest::RunTest(const FString& Parameters)
+{
+	const FGaspAmbient Deck = DeckAmbient();
+	AddInfo(FString::Printf(TEXT("Deck air: %.1f K, %.1f Pa at model altitude %.0f m%s"),
+		Deck.Temperature, Deck.Pressure, Deck.ModelAltitude, Deck.bClamped ? TEXT(" (clamped to the table)") : TEXT("")));
+	TestTrue(TEXT("the deck air is far below comfort"), Deck.Temperature < Tuning::ColdHarmTemperature - 50.0);
+
+	// With battery: comfort is held, and the battery pays for exactly the heat the suit loses beyond body heat.
+	{
+		FGaspSuitVitals Vitals;
+		const double BatteryBefore = Vitals.BatteryJoules;
+		RunSeconds(Vitals, 120.0, EGaspActivity::Rest, Deck);
+		TestEqual(TEXT("the heater holds comfort"), Vitals.SuitTemperature, Tuning::ComfortTemperature, 0.5);
+		const double Shortfall = Tuning::HeatLossPerKelvin * (Tuning::ComfortTemperature - Deck.Temperature) - FGaspSuitVitals::MetabolicHeat(EGaspActivity::Rest);
+		TestEqual(TEXT("heater power is the heat lost less body heat"), Vitals.HeaterWatts, Shortfall, 2.0);
+		const double Used = BatteryBefore - Vitals.BatteryJoules;
+		TestEqual(TEXT("the battery pays for the heater"), Used, Shortfall * 120.0 * Tuning::BodyTimeScale, Shortfall * 120.0 * Tuning::BodyTimeScale * 0.01);
+		TestEqual(TEXT("health stays full"), Vitals.Health, Tuning::MaxHealth);
+		AddInfo(FString::Printf(TEXT("Heater at rest on deck: %.0f W; a full battery lasts %.1f min"),
+			Vitals.HeaterWatts, Tuning::BatteryCapacity / (Shortfall * Tuning::BodyTimeScale) / 60.0));
+	}
+
+	// Walking makes enough heat on its own: no battery used, the excess vented.
+	{
+		FGaspSuitVitals Vitals;
+		RunSeconds(Vitals, 60.0, EGaspActivity::Moving, AmbientAt(165.0));
+		TestEqual(TEXT("walking at 165 K needs no heater"), Vitals.BatteryJoules, Tuning::BatteryCapacity);
+		TestTrue(TEXT("walking at 165 K vents heat"), Vitals.VentWatts > 0.0);
+	}
+
+	// Flat battery in the deck's cold air: each step follows the stated rate, and the whole curve follows the
+	// exponential approach to the temperature body heat alone can hold, above ambient.
+	{
+		FGaspSuitVitals Vitals;
+		Vitals.BatteryJoules = 0.0;
+		const double T0 = Vitals.SuitTemperature;
+		const double Rate = FGaspSuitVitals::UnheatedTemperatureRate(T0, Deck.Temperature, EGaspActivity::Rest);
+		Vitals.Step(EGaspActivity::Rest, Deck);
+		TestEqual(TEXT("one step cools at the stated rate"), Vitals.SuitTemperature - T0, Rate * Tuning::FixedStep, 1e-12);
+		TestTrue(TEXT("a flat battery cools the suit"), Rate < 0.0);
+		AddInfo(FString::Printf(TEXT("Flat battery on deck: suit cools %.4f K/s at first"), Rate));
+
+		const double Equilibrium = Deck.Temperature + FGaspSuitVitals::MetabolicHeat(EGaspActivity::Rest) / Tuning::HeatLossPerKelvin;
+		const double TimeConstant = Tuning::ThermalMass / (Tuning::HeatLossPerKelvin * Tuning::BodyTimeScale);
+		double Previous = Vitals.SuitTemperature;
+		bool bMonotonic = true;
+		double HarmStart = -1.0;
+		for (int32 Step = 2; Step <= 3600 * 60; ++Step)
+		{
+			Vitals.Step(EGaspActivity::Rest, Deck);
+			bMonotonic &= Vitals.SuitTemperature < Previous;
+			Previous = Vitals.SuitTemperature;
+			if (HarmStart < 0.0 && Vitals.SuitTemperature < Tuning::ColdHarmTemperature)
+			{
+				HarmStart = Step * Tuning::FixedStep;
+			}
+			if (Step == 300 * 60)
+			{
+				const double Expected = Equilibrium + (T0 - Equilibrium) * FMath::Exp(-300.0 / TimeConstant);
+				TestEqual(TEXT("after 5 minutes the suit is on the exponential toward equilibrium"), Vitals.SuitTemperature, Expected, 0.05);
+			}
+			if (Vitals.IsDead())
+			{
+				break;
+			}
+		}
+		TestTrue(TEXT("it only ever cools"), bMonotonic);
+		TestTrue(TEXT("it stays above the air"), Vitals.SuitTemperature > Deck.Temperature);
+		TestTrue(TEXT("it gets cold enough to harm"), HarmStart > 0.0);
+		TestTrue(TEXT("the cold kills in the end"), Vitals.DeathCause == EGaspDeathCause::Cold);
+		AddInfo(FString::Printf(TEXT("Flat battery on deck: harm starts after %.0f s, death after %.0f s"), HarmStart, Vitals.StepCount * Tuning::FixedStep));
+	}
+
+	// Hot air beyond what the vents can dump: heat harm, then death by heat.
+	{
+		FGaspSuitVitals Vitals;
+		for (int32 Minute = 0; Minute < 60 && !Vitals.IsDead(); ++Minute)
+		{
+			RunSeconds(Vitals, 60.0, EGaspActivity::Rest, AmbientAt(600.0));
+		}
+		TestTrue(TEXT("hot air kills by heat"), Vitals.DeathCause == EGaspDeathCause::Heat);
+		AddInfo(FString::Printf(TEXT("In 600 K air the vents are beaten and heat kills after %.0f s"), Vitals.StepCount * Tuning::FixedStep));
+	}
+
+	// Harm grows past the thresholds and is zero inside them.
+	TestEqual(TEXT("no harm at comfort"), FGaspSuitVitals::HarmRate(Tuning::ComfortTemperature), 0.0);
+	TestEqual(TEXT("harm 10 K past cold"), FGaspSuitVitals::HarmRate(Tuning::ColdHarmTemperature - 10.0), Tuning::HarmBase + 10.0 * Tuning::HarmPerKelvin, 1e-12);
+	TestEqual(TEXT("harm 10 K past hot"), FGaspSuitVitals::HarmRate(Tuning::HotHarmTemperature + 10.0), Tuning::HarmBase + 10.0 * Tuning::HarmPerKelvin, 1e-12);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The ambient air comes from the atmosphere model at the rig's altitude, scaled as F2 scales it.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsAmbientTest, "Gasp.Play.Vitals.Ambient", PlayTestFlags)
+
+bool FGaspVitalsAmbientTest::RunTest(const FString& Parameters)
+{
+	using namespace Gasp::Sim;
+	const FGaspAmbient AtZero = UGaspVitalsComponent::SampleAmbientAt(0.0);
+	TestEqual(TEXT("world Z 0 is the 1 bar level"), AtZero.Pressure, 1.0e5, 1.0);
+	TestEqual(TEXT("world Z 0 is 165 K"), AtZero.Temperature, 165.0, 0.01);
+
+	// 300 game metres (30,000 cm) is 30 km of model altitude.
+	const FGaspAmbient Up = UGaspVitalsComponent::SampleAmbientAt(30000.0);
+	const FAtmosphereSample Model = FAtmosphereModel::Get().Sample(300.0 * BuoyancyTuning::GameToModelAltitudeScale);
+	TestEqual(TEXT("game altitude is scaled into the model"), Up.ModelAltitude, 30000.0, 1e-6);
+	TestEqual(TEXT("temperature from the model"), Up.Temperature, Model.Temperature, 1e-9);
+	TestEqual(TEXT("pressure from the model"), Up.Pressure, Model.Pressure, 1e-9);
+
+	// In the world, the component reads the rig's altitude.
+	FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-400.f, 0.f, 0.f));
+	Play.Tick();
+	const FGaspAmbient Expected = UGaspVitalsComponent::SampleAmbientAt(Rig->GetActorLocation().Z);
+	TestEqual(TEXT("the player's air is the rig's air"), Player->GetVitals()->GetAmbient().Temperature, Expected.Temperature, 1e-6);
+	TestEqual(TEXT("the player's air pressure is the rig's"), Player->GetVitals()->GetAmbient().Pressure, Expected.Pressure, 1e-6);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The rig's canisters refill oxygen by their stated amount and are used up.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsCanisterTest, "Gasp.Play.Vitals.Canister", PlayTestFlags)
+
+bool FGaspVitalsCanisterTest::RunTest(const FString& Parameters)
+{
+	FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	TestEqual(TEXT("the rig places a canister on every spot"), Rig->GetO2Canisters().Num(), Rig->O2CanisterSpots.Num());
+	if (!TestTrue(TEXT("the rig has canisters"), Rig->GetO2Canisters().Num() >= 2))
+	{
+		return false;
+	}
+	AGaspO2Canister* First = Rig->GetO2Canisters()[0];
+	AGaspO2Canister* Second = Rig->GetO2Canisters()[1];
+	TestEqual(TEXT("a canister holds the stated oxygen"), First->GetOxygenKg(), Tuning::CanisterOxygen);
+
+	// Stand at the player start, 4 m aft of the middle, facing the first canister.
+	const FVector FirstLocal = Rig->O2CanisterSpots[0];
+	const FVector StandAt(-400.f, 0.f, 0.f);
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(FirstLocal.Y - StandAt.Y, FirstLocal.X - StandAt.X));
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, StandAt, Yaw);
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Play.Tick();
+	}
+	TestTrue(TEXT("canisters ride the deck"), Rig->WorldToDeck(First->GetActorLocation()).Equals(FirstLocal, 0.5));
+
+	UGaspVitalsComponent* Vitals = Player->GetVitals();
+	TestTrue(TEXT("the canister in reach is the one faced"), Player->FindCanisterInReach() == First);
+
+	// A low suit takes the whole canister.
+	Vitals->GetMutableVitals().OxygenKg = 0.1;
+	const double Taken = Player->UseCanisterInReach();
+	TestEqual(TEXT("using it refills by the stated amount"), Taken, Tuning::CanisterOxygen, 1e-12);
+	TestEqual(TEXT("the suit gained it"), Vitals->GetVitals().OxygenKg, 0.1 + Tuning::CanisterOxygen, 1e-12);
+	TestTrue(TEXT("the canister is used up"), First->IsEmpty());
+	TestEqual(TEXT("a used canister gives nothing"), First->UseOn(*Vitals), 0.0);
+
+	// With the first used up, the next one along is in reach. A nearly full suit takes only what fits.
+	TestTrue(TEXT("an empty canister is not offered; the next one is"), Player->FindCanisterInReach() == Second);
+	Vitals->GetMutableVitals().OxygenKg = Tuning::SuitOxygenCapacity - 0.1;
+	TestEqual(TEXT("a nearly full suit takes what fits"), Player->UseCanisterInReach(), 0.1, 1e-12);
+	TestEqual(TEXT("the suit is full"), Vitals->GetVitals().OxygenKg, Tuning::SuitOxygenCapacity, 1e-12);
+	TestEqual(TEXT("the rest stays in the canister"), Second->GetOxygenKg(), Tuning::CanisterOxygen - 0.1, 1e-12);
+	TestEqual(TEXT("a full suit takes nothing"), Player->UseCanisterInReach(), 0.0);
+
+	// Turned away, or too far, nothing is in reach.
+	Player->SetActorRotation(FRotator(0.f, Yaw + 180.f, 0.f));
+	TestNull(TEXT("nothing in reach behind you"), Player->FindCanisterInReach());
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Empty oxygen kills after the stated grace period; the player respawns at the clip with full vitals.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsHypoxiaTest, "Gasp.Play.Vitals.HypoxiaKills", PlayTestFlags)
+
+bool FGaspVitalsHypoxiaTest::RunTest(const FString& Parameters)
+{
+	FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-700.f, 300.f, 0.f));
+	UGaspVitalsComponent* Vitals = Player->GetVitals();
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Play.Tick();
+	}
+
+	// Empty the tank now; count frames until the death.
+	Vitals->GetMutableVitals().OxygenKg = 0.0;
+	int32 Frames = 0;
+	const int32 Limit = (int32)FMath::RoundToInt(Tuning::HypoxiaGraceSeconds * 60.0) + 120;
+	while (Vitals->GetDeathCount() == 0 && Frames < Limit)
+	{
+		Play.Tick();
+		++Frames;
+		if (Vitals->GetDeathCount() == 0 && !Vitals->GetVitals().IsHypoxic())
+		{
+			AddError(TEXT("an empty tank should leave the player hypoxic until death"));
+			return false;
+		}
+	}
+	TestEqual(TEXT("the player died once"), Vitals->GetDeathCount(), 1);
+	TestTrue(TEXT("of hypoxia"), Vitals->GetLastDeathCause() == EGaspDeathCause::Hypoxia);
+	TestEqual(TEXT("after the grace period (frames at 60 Hz)"), Frames, (int32)FMath::RoundToInt(Tuning::HypoxiaGraceSeconds * 60.0));
+
+	// Respawned with full vitals, on the clip point.
+	const FGaspSuitVitals& V = Vitals->GetVitals();
+	TestEqual(TEXT("full oxygen"), V.OxygenKg, Tuning::SuitOxygenCapacity);
+	TestEqual(TEXT("full battery"), V.BatteryJoules, Tuning::BatteryCapacity);
+	TestEqual(TEXT("full water"), V.WaterLitres, Tuning::WaterReserve);
+	TestEqual(TEXT("full health"), V.Health, Tuning::MaxHealth);
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Play.Tick();
+	}
+	const FVector Feet = FeetOnDeck(Rig, Player);
+	TestTrue(FString::Printf(TEXT("standing on the clip point (feet at %s)"), *Feet.ToString()),
+		FVector::Dist2D(Feet, Rig->ClipPointLocal) < 10.0 && FMath::Abs(Feet.Z) < 5.0);
+	TestTrue(TEXT("on the rig"), IsOnRig(Rig, Player));
+	TestEqual(TEXT("still dead only once"), Vitals->GetDeathCount(), 1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Out of water slows the player but does not kill.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsDehydrationTest, "Gasp.Play.Vitals.DehydrationSlows", PlayTestFlags)
+
+bool FGaspVitalsDehydrationTest::RunTest(const FString& Parameters)
+{
+	FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-700.f, -300.f, 0.f));
+	UGaspVitalsComponent* Vitals = Player->GetVitals();
+	UCharacterMovementComponent* Movement = Player->GetCharacterMovement();
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Play.Tick();
+	}
+
+	auto TopSpeed = [&]()
+	{
+		double Top = 0.0;
+		for (int32 Frame = 0; Frame < 90; ++Frame)
+		{
+			Player->ApplyMoveStickAtYaw(FVector2D(0.f, 1.f), Rig->GetActorRotation().Yaw);
+			Play.Tick();
+			Top = FMath::Max(Top, Movement->Velocity.Size2D());
+		}
+		for (int32 Frame = 0; Frame < 60; ++Frame)
+		{
+			Play.Tick();
+		}
+		return Top;
+	};
+
+	const double Normal = TopSpeed();
+	Vitals->GetMutableVitals().WaterLitres = 0.0;
+	const double Dry = TopSpeed();
+	TestEqual(TEXT("walk speed is cut while dehydrated"), (double)Movement->MaxWalkSpeed, AGaspPlayerCharacter::WalkSpeed * Tuning::DehydratedSpeedFactor, 0.01);
+	TestEqual(TEXT("the player really walks slower"), Dry / Normal, Tuning::DehydratedSpeedFactor, 0.03);
+	TestEqual(TEXT("dehydration does not kill"), Vitals->GetDeathCount(), 0);
+
+	Vitals->GetMutableVitals().WaterLitres = 1.0;
+	Play.Tick();
+	TestEqual(TEXT("water restores the walk speed"), (double)Movement->MaxWalkSpeed, (double)AGaspPlayerCharacter::WalkSpeed, 0.01);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Frame rate does not change the result: the same fixed steps give bit-identical vitals.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsFrameRateTest, "Gasp.Play.Vitals.FrameRateIndependent", PlayTestFlags)
+
+bool FGaspVitalsFrameRateTest::RunTest(const FString& Parameters)
+{
+	// Resting in cold air on a nearly flat battery and a nearly empty tank, so every vital changes: the battery runs
+	// out in a moment and the suit cools; the tank runs dry at about 51 s and the grace period runs (death at 61 s).
+	const FGaspAmbient Air = DeckAmbient();
+	const double Seconds = 55.0;
+	const int64 TargetSteps = FMath::RoundToInt(Seconds / Tuning::FixedStep);
+
+	auto Run = [&](TFunctionRef<double(int32)> FrameTime)
+	{
+		FGaspSuitVitals Vitals;
+		Vitals.BatteryJoules = 1000.0;
+		Vitals.OxygenKg = 0.01;
+		int32 Frame = 0;
+		while (Vitals.StepCount < TargetSteps && !Vitals.IsDead())
+		{
+			// Near the end, feed exactly one step at a time so every run lands on the same step count.
+			const double Remaining = (TargetSteps - Vitals.StepCount) * Tuning::FixedStep;
+			const double Dt = Remaining < 0.2 ? Tuning::FixedStep : FrameTime(Frame++);
+			Vitals.Advance(Dt, EGaspActivity::Rest, Air);
+		}
+		return Vitals;
+	};
+
+	const FGaspSuitVitals At60 = Run([](int32) { return 1.0 / 60.0; });
+	const FGaspSuitVitals At30 = Run([](int32) { return 1.0 / 30.0; });
+	const FGaspSuitVitals At144 = Run([](int32) { return 1.0 / 144.0; });
+	const FGaspSuitVitals Ragged = Run([](int32 Frame) { return (Frame % 7 == 0) ? 0.1 : (Frame % 3 == 0 ? 0.004 : 0.021); });
+
+	TestEqual(TEXT("each run reaches the same step"), At30.StepCount, TargetSteps);
+	TestTrue(TEXT("the run did something: the tank ran dry, the battery went flat and the suit cooled"),
+		At60.IsHypoxic() && At60.BatteryJoules == 0.0 && At60.SuitTemperature < Tuning::ComfortTemperature - 0.5);
+	TestTrue(TEXT("30 Hz matches 60 Hz exactly"), BitIdentical(At30, At60));
+	TestTrue(TEXT("144 Hz matches 60 Hz exactly"), BitIdentical(At144, At60));
+	TestTrue(TEXT("ragged frames match 60 Hz exactly"), BitIdentical(Ragged, At60));
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

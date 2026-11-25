@@ -17,6 +17,8 @@
 class UCameraComponent;
 class UGaspPlayerInput;
 class UGaspTetherComponent;
+class UGaspVitalsComponent;
+class AGaspO2Canister;
 struct FInputActionValue;
 
 UCLASS()
@@ -41,6 +43,13 @@ public:
 
 	UCameraComponent* GetCamera() const { return Camera; }
 	UGaspTetherComponent* GetTether() const { return Tether; }
+	UGaspVitalsComponent* GetVitals() const { return Vitals; }
+
+	/** The oxygen canister the player could use now (in reach, in view), or nullptr. */
+	AGaspO2Canister* FindCanisterInReach() const;
+
+	/** Uses the canister in reach, if any (the X button). Returns the kg of oxygen taken. */
+	double UseCanisterInReach();
 
 	/** Moves by a left-stick value (already past the dead zone), relative to where the view faces. */
 	void ApplyMoveStick(const FVector2D& Stick);
@@ -68,6 +77,7 @@ private:
 	void OnJumpPressed(const FInputActionValue& Value);
 	void OnJumpReleased(const FInputActionValue& Value);
 	void OnCrouch(const FInputActionValue& Value);
+	void OnUse(const FInputActionValue& Value);
 
 	void UpdateViewTilt(float DeltaSeconds);
 	void UpdateEyeHeight(float DeltaSeconds);
@@ -77,6 +87,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Gasp")
 	TObjectPtr<UGaspTetherComponent> Tether;
+
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UGaspVitalsComponent> Vitals;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGaspPlayerInput> Input;

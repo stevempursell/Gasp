@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Play/Rig/GaspRigMotionSource.h"
+#include "Play/Vitals/GaspO2Canister.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -164,6 +165,28 @@ void AGaspRig::BeginPlay()
 	}
 
 	StartMotion();
+	PlaceO2Canisters();
+}
+
+void AGaspRig::PlaceO2Canisters()
+{
+	if (!GetWorld() || !GetWorld()->IsGameWorld() || !O2Canisters.IsEmpty())
+	{
+		return;
+	}
+	for (const FVector& Spot : O2CanisterSpots)
+	{
+		FActorSpawnParameters Params;
+		Params.Owner = this;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AGaspO2Canister* Canister = GetWorld()->SpawnActor<AGaspO2Canister>(AGaspO2Canister::StaticClass(), FTransform(GetDeckTransform().GetRotation(), DeckToWorld(Spot)), Params);
+		if (Canister)
+		{
+			// Ride the deck.
+			Canister->AttachToComponent(DeckRoot, FAttachmentTransformRules::KeepWorldTransform);
+			O2Canisters.Add(Canister);
+		}
+	}
 }
 
 void AGaspRig::PostInitializeComponents()

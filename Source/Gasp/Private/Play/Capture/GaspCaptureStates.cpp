@@ -12,6 +12,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("empty"), TEXT("/Game/Maps/Capture/L_Empty"), FVector(-900.f, -700.f, 320.f), FRotator(-12.f, 38.f, 0.f), 90.f },
 		// Standing on the rig's deck looking towards the bow (20 degrees to starboard), held 5 s into its motion: bow up 8 degrees, rolled 7.5.
 		{ TEXT("deck"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5") },
+		// The same spot looking down at the first oxygen canister, with the vitals debug readout on (F6).
+		{ TEXT("vitals"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Vitals.Show 1") },
 	};
 	return States;
 }
