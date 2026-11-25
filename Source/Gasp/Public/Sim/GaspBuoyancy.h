@@ -77,6 +77,9 @@ namespace Gasp::Sim
 		/** Removes a point mass. False if the id is unknown. */
 		bool RemoveMass(int32 Id);
 
+		/** One point mass, kg (F4's ballast dump reads it). Zero if the id is unknown. */
+		double GetMassOf(int32 Id) const;
+
 		/** Sum of the point masses, kg. */
 		double GetTotalMass() const;
 
@@ -85,9 +88,15 @@ namespace Gasp::Sim
 
 		// --- Envelope --------------------------------------------------------------------------------------------
 
-		/** Gas temperature, K. Set directly until F4 adds heat input and burners. */
+		/** Gas temperature, K. F4's FRigHeatModel sets it every step from the envelope's heat budget; set it directly
+		 *  only for a rig without one. */
 		void SetGasTemperature(double Kelvin);
 		double GetGasTemperature() const { return GasTemperature; }
+
+		/** Mean molar mass of the envelope gas, kg/mol (F4). Pure hydrogen by default; F4 raises it as the open mouth
+		 *  takes in ambient air. The static helpers below always assume pure hydrogen. */
+		void SetGasMolarMass(double KilogramsPerMole);
+		double GetGasMolarMass() const { return GasMolarMass; }
 
 		void SetEnvelope(const FEnvelopeConfig& InEnvelope) { Envelope = InEnvelope; }
 		const FEnvelopeConfig& GetEnvelope() const { return Envelope; }
@@ -157,6 +166,7 @@ namespace Gasp::Sim
 		TArray<FPointMass> Masses;
 		int32 NextMassId = 1;
 		double GasTemperature = 330.0;
+		double GasMolarMass = 2.01588e-3;   // pure hydrogen, MolarMassOf(EGasSpecies::H2)
 
 		FRigFlightState State;
 		FRigFlightState PreviousState;

@@ -105,6 +105,10 @@ namespace Gasp::Sim
 		 *  plus flow work, R T per mole), which is what they carry into the volume they enter. */
 		FFluidContents TakeGasFlow(double Moles);
 
+		/** Removes up to Moles of one species from the gas phase as a flow would (with its enthalpy), leaving the rest
+		 *  of the mixture behind (F4's burner feed). */
+		FFluidContents TakeSpeciesGasFlow(EGasSpecies Species, double Moles);
+
 		/** Changes the internal volume (a network gaining or losing pieces). */
 		void SetVolume(double InVolume) { Volume = InVolume; }
 
@@ -253,6 +257,15 @@ namespace Gasp::Sim
 		/** Brings a network to a temperature; returns the heat removed, J (see FFluidVolume::SetTemperature). */
 		double SetNetworkTemperature(int32 NetworkId, double Kelvin);
 		bool AddNetworkHeat(int32 NetworkId, double Joules);
+
+		// --- Feeds and products (F4) ---------------------------------------------------------------------------
+
+		/** Draws up to Moles of one gas species from a piece's network, with its enthalpy, and settles the network.
+		 *  Returns what was taken (empty if the piece is unknown). The caller decides where it goes. */
+		FFluidContents TakeGas(int32 PieceId, EGasSpecies Species, double Moles);
+
+		/** Puts fluid into a named sink (a burner's exhaust), so it stays counted. */
+		void AddToSink(FName Sink, const FFluidContents& Added);
 
 		// --- Stepping --------------------------------------------------------------------------------------------
 

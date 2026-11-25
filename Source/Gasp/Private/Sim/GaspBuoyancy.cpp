@@ -79,6 +79,12 @@ namespace Gasp::Sim
 		return Masses.RemoveAll([Id](const FPointMass& Mass) { return Mass.Id == Id; }) > 0;
 	}
 
+	double FRigBuoyancy::GetMassOf(int32 Id) const
+	{
+		const FPointMass* Found = Masses.FindByPredicate([Id](const FPointMass& Mass) { return Mass.Id == Id; });
+		return Found ? Found->Mass : 0.0;
+	}
+
 	double FRigBuoyancy::GetTotalMass() const
 	{
 		double Total = 0.0;
@@ -100,6 +106,11 @@ namespace Gasp::Sim
 	void FRigBuoyancy::SetGasTemperature(double Kelvin)
 	{
 		GasTemperature = FMath::Max(Kelvin, BuoyancyTuning::MinGasTemperature);
+	}
+
+	void FRigBuoyancy::SetGasMolarMass(double KilogramsPerMole)
+	{
+		GasMolarMass = KilogramsPerMole > 0.0 ? KilogramsPerMole : MolarMassOf(EGasSpecies::H2);
 	}
 
 	// --- Static helpers ------------------------------------------------------------------------------------------
@@ -132,7 +143,9 @@ namespace Gasp::Sim
 
 	double FRigBuoyancy::LiftAt(double GameAltitude) const
 	{
-		return LiftPerCubicMetre(GameAltitude, GasTemperature) * Envelope.Volume * RigGravity;
+		const FAtmosphereSample Air = FAtmosphereModel::Get().Sample(ToModelAltitude(GameAltitude));
+		const double GasDensity = RigHydrogenDensity(Air.Pressure, GasTemperature) * GasMolarMass / MolarMassOf(EGasSpecies::H2);
+		return (Air.Density - GasDensity) * Envelope.Volume * RigGravity;
 	}
 
 	double FRigBuoyancy::FindFloatAltitude() const
@@ -179,7 +192,7 @@ namespace Gasp::Sim
 		Forces.AmbientPressure = Air.Pressure;
 		Forces.AmbientTemperature = Air.Temperature;
 		Forces.AmbientDensity = Air.Density;
-		Forces.GasDensity = RigHydrogenDensity(Air.Pressure, GasTemperature);
+		Forces.GasDensity = RigHydrogenDensity(Air.Pressure, GasTemperature) * GasMolarMass / MolarMassOf(EGasSpecies::H2);
 		Forces.GasMass = Forces.GasDensity * Envelope.Volume;
 		Forces.Lift = (Air.Density - Forces.GasDensity) * Envelope.Volume * RigGravity;
 		Forces.Weight = GetTotalMass() * RigGravity;
