@@ -18,6 +18,7 @@ class UCameraComponent;
 class UGaspPlayerInput;
 class UGaspTetherComponent;
 class UGaspVitalsComponent;
+class UGaspBuildToolComponent;
 class AGaspO2Canister;
 struct FInputActionValue;
 
@@ -44,6 +45,7 @@ public:
 	UCameraComponent* GetCamera() const { return Camera; }
 	UGaspTetherComponent* GetTether() const { return Tether; }
 	UGaspVitalsComponent* GetVitals() const { return Vitals; }
+	UGaspBuildToolComponent* GetBuildTool() const { return BuildTool; }
 
 	/** The oxygen canister the player could use now (in reach, in view), or nullptr. */
 	AGaspO2Canister* FindCanisterInReach() const;
@@ -90,6 +92,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Gasp")
 	TObjectPtr<UGaspVitalsComponent> Vitals;
+
+	UPROPERTY(VisibleAnywhere, Category = "Gasp")
+	TObjectPtr<UGaspBuildToolComponent> BuildTool;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGaspPlayerInput> Input;

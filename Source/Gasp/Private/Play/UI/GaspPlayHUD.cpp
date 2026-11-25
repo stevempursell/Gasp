@@ -1,4 +1,4 @@
-// The play HUD: the F6 vitals debug readout. See GaspPlayHUD.h.
+// The play HUD: the F6 vitals debug readout and the F7 build tool. See GaspPlayHUD.h.
 
 #include "Play/UI/GaspPlayHUD.h"
 
@@ -6,6 +6,9 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "HAL/IConsoleManager.h"
+#include "Play/Build/GaspBuildPiece.h"
+#include "Play/Build/GaspBuildPieces.h"
+#include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsComponent.h"
@@ -70,10 +73,111 @@ TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 	return Lines;
 }
 
+FString AGaspPlayHUD::BuildBuildHint() const
+{
+	const APawn* Pawn = GetOwningPawn();
+	const UGaspBuildToolComponent* Tool = Pawn ? Pawn->FindComponentByClass<UGaspBuildToolComponent>() : nullptr;
+	if (!Tool || !Tool->IsBuilding())
+	{
+		return FString();
+	}
+	const FGaspPieceDef* Def = Tool->GetSelectedDef();
+	FString Hint = FString::Printf(TEXT("%s, turned %d deg.   "), Def ? *Def->Label : TEXT("?"), (int32)GaspBuild::TurnsToYaw(Tool->GetTurns()));
+	if (!Tool->HasGhost())
+	{
+		Hint += TEXT("Look at the floor within reach.");
+	}
+	else if (Tool->GetGhostCheck() != EGaspBuildCheck::Ok)
+	{
+		Hint += FString::Printf(TEXT("Can't place: %s."), LexToString(Tool->GetGhostCheck()));
+	}
+	else
+	{
+		Hint += TEXT("[RT] place");
+	}
+	if (const AGaspBuildPiece* Target = Tool->GetTargetPiece())
+	{
+		const FGaspPieceDef* TargetDef = GaspBuild::FindPiece(Target->GetPieceId());
+		Hint += FString::Printf(TEXT("   [LT] remove %s"), TargetDef ? *TargetDef->Label : TEXT("piece"));
+	}
+	Hint += TEXT("   [LB/RB] turn   [Y] wheel   [D-pad down] put away");
+	return Hint;
+}
+
+void AGaspPlayHUD::DrawBuildTool()
+{
+	const APawn* Pawn = GetOwningPawn();
+	const UGaspBuildToolComponent* Tool = Pawn ? Pawn->FindComponentByClass<UGaspBuildToolComponent>() : nullptr;
+	if (!Tool || (!Tool->IsBuilding() && !Tool->IsWheelOpen()))
+	{
+		return;
+	}
+	UFont* Font = GEngine->GetMediumFont();
+	const float CentreX = Canvas->ClipX * 0.5f;
+	const float CentreY = Canvas->ClipY * 0.5f;
+
+	// Crosshair: a small cross at the screen's centre.
+	const FLinearColor Cross(1.f, 1.f, 1.f, 0.9f);
+	DrawRect(Cross, CentreX - 6.f, CentreY - 1.f, 12.f, 2.f);
+	DrawRect(Cross, CentreX - 1.f, CentreY - 6.f, 2.f, 12.f);
+
+	// Hints along the bottom, 10 px clear of the edge, centred.
+	const FString Hint = BuildBuildHint();
+	if (!Hint.IsEmpty())
+	{
+		float W = 0.f, H = 0.f;
+		GetTextSize(Hint, W, H, Font, 1.f);
+		const float Top = Canvas->ClipY - 10.f - H - 8.f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CentreX - W * 0.5f - 8.f, Top, W + 16.f, H + 8.f);
+		DrawText(Hint, FLinearColor(0.85f, 1.f, 0.85f), CentreX - W * 0.5f, Top + 4.f, Font, 1.f);
+	}
+
+	if (!Tool->IsWheelOpen())
+	{
+		return;
+	}
+
+	// The wheel: one label per piece, clockwise from the top, round the screen's centre. The slice the stick
+	// points at is yellow; with the stick at rest, the current piece is.
+	const TArray<FGaspPieceDef>& Pieces = GaspBuild::GetPieces();
+	const int32 Lit = Tool->GetWheelHighlight() != INDEX_NONE ? Tool->GetWheelHighlight() : Tool->GetSelectedIndex();
+	constexpr float Radius = 200.f;
+	constexpr float Pad = 8.f;
+	for (int32 Index = 0; Index < Pieces.Num(); ++Index)
+	{
+		const FVector2D Direction = GaspBuild::WheelStickForSlice(Index, Pieces.Num());
+		// Screen Y grows downwards; the stick's up is the screen's up.
+		const float X = CentreX + Direction.X * Radius;
+		const float Y = CentreY - Direction.Y * Radius;
+		float W = 0.f, H = 0.f;
+		GetTextSize(Pieces[Index].Label, W, H, Font, 1.f);
+		const bool bLit = Index == Lit;
+		DrawRect(bLit ? FLinearColor(0.95f, 0.75f, 0.05f, 0.95f) : FLinearColor(0.15f, 0.17f, 0.20f, 0.9f), X - W * 0.5f - Pad, Y - H * 0.5f - Pad, W + 2.f * Pad, H + 2.f * Pad);
+		DrawText(Pieces[Index].Label, bLit ? FLinearColor::Black : FLinearColor::White, X - W * 0.5f, Y - H * 0.5f, Font, 1.f);
+	}
+	if (Pieces.IsValidIndex(Lit))
+	{
+		const FString Centre = FString::Printf(TEXT("%s\n%.0f kg"), *Pieces[Lit].Label, Pieces[Lit].DryMassKg);
+		float W = 0.f, H = 0.f;
+		GetTextSize(Centre, W, H, Font, 1.f);
+		DrawText(Centre, FLinearColor::White, CentreX - W * 0.5f, CentreY + 18.f, Font, 1.f);
+	}
+}
+
 void AGaspPlayHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	if (!IsVitalsReadoutShown() || !Canvas)
+	if (!Canvas)
+	{
+		return;
+	}
+	DrawBuildTool();
+	DrawVitals();
+}
+
+void AGaspPlayHUD::DrawVitals()
+{
+	if (!IsVitalsReadoutShown())
 	{
 		return;
 	}

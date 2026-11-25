@@ -17,6 +17,7 @@
 
 class UBoxComponent;
 class AGaspO2Canister;
+class UGaspRigBuildComponent;
 class UGaspRigMotionSource;
 class UStaticMeshComponent;
 
@@ -89,6 +90,30 @@ public:
 	FVector GetLinearVelocity() const { return LinearVelocity; }
 	FVector GetAngularVelocityRadians() const { return AngularVelocity; }
 
+	/** What has been built on the rig, and the rig's plumbing (F7). */
+	UGaspRigBuildComponent* GetBuild() const { return Build; }
+
+	/**
+	 * Deck-frame boxes that building must keep clear of: the railing panels, the cabin and the oxygen canisters.
+	 * Read from the rig's own collision boxes, so it follows any change to the rig.
+	 */
+	TArray<FBox> GetBuildObstacles() const;
+
+	/**
+	 * Masses added to the rig, by key (F7: one per placed piece, keyed by its build handle), each at a deck-frame
+	 * point. A simple list for now; F8 feeds it to FRigBuoyancy.
+	 */
+	struct FPointMass
+	{
+		FVector DeckLocation = FVector::ZeroVector;
+		double Kg = 0.0;
+	};
+	void SetPointMass(int32 Key, const FVector& DeckLocation, double Kg);
+	void RemovePointMass(int32 Key);
+	const TMap<int32, FPointMass>& GetPointMasses() const { return PointMasses; }
+	/** Sum of the point masses, kg. */
+	double GetAddedMassKg() const;
+
 	/** The rig nearest a point, or nullptr when the world has none. */
 	static AGaspRig* FindNearestRig(const UWorld* World, const FVector& Point);
 
@@ -105,8 +130,13 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Rig")
 	TObjectPtr<USceneComponent> DeckRoot;
 
+	UPROPERTY(VisibleAnywhere, Category = "Rig")
+	TObjectPtr<UGaspRigBuildComponent> Build;
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AGaspO2Canister>> O2Canisters;
+
+	TMap<int32, FPointMass> PointMasses;
 
 	FTransform PlacedTransform = FTransform::Identity;
 

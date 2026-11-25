@@ -35,6 +35,12 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->Jump = MakeAction(Input, TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	Input->Crouch = MakeAction(Input, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
 	Input->Use = MakeAction(Input, TEXT("IA_Use"), EInputActionValueType::Boolean);
+	Input->BuildWheel = MakeAction(Input, TEXT("IA_BuildWheel"), EInputActionValueType::Boolean);
+	Input->BuildPlace = MakeAction(Input, TEXT("IA_BuildPlace"), EInputActionValueType::Boolean);
+	Input->BuildRemove = MakeAction(Input, TEXT("IA_BuildRemove"), EInputActionValueType::Boolean);
+	Input->BuildRotateLeft = MakeAction(Input, TEXT("IA_BuildRotateLeft"), EInputActionValueType::Boolean);
+	Input->BuildRotateRight = MakeAction(Input, TEXT("IA_BuildRotateRight"), EInputActionValueType::Boolean);
+	Input->BuildPutAway = MakeAction(Input, TEXT("IA_BuildPutAway"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_Gamepad"));
 	MapStick(Context, Input->Move, EKeys::Gamepad_Left2D);
@@ -42,6 +48,12 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Context->MapKey(Input->Jump, EKeys::Gamepad_FaceButton_Bottom);
 	Context->MapKey(Input->Crouch, EKeys::Gamepad_FaceButton_Right);
 	Context->MapKey(Input->Use, EKeys::Gamepad_FaceButton_Left);
+	Context->MapKey(Input->BuildWheel, EKeys::Gamepad_FaceButton_Top);
+	Context->MapKey(Input->BuildPlace, EKeys::Gamepad_RightTrigger);
+	Context->MapKey(Input->BuildRemove, EKeys::Gamepad_LeftTrigger);
+	Context->MapKey(Input->BuildRotateLeft, EKeys::Gamepad_LeftShoulder);
+	Context->MapKey(Input->BuildRotateRight, EKeys::Gamepad_RightShoulder);
+	Context->MapKey(Input->BuildPutAway, EKeys::Gamepad_DPad_Down);
 	Input->Gamepad = Context;
 	return Input;
 }
