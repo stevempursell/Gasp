@@ -50,6 +50,9 @@ vertical dive is the core risk.
 
 - **Lift is hot hydrogen.** The envelope is heated, like a hot-air balloon. Helium is cargo or coolant, never lift.
 - **A small reactor** gives steady heat and a little power. Its heat reaches the envelope through heat exchangers.
+- **Altitude hold** (Steve, 2026-11-25): the helm has an autopilot that holds a chosen altitude by trimming the reactor,
+  burner and vent. The physics stays honest: an open-mouthed hot-hydrogen envelope is close to neutral and sinks away
+  under added load, so holding altitude by hand is hard work. Manual trim stays available.
 - **Burners** burn hydrogen with stored oxygen for a fast climb, so oxygen is a choice between breathing and climbing.
 - **Solar panels** give modest power, best above the clouds.
 - **Wind turbines** are lowered on a cable into a faster-moving layer. Real power, but the cable drags, adds weight

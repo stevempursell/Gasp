@@ -34,11 +34,18 @@ Steve's yes).
   `FFluidSystem` in `Sim/GaspFluids.h`), F6 (suit vitals, `Play/Vitals`; `gasp.Vitals.Show 1` shows the readout), F4 (heat,
   `FRigHeatModel` in `Sim/GaspHeat.h`, which owns the rig's `FRigBuoyancy` and steps its `FFluidSystem`) and F7
   (building, `Play/Build`; the rig's build component owns its own `FFluidSystem` and a per-piece mass list).
-- F8 wires these together: one fluid system and one heat model per rig, the rig's mass list into `FRigBuoyancy`, and
-  the rig's motion source driven by the sim. The rig also needs a real starting altitude (see the backlog).
+- F8 (merged) wires these together: `FRigSim` (`Sim/GaspRigSim.h`) holds one fluid system and one heat model per rig;
+  `UGaspRigSimComponent` drives the rig from it. Machines: tank, scoop, reactor, burner, condenser (one reactor and one
+  burner per rig for now). Console: `gasp.Rig.Reactor|Burner|Vent <0-1>`, `gasp.Rig.Scoops`, `gasp.Rig.Condensers`,
+  `gasp.Rig.FillTank`, `gasp.Rig.Status`, `gasp.Rig.Demo 1`. Setting `gasp.Rig.HoldTime` uses the scripted motion.
+- **Altitude mapping** (`Sim/GaspWorldAltitude.h`): game altitude (m) = world Z (cm) / 100 − 3000; model altitude (m) =
+  game altitude × 100. World Z 0 is the bottom of the atmosphere table; world Z 3 km is the 1 bar level. The starter
+  rig (9,925 kg) floats at game +7.1 m.
+- **Altitude hold (Steve, 2026-11-25):** the F9 helm gets an autopilot that trims reactor, burner and vent to hold a
+  set altitude; any added load otherwise sinks the rig away.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (61 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (70 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -47,4 +54,4 @@ Steve's yes).
 - **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F8 (Sim + Play, machines wired to the sim). Not started.
+- Next up: F9 (helm and altitude hold) and F11 (greybox sky). Not started.

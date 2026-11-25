@@ -32,8 +32,8 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F5 | First-person player on a moving, tilting rig; gamepad; tether so falling off reels you back | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Walks the deck while it pitches and climbs without sliding or jitter; Deck controls only |
 | F6 | Suit vitals: oxygen, suit temperature, water; canisters refill oxygen | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Tests: vitals drain and refill at stated rates; empty oxygen kills the player |
 | F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
-| F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | open | Each machine reads and writes its volume; changes show in the rig's mass and lift |
-| F9 | Helm seat: sitting switches to the outside rig camera; burner, vent and ballast-dump controls | Play | open | Sit, fly, trim and stand up again on a gamepad |
+| F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | done (2026-11-25, merged) | Each machine reads and writes its volume; changes show in the rig's mass and lift |
+| F9 | Helm seat: sitting switches to the outside rig camera; reactor, burner, vent and ballast-dump controls; altitude-hold autopilot (Steve, 2026-11-25) | Play | open | Sit, fly, trim and stand up again on a gamepad; with altitude hold on, the rig holds a set altitude within a stated band after a load is added |
 | F10 | One piece of wreckage with a grapple and tow line; its mass joins the rig | Play | open | Towing it visibly drags and tilts the rig |
 | F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | open | Layers readable from the helm camera at 1280×800 |
 | F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
@@ -64,8 +64,11 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   no burst pressure. Cost 0.37 µs per volume per step on the PC, not measured on a Deck.
 - **Design question for Steve (F4):** one minute of full burn uses about 40 kg of oxygen, which is 3,400 minutes of
   suit breathing. Options: bigger oxygen stores, a smaller burner, or burning stays rare.
-- **F4 stability:** the rig is almost neutrally buoyant over minutes and only returns to its float altitude over hours.
-  A sinking rig keeps sinking until heat catches up. Dev A recommends an altitude-hold autopilot on the F9 helm.
+- **F4 stability:** answered by the F9 altitude-hold autopilot (Steve, 2026-11-25).
+- **F8 finding, decided:** added weight runs the rig away downward (cold air enters the open mouth as it falls). Steve
+  chose an altitude-hold autopilot on the F9 helm (2026-11-25).
+- F8 gaps: only one reactor and one burner per rig; the condenser's heat-pump work isn't modelled; the sim rig doesn't
+  drift with the wind; console commands not typed into a running game.
 - F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
 - F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).

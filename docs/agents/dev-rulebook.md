@@ -171,3 +171,17 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** without one, aiming at a pipe snapped to its free end, so overlapping placements could never be refused.
 - **How to apply:** snap to an end only when the aim point lies beyond that end.
 - **Source:** Dev B, 2026-11-25, F7.
+### Build with unity merged during development, not only at the end
+- **Why:** `-DisableAdaptiveUnity` caught a C4459 clash in a new F8 test file in one build, instead of at hand-back.
+- **How to apply:** use it for routine builds while a task is in progress.
+- **Source:** Dev A, 2026-11-25, F8.
+
+### Test "holds altitude" with a disturbance, not only at rest
+- **Why:** the F8 starter rig held to 0.0000 m untouched, but fell over a kilometre in an hour after one 380 kg tank.
+- **How to apply:** every stability test adds or removes a load and measures the hour after.
+- **Source:** Dev A, 2026-11-25, F8.
+
+### Keep `using namespace` out of unnamed namespaces in tests
+- **Why:** in a unity build an unnamed namespace's `using namespace` leaks into the other files merged with it.
+- **How to apply:** put test helpers in a named namespace, and put `using namespace` inside it or inside test bodies.
+- **Source:** Dev A, 2026-11-25, F8.
