@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "GASP: a hard-science survival crafter on a gas giant.",
+	"Modules": [
+		{
+			"Name": "Gasp",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
