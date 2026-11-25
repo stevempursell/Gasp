@@ -61,6 +61,7 @@ namespace Gasp::Sim
 		double ElectricPower = 0.0;        // W
 		double ExchangerHeat = 0.0;        // W from the loop to the gas
 		double BurnerHeat = 0.0;           // W
+		double OtherHeat = 0.0;            // W from outside the model (F8: condensers' rejected heat)
 		double SkinLoss = 0.0;             // W, positive when the gas loses heat
 		double ExpansionCoolingRate = 0.0; // K/s the gas cooled by expanding this step (negative when compressed)
 		double HydrogenBurnRate = 0.0;     // mol/s
@@ -119,6 +120,12 @@ namespace Gasp::Sim
 		void SetBallastDumpOpen(bool bOpen) { bBallastDumpOpen = bOpen; }
 		bool IsBallastDumpOpen() const { return bBallastDumpOpen; }
 		double GetBallastDumped() const { return BallastDumped; }
+
+		/** Heat from outside the model (F8: a condenser's radiator in the envelope's mouth), J. It reaches the gas at
+		 *  the next step, with the exchanger's and the burner's heat. */
+		void AddGasHeat(double Joules) { PendingGasHeat += Joules; }
+		/** All such heat that has reached the gas since Initialise, J. */
+		double GetOtherHeatTotal() const { return OtherHeatTotal; }
 
 		// --- Stepping ----------------------------------------------------------------------------------------------
 
@@ -197,6 +204,8 @@ namespace Gasp::Sim
 		double WaterMade = 0.0;
 		double GasVented = 0.0;
 		double BallastDumped = 0.0;
+		double PendingGasHeat = 0.0;
+		double OtherHeatTotal = 0.0;
 
 		FRigHeatReadout Readout;
 		FRigFlightState PreviousFlightState;

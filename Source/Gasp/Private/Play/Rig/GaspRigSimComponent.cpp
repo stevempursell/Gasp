@@ -1,0 +1,452 @@
+// The rig's simulation in the world (backlog F8). See GaspRigSimComponent.h.
+
+#include "Play/Rig/GaspRigSimComponent.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Play/Build/GaspBuildPiece.h"
+#include "Play/Build/GaspRigBuildComponent.h"
+#include "Play/Player/GaspPlayerCharacter.h"
+#include "Play/Rig/GaspRig.h"
+#include "Play/Vitals/GaspO2Canister.h"
+#include "Play/Vitals/GaspVitalsTuning.h"
+#include "Sim/GaspAtmosphere.h"
+#include "Sim/GaspMachineTuning.h"
+#include "Sim/GaspWorldAltitude.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGaspRigSim, Log, All);
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarGaspRigDemo(
+		TEXT("gasp.Rig.Demo"),
+		0,
+		TEXT("1 builds a small plant on every flying rig (scoop, condenser and tank; burner between a hydrogen and an oxygen tank) for the rig capture."),
+		ECVF_Default);
+
+	/** Half a canister's height, cm: its load sits at its middle. */
+	constexpr double RigSimCanisterHalfHeight = 30.0;
+
+	bool RigSimParseSpecies(const FString& Text, Gasp::Sim::EGasSpecies& Out)
+	{
+		using Gasp::Sim::EGasSpecies;
+		static const TPair<const TCHAR*, EGasSpecies> Names[] = {
+			{ TEXT("H2"), EGasSpecies::H2 }, { TEXT("He"), EGasSpecies::He }, { TEXT("CH4"), EGasSpecies::CH4 },
+			{ TEXT("NH3"), EGasSpecies::NH3 }, { TEXT("H2O"), EGasSpecies::H2O }, { TEXT("O2"), EGasSpecies::O2 },
+		};
+		for (const TPair<const TCHAR*, EGasSpecies>& Name : Names)
+		{
+			if (Text.Equals(Name.Key, ESearchCase::IgnoreCase))
+			{
+				Out = Name.Value;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Runs a function on every rig's simulation in a world, and logs what it says. */
+	void RigSimForEachRig(UWorld* World, TFunctionRef<FString(AGaspRig&, Gasp::Sim::FRigSim&)> Action)
+	{
+		if (!World)
+		{
+			UE_LOG(LogGaspRigSim, Display, TEXT("No world: run this in a game."));
+			return;
+		}
+		int32 Count = 0;
+		for (TActorIterator<AGaspRig> It(World); It; ++It)
+		{
+			if (UGaspRigSimComponent* Component = It->GetRigSim())
+			{
+				UE_LOG(LogGaspRigSim, Display, TEXT("%s: %s"), *It->GetName(), *Action(**It, Component->GetSim()));
+				++Count;
+			}
+		}
+		if (Count == 0)
+		{
+			UE_LOG(LogGaspRigSim, Display, TEXT("No rig in this world."));
+		}
+	}
+
+	double RigSimArgFraction(const TArray<FString>& Args, double Fallback)
+	{
+		return Args.IsEmpty() ? Fallback : FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 1.0);
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigReactorCommand(
+		TEXT("gasp.Rig.Reactor"),
+		TEXT("Reactor throttle, 0 to 1, on every rig (no argument: 1)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const double Throttle = RigSimArgFraction(Args, 1.0);
+			RigSimForEachRig(World, [Throttle](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Sim.GetHeat().SetReactorThrottle(Throttle);
+				return FString::Printf(TEXT("reactor throttle %.0f%%%s"), 100.0 * Throttle, Sim.IsReactorInstalled() ? TEXT("") : TEXT(" (no reactor on this rig)"));
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigBurnerCommand(
+		TEXT("gasp.Rig.Burner"),
+		TEXT("Burner throttle, 0 to 1, on every rig (no argument: 0)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const double Throttle = RigSimArgFraction(Args, 0.0);
+			RigSimForEachRig(World, [Throttle](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Sim.GetHeat().SetBurnerThrottle(Throttle);
+				return FString::Printf(TEXT("burner throttle %.0f%%%s"), 100.0 * Throttle, Sim.HasBurner() ? TEXT("") : TEXT(" (no burner on this rig)"));
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigVentCommand(
+		TEXT("gasp.Rig.Vent"),
+		TEXT("Crown vent opening, 0 to 1, on every rig (no argument: 0)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const double Opening = RigSimArgFraction(Args, 0.0);
+			RigSimForEachRig(World, [Opening](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Sim.GetHeat().SetVentOpening(Opening);
+				return FString::Printf(TEXT("vent %.0f%% open"), 100.0 * Opening);
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigScoopsCommand(
+		TEXT("gasp.Rig.Scoops"),
+		TEXT("1 runs every scoop on every rig, 0 stops them (no argument: 1)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const bool bRun = Args.IsEmpty() || FCString::Atoi(*Args[0]) != 0;
+			RigSimForEachRig(World, [bRun](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Sim.SetScoopsRunning(bRun);
+				return FString::Printf(TEXT("%d scoop(s) %s"), Sim.GetScoopCount(), bRun ? TEXT("running") : TEXT("stopped"));
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigCondensersCommand(
+		TEXT("gasp.Rig.Condensers"),
+		TEXT("1 runs every condenser on every rig, 0 stops them (no argument: 1). A second argument sets their temperature, K."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const bool bRun = Args.IsEmpty() || FCString::Atoi(*Args[0]) != 0;
+			const double Kelvin = Args.Num() > 1 ? FCString::Atod(*Args[1]) : 0.0;
+			RigSimForEachRig(World, [bRun, Kelvin](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Sim.SetCondensersRunning(bRun);
+				if (Kelvin > 0.0)
+				{
+					Sim.SetCondenserTemperature(Kelvin);
+				}
+				return FString::Printf(TEXT("%d condenser(s) %s, set to %.1f K"), Sim.GetCondenserCount(), bRun ? TEXT("running") : TEXT("stopped"), Sim.GetCondenserTemperature());
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigFillTankCommand(
+		TEXT("gasp.Rig.FillTank"),
+		TEXT("gasp.Rig.FillTank <n> <H2|He|CH4|NH3|H2O|O2> <bar>: tops up the network of the rig's n-th tank (in build order, from 1) with one gas to a pressure. A debug supply, counted as such."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			Gasp::Sim::EGasSpecies Species = Gasp::Sim::EGasSpecies::O2;
+			if (Args.Num() < 3 || !RigSimParseSpecies(Args[1], Species))
+			{
+				UE_LOG(LogGaspRigSim, Display, TEXT("Usage: gasp.Rig.FillTank <n> <H2|He|CH4|NH3|H2O|O2> <bar>"));
+				return;
+			}
+			const int32 Index = FCString::Atoi(*Args[0]) - 1;
+			const double Pascals = FCString::Atod(*Args[2]) * 1.0e5;
+			RigSimForEachRig(World, [Index, Species, Pascals](AGaspRig& Rig, Gasp::Sim::FRigSim& Sim)
+			{
+				const TArray<const FGaspPlacedPiece*> Tanks = Rig.GetBuild()->GetPlacedOfKind(EGaspPieceKind::Tank);
+				if (!Tanks.IsValidIndex(Index) || Tanks[Index]->FluidPieces.IsEmpty())
+				{
+					return FString::Printf(TEXT("no tank %d (the rig has %d)"), Index + 1, Tanks.Num());
+				}
+				const int32 Piece = Tanks[Index]->FluidPieces[0];
+				const Gasp::Sim::FFluidVolume* Network = Sim.GetFluids().GetNetwork(Sim.GetFluids().GetNetworkOf(Piece));
+				const double Kelvin = Network ? Network->GetTemperature() : 165.0;
+				const double Moles = Sim.FillPiece(Piece, Species, Pascals, Kelvin);
+				return FString::Printf(TEXT("tank %d: added %.1f mol (%.2f kg)"), Index + 1, Moles, Moles * Gasp::Sim::MolarMassOf(Species));
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigStatusCommand(
+		TEXT("gasp.Rig.Status"),
+		TEXT("Logs every rig's readout: altitude, attitude, mass, envelope gas, reactor, burner, vent, condensers and scoops."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			if (!World)
+			{
+				return;
+			}
+			for (TActorIterator<AGaspRig> It(World); It; ++It)
+			{
+				if (const UGaspRigSimComponent* Component = It->GetRigSim())
+				{
+					for (const FString& Line : Component->GetReadoutLines())
+					{
+						UE_LOG(LogGaspRigSim, Display, TEXT("%s: %s"), *It->GetName(), *Line);
+					}
+				}
+			}
+		}));
+}
+
+UGaspRigSimComponent::UGaspRigSimComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = true;
+	Sim = MakeUnique<Gasp::Sim::FRigSim>();
+	// No reactor until one is placed.
+	Sim->SetReactorInstalled(false);
+	Sim->GetHeat().SetReactorThrottle(Gasp::Sim::MachineTuning::StarterReactorThrottle);
+}
+
+AGaspRig* UGaspRigSimComponent::GetRig() const
+{
+	return Cast<AGaspRig>(GetOwner());
+}
+
+const TArray<FGaspPlacement>& UGaspRigSimComponent::GetStarterPieces()
+{
+	static const TArray<FGaspPlacement> Pieces = []
+	{
+		FGaspPlacement Reactor;
+		Reactor.PieceId = TEXT("Reactor");
+		// Aft of the player start, on the centre line: its weight about balances the cabin's at the bow.
+		Reactor.Centre = FVector(-675.0, 0.0, 0.0);
+		Reactor.Turns = 0;
+		return TArray<FGaspPlacement>{ Reactor };
+	}();
+	return Pieces;
+}
+
+namespace
+{
+	/** The loads every rig carries that are not build pieces: deck, cabin, envelope, full canisters at their spots
+	 *  and one player at the player start. Ids in that order. */
+	void RigSimAddBaseLoads(Gasp::Sim::FRigSim& Sim, TConstArrayView<FVector> CanisterSpots, TArray<int32>& OutCanisters, int32& OutPlayer)
+	{
+		Sim.AddLoad(GaspRigLoads::DeckKg, GaspRigLoads::DeckCentre / 100.0);
+		Sim.AddLoad(GaspRigLoads::CabinKg, GaspRigLoads::CabinCentre / 100.0);
+		Sim.AddLoad(GaspRigLoads::EnvelopeKg, Sim.GetBuoyancy().GetEnvelope().CentreOfLift);
+		for (const FVector& Spot : CanisterSpots)
+		{
+			OutCanisters.Add(Sim.AddLoad(GaspRigLoads::CanisterDryKg + GaspVitalsTuning::CanisterOxygen,
+				(Spot + FVector(0.0, 0.0, RigSimCanisterHalfHeight)) / 100.0));
+		}
+		OutPlayer = Sim.AddLoad(GaspRigLoads::PlayerKg, GaspRigLoads::PlayerStartSpot / 100.0);
+	}
+
+	/** The starter pieces as dry loads at their centres. */
+	void RigSimAddStarterPieceLoads(Gasp::Sim::FRigSim& Sim, TArray<int32>& OutLoads)
+	{
+		for (const FGaspPlacement& Placement : UGaspRigSimComponent::GetStarterPieces())
+		{
+			if (const FGaspPieceDef* Def = GaspBuild::FindPiece(Placement.PieceId))
+			{
+				OutLoads.Add(Sim.AddLoad(Def->DryMassKg, GaspBuild::PlacedBounds(*Def, Placement).GetCenter() / 100.0));
+				if (Def->Kind == EGaspPieceKind::Reactor)
+				{
+					Sim.SetReactorInstalled(true);
+				}
+			}
+		}
+	}
+}
+
+TArray<int32> UGaspRigSimComponent::AddStartingLoad(Gasp::Sim::FRigSim& InSim, TConstArrayView<FVector> CanisterSpots)
+{
+	TArray<int32> Ids;
+	int32 Player = 0;
+	RigSimAddBaseLoads(InSim, CanisterSpots, Ids, Player);
+	Ids.Add(Player);
+	RigSimAddStarterPieceLoads(InSim, Ids);
+	InSim.GetHeat().SetReactorThrottle(Gasp::Sim::MachineTuning::StarterReactorThrottle);
+	return Ids;
+}
+
+void UGaspRigSimComponent::AddFixedLoads()
+{
+	if (bFixedLoadsAdded)
+	{
+		return;
+	}
+	bFixedLoadsAdded = true;
+	const AGaspRig* Rig = GetRig();
+	RigSimAddBaseLoads(*Sim, Rig ? TConstArrayView<FVector>(Rig->O2CanisterSpots) : TConstArrayView<FVector>(), CanisterLoads, PlayerLoad);
+}
+
+void UGaspRigSimComponent::StartFlight()
+{
+	AddFixedLoads();
+	// The starter pieces are placed at BeginPlay, after this; float the rig for them now, then let their real pieces
+	// take over the same mass at the same spots.
+	TArray<int32> Provisional;
+	RigSimAddStarterPieceLoads(*Sim, Provisional);
+	Sim->StartFlightAtHeatedFloat();
+	for (const int32 Load : Provisional)
+	{
+		Sim->RemoveLoad(Load);
+	}
+	Sim->SetReactorInstalled(false);
+	UE_LOG(LogGaspRigSim, Display, TEXT("Rig sim: flying, starting at the heated float altitude %.2f game m (world Z %.0f cm), %.0f kg, gas %.1f K."),
+		Sim->GetState().Altitude, Gasp::Sim::WorldAltitude::WorldZFromGameAltitude(Sim->GetState().Altitude),
+		Sim->GetTotalMass(), Sim->GetHeat().GetGasTemperature());
+}
+
+void UGaspRigSimComponent::PlaceStarterPieces()
+{
+	AGaspRig* Rig = GetRig();
+	UGaspRigBuildComponent* Build = Rig ? Rig->GetBuild() : nullptr;
+	if (!Build)
+	{
+		return;
+	}
+	for (const FGaspPlacement& Placement : GetStarterPieces())
+	{
+		EGaspBuildCheck Check = EGaspBuildCheck::Ok;
+		if (!Build->Place(Placement, {}, &Check))
+		{
+			UE_LOG(LogGaspRigSim, Warning, TEXT("Rig sim: could not place the starter %s (%s)."), *Placement.PieceId.ToString(), LexToString(Check));
+		}
+	}
+}
+
+void UGaspRigSimComponent::UpdateCrewAndCargo()
+{
+	AGaspRig* Rig = GetRig();
+	if (!Rig || !bFixedLoadsAdded)
+	{
+		return;
+	}
+
+	const TArray<TObjectPtr<AGaspO2Canister>>& Canisters = Rig->GetO2Canisters();
+	for (int32 Index = 0; Index < CanisterLoads.Num() && Index < Canisters.Num(); ++Index)
+	{
+		if (const AGaspO2Canister* Canister = Canisters[Index])
+		{
+			Sim->SetLoadDryMass(CanisterLoads[Index], GaspRigLoads::CanisterDryKg + Canister->GetOxygenKg());
+			Sim->SetLoadPosition(CanisterLoads[Index], (Rig->WorldToDeck(Canister->GetActorLocation()) + FVector(0.0, 0.0, RigSimCanisterHalfHeight)) / 100.0);
+		}
+	}
+
+	// Players on the deck (feet over it, near its surface), at their feet.
+	double PlayerKg = 0.0;
+	FVector Sum = FVector::ZeroVector;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AGaspPlayerCharacter> It(World); It; ++It)
+		{
+			const float HalfHeight = It->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			const FVector Feet = Rig->WorldToDeck(It->GetActorLocation() - FVector(0.0, 0.0, HalfHeight));
+			if (AGaspRig::IsOverDeck(Feet) && Feet.Z > -50.0 && Feet.Z < 300.0)
+			{
+				PlayerKg += GaspRigLoads::PlayerKg;
+				Sum += Feet;
+			}
+		}
+	}
+	Sim->SetLoadDryMass(PlayerLoad, PlayerKg);
+	if (PlayerKg > 0.0)
+	{
+		Sim->SetLoadPosition(PlayerLoad, Sum / (PlayerKg / GaspRigLoads::PlayerKg) / 100.0);
+	}
+}
+
+void UGaspRigSimComponent::AdvanceSim(float DeltaSeconds)
+{
+	UpdateCrewAndCargo();
+	if (!Sim->IsFlying())
+	{
+		if (const AGaspRig* Rig = GetRig())
+		{
+			Sim->SetGroundAltitude(Gasp::Sim::WorldAltitude::GameAltitudeFromWorldZ(Rig->GetActorLocation().Z));
+		}
+	}
+	Sim->Advance(DeltaSeconds);
+}
+
+void UGaspRigSimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bDemoDone && Sim->IsFlying() && CVarGaspRigDemo.GetValueOnGameThread() != 0)
+	{
+		bDemoDone = true;
+		const int32 Placed = BuildDemo();
+		UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.Demo: %d pieces placed."), Placed);
+	}
+}
+
+int32 UGaspRigSimComponent::BuildDemo()
+{
+	AGaspRig* Rig = GetRig();
+	UGaspRigBuildComponent* Build = Rig ? Rig->GetBuild() : nullptr;
+	if (!Build)
+	{
+		return 0;
+	}
+	int32 Count = 0;
+	auto Put = [Build, &Count](const TCHAR* Id, double X, double Y) -> const FGaspPlacedPiece*
+	{
+		FGaspPlacement Placement;
+		Placement.PieceId = Id;
+		Placement.Centre = FVector(X, Y, 0.0);
+		const AGaspBuildPiece* Actor = Build->Place(Placement);
+		Count += Actor ? 1 : 0;
+		return Build->FindPlaced(Actor);
+	};
+	// Port side, in front of the player start: scoop -> condenser -> tank.
+	Put(TEXT("Scoop"), 175.0, -225.0);
+	Put(TEXT("Condenser"), 25.0, -225.0);
+	Put(TEXT("Tank"), -125.0, -225.0);
+	// Starboard side: hydrogen tank -> burner <- oxygen tank.
+	const FGaspPlacedPiece* Fuel = Put(TEXT("Tank"), 25.0, 175.0);
+	Put(TEXT("Burner"), 175.0, 175.0);
+	const FGaspPlacedPiece* Oxygen = Put(TEXT("Tank"), 325.0, 175.0);
+	if (Fuel && !Fuel->FluidPieces.IsEmpty())
+	{
+		Sim->FillPiece(Fuel->FluidPieces[0], Gasp::Sim::EGasSpecies::H2, 50.0e5, 165.0);
+	}
+	if (Oxygen && !Oxygen->FluidPieces.IsEmpty())
+	{
+		Sim->FillPiece(Oxygen->FluidPieces[0], Gasp::Sim::EGasSpecies::O2, 50.0e5, 165.0);
+	}
+	Sim->SetScoopsRunning(true);
+	Sim->SetCondensersRunning(true);
+	return Count;
+}
+
+TArray<FString> UGaspRigSimComponent::GetReadoutLines() const
+{
+	using namespace Gasp::Sim;
+	TArray<FString> Lines;
+	const FRigHeatModel& Heat = Sim->GetHeat();
+	const FRigHeatReadout& Readout = Heat.GetReadout();
+	if (Sim->IsFlying())
+	{
+		const FRigFlightState& State = Sim->GetState();
+		const FAtmosphereSample Air = FAtmosphereModel::Get().Sample(FRigBuoyancy::ToModelAltitude(State.Altitude));
+		Lines.Add(FString::Printf(TEXT("RIG     alt %+.1f m (%.2f bar, %.0f K)  climb %+.3f m/s  pitch %+.2f deg  roll %+.2f deg  mass %.0f kg  gas %.1f K"),
+			State.Altitude, Air.Pressure / 1.0e5, Air.Temperature, State.VerticalSpeed,
+			FMath::RadiansToDegrees(State.Pitch), FMath::RadiansToDegrees(State.Roll), Sim->GetTotalMass(), Heat.GetGasTemperature()));
+	}
+	else
+	{
+		Lines.Add(FString::Printf(TEXT("RIG     scripted motion at alt %+.1f m (a test or capture rig: not simulated)"), Sim->GetAltitude()));
+	}
+	const FString Reactor = Sim->IsReactorInstalled()
+		? FString::Printf(TEXT("%.0f%% %.2f MW (loop %.0f K)"), 100.0 * Heat.GetReactorThrottle(), Readout.ReactorHeat / 1.0e6, Heat.GetCoolantTemperature())
+		: FString(TEXT("none"));
+	const FString Burner = Sim->HasBurner()
+		? FString::Printf(TEXT("%.0f%% %.2f MW, O2 %.1f kg/min"), 100.0 * Heat.GetBurnerThrottle(), Readout.BurnerHeat / 1.0e6, Readout.OxygenKgPerMinute)
+		: FString(TEXT("none"));
+	Lines.Add(FString::Printf(TEXT("        reactor %s  burner %s  vent %.0f%%  condensers %d %s %.0f kW  scoops %d %s"),
+		*Reactor, *Burner, 100.0 * Heat.GetVentOpening(),
+		Sim->GetCondenserCount(), Sim->AreCondensersRunning() ? TEXT("on") : TEXT("off"), Sim->GetCondenserHeat() / 1000.0,
+		Sim->GetScoopCount(), Sim->AreScoopsRunning() ? TEXT("on") : TEXT("off")));
+	return Lines;
+}

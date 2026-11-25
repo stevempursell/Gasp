@@ -18,6 +18,7 @@
 class UBoxComponent;
 class AGaspO2Canister;
 class UGaspRigBuildComponent;
+class UGaspRigSimComponent;
 class UGaspRigMotionSource;
 class UStaticMeshComponent;
 
@@ -39,9 +40,17 @@ public:
 	static constexpr float GateFromX = -800.f;
 	static constexpr float GateToX = -600.f;
 
-	/** What drives the rig. Defaults to the scripted F5 test motion; F8 will swap in the simulation. */
+	/** What drives the rig. The scripted F5 test motion unless bUseSimulation swaps in the simulation at play (F8). */
 	UPROPERTY(EditAnywhere, Instanced, BlueprintReadOnly, Category = "Rig")
 	TObjectPtr<UGaspRigMotionSource> MotionSource;
+
+	/**
+	 * F8: in a game, the rig flies on its own simulation (UGaspSimRigMotion), starting at its heated float altitude
+	 * with the starter pieces placed. False keeps MotionSource (the scripted motion: tests). Holding the scripted
+	 * motion with gasp.Rig.HoldTime also keeps it, so the F5-F7 captures photograph the same poses as before.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig")
+	bool bUseSimulation = true;
 
 	/** Time constant of the smoothing between the motion source and the deck, in seconds. 0 follows it exactly. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rig", meta = (ClampMin = 0))
@@ -93,6 +102,9 @@ public:
 	/** What has been built on the rig, and the rig's plumbing (F7). */
 	UGaspRigBuildComponent* GetBuild() const { return Build; }
 
+	/** The rig's simulation (F8): plumbing, heat and buoyancy, with every mass on the rig. */
+	UGaspRigSimComponent* GetRigSim() const { return RigSim; }
+
 	/**
 	 * Deck-frame boxes that building must keep clear of: the railing panels, the cabin and the oxygen canisters.
 	 * Read from the rig's own collision boxes, so it follows any change to the rig.
@@ -132,6 +144,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Rig")
 	TObjectPtr<UGaspRigBuildComponent> Build;
+
+	UPROPERTY(VisibleAnywhere, Category = "Rig")
+	TObjectPtr<UGaspRigSimComponent> RigSim;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AGaspO2Canister>> O2Canisters;

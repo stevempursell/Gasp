@@ -13,7 +13,7 @@
 import unreal
 
 MAP_PATH = "/Game/Maps/L_Deck"
-RIG_HEIGHT_CM = 300000.0  # 3 km above the sky atmosphere's ground
+RIG_HEIGHT_CM = 300000.0  # 3 km above the sky atmosphere's ground: game altitude 0, the 1 bar level (F8, Sim/GaspWorldAltitude.h)
 
 
 def spawn(actor_class, location, rotation=unreal.Rotator(0.0, 0.0, 0.0), label=None):

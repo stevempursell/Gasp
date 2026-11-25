@@ -26,8 +26,14 @@ enum class EGaspPieceKind : uint8
 	Valve,
 	/** A pressure tank: one fluid volume. */
 	Tank,
-	/** A scoop: a compressor that takes in air (an F3 scoop on its own volume). Stopped until F8 runs it. */
+	/** A scoop: a compressor that takes in air (an F3 scoop on its own volume). Run and stopped with the rig's others. */
 	Scoop,
+	/** The reactor and its exchanger (F4's). No fluid of ours: its coolant loop is inside the heat model. One per rig. */
+	Reactor,
+	/** A burner (F4's): two inlet volumes, fuel (hydrogen) on its first end and oxygen on its second. One per rig. */
+	Burner,
+	/** A condenser: one volume joining both ends, cooled to a set temperature while it runs. */
+	Condenser,
 };
 
 enum class EGaspPieceShape : uint8
@@ -84,7 +90,26 @@ struct GASP_API FGaspPieceDef
 	TArray<FGaspPortDef> Ports;
 	TArray<FGaspPieceShapeDef> Shapes;
 
-	bool CarriesFluid() const { return Kind != EGaspPieceKind::Frame; }
+	/** At most one of these on a rig (the reactor and the burner: F4 models one of each). */
+	bool bOnePerRig = false;
+
+	bool CarriesFluid() const { return FluidVolumeCount() > 0; }
+
+	/** How many F3 volumes the piece adds: two for a valve or a burner, none for a frame or the reactor. */
+	int32 FluidVolumeCount() const
+	{
+		switch (Kind)
+		{
+		case EGaspPieceKind::Frame:
+		case EGaspPieceKind::Reactor:
+			return 0;
+		case EGaspPieceKind::Valve:
+		case EGaspPieceKind::Burner:
+			return 2;
+		default:
+			return 1;
+		}
+	}
 };
 
 /** Where a piece goes: which one, its centre on the deck (cm, deck frame, on the floor) and its quarter turns. */
@@ -118,6 +143,8 @@ enum class EGaspBuildCheck : uint8
 	BlocksRig,
 	/** It would overlap the player. */
 	BlocksPlayer,
+	/** The rig already has one of these (a reactor or a burner). */
+	OnlyOnePerRig,
 };
 
 GASP_API const TCHAR* LexToString(EGaspBuildCheck Check);

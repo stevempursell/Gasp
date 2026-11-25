@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Play/Build/GaspBuildPiece.h"
 #include "Play/Rig/GaspRig.h"
+#include "Play/Rig/GaspRigSimComponent.h"
 
 namespace
 {
@@ -106,6 +107,11 @@ EGaspBuildCheck UGaspRigBuildComponent::CheckPlacement(const FGaspPlacement& Pla
 		return EGaspBuildCheck::UnknownPiece;
 	}
 	const FBox Bounds = GaspBuild::PlacedBounds(*Def, Placement);
+
+	if (Def->bOnePerRig && !GetPlacedOfKind(Def->Kind).IsEmpty())
+	{
+		return EGaspBuildCheck::OnlyOnePerRig;
+	}
 
 	if (Def->Kind == EGaspPieceKind::Frame)
 	{
@@ -280,12 +286,15 @@ AGaspBuildPiece* UGaspRigBuildComponent::Place(const FGaspPlacement& Placement, 
 	Actor->SetHandle(Piece.Handle);
 	Actor->SetPlacement(Piece.Placement);
 
-	// Plumbing.
+	// Plumbing, and the machines wired to the simulation (F8).
+	Gasp::Sim::FRigSim& Sim = GetSim();
+	Gasp::Sim::FFluidSystem& Fluids = Sim.GetFluids();
 	switch (Def->Kind)
 	{
 	case EGaspPieceKind::Pipe:
 	case EGaspPieceKind::Tank:
 	case EGaspPieceKind::Scoop:
+	case EGaspPieceKind::Condenser:
 	{
 		const int32 FluidPiece = Fluids.AddPiece(Def->FluidVolume);
 		Piece.FluidPieces.Add(FluidPiece);
@@ -293,9 +302,27 @@ AGaspBuildPiece* UGaspRigBuildComponent::Place(const FGaspPlacement& Placement, 
 		if (Def->Kind == EGaspPieceKind::Scoop)
 		{
 			Piece.ScoopId = Fluids.AddScoop(FluidPiece);
+			Sim.AddScoop(Piece.ScoopId);
+		}
+		else if (Def->Kind == EGaspPieceKind::Condenser)
+		{
+			Piece.CondenserId = Sim.AddCondenser(FluidPiece);
 		}
 		break;
 	}
+	case EGaspPieceKind::Burner:
+	{
+		// Fuel in at the first end, oxygen at the second: two volumes with nothing between them.
+		const int32 Fuel = Fluids.AddPiece(Def->FluidVolume);
+		const int32 Oxygen = Fluids.AddPiece(Def->FluidVolume);
+		Piece.FluidPieces = { Fuel, Oxygen };
+		Piece.PortFluidPieces = { Fuel, Oxygen };
+		Sim.SetBurnerFeeds(Fuel, Oxygen);
+		break;
+	}
+	case EGaspPieceKind::Reactor:
+		Sim.SetReactorInstalled(true);
+		break;
 	case EGaspPieceKind::Valve:
 	{
 		// One volume per end, the F3 valve between them. Placed open, so a run carries on through it.
@@ -350,7 +377,10 @@ AGaspBuildPiece* UGaspRigBuildComponent::Place(const FGaspPlacement& Placement, 
 		}
 	}
 
-	Rig->SetPointMass(Placed[NewIndex].Handle, GaspBuild::PlacedBounds(*Def, Placed[NewIndex].Placement).GetCenter(), GetPieceMass(Placed[NewIndex]));
+	// A load on the simulation at the piece's centre (rig-frame metres): dry mass plus its volumes' share of the fluid.
+	const FVector Centre = GaspBuild::PlacedBounds(*Def, Placed[NewIndex].Placement).GetCenter();
+	Placed[NewIndex].LoadId = Sim.AddLoad(Def->DryMassKg, Centre / 100.0, Placed[NewIndex].FluidPieces);
+	Rig->SetPointMass(Placed[NewIndex].Handle, Centre, GetPieceMass(Placed[NewIndex]));
 	return Actor;
 }
 
@@ -447,10 +477,34 @@ bool UGaspRigBuildComponent::Remove(AGaspBuildPiece* Actor)
 		}
 	}
 
-	// F3 deconstruct: the piece's share of the fluid goes to the sink; the rest splits where the piece held it.
-	for (const int32 FluidPiece : Placed[Index].FluidPieces)
+	// Unwire its machine and its load (F8).
+	Gasp::Sim::FRigSim& Sim = GetSim();
+	const FGaspPlacedPiece& Removed = Placed[Index];
+	Sim.RemoveLoad(Removed.LoadId);
+	if (Removed.ScoopId != 0)
 	{
-		Fluids.DeconstructPiece(FluidPiece, GaspBuild::RemovedSink());
+		Sim.RemoveScoop(Removed.ScoopId);
+	}
+	if (Removed.CondenserId != 0)
+	{
+		Sim.RemoveCondenser(Removed.CondenserId);
+	}
+	if (const FGaspPieceDef* Def = GaspBuild::FindPiece(Removed.Placement.PieceId))
+	{
+		if (Def->Kind == EGaspPieceKind::Burner)
+		{
+			Sim.SetBurnerFeeds(0, 0);
+		}
+		else if (Def->Kind == EGaspPieceKind::Reactor)
+		{
+			Sim.SetReactorInstalled(false);
+		}
+	}
+
+	// F3 deconstruct: the piece's share of the fluid goes to the sink; the rest splits where the piece held it.
+	for (const int32 FluidPiece : Removed.FluidPieces)
+	{
+		Sim.GetFluids().DeconstructPiece(FluidPiece, GaspBuild::RemovedSink());
 	}
 
 	if (AGaspRig* Rig = GetRig())
@@ -491,7 +545,7 @@ bool UGaspRigBuildComponent::SetValveOpen(AGaspBuildPiece* Actor, bool bOpen)
 	{
 		return false;
 	}
-	if (!Fluids.SetValveOpen(Piece->ValveId, bOpen))
+	if (!GetFluids().SetValveOpen(Piece->ValveId, bOpen))
 	{
 		return false;
 	}
@@ -510,11 +564,43 @@ double UGaspRigBuildComponent::GetPieceMass(const FGaspPlacedPiece& Piece) const
 {
 	const FGaspPieceDef* Def = GaspBuild::FindPiece(Piece.Placement.PieceId);
 	double Kg = Def ? Def->DryMassKg : 0.0;
+	const Gasp::Sim::FFluidSystem& Fluids = GetFluids();
 	for (const int32 FluidPiece : Piece.FluidPieces)
 	{
 		Kg += Fluids.GetPieceMass(FluidPiece);
 	}
 	return Kg;
+}
+
+Gasp::Sim::FRigSim& UGaspRigBuildComponent::GetSim() const
+{
+	const AGaspRig* Rig = GetRig();
+	check(Rig && Rig->GetRigSim());
+	return Rig->GetRigSim()->GetSim();
+}
+
+Gasp::Sim::FFluidSystem& UGaspRigBuildComponent::GetFluids()
+{
+	return GetSim().GetFluids();
+}
+
+const Gasp::Sim::FFluidSystem& UGaspRigBuildComponent::GetFluids() const
+{
+	return GetSim().GetFluids();
+}
+
+TArray<const FGaspPlacedPiece*> UGaspRigBuildComponent::GetPlacedOfKind(EGaspPieceKind Kind) const
+{
+	TArray<const FGaspPlacedPiece*> Out;
+	for (const FGaspPlacedPiece& Piece : Placed)
+	{
+		const FGaspPieceDef* Def = GaspBuild::FindPiece(Piece.Placement.PieceId);
+		if (Def && Def->Kind == Kind)
+		{
+			Out.Add(&Piece);
+		}
+	}
+	return Out;
 }
 
 void UGaspRigBuildComponent::UpdateMasses()
@@ -536,17 +622,11 @@ void UGaspRigBuildComponent::UpdateMasses()
 void UGaspRigBuildComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (Placed.IsEmpty())
+	// The rig's simulation steps the plumbing (AGaspRig::StepRig); this only mirrors the masses for the rig's list.
+	if (!Placed.IsEmpty())
 	{
-		return;
+		UpdateMasses();
 	}
-	if (const AGaspRig* Rig = GetRig())
-	{
-		// The deck's height in game metres (F2's and F3's altitude unit).
-		Fluids.SetRigAltitude(Rig->GetActorLocation().Z / 100.0);
-	}
-	Fluids.Advance(DeltaTime);
-	UpdateMasses();
 }
 
 void UGaspRigBuildComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)

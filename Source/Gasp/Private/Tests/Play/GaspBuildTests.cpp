@@ -97,7 +97,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspBuildWheelAndTurnsTest, "Gasp.Play.Build.W
 bool FGaspBuildWheelAndTurnsTest::RunTest(const FString& Parameters)
 {
 	const int32 Count = GaspBuild::GetPieces().Num();
-	TestTrue(TEXT("the wheel has a frame, four pipe pieces, a tank and a scoop"), Count == 7);
+	TestTrue(TEXT("the wheel has a frame, four pipe pieces, a tank, a scoop and F8's condenser, burner and reactor"), Count == 10);
 	for (int32 Slice = 0; Slice < Count; ++Slice)
 	{
 		const FVector2D Stick = GaspBuild::WheelStickForSlice(Slice, Count);
@@ -149,7 +149,7 @@ bool FGaspBuildPlaceAndRemoveTest::RunTest(const FString& Parameters)
 		const FVector Relative = Piece->GetRootComponent()->GetRelativeLocation();
 		TestTrue(FString::Printf(TEXT("%s: the actor sits there on the deck (off by %g cm)"), *Def.Label, FVector::Dist(Relative, Spot)), Relative.Equals(Spot, 1e-4));
 		TestEqual(FString::Printf(TEXT("%s: one fluid volume per side, none for a frame"), *Def.Label),
-			Scene.Build->GetFluids().GetNetworkIds().Num(), Def.Kind == EGaspPieceKind::Valve ? 2 : (Def.CarriesFluid() ? 1 : 0));
+			Scene.Build->GetFluids().GetNetworkIds().Num(), Def.FluidVolumeCount());
 		TestEqual(FString::Printf(TEXT("%s: its dry mass is on the rig's list"), *Def.Label), Scene.Rig->GetAddedMassKg(), Def.DryMassKg, 1e-9);
 
 		TestTrue(FString::Printf(TEXT("%s: removed"), *Def.Label), BuildTestRemove(Scene.Tool, Scene.Rig, Piece));

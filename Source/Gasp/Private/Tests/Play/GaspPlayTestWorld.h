@@ -68,10 +68,21 @@ namespace GaspPlayTest
 		AGaspRig* SpawnRig(TFunctionRef<void(UGaspScriptedRigMotion&)> Configure)
 		{
 			AGaspRig* Rig = World->SpawnActorDeferred<AGaspRig>(AGaspRig::StaticClass(), FTransform(RigStart));
+			// F5-F7's tests run the scripted motion, not the simulation (F8).
+			Rig->bUseSimulation = false;
 			if (UGaspScriptedRigMotion* Scripted = Cast<UGaspScriptedRigMotion>(Rig->MotionSource))
 			{
 				Configure(*Scripted);
 			}
+			Rig->FinishSpawning(FTransform(RigStart));
+			return Rig;
+		}
+
+		/** Spawns the rig flying on its simulation, as L_Deck's does (F8): starter pieces placed, at its float altitude. */
+		AGaspRig* SpawnSimRig()
+		{
+			AGaspRig* Rig = World->SpawnActorDeferred<AGaspRig>(AGaspRig::StaticClass(), FTransform(RigStart));
+			Rig->bUseSimulation = true;
 			Rig->FinishSpawning(FTransform(RigStart));
 			return Rig;
 		}

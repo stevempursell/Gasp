@@ -1,8 +1,8 @@
 // Rig motion (backlog F5): where the rig's deck is, frame by frame.
 //
 // The rig asks a motion source for the deck's world transform every frame. F5 ships a scripted source (a slow climb,
-// a heave, and gentle pitch and roll on sine waves). F8 will add a source that reads the Sim lane's buoyancy model
-// (F2); nothing in the Play lane needs to change for that, because the rig only sees this interface.
+// a heave, and gentle pitch and roll on sine waves), kept for tests and captures. F8 adds UGaspSimRigMotion, which
+// reads the rig's simulation (UGaspRigSimComponent: F4's heat model and the F2 buoyancy it owns).
 //
 // Units: centimetres, degrees and seconds, like the rest of Unreal.
 
@@ -97,4 +97,25 @@ public:
 
 private:
 	double Time = 0.0;
+};
+
+/**
+ * The F8 source: the rig's own simulation. The deck stays over the spot and heading where the rig was placed (wind
+ * drift comes later); its height is the simulated altitude (GaspWorldAltitude.h maps game metres to world Z), and it
+ * pitches and rolls by the simulated attitude about its own axes. It reads the simulation's interpolated state, so
+ * the deck moves smoothly between fixed steps; nothing is written back.
+ *
+ * Its outer must be the rig (AGaspRig makes it). Start() makes the rig's simulation fly.
+ */
+UCLASS(BlueprintType)
+class GASP_API UGaspSimRigMotion : public UGaspRigMotionSource
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Start(const FTransform& InStartTransform) override;
+	virtual FTransform GetDeckTransform() const override;
+
+	/** The deck transform for a flight state, from a placed transform (only its X, Y and yaw are kept). */
+	static FTransform DeckTransformFor(const FTransform& Placed, double GameAltitude, double PitchRadians, double RollRadians);
 };
