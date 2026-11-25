@@ -18,6 +18,10 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("build"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
 		// The rig flying on its simulation (F8), with a small plant built (scoop, condenser and tank to port; hydrogen tank, burner and oxygen tank to starboard) and the debug readout's rig lines.
 		{ TEXT("rig"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-14.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Vitals.Show 1; gasp.Rig.Demo 1") },
+		// The sky (F11): the rig flying at its float (game +7 m, world Z ~300,700 cm) seen from 15 m above and 60 m off its port quarter, the ammonia deck a ceiling overhead, the water deck and the deep below.
+		{ TEXT("sky"), TEXT("/Game/Maps/L_Deck"), FVector(-5000.f, -3500.f, 302200.f), FRotator(-12.f, 35.f, 0.f), 90.f },
+		// Diving (F11): the rig held at game -1,500 m (world Z ~150,400 cm with the held motion), 60 m above the water deck, from the same viewpoint.
+		{ TEXT("dive"), TEXT("/Game/Maps/L_Deck"), FVector(-4000.f, -3500.f, 151900.f), FRotator(-14.f, 35.f, 0.f), 90.f, false, TEXT("gasp.Rig.HoldTime 5; gasp.Sky.PlaceRig -1500") },
 	};
 	return States;
 }
@@ -28,12 +32,14 @@ const FGaspCaptureState* GaspCapture::FindState(const FString& Name)
 	{
 		return nullptr;
 	}
+	// Build the table first: FNAME_Find only finds names that already exist, and a state's name may exist nowhere else.
+	const TArray<FGaspCaptureState>& States = GetStates();
 	const FName Wanted(*Name, FNAME_Find);
 	if (Wanted.IsNone())
 	{
 		return nullptr;
 	}
-	return GetStates().FindByPredicate([&Wanted](const FGaspCaptureState& State) { return State.Name == Wanted; });
+	return States.FindByPredicate([&Wanted](const FGaspCaptureState& State) { return State.Name == Wanted; });
 }
 
 FString GaspCapture::ListStateNames()

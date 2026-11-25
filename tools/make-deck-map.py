@@ -1,19 +1,28 @@
-# Builds L_Deck, the greybox map for walking the rig (backlog F5). Run it headless from the project root, with the
-# Python plugin switched on for that run only (the project itself does not enable it):
+# Builds L_Deck, the greybox map for walking and flying the rig (backlogs F5 and F11), and the sky's cloud material.
+# Run it headless from the project root, with the Python plugin switched on for that run only (the project itself does
+# not enable it), after building the editor target:
 #
 #   & "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Gasp.uproject" `
 #       -run=pythonscript -script="$PWD\tools\make-deck-map.py" -EnablePlugins=PythonScriptPlugin `
 #       -unattended -nullrhi -nosplash -nopause -nosound
 #
+# M_GaspSkyLayer (/Game/Sky): the cloud material AGaspSky puts on its planes. Translucent, unlit, two-sided, fogged per
+# pixel (the planes are 600 km wide, so per-vertex fog would fog them whole). Parameters: Colour (emissive), Opacity,
+# NoiseScale (cm) and NoiseAmount (0-1), which thin and darken the plane in wavy east-west bands made from a few sines
+# (a small custom-HLSL node, about 20 instructions). No textures.
+#
 # L_Deck: one GaspRig 3 km up (its deck, railings, cabin and motion all come from C++), a player start on the deck
-# 4 m aft of the middle facing the bow, a low sun, a sky atmosphere with a pale, gas-giant-coloured ground far below,
-# and a sky light. The world settings' game mode is GaspPlayGameMode, which spawns the first-person player.
-# Re-running replaces the map.
+# 4 m aft of the middle facing the bow, and one GaspSky at the origin (the sun, sky, sky light, fog, exposure, and the
+# cloud decks and the deep, all placed from the atmosphere model in C++). The world settings' game mode is
+# GaspPlayGameMode, which spawns the first-person player.
+# Re-running replaces both.
 
 import unreal
 
 MAP_PATH = "/Game/Maps/L_Deck"
-RIG_HEIGHT_CM = 300000.0  # 3 km above the sky atmosphere's ground: game altitude 0, the 1 bar level (F8, Sim/GaspWorldAltitude.h)
+MATERIAL_DIR = "/Game/Sky"
+MATERIAL_NAME = "M_GaspSkyLayer"
+RIG_HEIGHT_CM = 300000.0  # 3 km above the world origin: game altitude 0, the 1 bar level (F8, Sim/GaspWorldAltitude.h)
 
 
 def spawn(actor_class, location, rotation=unreal.Rotator(0.0, 0.0, 0.0), label=None):
@@ -24,6 +33,88 @@ def spawn(actor_class, location, rotation=unreal.Rotator(0.0, 0.0, 0.0), label=N
     if label:
         actor.set_actor_label(label)
     return actor
+
+
+def make_sky_material():
+    path = MATERIAL_DIR + "/" + MATERIAL_NAME
+    mel = unreal.MaterialEditingLibrary
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        material = unreal.EditorAssetLibrary.load_asset(path)
+        mel.delete_all_material_expressions(material)
+    else:
+        tools = unreal.AssetToolsHelpers.get_asset_tools()
+        material = tools.create_asset(MATERIAL_NAME, MATERIAL_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if material is None:
+        raise RuntimeError("could not make " + path)
+
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    material.set_editor_property("two_sided", True)
+    material.set_editor_property("compute_fog_per_pixel", True)
+
+    def expression(cls, x, y):
+        return mel.create_material_expression(material, cls, x, y)
+
+    def scalar(name, value, x, y):
+        node = expression(unreal.MaterialExpressionScalarParameter, x, y)
+        node.set_editor_property("parameter_name", name)
+        node.set_editor_property("default_value", value)
+        return node
+
+    def connect(source, output, target, target_input):
+        if not mel.connect_material_expressions(source, output, target, target_input):
+            raise RuntimeError("could not connect %s to %s.%s" % (source.get_name(), target.get_name(), target_input))
+
+    colour = expression(unreal.MaterialExpressionVectorParameter, -700, -200)
+    colour.set_editor_property("parameter_name", "Colour")
+    colour.set_editor_property("default_value", unreal.LinearColor(0.8, 0.75, 0.62, 1.0))
+    opacity = scalar("Opacity", 0.5, -700, 100)
+    noise_scale = scalar("NoiseScale", 60000.0, -1300, 300)
+    noise_amount = scalar("NoiseAmount", 0.7, -700, 450)
+
+    # Bands: wavy east-west stripes (the way the zonal winds blow) from a few sines of world X and Y, in [0, 1].
+    # Pure arithmetic, about 20 instructions: no textures.
+    position = expression(unreal.MaterialExpressionWorldPosition, -1300, 150)
+    bands = expression(unreal.MaterialExpressionCustom, -1000, 200)
+    bands.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    bands.set_editor_property("description", "GaspCloudBands")
+    custom_inputs = []
+    for name in ("P", "S"):
+        custom_input = unreal.CustomInput()
+        custom_input.set_editor_property("input_name", name)
+        custom_inputs.append(custom_input)
+    bands.set_editor_property("inputs", custom_inputs)
+    bands.set_editor_property("code", "\n".join([
+        "float2 q = float2(P.xy) / S;",
+        "float wave = sin(q.x * 0.21 + 1.9 * sin(q.y * 0.29));",
+        "float broad = sin(q.y + 0.9 * sin(q.x * 0.13) + 0.6 * wave);",
+        "float fine = sin(q.y * 2.9 + 1.4 * sin(q.x * 0.37 + q.y * 0.5));",
+        "return saturate(0.5 + 0.35 * broad + 0.2 * fine);",
+    ]))
+    connect(position, "", bands, "P")
+    connect(noise_scale, "", bands, "S")
+
+    # Shade = 1 - NoiseAmount x bands: thins and darkens the plane in stripes.
+    patch = expression(unreal.MaterialExpressionMultiply, -500, 350)
+    connect(noise_amount, "", patch, "A")
+    connect(bands, "", patch, "B")
+    shade = expression(unreal.MaterialExpressionOneMinus, -350, 350)
+    connect(patch, "", shade, "")
+
+    emissive = expression(unreal.MaterialExpressionMultiply, -200, -150)
+    connect(colour, "", emissive, "A")
+    connect(shade, "", emissive, "B")
+    alpha = expression(unreal.MaterialExpressionMultiply, -200, 150)
+    connect(opacity, "", alpha, "A")
+    connect(shade, "", alpha, "B")
+
+    mel.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
+
+    mel.recompile_material(material)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(material, False):
+        raise RuntimeError("could not save " + path)
+    unreal.log("GaspDeckMap: saved " + path)
 
 
 def open_clean(levels):
@@ -44,8 +135,9 @@ def make_deck():
     open_clean(levels)
 
     rig_class = unreal.load_class(None, "/Script/Gasp.GaspRig")
+    sky_class = unreal.load_class(None, "/Script/Gasp.GaspSky")
     mode_class = unreal.load_class(None, "/Script/Gasp.GaspPlayGameMode")
-    if rig_class is None or mode_class is None:
+    if rig_class is None or sky_class is None or mode_class is None:
         raise RuntimeError("Gasp classes not found: build the editor target first")
 
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -56,22 +148,13 @@ def make_deck():
     # Player start: capsule centre about 1 m above the deck, 4 m aft of the middle, facing the bow (+X).
     spawn(unreal.PlayerStart, unreal.Vector(-400.0, 0.0, RIG_HEIGHT_CM + 100.0), label="PlayerStart")
 
-    # Low sun off the starboard bow.
-    sun = spawn(unreal.DirectionalLight, unreal.Vector(0.0, 0.0, RIG_HEIGHT_CM + 1000.0), unreal.Rotator(0.0, -20.0, 35.0), label="Sun")
-    sun.light_component.set_editor_property("atmosphere_sun_light", True)
-    sun.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-
-    sky = spawn(unreal.SkyAtmosphere, unreal.Vector(0.0, 0.0, 0.0), label="SkyAtmosphere")
-    # A pale tan "ground" far below stands in for the cloud tops until F11's sky.
-    sky.sky_atmosphere_component.set_editor_property("ground_albedo", unreal.Color(r=190, g=165, b=125, a=255))
-
-    sky_light = spawn(unreal.SkyLight, unreal.Vector(0.0, 0.0, RIG_HEIGHT_CM + 500.0), label="SkyLight")
-    sky_light.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-    sky_light.light_component.set_editor_property("real_time_capture", True)
+    # The whole sky: sun, sky atmosphere, sky light, fog, exposure, cloud decks and the deep (F11, Play/Sky/GaspSky.h).
+    spawn(sky_class, unreal.Vector(0.0, 0.0, 0.0), label="Sky")
 
     if not levels.save_current_level():
         raise RuntimeError("could not save " + MAP_PATH)
     unreal.log("GaspDeckMap: saved " + MAP_PATH)
 
 
+make_sky_material()
 make_deck()
