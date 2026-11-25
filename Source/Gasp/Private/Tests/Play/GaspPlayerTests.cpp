@@ -21,17 +21,16 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-using namespace GaspPlayTest;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The scripted rig motion.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspRigScriptedMotionTest, "Gasp.Play.Rig.ScriptedMotion", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspRigScriptedMotionTest, "Gasp.Play.Rig.ScriptedMotion", GaspPlayTest::PlayTestFlags)
 
 bool FGaspRigScriptedMotionTest::RunTest(const FString& Parameters)
 {
 	UGaspScriptedRigMotion* Motion = NewObject<UGaspScriptedRigMotion>();
-	const FTransform Start(FRotator(0.f, 30.f, 0.f), RigStart);
+	const FTransform Start(FRotator(0.f, 30.f, 0.f), GaspPlayTest::RigStart);
 	Motion->Start(Start);
 
 	TestTrue(TEXT("at time 0 the deck is where it was placed"), Motion->Evaluate(0.0).Equals(Start, 0.01));
@@ -84,12 +83,12 @@ bool FGaspRigScriptedMotionTest::RunTest(const FString& Parameters)
 		Motion->Start(Start);
 		for (int32 Frame = 0; Frame < 60; ++Frame)
 		{
-			Motion->Advance(FrameSeconds);
+			Motion->Advance(GaspPlayTest::FrameSeconds);
 		}
 		TestTrue(TEXT("60 frames advance one second"), FMath::IsNearlyEqual(Motion->GetTime(), 1.0, 1e-4));
 		Hold->Set(5.f, ECVF_SetByCode);
-		Motion->Advance(FrameSeconds);
-		Motion->Advance(FrameSeconds);
+		Motion->Advance(GaspPlayTest::FrameSeconds);
+		Motion->Advance(GaspPlayTest::FrameSeconds);
 		TestTrue(TEXT("a hold pins the time"), FMath::IsNearlyEqual(Motion->GetTime(), 5.0, 1e-6));
 		TestTrue(TEXT("held pose is the pose at that time"), Motion->GetDeckTransform().Equals(Motion->Evaluate(5.0), 1e-3));
 		Hold->Set(Saved, ECVF_SetByCode);
@@ -100,11 +99,11 @@ bool FGaspRigScriptedMotionTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // The rig follows its source, smoothed, and never writes back to it.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspRigFollowsSourceTest, "Gasp.Play.Rig.FollowsSource", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspRigFollowsSourceTest, "Gasp.Play.Rig.FollowsSource", GaspPlayTest::PlayTestFlags)
 
 bool FGaspRigFollowsSourceTest::RunTest(const FString& Parameters)
 {
-	FPlayWorld Play;
+	GaspPlayTest::FPlayWorld Play;
 	AGaspRig* Rig = Play.SpawnRig();
 	UGaspScriptedRigMotion* Motion = Cast<UGaspScriptedRigMotion>(Rig->MotionSource);
 	if (!TestNotNull(TEXT("the rig has a scripted source by default"), Motion))
@@ -142,11 +141,11 @@ bool FGaspRigFollowsSourceTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // Standing still on the pitching deck.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerStandStillTest, "Gasp.Play.Player.StandsStill", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerStandStillTest, "Gasp.Play.Player.StandsStill", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerStandStillTest::RunTest(const FString& Parameters)
 {
-	FPlayWorld Play;
+	GaspPlayTest::FPlayWorld Play;
 	AGaspRig* Rig = Play.SpawnRig();
 
 	// Stand where the pitch and roll move the deck most: near a corner, 8 m aft and 4 m to port.
@@ -162,8 +161,8 @@ bool FGaspPlayerStandStillTest::RunTest(const FString& Parameters)
 	{
 		Play.Tick();
 	}
-	TestTrue(TEXT("player is standing on the rig"), IsOnRig(Rig, Player));
-	const FVector Start = FeetOnDeck(Rig, Player);
+	TestTrue(TEXT("player is standing on the rig"), GaspPlayTest::IsOnRig(Rig, Player));
+	const FVector Start = GaspPlayTest::FeetOnDeck(Rig, Player);
 
 	// Sixty seconds of pitch, roll, heave, climb and drift.
 	double MaxDrift = 0.0, MaxSideStep = 0.0, MaxUpStep = 0.0;
@@ -172,14 +171,14 @@ bool FGaspPlayerStandStillTest::RunTest(const FString& Parameters)
 	for (int32 Frame = 0; Frame < 60 * 60; ++Frame)
 	{
 		Play.Tick();
-		const FVector Feet = FeetOnDeck(Rig, Player);
+		const FVector Feet = GaspPlayTest::FeetOnDeck(Rig, Player);
 		MaxDrift = FMath::Max(MaxDrift, FVector::Dist2D(Feet, Start));
 		MaxSideStep = FMath::Max(MaxSideStep, FVector::Dist2D(Feet, Last));
 		const double UpStep = FMath::Abs(Feet.Z - Last.Z);
 		MaxUpStep = FMath::Max(MaxUpStep, UpStep);
 		HeightCorrections += UpStep > 0.05 ? 1 : 0;
 		Last = Feet;
-		if (!IsOnRig(Rig, Player))
+		if (!GaspPlayTest::IsOnRig(Rig, Player))
 		{
 			++FramesOff;
 		}
@@ -189,7 +188,7 @@ bool FGaspPlayerStandStillTest::RunTest(const FString& Parameters)
 	// rounded capsule bottom changes by a few millimetres, and the movement nudges it back up or down: a vertical
 	// step of up to half that band, now and then. Sideways there is nothing.
 	AddInfo(FString::Printf(TEXT("standing 60 s: drift at most %.2f cm; biggest frame-to-frame move %.3f cm sideways and %.3f cm up or down (%d height corrections over 0.5 mm); rig rose %.0f cm"),
-		MaxDrift, MaxSideStep, MaxUpStep, HeightCorrections, Rig->GetActorLocation().Z - RigStart.Z));
+		MaxDrift, MaxSideStep, MaxUpStep, HeightCorrections, Rig->GetActorLocation().Z - GaspPlayTest::RigStart.Z));
 	TestEqual(TEXT("frames not standing on the rig"), FramesOff, 0);
 	TestTrue(TEXT("drift over 60 s is under 5 cm"), MaxDrift < 5.0);
 	// A 3 mm vertical correction on a deck tilted 11 degrees shows as about 0.6 mm across the deck's own frame.
@@ -203,14 +202,14 @@ bool FGaspPlayerStandStillTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // Walking a straight line across the deck while it pitches and rolls.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerWalkStraightTest, "Gasp.Play.Player.WalksStraight", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerWalkStraightTest, "Gasp.Play.Player.WalksStraight", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerWalkStraightTest::RunTest(const FString& Parameters)
 {
 	// Two runs that meet the deck at different points of its motion: rising bow, and falling bow with full roll.
 	for (const float StartTime : { 0.f, 12.f })
 	{
-		FPlayWorld Play;
+		GaspPlayTest::FPlayWorld Play;
 		AGaspRig* Rig = Play.SpawnRig([StartTime](UGaspScriptedRigMotion& Motion) { Motion.StartTime = StartTime; });
 
 		// From 8 m aft to 2 m forward of the middle, 3 m to port: 10 m, clear of the cabin.
@@ -226,27 +225,27 @@ bool FGaspPlayerWalkStraightTest::RunTest(const FString& Parameters)
 			Play.Tick();
 		}
 		// Where the feet settled: on a rolled deck that is a little to the side of the spawn point.
-		const double LineY = FeetOnDeck(Rig, Player).Y;
+		const double LineY = GaspPlayTest::FeetOnDeck(Rig, Player).Y;
 
 		// Hold the stick straight ahead (towards the bow) until the feet pass the target, then let go.
 		int32 Frames = 0;
 		int32 FramesOff = 0;
 		double MaxSideways = 0.0;
-		while (FeetOnDeck(Rig, Player).X < Target.X && Frames < 60 * 10)
+		while (GaspPlayTest::FeetOnDeck(Rig, Player).X < Target.X && Frames < 60 * 10)
 		{
 			Player->ApplyMoveStickAtYaw(FVector2D(0.f, 1.f), Rig->GetActorRotation().Yaw);
 			Play.Tick();
 			++Frames;
-			MaxSideways = FMath::Max(MaxSideways, FMath::Abs(FeetOnDeck(Rig, Player).Y - LineY));
-			FramesOff += IsOnRig(Rig, Player) ? 0 : 1;
+			MaxSideways = FMath::Max(MaxSideways, FMath::Abs(GaspPlayTest::FeetOnDeck(Rig, Player).Y - LineY));
+			FramesOff += GaspPlayTest::IsOnRig(Rig, Player) ? 0 : 1;
 		}
-		const float WalkSeconds = Frames * FrameSeconds;
+		const float WalkSeconds = Frames * GaspPlayTest::FrameSeconds;
 		for (int32 Frame = 0; Frame < 60; ++Frame)
 		{
 			Play.Tick();
-			FramesOff += IsOnRig(Rig, Player) ? 0 : 1;
+			FramesOff += GaspPlayTest::IsOnRig(Rig, Player) ? 0 : 1;
 		}
-		const FVector End = FeetOnDeck(Rig, Player);
+		const FVector End = GaspPlayTest::FeetOnDeck(Rig, Player);
 
 		// 10 m at 4 m/s is 2.5 s, plus about 0.2 s to get up to speed.
 		AddInfo(FString::Printf(TEXT("start time %.0f s: walked 10 m in %.2f s, ended %.1f cm past the target and %.1f cm beside the line, widest %.1f cm off the line"),
@@ -263,11 +262,11 @@ bool FGaspPlayerWalkStraightTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // Jumping on the moving deck lands where you took off: the player keeps the deck's motion in the air.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerJumpTest, "Gasp.Play.Player.JumpsWithDeck", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerJumpTest, "Gasp.Play.Player.JumpsWithDeck", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerJumpTest::RunTest(const FString& Parameters)
 {
-	FPlayWorld Play;
+	GaspPlayTest::FPlayWorld Play;
 	AGaspRig* Rig = Play.SpawnRig([](UGaspScriptedRigMotion& Motion) { Motion.StartTime = 3.f; });
 	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-800.f, 400.f, 0.f));
 	for (int32 Frame = 0; Frame < 30; ++Frame)
@@ -278,7 +277,7 @@ bool FGaspPlayerJumpTest::RunTest(const FString& Parameters)
 	double Worst = 0.0;
 	for (int32 Jump = 0; Jump < 3; ++Jump)
 	{
-		const FVector TakeOff = FeetOnDeck(Rig, Player);
+		const FVector TakeOff = GaspPlayTest::FeetOnDeck(Rig, Player);
 		Player->Jump();
 		bool bLeft = false;
 		int32 Frames = 0;
@@ -301,8 +300,8 @@ bool FGaspPlayerJumpTest::RunTest(const FString& Parameters)
 			Play.Tick();
 		}
 		TestTrue(TEXT("the jump left the deck"), bLeft);
-		TestTrue(TEXT("landed back on the rig"), IsOnRig(Rig, Player));
-		Worst = FMath::Max(Worst, FVector::Dist2D(FeetOnDeck(Rig, Player), TakeOff));
+		TestTrue(TEXT("landed back on the rig"), GaspPlayTest::IsOnRig(Rig, Player));
+		Worst = FMath::Max(Worst, FVector::Dist2D(GaspPlayTest::FeetOnDeck(Rig, Player), TakeOff));
 	}
 	// A 2 m/s drift alone would leave a player who kept no deck speed 1.7 m behind after a 0.86 s jump.
 	AddInfo(FString::Printf(TEXT("three jumps: landed at most %.1f cm from the take-off spot"), Worst));
@@ -313,11 +312,11 @@ bool FGaspPlayerJumpTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // Crouching works on the moving deck.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerCrouchTest, "Gasp.Play.Player.Crouches", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerCrouchTest, "Gasp.Play.Player.Crouches", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerCrouchTest::RunTest(const FString& Parameters)
 {
-	FPlayWorld Play;
+	GaspPlayTest::FPlayWorld Play;
 	AGaspRig* Rig = Play.SpawnRig();
 	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-500.f, 0.f, 0.f));
 	for (int32 Frame = 0; Frame < 30; ++Frame)
@@ -333,17 +332,17 @@ bool FGaspPlayerCrouchTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("crouched"), Player->bIsCrouched);
 	TestTrue(TEXT("capsule is shorter"), Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() < Standing - 20.f);
-	TestTrue(TEXT("still on the rig"), IsOnRig(Rig, Player));
-	TestTrue(TEXT("feet still on the deck"), FMath::Abs(FeetOnDeck(Rig, Player).Z) < 3.0);
+	TestTrue(TEXT("still on the rig"), GaspPlayTest::IsOnRig(Rig, Player));
+	TestTrue(TEXT("feet still on the deck"), FMath::Abs(GaspPlayTest::FeetOnDeck(Rig, Player).Z) < 3.0);
 
 	// Crouch-walk for a second: slower than walking.
-	const FVector Before = FeetOnDeck(Rig, Player);
+	const FVector Before = GaspPlayTest::FeetOnDeck(Rig, Player);
 	for (int32 Frame = 0; Frame < 60; ++Frame)
 	{
 		Player->ApplyMoveStickAtYaw(FVector2D(0.f, 1.f), Rig->GetActorRotation().Yaw);
 		Play.Tick();
 	}
-	const double Moved = FVector::Dist2D(FeetOnDeck(Rig, Player), Before);
+	const double Moved = FVector::Dist2D(GaspPlayTest::FeetOnDeck(Rig, Player), Before);
 	AddInfo(FString::Printf(TEXT("crouch-walked %.0f cm in 1 s"), Moved));
 	TestTrue(TEXT("crouch-walking is no faster than the crouch speed"), Moved <= AGaspPlayerCharacter::CrouchSpeed + 1.0 && Moved > 100.0);
 
@@ -354,14 +353,14 @@ bool FGaspPlayerCrouchTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("stood up again"), Player->bIsCrouched);
 	TestTrue(TEXT("capsule back to full height"), FMath::IsNearlyEqual(Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Standing, 0.5f));
-	TestTrue(TEXT("still on the rig after standing"), IsOnRig(Rig, Player));
+	TestTrue(TEXT("still on the rig after standing"), GaspPlayTest::IsOnRig(Rig, Player));
 	return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // The tether reels a fallen player back to the clip point.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspTetherReturnTest, "Gasp.Play.Tether.ReturnsToClip", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspTetherReturnTest, "Gasp.Play.Tether.ReturnsToClip", GaspPlayTest::PlayTestFlags)
 
 bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 {
@@ -378,7 +377,7 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 
 	for (const FCase& Case : Cases)
 	{
-		FPlayWorld Play;
+		GaspPlayTest::FPlayWorld Play;
 		AGaspRig* Rig = Play.SpawnRig();
 		AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, Case.Spawn, -90.f);
 		if (!TestNotNull(TEXT("player spawned"), Player))
@@ -394,7 +393,7 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 			{
 				Play.Tick();
 			}
-			TestTrue(TEXT("starts on the rig"), IsOnRig(Rig, Player));
+			TestTrue(TEXT("starts on the rig"), GaspPlayTest::IsOnRig(Rig, Player));
 			// Walk to port (the player faces port) until falling.
 			int32 Guard = 0;
 			while (!Player->GetCharacterMovement()->IsFalling() && Guard++ < 60 * 5)
@@ -412,14 +411,14 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 		{
 			Play.Tick();
 			++Frames;
-			if (Player->GetTether()->GetReelCount() > 0 && !Player->GetTether()->IsReeling() && IsOnRig(Rig, Player))
+			if (Player->GetTether()->GetReelCount() > 0 && !Player->GetTether()->IsReeling() && GaspPlayTest::IsOnRig(Rig, Player))
 			{
 				bReturned = true;
 				break;
 			}
 		}
-		const float Seconds = Frames * FrameSeconds;
-		const FVector Feet = FeetOnDeck(Rig, Player);
+		const float Seconds = Frames * GaspPlayTest::FrameSeconds;
+		const FVector Feet = GaspPlayTest::FeetOnDeck(Rig, Player);
 		const double FromClip = FVector::Dist2D(Feet, Rig->ClipPointLocal);
 		AddInfo(FString::Printf(TEXT("%s: back on deck in %.2f s, %.1f cm from the clip point"), Case.Name, Seconds, FromClip));
 		TestTrue(FString::Printf(TEXT("%s: returned to the deck"), Case.Name), bReturned);
@@ -432,8 +431,8 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 		{
 			Play.Tick();
 		}
-		TestTrue(FString::Printf(TEXT("%s: still on the rig 2 s later"), Case.Name), IsOnRig(Rig, Player));
-		TestTrue(FString::Printf(TEXT("%s: has not slid away"), Case.Name), FVector::Dist2D(FeetOnDeck(Rig, Player), Feet) < 3.0);
+		TestTrue(FString::Printf(TEXT("%s: still on the rig 2 s later"), Case.Name), GaspPlayTest::IsOnRig(Rig, Player));
+		TestTrue(FString::Printf(TEXT("%s: has not slid away"), Case.Name), FVector::Dist2D(GaspPlayTest::FeetOnDeck(Rig, Player), Feet) < 3.0);
 	}
 	return true;
 }
@@ -441,7 +440,7 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------------------------------------------
 // Controls: gamepad only, and the look stick turns at the stated rates.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerInputTest, "Gasp.Play.Input.GamepadOnly", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerInputTest, "Gasp.Play.Input.GamepadOnly", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 {
@@ -462,7 +461,7 @@ bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspLookStickTest, "Gasp.Play.Input.LookStick", PlayTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspLookStickTest, "Gasp.Play.Input.LookStick", GaspPlayTest::PlayTestFlags)
 
 bool FGaspLookStickTest::RunTest(const FString& Parameters)
 {
@@ -470,7 +469,7 @@ bool FGaspLookStickTest::RunTest(const FString& Parameters)
 	FRotator View = FRotator::ZeroRotator;
 	for (int32 Frame = 0; Frame < 60; ++Frame)
 	{
-		View = GaspLook::ApplyStick(View, FVector2D(1.f, 0.f), FrameSeconds);
+		View = GaspLook::ApplyStick(View, FVector2D(1.f, 0.f), GaspPlayTest::FrameSeconds);
 	}
 	TestTrue(TEXT("full stick turns YawRate in a second"), FMath::IsNearlyEqual(View.Yaw, (double)GaspLook::YawRate, 0.5));
 
@@ -482,12 +481,12 @@ bool FGaspLookStickTest::RunTest(const FString& Parameters)
 	View = FRotator::ZeroRotator;
 	for (int32 Frame = 0; Frame < 600; ++Frame)
 	{
-		View = GaspLook::ApplyStick(View, FVector2D(0.f, 1.f), FrameSeconds);
+		View = GaspLook::ApplyStick(View, FVector2D(0.f, 1.f), GaspPlayTest::FrameSeconds);
 	}
 	TestTrue(TEXT("pitch stops at the limit"), FMath::IsNearlyEqual(View.Pitch, (double)GaspLook::PitchLimit, 0.01));
 	TestEqual(TEXT("no roll from the stick"), View.Roll, 0.0);
 
-	TestTrue(TEXT("no stick, no turn"), GaspLook::ApplyStick(FRotator(10.f, 20.f, 0.f), FVector2D::ZeroVector, FrameSeconds).Equals(FRotator(10.f, 20.f, 0.f)));
+	TestTrue(TEXT("no stick, no turn"), GaspLook::ApplyStick(FRotator(10.f, 20.f, 0.f), FVector2D::ZeroVector, GaspPlayTest::FrameSeconds).Equals(FRotator(10.f, 20.f, 0.f)));
 	return true;
 }
 

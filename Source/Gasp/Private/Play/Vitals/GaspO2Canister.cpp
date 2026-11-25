@@ -16,8 +16,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogGaspCanister, Log, All);
 namespace
 {
 	// Medical oxygen green when full; grey when empty.
-	const FLinearColor FullColour(0.05f, 0.55f, 0.15f);
-	const FLinearColor EmptyColour(0.25f, 0.25f, 0.25f);
+	const FLinearColor CanisterFullColour(0.05f, 0.55f, 0.15f);
+	const FLinearColor CanisterEmptyColour(0.25f, 0.25f, 0.25f);
 }
 
 AGaspO2Canister::AGaspO2Canister()
@@ -88,7 +88,7 @@ void AGaspO2Canister::UpdateColour()
 	}
 	if (Instance)
 	{
-		Instance->SetVectorParameterValue(TEXT("Color"), IsEmpty() ? EmptyColour : FullColour);
+		Instance->SetVectorParameterValue(TEXT("Color"), IsEmpty() ? CanisterEmptyColour : CanisterFullColour);
 	}
 }
 

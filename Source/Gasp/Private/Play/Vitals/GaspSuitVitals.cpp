@@ -4,7 +4,6 @@
 
 #include "Play/Vitals/GaspVitalsTuning.h"
 
-namespace Tuning = GaspVitalsTuning;
 
 const TCHAR* LexToString(EGaspActivity Activity)
 {
@@ -31,11 +30,11 @@ const TCHAR* LexToString(EGaspDeathCause Cause)
 
 void FGaspSuitVitals::Reset()
 {
-	OxygenKg = Tuning::SuitOxygenCapacity;
-	WaterLitres = Tuning::WaterReserve;
-	SuitTemperature = Tuning::ComfortTemperature;
-	BatteryJoules = Tuning::BatteryCapacity;
-	Health = Tuning::MaxHealth;
+	OxygenKg = GaspVitalsTuning::SuitOxygenCapacity;
+	WaterLitres = GaspVitalsTuning::WaterReserve;
+	SuitTemperature = GaspVitalsTuning::ComfortTemperature;
+	BatteryJoules = GaspVitalsTuning::BatteryCapacity;
+	Health = GaspVitalsTuning::MaxHealth;
 	HypoxiaSeconds = 0.0;
 	HeaterWatts = 0.0;
 	VentWatts = 0.0;
@@ -53,13 +52,13 @@ int32 FGaspSuitVitals::Advance(double DeltaSeconds, EGaspActivity Activity, cons
 	Accumulator += DeltaSeconds;
 	int32 Steps = 0;
 	// A tiny tolerance so a frame that should land exactly on a step boundary is not lost to rounding.
-	while (Accumulator >= Tuning::FixedStep - 1e-9 && Steps < Tuning::MaxStepsPerFrame)
+	while (Accumulator >= GaspVitalsTuning::FixedStep - 1e-9 && Steps < GaspVitalsTuning::MaxStepsPerFrame)
 	{
 		Step(Activity, Ambient);
-		Accumulator -= Tuning::FixedStep;
+		Accumulator -= GaspVitalsTuning::FixedStep;
 		++Steps;
 	}
-	if (Steps == Tuning::MaxStepsPerFrame && Accumulator >= Tuning::FixedStep)
+	if (Steps == GaspVitalsTuning::MaxStepsPerFrame && Accumulator >= GaspVitalsTuning::FixedStep)
 	{
 		Accumulator = 0.0; // A long stall: drop the rest rather than make the next frame slower still.
 	}
@@ -72,8 +71,8 @@ void FGaspSuitVitals::Step(EGaspActivity Activity, const FGaspAmbient& Ambient)
 	{
 		return;
 	}
-	const double Dt = Tuning::FixedStep;
-	const double BodyDt = Dt * Tuning::BodyTimeScale;
+	const double Dt = GaspVitalsTuning::FixedStep;
+	const double BodyDt = Dt * GaspVitalsTuning::BodyTimeScale;
 	++StepCount;
 
 	// Oxygen and water.
@@ -82,22 +81,22 @@ void FGaspSuitVitals::Step(EGaspActivity Activity, const FGaspAmbient& Ambient)
 
 	// Heat. A body without oxygen soon stops making heat, but the grace period is too short for that to matter.
 	const double Metabolic = MetabolicHeat(Activity);
-	const double Loss = Tuning::HeatLossPerKelvin * (SuitTemperature - Ambient.Temperature);
+	const double Loss = GaspVitalsTuning::HeatLossPerKelvin * (SuitTemperature - Ambient.Temperature);
 	// The thermostat: what it takes to balance the flows, plus a pull back toward comfort.
-	const double Wanted = Loss - Metabolic + Tuning::ThermostatGain * (Tuning::ComfortTemperature - SuitTemperature);
+	const double Wanted = Loss - Metabolic + GaspVitalsTuning::ThermostatGain * (GaspVitalsTuning::ComfortTemperature - SuitTemperature);
 	HeaterWatts = 0.0;
 	VentWatts = 0.0;
 	if (Wanted > 0.0)
 	{
 		const double Available = BatteryJoules / BodyDt; // the most the battery can give over this step
-		HeaterWatts = FMath::Min3(Wanted, Tuning::HeaterMaxWatts, Available);
+		HeaterWatts = FMath::Min3(Wanted, GaspVitalsTuning::HeaterMaxWatts, Available);
 		BatteryJoules = FMath::Max(0.0, BatteryJoules - HeaterWatts * BodyDt);
 	}
 	else
 	{
-		VentWatts = FMath::Min(-Wanted, Tuning::VentMaxWatts);
+		VentWatts = FMath::Min(-Wanted, GaspVitalsTuning::VentMaxWatts);
 	}
-	SuitTemperature += (Metabolic + HeaterWatts - VentWatts - Loss) / Tuning::ThermalMass * BodyDt;
+	SuitTemperature += (Metabolic + HeaterWatts - VentWatts - Loss) / GaspVitalsTuning::ThermalMass * BodyDt;
 
 	// Health: harm outside the comfort band, recovery inside it while breathing.
 	const double Harm = HarmRate(SuitTemperature);
@@ -106,20 +105,20 @@ void FGaspSuitVitals::Step(EGaspActivity Activity, const FGaspAmbient& Ambient)
 		Health = FMath::Max(0.0, Health - Harm * Dt);
 		if (Health <= 0.0)
 		{
-			DeathCause = SuitTemperature < Tuning::ColdHarmTemperature ? EGaspDeathCause::Cold : EGaspDeathCause::Heat;
+			DeathCause = SuitTemperature < GaspVitalsTuning::ColdHarmTemperature ? EGaspDeathCause::Cold : EGaspDeathCause::Heat;
 			return;
 		}
 	}
 	else if (OxygenKg > 0.0)
 	{
-		Health = FMath::Min(Tuning::MaxHealth, Health + Tuning::HealthRecoveryPerSecond * Dt);
+		Health = FMath::Min(GaspVitalsTuning::MaxHealth, Health + GaspVitalsTuning::HealthRecoveryPerSecond * Dt);
 	}
 
 	// Hypoxia.
 	if (OxygenKg <= 0.0)
 	{
 		HypoxiaSeconds += Dt;
-		if (HypoxiaSeconds >= Tuning::HypoxiaGraceSeconds - 1e-9)
+		if (HypoxiaSeconds >= GaspVitalsTuning::HypoxiaGraceSeconds - 1e-9)
 		{
 			DeathCause = EGaspDeathCause::Hypoxia;
 		}
@@ -132,7 +131,7 @@ void FGaspSuitVitals::Step(EGaspActivity Activity, const FGaspAmbient& Ambient)
 
 double FGaspSuitVitals::AddOxygen(double Kilograms)
 {
-	const double Taken = FMath::Clamp(Tuning::SuitOxygenCapacity - OxygenKg, 0.0, FMath::Max(0.0, Kilograms));
+	const double Taken = FMath::Clamp(GaspVitalsTuning::SuitOxygenCapacity - OxygenKg, 0.0, FMath::Max(0.0, Kilograms));
 	OxygenKg += Taken;
 	if (OxygenKg > 0.0)
 	{
@@ -143,17 +142,17 @@ double FGaspSuitVitals::AddOxygen(double Kilograms)
 
 double FGaspSuitVitals::GetSpeedFactor() const
 {
-	return IsDehydrated() ? Tuning::DehydratedSpeedFactor : 1.0;
+	return IsDehydrated() ? GaspVitalsTuning::DehydratedSpeedFactor : 1.0;
 }
 
 namespace
 {
-	double MetabolicMultiplier(EGaspActivity Activity)
+	double VitalsMetabolicMultiplier(EGaspActivity Activity)
 	{
 		switch (Activity)
 		{
-		case EGaspActivity::Moving: return Tuning::MovingMetabolicMultiplier;
-		case EGaspActivity::Airborne: return Tuning::AirborneMetabolicMultiplier;
+		case EGaspActivity::Moving: return GaspVitalsTuning::MovingMetabolicMultiplier;
+		case EGaspActivity::Airborne: return GaspVitalsTuning::AirborneMetabolicMultiplier;
 		case EGaspActivity::Rest:
 		default: return 1.0;
 		}
@@ -162,36 +161,36 @@ namespace
 
 double FGaspSuitVitals::OxygenRate(EGaspActivity Activity)
 {
-	return Tuning::RestingOxygenPerSecond * MetabolicMultiplier(Activity) * Tuning::BodyTimeScale;
+	return GaspVitalsTuning::RestingOxygenPerSecond * VitalsMetabolicMultiplier(Activity) * GaspVitalsTuning::BodyTimeScale;
 }
 
 double FGaspSuitVitals::WaterRate(EGaspActivity Activity)
 {
-	const double Multiplier = Activity == EGaspActivity::Rest ? 1.0 : Tuning::ActiveWaterMultiplier;
-	return Tuning::RestingWaterPerSecond * Multiplier * Tuning::BodyTimeScale;
+	const double Multiplier = Activity == EGaspActivity::Rest ? 1.0 : GaspVitalsTuning::ActiveWaterMultiplier;
+	return GaspVitalsTuning::RestingWaterPerSecond * Multiplier * GaspVitalsTuning::BodyTimeScale;
 }
 
 double FGaspSuitVitals::MetabolicHeat(EGaspActivity Activity)
 {
 	// Per body second: the oxygen burned per body second times the heat per kg.
-	return Tuning::RestingOxygenPerSecond * MetabolicMultiplier(Activity) * Tuning::MetabolicHeatPerKgOxygen;
+	return GaspVitalsTuning::RestingOxygenPerSecond * VitalsMetabolicMultiplier(Activity) * GaspVitalsTuning::MetabolicHeatPerKgOxygen;
 }
 
 double FGaspSuitVitals::UnheatedTemperatureRate(double InSuitTemperature, double AmbientTemperature, EGaspActivity Activity)
 {
-	const double Net = MetabolicHeat(Activity) - Tuning::HeatLossPerKelvin * (InSuitTemperature - AmbientTemperature);
-	return Net / Tuning::ThermalMass * Tuning::BodyTimeScale;
+	const double Net = MetabolicHeat(Activity) - GaspVitalsTuning::HeatLossPerKelvin * (InSuitTemperature - AmbientTemperature);
+	return Net / GaspVitalsTuning::ThermalMass * GaspVitalsTuning::BodyTimeScale;
 }
 
 double FGaspSuitVitals::HarmRate(double InSuitTemperature)
 {
-	if (InSuitTemperature < Tuning::ColdHarmTemperature)
+	if (InSuitTemperature < GaspVitalsTuning::ColdHarmTemperature)
 	{
-		return Tuning::HarmBase + Tuning::HarmPerKelvin * (Tuning::ColdHarmTemperature - InSuitTemperature);
+		return GaspVitalsTuning::HarmBase + GaspVitalsTuning::HarmPerKelvin * (GaspVitalsTuning::ColdHarmTemperature - InSuitTemperature);
 	}
-	if (InSuitTemperature > Tuning::HotHarmTemperature)
+	if (InSuitTemperature > GaspVitalsTuning::HotHarmTemperature)
 	{
-		return Tuning::HarmBase + Tuning::HarmPerKelvin * (InSuitTemperature - Tuning::HotHarmTemperature);
+		return GaspVitalsTuning::HarmBase + GaspVitalsTuning::HarmPerKelvin * (InSuitTemperature - GaspVitalsTuning::HotHarmTemperature);
 	}
 	return 0.0;
 }

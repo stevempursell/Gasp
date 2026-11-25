@@ -13,22 +13,22 @@
 
 namespace
 {
-	TAutoConsoleVariable<int32> CVarShowVitals(
+	TAutoConsoleVariable<int32> CVarGaspShowVitals(
 		TEXT("gasp.Vitals.Show"),
 		0,
 		TEXT("1 shows the suit vitals debug readout (oxygen, suit temperature, battery, water, health); 0 hides it."),
 		ECVF_Default);
 
 	// Clear of the screen edge as F12's spec asks of the real HUD: 16 px at the sides, 10 px at the top.
-	constexpr float Left = 16.f;
-	constexpr float Top = 10.f;
-	constexpr float Padding = 8.f;
-	constexpr float TextScale = 1.f;
+	constexpr float ReadoutLeft = 16.f;
+	constexpr float ReadoutTop = 10.f;
+	constexpr float ReadoutPadding = 8.f;
+	constexpr float ReadoutTextScale = 1.f;
 }
 
 bool AGaspPlayHUD::IsVitalsReadoutShown()
 {
-	return CVarShowVitals.GetValueOnGameThread() != 0;
+	return CVarGaspShowVitals.GetValueOnGameThread() != 0;
 }
 
 TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
@@ -40,21 +40,20 @@ TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 	{
 		return Lines;
 	}
-	namespace Tuning = GaspVitalsTuning;
 	const FGaspSuitVitals& V = Component->GetVitals();
 	const FGaspAmbient& Air = Component->GetAmbient();
 	const EGaspActivity Activity = Component->GetActivity();
 
 	Lines.Add(FString::Printf(TEXT("OXYGEN  %.3f kg (%.0f%%)  using %.1f g/min (%s)%s"),
-		V.OxygenKg, 100.0 * V.OxygenKg / Tuning::SuitOxygenCapacity,
+		V.OxygenKg, 100.0 * V.OxygenKg / GaspVitalsTuning::SuitOxygenCapacity,
 		FGaspSuitVitals::OxygenRate(Activity) * 1000.0 * 60.0, LexToString(Activity),
-		V.IsHypoxic() ? *FString::Printf(TEXT("  EMPTY: %.1f s left"), Tuning::HypoxiaGraceSeconds - V.HypoxiaSeconds) : TEXT("")));
+		V.IsHypoxic() ? *FString::Printf(TEXT("  EMPTY: %.1f s left"), GaspVitalsTuning::HypoxiaGraceSeconds - V.HypoxiaSeconds) : TEXT("")));
 	Lines.Add(FString::Printf(TEXT("SUIT    %.1f K (%.1f C)  heater %.0f W  vent %.0f W"),
 		V.SuitTemperature, V.SuitTemperature - 273.15, V.HeaterWatts, V.VentWatts));
 	Lines.Add(FString::Printf(TEXT("BATTERY %.2f kWh (%.0f%%)"),
-		V.BatteryJoules / 3.6e6, 100.0 * V.BatteryJoules / Tuning::BatteryCapacity));
+		V.BatteryJoules / 3.6e6, 100.0 * V.BatteryJoules / GaspVitalsTuning::BatteryCapacity));
 	Lines.Add(FString::Printf(TEXT("WATER   %.2f L (%.0f%%)%s"),
-		V.WaterLitres, 100.0 * V.WaterLitres / Tuning::WaterReserve, V.IsDehydrated() ? TEXT("  DEHYDRATED: slowed") : TEXT("")));
+		V.WaterLitres, 100.0 * V.WaterLitres / GaspVitalsTuning::WaterReserve, V.IsDehydrated() ? TEXT("  DEHYDRATED: slowed") : TEXT("")));
 	Lines.Add(FString::Printf(TEXT("HEALTH  %.0f   deaths %d%s"),
 		V.Health, Component->GetDeathCount(),
 		Component->GetDeathCount() > 0 ? *FString::Printf(TEXT(" (last: %s)"), LexToString(Component->GetLastDeathCause())) : TEXT("")));
@@ -89,15 +88,15 @@ void AGaspPlayHUD::DrawHUD()
 	for (const FString& Line : Lines)
 	{
 		float W = 0.f, H = 0.f;
-		GetTextSize(Line, W, H, Font, TextScale);
+		GetTextSize(Line, W, H, Font, ReadoutTextScale);
 		Width = FMath::Max(Width, W);
 		LineHeight = FMath::Max(LineHeight, H);
 	}
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Left, Top, Width + 2.f * Padding, LineHeight * Lines.Num() + 2.f * Padding);
-	float Y = Top + Padding;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), ReadoutLeft, ReadoutTop, Width + 2.f * ReadoutPadding, LineHeight * Lines.Num() + 2.f * ReadoutPadding);
+	float Y = ReadoutTop + ReadoutPadding;
 	for (const FString& Line : Lines)
 	{
-		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), Left + Padding, Y, Font, TextScale);
+		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), ReadoutLeft + ReadoutPadding, Y, Font, ReadoutTextScale);
 		Y += LineHeight;
 	}
 }
