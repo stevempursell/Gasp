@@ -47,10 +47,20 @@ Steve's yes).
   The envelope sphere shows only while seated (Steve).
 - F11 (merged): `AGaspSky` (`Play/Sky`) places the ammonia deck, water deck and crush-depth haze from F1 at runtime, and
   sets light and fog by altitude. `gasp.Sky.PlaceRig <game m>`, `gasp.Sky.Hide`, `gasp.Sky.LogCost 1`.
-- Capture states: empty, deck, vitals, build, rig, helm, sky, dive.
+- F13 (merged): `FHullWatch` (`Sim/GaspHull.h`, owned by `FRigSim`) ends the run on the first step below crush depth;
+  creaks from 400 m above it, groans in the last 150 m (log lines for now). `UGaspRunSubsystem` (`Play/Run`) is the one
+  path for deaths and the end of the run (`OnPlayerDied`, `OnRunEnded`); suit deaths still respawn at the clip. End
+  screen `Play/UI/GaspEndScreen`; Restart reloads the map. `gasp.Rig.Dive <m above crush> <m/s down>`.
+- F10 (merged): `FTowLine` (`Sim/GaspTow.h`, a pull-only spring-damper stepped through `FRigSim`'s step hook), wreck
+  (`Play/Tow/GaspWreck`, 2.5 t, sinks under a torn canopy) and `UGaspTowComponent` on the rig. At the helm: A grapple,
+  D-pad right reel, D-pad left cut. Securing brings 450 kg aboard as salvage; the frame is cut loose (Steve).
+  `gasp.Tow.Spawn|Fire|Reel 0|1|Cut|Status|Demo <s>`, `gasp.Helm.View <pitch>,<yaw>`.
+- F12 HUD spec (merged, not built): `docs/ux/hud-spec.md` and `docs/ux/controls.md`, frames in `docs/ux/frames/`
+  (`node docs/ux/frames/src/build-frames.mjs` redraws and measures them). Steve chose a red border for danger.
+- Capture states: empty, deck, vitals, build, rig, helm, sky, dive, crush, ended, tow.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (82 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (99 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -59,4 +69,4 @@ Steve's yes).
 - **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F12 (HUD, needs a UX spec first) and F13 (failure at crush depth and restart). Not started.
+- Next up: F12 build (the HUD, from the spec, once UX redraws its danger frames). Then F14 (Deck performance) and F15 (playtest).

@@ -35,3 +35,20 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** Square One's map data counted from 1 and the game counted from 0.
 - **How to apply:** agree id bases with the Dev before handing over data.
 - **Source:** Square One lessons, 2026-11.
+
+### The frame script measures its own frames
+- **Why:** a spec whose tables are typed by hand drifts from its pictures.
+- **How to apply:** `node docs/ux/frames/src/build-frames.mjs` draws every frame, measures it and rewrites the spec's
+  tables. Re-run it after any change and commit the frames and tables together.
+- **Source:** UX, 2026-11-25, F12.
+
+### Size each text box for the longest string it can ever show
+- **Why:** values such as "-2,441.3 m" and every warning sentence must fit at their worst, not their typical length.
+- **How to apply:** keep a list of every player sentence and value at its longest, measured against its space.
+- **Source:** UX, 2026-11-25, F12.
+
+### Draw over clean captures, and set the HUD scale for 800 px
+- **Why:** the `build`, `helm` and `vitals` captures have debug text baked in, and Unreal's default UI scaling would
+  shrink this HUD to about 0.74 at 1280×800.
+- **How to apply:** ask for captures with the debug text off, and the spec sets the DPI curve so 800 px high is 1.0.
+- **Source:** UX, 2026-11-25, F12.

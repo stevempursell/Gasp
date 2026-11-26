@@ -34,10 +34,10 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F7 | Building: place frame, rigid pipe pieces and machines on snap points with a radial wheel | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Every piece placeable and removable on a gamepad; removal returns fluid per F3 |
 | F8 | Machines wired to the sim: scoop, tank, condenser, reactor loop, burner | Sim + Play | done (2026-11-25, merged) | Each machine reads and writes its volume; changes show in the rig's mass and lift |
 | F9 | Helm seat: sitting switches to the outside rig camera; reactor, burner, vent and ballast-dump controls; altitude-hold autopilot (Steve, 2026-11-25) | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Sit, fly, trim and stand up again on a gamepad; with altitude hold on, the rig holds a set altitude within a stated band after a load is added |
-| F10 | One piece of wreckage with a grapple and tow line; its mass joins the rig | Play | open | Towing it visibly drags and tilts the rig |
+| F10 | One piece of wreckage with a grapple and tow line; the salvage brought aboard joins the rig (Steve, 2026-11-25: a 2.5 t wreck towed at full weight, its 450 kg tank cluster kept, frame and canopy cut loose) | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Towing it visibly drags and tilts the rig |
 | F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | done (2026-11-25, merged; not checked on a Deck) | Layers readable from the helm camera at 1280×800 |
-| F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
-| F13 | Failure: crush depth loses the rig; restart | Sim + Play | open | Sinking past crush depth ends the run and offers a restart |
+| F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open (spec merged 2026-11-25 in `docs/ux/`; Steve chose its options, with a red border for danger; UX redraws the danger frames before the build) | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
+| F13 | Failure: crush depth loses the rig; restart | Sim + Play | done (2026-11-25, merged; Restart not pressed on a real gamepad) | Sinking past crush depth ends the run and offers a restart |
 | F14 | Deck performance check of the float test | Dev + Distribution | open | Frame rate measured on a Deck (or Deck settings on PC) and written down |
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open | P0–P3 report; Steve answers "is trimming fun?" |
 
@@ -78,6 +78,16 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 - F9 gaps: no rig carries ballast yet, so the ballast dump does nothing; one tank pair can't recover a 1 t load (tanks
   run dry at 46 min). F11 gaps: the water deck seen from above is the weakest look; no shot from above the ammonia deck;
   not checked with Lumen off or on a Deck; sky planes cost about 0.8 ms on the GTX 1060.
+- F10 finding, for the playtest: the rig floats so close to neutral that, with the hold off, it follows a sinking
+  wreck down and the line carries little. With the hold on and F9's burner and tanks, a tow takes about a minute and
+  the rig is back at height 11 min later for 167 kg of O2. The starter rig has no burner: securing the 450 kg sinks it
+  about 1.4 km in an hour. So salvage needs a burner and tanks first. Is that the progression we want?
+- F10 gaps: the line is drawn straight even when slack; no pay-out; the cut-loose frame vanishes; the wreck doesn't
+  collide with the rig; the winch isn't a build obstacle; in the capture the torn canopy sits beside the frame.
+- F13 gaps: hull creaks and groans are log lines, not sounds; the starter rig wasn't sunk to crush depth without the
+  debug dive.
+- F12 spec follow-ups: Steam Input button glyphs before the demo; captures with the debug text off for UX; a
+  colour-blind check; Roboto needs a `docs/licenses.md` row (Apache 2.0) when it goes in.
 - F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
 - F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).

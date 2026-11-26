@@ -1,7 +1,7 @@
 # Float-test HUD (backlog F12)
 
-UX spec, 2026-11-25, draft for Steve's review. A Dev builds F12 from this after the PM merges it. Controller layouts are
-in `controls.md`.
+UX spec, 2026-11-25; Steve decided its choices the same day (see "Choices for Steve"). A Dev builds F12
+from this. Controller layouts are in `controls.md`.
 
 The game should make you feel small against the gas giant, so the HUD stays small and out of the middle of the
 screen. The ship is the gauge: the HUD carries numbers the world can't show precisely (altitude, how far crush depth
@@ -249,6 +249,11 @@ line can break; if it can't, the sentence becomes "The tow line is at its limit.
 The debug readout stays behind `gasp.Vitals.Show 1` and keeps its top-left place, which the new HUD leaves free.
 
 ## Choices for Steve
+
+**Decided by Steve, 2026-11-25:** the recommendation for 1, 2, 3, 4, 5 and 7; for 6, a red border only, not a red
+plate. Danger warnings and the instrument in danger keep the dark plate with a red border and danger-coloured text.
+The frames `02-walk-warnings.png` and `06-helm-dive.png`, the colour table and the measurement tables below still show
+the red plate and must be redrawn and re-measured (contrast included) before F12 is built.
 
 1. **Vitals always on screen** (recommended for the float test, where the playtest needs to read them), or fade the
    panel out after 5 s of nothing changing and bring it back on any change or warning.

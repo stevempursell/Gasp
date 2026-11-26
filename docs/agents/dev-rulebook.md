@@ -207,3 +207,28 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** `unreal.CustomInput(input_name=…)` fails.
 - **How to apply:** create it empty, then call `set_editor_property`.
 - **Source:** Dev A, 2026-11-25, F11.
+### Test a level reload for real with play-in-editor
+- **Why:** F13's restart had to prove the whole map comes back fresh; play-in-editor runs inside the headless test run.
+- **How to apply:** use the engine's load-map and start-PIE latent test commands rather than faking a reload.
+- **Source:** Dev A, 2026-11-25, F13.
+
+### The engine's large and medium fonts are the same size
+- **Why:** F13's end-screen title didn't stand out from its body text.
+- **How to apply:** give a title a draw scale, and measure the result.
+- **Source:** Dev A, 2026-11-25, F13.
+
+### Test a tow or any outside load with altitude hold on
+- **Why:** a free rig floats nearly neutral, so with the hold off an outside load just drags it down and the line
+  carries little. F10's first numbers looked wrong for that reason.
+- **How to apply:** measure loads, tension and list with the hold on, and state which rig (starter or burner rig).
+- **Source:** Dev B, 2026-11-25, F10.
+
+### Set a helm capture's view with `gasp.Helm.View`
+- **Why:** sitting at the helm resets the camera orbit, overriding the capture state's rotation.
+- **How to apply:** add `gasp.Helm.View <pitch>,<yaw>` to the state's console commands.
+- **Source:** Dev B, 2026-11-25, F10.
+
+### Git Bash `sed -i` turns CRLF into LF
+- **Why:** harmless here because git normalises line endings, but the diff can show whole-file changes.
+- **How to apply:** check `git diff --stat` after a scripted edit. There's no Python on this PC; use PowerShell or Perl.
+- **Source:** Dev B, 2026-11-25, F10.
