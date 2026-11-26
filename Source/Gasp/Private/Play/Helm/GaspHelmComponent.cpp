@@ -12,6 +12,7 @@
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
+#include "Play/Tow/GaspTowComponent.h"
 #include "Sim/GaspAltitudeHold.h"
 #include "Sim/GaspAtmosphere.h"
 #include "Sim/GaspRigSim.h"
@@ -24,6 +25,12 @@ namespace
 		TEXT("gasp.Helm.Sit"),
 		0,
 		TEXT("1 sits the player at the nearest rig's helm as the game starts; 2 also turns altitude hold on (the helm capture)."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<FString> CVarGaspHelmView(
+		TEXT("gasp.Helm.View"),
+		TEXT(""),
+		TEXT("<pitch>,<yaw>: the outside camera's view on sitting down, degrees (yaw from the rig's heading). Empty (the default): from behind the stern's port quarter."),
 		ECVF_Default);
 }
 
@@ -84,7 +91,17 @@ bool UGaspHelmComponent::Sit(AGaspHelm* InHelm)
 	if (Controller)
 	{
 		const float RigYaw = GetRig() ? GetRig()->GetActorRotation().Yaw : 0.f;
-		Controller->SetControlRotation(FRotator(GaspHelmTuning::StartOrbitPitch, RigYaw + GaspHelmTuning::StartOrbitYaw, 0.f));
+		float OrbitPitch = GaspHelmTuning::StartOrbitPitch;
+		float OrbitYaw = GaspHelmTuning::StartOrbitYaw;
+		// F10: a capture may ask for another starting view.
+		TArray<FString> View;
+		CVarGaspHelmView.GetValueOnGameThread().ParseIntoArray(View, TEXT(","));
+		if (View.Num() == 2)
+		{
+			OrbitPitch = FMath::Clamp(FCString::Atof(*View[0]), GaspHelmTuning::OrbitPitchMin, GaspHelmTuning::OrbitPitchMax);
+			OrbitYaw = FCString::Atof(*View[1]);
+		}
+		Controller->SetControlRotation(FRotator(OrbitPitch, RigYaw + OrbitYaw, 0.f));
 	}
 	ZoomLevel = GaspHelmTuning::DefaultZoom;
 	Character->GetCamera()->SetActive(false);
@@ -117,6 +134,7 @@ void UGaspHelmComponent::Stand()
 	SetVentInput(0.f);
 	SetBallastInput(false);
 	SetTargetInput(0.f);
+	SetReelInput(false);
 	ApplyControls(0.f);
 	if (AGaspRig* Rig = GetRig())
 	{
@@ -334,10 +352,42 @@ TArray<FString> UGaspHelmComponent::GetReadoutLines() const
 	Lines.Add(FString::Printf(TEXT("        vent %.0f%%%s   ballast dump %s   gas %.1f K   mass %.0f kg"),
 		100.0 * Heat.GetVentOpening(), Who(EHoldControl::Vent), Heat.IsBallastDumpOpen() ? TEXT("open") : TEXT("shut"),
 		Heat.GetGasTemperature(), Sim->GetTotalMass()));
+	// F10: the tow.
+	if (const UGaspTowComponent* Tow = GetRig() ? GetRig()->GetTow() : nullptr)
+	{
+		Lines.Append(Tow->GetReadoutLines());
+	}
 	return Lines;
 }
 
 FString UGaspHelmComponent::GetHintLine()
 {
-	return TEXT("[D-pad] reactor   [RT] burner   [LT] vent   [LB] ballast   [Y] alt hold   [X] hold mode   [L-stick] target   [R-stick] look   [RB] zoom   [B] stand");
+	return TEXT("[Up/Down] reactor  [RT] burner  [LT] vent  [LB] ballast  [Y] hold  [X] mode  [L-stick] target  [A] grapple  [Right] reel  [Left] cut  [RB] zoom  [B] stand");
+}
+
+void UGaspHelmComponent::FireGrapple()
+{
+	AGaspRig* Rig = GetRig();
+	if (UGaspTowComponent* Tow = Rig ? Rig->GetTow() : nullptr)
+	{
+		Tow->FireGrapple();
+	}
+}
+
+void UGaspHelmComponent::SetReelInput(bool bHeld)
+{
+	AGaspRig* Rig = GetRig();
+	if (UGaspTowComponent* Tow = Rig ? Rig->GetTow() : nullptr)
+	{
+		Tow->SetReeling(bHeld);
+	}
+}
+
+void UGaspHelmComponent::CutTowLine()
+{
+	AGaspRig* Rig = GetRig();
+	if (UGaspTowComponent* Tow = Rig ? Rig->GetTow() : nullptr)
+	{
+		Tow->Cut();
+	}
 }

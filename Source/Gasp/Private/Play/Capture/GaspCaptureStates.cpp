@@ -24,6 +24,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("dive"), TEXT("/Game/Maps/L_Deck"), FVector(-4000.f, -3500.f, 151900.f), FRotator(-14.f, 35.f, 0.f), 90.f, false, TEXT("gasp.Rig.HoldTime 5; gasp.Sky.PlaceRig -1500") },
 		// Seated at the helm (F9): the outside rig camera from the stern's port quarter, altitude hold on, with the helm readout and seated controls.
 		{ TEXT("helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 2") },
+		// Towing (F10): seated at the helm, looking forward from astern and a little below the envelope so the deck shows edge-on; F9's burner and tank pair fitted (as its tests do), a wreck grappled abeam to starboard and towed for 10 minutes with altitude hold on: the line taut and the rig listing to starboard, with the tow readout.
+		{ TEXT("tow"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(5.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Helm.View 3,0; gasp.Helm.Sit 1; gasp.Tow.Demo 600") },
 	};
 	return States;
 }

@@ -96,6 +96,9 @@ private:
 	void OnHelmVent(const FInputActionValue& Value);
 	void OnHelmBallast(const FInputActionValue& Value);
 	void OnHelmTarget(const FInputActionValue& Value);
+	void OnHelmGrapple(const FInputActionValue& Value);
+	void OnHelmReel(const FInputActionValue& Value);
+	void OnHelmCut(const FInputActionValue& Value);
 	/** A held helm control let go: it counts as zero. */
 	void OnHelmReleased(const FInputActionInstance& Instance);
 

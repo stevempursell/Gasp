@@ -13,6 +13,7 @@
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Rig/GaspRigMotionSource.h"
 #include "Play/Rig/GaspRigSimComponent.h"
+#include "Play/Tow/GaspTowComponent.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -43,6 +44,7 @@ AGaspRig::AGaspRig()
 	MotionSource = CreateDefaultSubobject<UGaspScriptedRigMotion>(TEXT("MotionSource"));
 	Build = CreateDefaultSubobject<UGaspRigBuildComponent>(TEXT("Build"));
 	RigSim = CreateDefaultSubobject<UGaspRigSimComponent>(TEXT("RigSim"));
+	Tow = CreateDefaultSubobject<UGaspTowComponent>(TEXT("Tow"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));

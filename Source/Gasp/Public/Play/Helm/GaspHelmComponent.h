@@ -14,6 +14,9 @@
 //   Y                  altitude hold on / off (on: holds the altitude the rig is at)
 //   X                  altitude hold mode: normal, economy, and round again (works with hold on or off)
 //   Left stick up/down move the altitude hold's target up / down (up to 2 m a second)
+//   A                  fire the tow grapple at the wreck, if it is in range (F10)
+//   D-pad right        reel the tow line in, while held (F10)
+//   D-pad left         cut the tow line (F10)
 //   B                  stand up
 // The controls work on the rig's simulation through the same calls as the gasp.Rig.* console commands. While a
 // control is held it is the player's: the altitude hold leaves it alone until it is let go (Sim/GaspAltitudeHold.h).
@@ -101,6 +104,13 @@ public:
 	void ToggleAltitudeHold();
 	/** X: the altitude hold's next mode (Sim/GaspAltitudeHold.h, EHoldMode). */
 	void CycleHoldMode();
+
+	/** A: fires the rig's tow grapple (F10). */
+	void FireGrapple();
+	/** D-pad right held: reels the tow line in (F10). */
+	void SetReelInput(bool bHeld);
+	/** D-pad left: cuts the tow line (F10). */
+	void CutTowLine();
 
 	/** Applies the held controls for a frame. Ticking does this; tests may call it. */
 	void ApplyControls(float DeltaSeconds);

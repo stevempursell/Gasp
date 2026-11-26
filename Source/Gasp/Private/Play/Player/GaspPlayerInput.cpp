@@ -66,6 +66,9 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->HelmVent = MakeAction(Input, TEXT("IA_HelmVent"), EInputActionValueType::Axis1D);
 	Input->HelmBallast = MakeAction(Input, TEXT("IA_HelmBallast"), EInputActionValueType::Boolean);
 	Input->HelmTarget = MakeAction(Input, TEXT("IA_HelmTarget"), EInputActionValueType::Axis1D);
+	Input->HelmGrapple = MakeAction(Input, TEXT("IA_HelmGrapple"), EInputActionValueType::Boolean);
+	Input->HelmReel = MakeAction(Input, TEXT("IA_HelmReel"), EInputActionValueType::Boolean);
+	Input->HelmCut = MakeAction(Input, TEXT("IA_HelmCut"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Helm = NewObject<UInputMappingContext>(Input, TEXT("IMC_Helm"));
 	MapStick(Helm, Input->Look, EKeys::Gamepad_Right2D);
@@ -80,6 +83,9 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmVent, EKeys::Gamepad_LeftTriggerAxis);
 	Helm->MapKey(Input->HelmBallast, EKeys::Gamepad_LeftShoulder);
 	MapStick(Helm, Input->HelmTarget, EKeys::Gamepad_LeftY);
+	Helm->MapKey(Input->HelmGrapple, EKeys::Gamepad_FaceButton_Bottom);
+	Helm->MapKey(Input->HelmReel, EKeys::Gamepad_DPad_Right);
+	Helm->MapKey(Input->HelmCut, EKeys::Gamepad_DPad_Left);
 	Input->Helm = Helm;
 	return Input;
 }

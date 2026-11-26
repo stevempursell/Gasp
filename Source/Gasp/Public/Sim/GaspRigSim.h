@@ -25,6 +25,18 @@
 
 namespace Gasp::Sim
 {
+	class FRigSim;
+
+	/** F10: something that steps with a rig on its fixed clock, such as a tow line (Sim/GaspTow.h). FRigSim::Step calls
+	 *  it first, after the loads are read and before the autopilot and the flight, so whatever force it sets on the
+	 *  buoyancy acts in that same step. */
+	class IRigStepHook
+	{
+	public:
+		virtual ~IRigStepHook() = default;
+		virtual void PreRigStep(FRigSim& Sim, double Dt) = 0;
+	};
+
 	class GASP_API FRigSim
 	{
 	public:
@@ -124,6 +136,10 @@ namespace Gasp::Sim
 		/** The rig's altitude now, game m: the flight state's while flying, else the ground altitude. */
 		double GetAltitude() const;
 
+		/** F10: one hook stepped with the rig (a tow), or nullptr. The rig does not own it. */
+		void SetStepHook(IRigStepHook* Hook) { StepHook = Hook; }
+		IRigStepHook* GetStepHook() const { return StepHook; }
+
 		/** Runs as many fixed steps as the frame covers (at most F2's eight), keeping the remainder. Returns steps run. */
 		int32 Advance(double FrameSeconds);
 
@@ -178,6 +194,7 @@ namespace Gasp::Sim
 		FFluidContents Supplied;
 
 		FAltitudeHold AltitudeHold;
+		IRigStepHook* StepHook = nullptr;
 
 		bool bFlying = false;
 		double GroundAltitude = 0.0;

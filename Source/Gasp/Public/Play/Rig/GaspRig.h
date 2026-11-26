@@ -20,6 +20,7 @@ class AGaspO2Canister;
 class AGaspHelm;
 class UGaspRigBuildComponent;
 class UGaspRigSimComponent;
+class UGaspTowComponent;
 class UGaspRigMotionSource;
 class UStaticMeshComponent;
 
@@ -122,6 +123,9 @@ public:
 	/** The rig's simulation (F8): plumbing, heat and buoyancy, with every mass on the rig. */
 	UGaspRigSimComponent* GetRigSim() const { return RigSim; }
 
+	/** The salvage tow (F10): the winch, its line and the wreck it is after. */
+	UGaspTowComponent* GetTow() const { return Tow; }
+
 	/**
 	 * Deck-frame boxes that building must keep clear of: the railing panels, the cabin and the oxygen canisters.
 	 * Read from the rig's own collision boxes, so it follows any change to the rig.
@@ -171,6 +175,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Rig")
 	TObjectPtr<UGaspRigSimComponent> RigSim;
+
+	UPROPERTY(VisibleAnywhere, Category = "Rig")
+	TObjectPtr<UGaspTowComponent> Tow;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AGaspO2Canister>> O2Canisters;

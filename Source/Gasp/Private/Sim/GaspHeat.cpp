@@ -39,6 +39,10 @@ namespace Gasp::Sim
 			Result.PitchRate = FMath::Lerp(A.PitchRate, B.PitchRate, Alpha);
 			Result.Roll = FMath::Lerp(A.Roll, B.Roll, Alpha);
 			Result.RollRate = FMath::Lerp(A.RollRate, B.RollRate, Alpha);
+			Result.DriftX = FMath::Lerp(A.DriftX, B.DriftX, Alpha);
+			Result.DriftY = FMath::Lerp(A.DriftY, B.DriftY, Alpha);
+			Result.DriftSpeedX = FMath::Lerp(A.DriftSpeedX, B.DriftSpeedX, Alpha);
+			Result.DriftSpeedY = FMath::Lerp(A.DriftSpeedY, B.DriftSpeedY, Alpha);
 			return Result;
 		}
 	}
