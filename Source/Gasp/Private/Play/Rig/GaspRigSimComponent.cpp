@@ -185,13 +185,13 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs GaspRigDiveCommand(
 		TEXT("gasp.Rig.Dive"),
-		TEXT("gasp.Rig.Dive <m above crush depth, default 100> <m/s down, default 2; 0 holds>: debug. Puts every flying rig that far above crush depth "
+		TEXT("gasp.Rig.Dive <m above crush depth, default 100> <m/s down, default 2; 0 holds; negative climbs>: debug. Puts every flying rig that far above crush depth "
 			 "(game -2,500 m) and drives it straight down, through the hull's warning band and on to the end of the run. Typed before a rig flies "
 			 "(a capture's setup), the first flying rig takes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			const double Margin = Args.Num() > 0 ? FCString::Atod(*Args[0]) : 100.0;
-			const double Speed = Args.Num() > 1 ? FMath::Max(0.0, FCString::Atod(*Args[1])) : 2.0;
+			const double Speed = Args.Num() > 1 ? FCString::Atod(*Args[1]) : 2.0;
 			int32 Count = 0;
 			if (World)
 			{

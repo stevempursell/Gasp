@@ -21,6 +21,7 @@
 //   starts as the first one did.
 
 #include "GaspPlayTestWorld.h"
+#include "EngineUtils.h"
 
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Build/GaspRigBuildComponent.h"

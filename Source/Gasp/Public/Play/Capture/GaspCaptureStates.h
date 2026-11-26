@@ -27,6 +27,13 @@ struct GASP_API FGaspCaptureState
 
 	/** Console commands run before the map loads, separated by ";", for example "gasp.Rig.HoldTime 5". Empty for none. */
 	const TCHAR* SetupCommand = TEXT("");
+
+	/** Console commands run once the map has loaded and the player is in it (30 frames into the warm-up), for things that need the world,
+	 *  such as spawning and grappling a wreck after a dive has moved the rig. Separated by ";". Empty for none. */
+	const TCHAR* LateCommand = TEXT("");
+
+	/** Extra seconds to let the state settle before the shot, counted from the late commands (0: the usual 3 s warm-up). */
+	float SettleSeconds = 0.f;
 };
 
 namespace GaspCapture
@@ -49,6 +56,9 @@ namespace GaspCapture
 
 	/** Reads -CaptureOut=<path> from a command line. False when absent or empty. */
 	GASP_API bool ParseOutputPath(const TCHAR* CommandLine, FString& OutPath);
+
+	/** True when the command line asks for a clean capture (-CaptureClean): the HUD and the debug readout off, for UX backgrounds. */
+	GASP_API bool IsCleanCapture(const TCHAR* CommandLine);
 
 	/**
 	 * True when an image is too dark or too flat to be a real render: mean brightness under 8/255,

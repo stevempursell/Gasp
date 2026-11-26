@@ -1,46 +1,519 @@
-// The play HUD: the F6 vitals debug readout and the F7 build tool. See GaspPlayHUD.h.
+// The play HUD (backlog F12). See GaspPlayHUD.h.
 
 #include "Play/UI/GaspPlayHUD.h"
 
+#include "Camera/CameraComponent.h"
+#include "CanvasItem.h"
+#include "CanvasTypes.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "GameFramework/Controller.h"
 #include "HAL/IConsoleManager.h"
-#include "Play/Build/GaspBuildPiece.h"
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Build/GaspBuildToolComponent.h"
-#include "Camera/CameraComponent.h"
-#include "GameFramework/Controller.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/Run/GaspRunSubsystem.h"
+#include "Play/Tow/GaspTowComponent.h"
 #include "Play/UI/GaspEndScreen.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsComponent.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
+#include "Sim/GaspAltitudeHold.h"
+#include "Sim/GaspHeat.h"
+#include "Sim/GaspRigSim.h"
+#include "Sim/GaspTow.h"
+#include "TextureResource.h"
 
-namespace
+namespace GaspPlayHudImpl
 {
 	TAutoConsoleVariable<int32> CVarGaspShowVitals(
 		TEXT("gasp.Vitals.Show"),
 		0,
-		TEXT("1 shows the suit vitals debug readout (oxygen, suit temperature, battery, water, health); 0 hides it."),
+		TEXT("1 shows the debug readout top left (suit vitals, the rig's simulation and, while seated, the helm); 0 hides it."),
 		ECVF_Default);
 
-	// Clear of the screen edge as F12's spec asks of the real HUD: 16 px at the sides, 10 px at the top.
-	constexpr float ReadoutLeft = 16.f;
-	constexpr float ReadoutTop = 10.f;
-	constexpr float ReadoutPadding = 8.f;
-	constexpr float ReadoutTextScale = 1.f;
+	TAutoConsoleVariable<int32> CVarGaspHudShow(
+		TEXT("gasp.Hud.Show"),
+		1,
+		TEXT("1 shows the HUD (F12); 0 hides it and the debug readout (the end screen still shows). Captures pass -Clean for 0."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarGaspHudHoldCautions(
+		TEXT("gasp.Hud.HoldCautions"),
+		0,
+		TEXT("Capture aid: 1 keeps caution sentences showing while their condition holds, instead of for 6 s."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<float> CVarGaspHudCardSeconds(
+		TEXT("gasp.Hud.CardSeconds"),
+		(float)FGaspHudControlsCard::DefaultShowSeconds,
+		TEXT("Seconds the helm's controls card shows after sitting down (10). Captures set it high to hold the card, or 0 to skip it."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<FString> CVarGaspHudDemo(
+		TEXT("gasp.Hud.Demo"),
+		TEXT(""),
+		TEXT("Capture aid: 'warnings' holds the suit at frame 02's numbers each frame (oxygen 8%, 13 C, water 64%, battery flat)."),
+		ECVF_Default);
+
+	EGaspHudLevel LevelFor(const FGaspHudWarnings& Warnings, EGaspWarningSubject Subject)
+	{
+		return Warnings.GetLevel(Subject);
+	}
+
+	// --- Canvas shapes ------------------------------------------------------------------------------------------------
+
+	/** Fills a convex polygon (screen px) as a fan from its first point. */
+	void FillConvex(FCanvas& Canvas, TConstArrayView<FVector2D> Points, const FLinearColor& Colour)
+	{
+		if (Points.Num() < 3 || Colour.A <= 0.f)
+		{
+			return;
+		}
+		FCanvasTriangleItem Item(Points[0], Points[1], Points[2], GWhiteTexture);
+		Item.TriangleList.Reset();
+		for (int32 I = 1; I + 1 < Points.Num(); ++I)
+		{
+			FCanvasUVTri& Tri = Item.TriangleList.AddDefaulted_GetRef();
+			Tri.V0_Pos = Points[0];
+			Tri.V1_Pos = Points[I];
+			Tri.V2_Pos = Points[I + 1];
+			Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Colour;
+		}
+		Item.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Item);
+	}
+
+	/** Fills the band between two closed outlines with the same number of points. */
+	void FillBand(FCanvas& Canvas, TConstArrayView<FVector2D> Outer, TConstArrayView<FVector2D> Inner, const FLinearColor& Colour)
+	{
+		if (Outer.Num() < 3 || Outer.Num() != Inner.Num() || Colour.A <= 0.f)
+		{
+			return;
+		}
+		FCanvasTriangleItem Item(Outer[0], Outer[1], Inner[0], GWhiteTexture);
+		Item.TriangleList.Reset();
+		const int32 N = Outer.Num();
+		for (int32 I = 0; I < N; ++I)
+		{
+			const int32 J = (I + 1) % N;
+			for (int32 Half = 0; Half < 2; ++Half)
+			{
+				FCanvasUVTri& Tri = Item.TriangleList.AddDefaulted_GetRef();
+				Tri.V0_Pos = Outer[I];
+				Tri.V1_Pos = Half == 0 ? Outer[J] : Inner[J];
+				Tri.V2_Pos = Half == 0 ? Inner[J] : Inner[I];
+				Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Colour;
+			}
+		}
+		Item.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Item);
+	}
+
+	/** A rounded rectangle's outline, clockwise from the top-left arc, 6 points per corner. */
+	TArray<FVector2D> RoundRectPoints(const FVector2D& Min, const FVector2D& Size, float Radius)
+	{
+		TArray<FVector2D> Points;
+		const float R = FMath::Clamp(Radius, 0.f, (float)FMath::Min(Size.X, Size.Y) * 0.5f);
+		const FVector2D Centres[4] = {
+			Min + FVector2D(R, R), Min + FVector2D(Size.X - R, R), Min + FVector2D(Size.X - R, Size.Y - R), Min + FVector2D(R, Size.Y - R) };
+		constexpr int32 Steps = 6;
+		for (int32 Corner = 0; Corner < 4; ++Corner)
+		{
+			const float Start = PI + Corner * HALF_PI;
+			for (int32 S = 0; S <= Steps; ++S)
+			{
+				const float A = Start + HALF_PI * S / Steps;
+				Points.Add(Centres[Corner] + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R);
+			}
+		}
+		return Points;
+	}
+
+	TArray<FVector2D> EllipsePoints(const FVector2D& Centre, const FVector2D& Radii, int32 Steps)
+	{
+		TArray<FVector2D> Points;
+		for (int32 S = 0; S < Steps; ++S)
+		{
+			const float A = 2.f * PI * S / Steps;
+			Points.Add(Centre + FVector2D(FMath::Cos(A) * Radii.X, FMath::Sin(A) * Radii.Y));
+		}
+		return Points;
+	}
+
+	FVector2D ToScreen(const FVector2f& P, float Scale)
+	{
+		return FVector2D(P.X * Scale, P.Y * Scale);
+	}
 }
 
 bool AGaspPlayHUD::IsVitalsReadoutShown()
 {
-	return CVarGaspShowVitals.GetValueOnGameThread() != 0;
+	return GaspPlayHudImpl::CVarGaspShowVitals.GetValueOnGameThread() != 0;
 }
+
+bool AGaspPlayHUD::IsHudShown()
+{
+	return GaspPlayHudImpl::CVarGaspHudShow.GetValueOnGameThread() != 0;
+}
+
+// --- The run -------------------------------------------------------------------------------------------------------------
+
+void AGaspPlayHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	HookRun();
+}
+
+void AGaspPlayHUD::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this))
+	{
+		Run->OnRunEnded.Remove(RunEndedHandle);
+		Run->OnPlayerDied.Remove(PlayerDiedHandle);
+	}
+	Super::EndPlay(Reason);
+}
+
+void AGaspPlayHUD::HookRun()
+{
+	UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this);
+	if (!Run || RunEndedHandle.IsValid())
+	{
+		return;
+	}
+	RunEndedHandle = Run->OnRunEnded.AddUObject(this, &AGaspPlayHUD::OnRunEnded);
+	PlayerDiedHandle = Run->OnPlayerDied.AddUObject(this, &AGaspPlayHUD::OnPlayerDied);
+	bRunEnded = Run->HasEnded();
+}
+
+void AGaspPlayHUD::OnRunEnded(EGaspRunEndReason Reason)
+{
+	bRunEnded = true;
+}
+
+void AGaspPlayHUD::OnPlayerDied(ACharacter* Player, EGaspDeathCause Cause)
+{
+	// The player comes back with full vitals: the old conditions are over.
+	if (!GetOwningPawn() || Player == GetOwningPawn())
+	{
+		Warnings.Reset();
+	}
+}
+
+// --- Reading the game ------------------------------------------------------------------------------------------------------
+
+FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
+{
+	using namespace Gasp::Sim;
+	FGaspHudView View;
+	FGaspHudReadings Readings;
+
+	APawn* Pawn = GetOwningPawn();
+	AGaspPlayerCharacter* Player = Cast<AGaspPlayerCharacter>(Pawn);
+	UGaspHelmComponent* Helm = Player ? Player->GetHelm() : nullptr;
+	const bool bSeated = Helm && Helm->IsSeated();
+	const UGaspBuildToolComponent* Tool = Player ? Player->GetBuildTool() : nullptr;
+	View.Mode = bSeated ? EGaspHudMode::Seated
+		: Tool && Tool->IsWheelOpen() ? EGaspHudMode::Wheel
+		: Tool && Tool->IsBuilding() ? EGaspHudMode::Building
+		: EGaspHudMode::Walking;
+
+	// The suit.
+	if (UGaspVitalsComponent* Vitals = Player ? Player->GetVitals() : nullptr)
+	{
+		if (GaspPlayHudImpl::CVarGaspHudDemo.GetValueOnGameThread() == TEXT("warnings"))
+		{
+			FGaspSuitVitals& V = Vitals->GetMutableVitals();
+			V.OxygenKg = 0.08 * GaspVitalsTuning::SuitOxygenCapacity;
+			V.SuitTemperature = 273.15 + 13.0;
+			V.WaterLitres = 0.64 * GaspVitalsTuning::WaterReserve;
+			V.BatteryJoules = 0.0;
+		}
+		GaspHudReadings::FromVitals(Readings, Vitals->GetVitals(), Vitals->GetActivity());
+	}
+
+	// The rig.
+	AGaspRig* Rig = bSeated ? Helm->GetRig() : Pawn ? AGaspRig::FindNearestRig(GetWorld(), Pawn->GetActorLocation()) : nullptr;
+	const FRigSim* Sim = Rig && Rig->GetRigSim() ? &Rig->GetRigSim()->GetSim() : nullptr;
+	View.bHasRig = Rig != nullptr;
+	if (Rig)
+	{
+		const FRotator Deck = Rig->GetDeckTransform().Rotator();
+		View.PitchDegrees = Deck.Pitch;
+		View.RollDegrees = Deck.Roll;
+	}
+	if (Sim)
+	{
+		View.Altitude = Sim->GetAltitude();
+		View.Climb = Sim->IsFlying() ? Sim->GetState().VerticalSpeed : 0.0;
+		GaspHudReadings::FromRigAltitude(Readings, View.Altitude);
+		Readings.BurnerOxygenKg = GaspHudReadings::BurnerOxygenKg(*Sim);
+		if (Readings.BurnerOxygenKg.IsSet())
+		{
+			BurnerOxygenFullKg = FMath::Max(BurnerOxygenFullKg, Readings.BurnerOxygenKg.GetValue());
+		}
+	}
+	if (const UGaspTowComponent* Tow = Rig ? Rig->GetTow() : nullptr)
+	{
+		GaspHudReadings::FromTow(Readings, Tow->GetTow());
+	}
+
+	Warnings.Update(Readings, NowSeconds);
+	View.Warnings = Warnings.GetShown(GaspPlayHudImpl::CVarGaspHudHoldCautions.GetValueOnGameThread() != 0);
+	View.InstrumentLevel = Warnings.GetLevel(EGaspWarningSubject::Crush);
+	View.DangerPulse = 0.85f + 0.15f * FMath::Cos(2.f * PI * (float)FMath::Fmod(NowSeconds, 1.0));
+
+	// Vitals: always, in every mode.
+	if (Readings.bHasSuit)
+	{
+		auto Row = [this](const TCHAR* Label, double Percent, EGaspWarningSubject Subject)
+		{
+			FGaspHudVitalRow R;
+			R.Label = Label;
+			R.Fraction = Percent / 100.0;
+			R.Value = GaspHudLayout::FormatPercent(Percent);
+			R.Longest = TEXT("100%");
+			R.Level = Warnings.GetLevel(Subject);
+			return R;
+		};
+		View.Vitals.Add(Row(TEXT("Oxygen"), Readings.OxygenPercent, EGaspWarningSubject::Oxygen));
+		FGaspHudVitalRow& Warmth = View.Vitals.AddDefaulted_GetRef();
+		Warmth.Label = TEXT("Warmth");
+		Warmth.bTemperature = true;
+		Warmth.Celsius = Readings.SuitCelsius;
+		Warmth.Value = GaspHudLayout::FormatCelsius(Readings.SuitCelsius);
+		Warmth.Longest = TEXT("−40 °C");
+		Warmth.Level = Warnings.GetLevel(EGaspWarningSubject::Warmth);
+		View.Vitals.Add(Row(TEXT("Water"), Readings.WaterPercent, EGaspWarningSubject::Water));
+		View.Vitals.Add(Row(TEXT("Battery"), Readings.BatteryPercent, EGaspWarningSubject::Battery));
+	}
+
+	// Seated: the helm instrument, the systems and the card.
+	const double CardSeconds = FMath::Max(0.0, (double)GaspPlayHudImpl::CVarGaspHudCardSeconds.GetValueOnGameThread());
+	View.bShowControlsCard = Card.Update(bSeated, Player && Player->IsShowControlsHeld(), NowSeconds, CardSeconds);
+	if (bSeated && Sim)
+	{
+		const FAltitudeHold& Hold = Sim->GetAltitudeHold();
+		const FRigHeatModel& Heat = Sim->GetHeat();
+		View.bHoldOn = Hold.IsEngaged();
+		View.HoldTarget = Hold.GetTarget();
+		View.HoldSentence = GaspHudLayout::HoldSentence(View.bHoldOn, Hold.GetModeSettings().Name, View.Altitude - Hold.GetTarget());
+		auto OwnerOf = [&Hold](EHoldControl Control) -> FString
+		{
+			return !Hold.IsEngaged() ? FString() : Hold.IsHeld(Control) ? FString(TEXT("you")) : FString(TEXT("auto"));
+		};
+		auto Control = [&](const TCHAR* Label, bool bPresent, double Fraction, EHoldControl Which)
+		{
+			FGaspHudSystemRow R;
+			R.Label = Label;
+			R.Longest = TEXT("100%");
+			if (bPresent)
+			{
+				R.Fraction = Fraction;
+				R.Value = GaspHudLayout::FormatPercent(100.0 * Fraction);
+				R.Owner = OwnerOf(Which);
+			}
+			else
+			{
+				R.Value = TEXT("None");
+			}
+			return R;
+		};
+		View.Systems.Add(Control(TEXT("Reactor"), Sim->IsReactorInstalled(), Heat.GetReactorThrottle(), EHoldControl::Reactor));
+		View.Systems.Add(Control(TEXT("Burner"), Sim->HasBurner(), Heat.GetBurnerThrottle(), EHoldControl::Burner));
+		View.Systems.Add(Control(TEXT("Vent"), true, Heat.GetVentOpening(), EHoldControl::Vent));
+		FGaspHudSystemRow& Ballast = View.Systems.AddDefaulted_GetRef();
+		Ballast.Label = TEXT("Ballast");
+		Ballast.Value = Heat.IsBallastDumpOpen() ? TEXT("Dumping") : TEXT("Shut");
+		Ballast.Longest = TEXT("Dumping");
+		FGaspHudSystemRow& Oxygen = View.Systems.AddDefaulted_GetRef();
+		Oxygen.Label = TEXT("Burner oxygen");
+		Oxygen.Longest = TEXT("9,999 kg");
+		Oxygen.Level = Warnings.GetLevel(EGaspWarningSubject::BurnerOxygen);
+		if (Readings.BurnerOxygenKg.IsSet())
+		{
+			Oxygen.Value = GaspHudLayout::FormatKg(Readings.BurnerOxygenKg.GetValue());
+			Oxygen.Fraction = BurnerOxygenFullKg > 0.0 ? Readings.BurnerOxygenKg.GetValue() / BurnerOxygenFullKg : 0.0;
+		}
+		else
+		{
+			Oxygen.Value = TEXT("None");
+		}
+		if (Readings.TowStrainPercent.IsSet())
+		{
+			FGaspHudSystemRow& TowRow = View.Systems.AddDefaulted_GetRef();
+			TowRow.Label = TEXT("Tow line");
+			TowRow.Fraction = Readings.TowStrainPercent.GetValue() / 100.0;
+			TowRow.Value = GaspHudLayout::FormatPercent(Readings.TowStrainPercent.GetValue());
+			TowRow.Longest = TEXT("100%");
+			TowRow.Level = Warnings.GetLevel(EGaspWarningSubject::Tow);
+		}
+	}
+
+	// On foot: what X would use (a valve first, then a canister, then the helm, as the code does it).
+	if (Player && (View.Mode == EGaspHudMode::Walking || View.Mode == EGaspHudMode::Building))
+	{
+		bool bOpen = false;
+		if (Tool && Tool->FindValveInReach(&bOpen))
+		{
+			View.Prompt = GaspHudLayout::ValvePrompt(bOpen);
+		}
+		else if (const AGaspO2Canister* Canister = Player->FindCanisterInReach())
+		{
+			View.Prompt = GaspHudLayout::CanisterPrompt(Canister->GetOxygenKg());
+		}
+		else if (Helm && AGaspHelm::FindInReach(GetWorld(), Player->GetCamera()->GetComponentLocation(),
+			(Player->GetController() ? Player->GetController()->GetControlRotation() : Player->GetActorRotation()).Vector()))
+		{
+			View.Prompt = GaspHudLayout::HelmPrompt();
+		}
+	}
+
+	// Building.
+	if (Tool && View.Mode == EGaspHudMode::Building)
+	{
+		View.BuildStatus = GaspHudLayout::BuildStatus(Tool->GetSelectedIndex(), Tool->GetTurns(), Tool->HasGhost(), Tool->GetGhostCheck());
+		View.bBuildBlocked = Tool->HasGhost() && Tool->GetGhostCheck() != EGaspBuildCheck::Ok;
+	}
+	if (Tool)
+	{
+		View.WheelLit = Tool->GetWheelHighlight() != INDEX_NONE ? Tool->GetWheelHighlight() : Tool->GetSelectedIndex();
+	}
+	return View;
+}
+
+// --- Drawing -------------------------------------------------------------------------------------------------------------
+
+void AGaspPlayHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	if (!Canvas)
+	{
+		return;
+	}
+	HookRun();
+	// F13: once the run is over, the HUD hides and only the end screen draws.
+	const UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this);
+	if (bRunEnded || (Run && Run->HasEnded()))
+	{
+		bRunEnded = true;
+		GaspEndScreen::Draw(*Canvas, Run ? Run->GetEndReason() : EGaspRunEndReason::RigLost);
+		return;
+	}
+	const FGaspHudView View = BuildView(GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+	if (!IsHudShown())
+	{
+		return;
+	}
+	const FIntPoint Size(FMath::RoundToInt(Canvas->ClipX), FMath::RoundToInt(Canvas->ClipY));
+	const float Scale = GaspHudStyle::UIScaleFor(Size);
+	const FGaspHudFrame Frame = GaspHudLayout::Build(View, GaspHudLayout::DesignScreenFor(Size));
+	DrawFrame(Frame, Scale);
+	DrawDebugReadout(Frame, Scale, View.Mode == EGaspHudMode::Wheel);
+}
+
+void AGaspPlayHUD::DrawFrame(const FGaspHudFrame& Frame, float Scale)
+{
+	using namespace GaspPlayHudImpl;
+	FCanvas& C = *Canvas->Canvas;
+	for (const FGaspHudFrame::FOp& Op : Frame.Order)
+	{
+		switch (Op.Kind)
+		{
+		case FGaspHudFrame::EOp::Plate:
+		{
+			const FGaspHudPlate& P = Frame.Plates[Op.Index];
+			const FVector2D Min = ToScreen(P.Rect.Min, Scale);
+			const FVector2D Size = ToScreen(P.Rect.Max, Scale) - Min;
+			const float R = GaspHudStyle::PlateRadius * Scale;
+			const TArray<FVector2D> Outline = RoundRectPoints(Min, Size, R);
+			FillConvex(C, Outline, P.Fill);
+			if (P.BorderWidth > 0.f)
+			{
+				const float B = P.BorderWidth * Scale;
+				FillBand(C, Outline, RoundRectPoints(Min + FVector2D(B, B), Size - FVector2D(2.f * B, 2.f * B), FMath::Max(0.f, R - B)), P.Border);
+			}
+			if (P.StripeWidth > 0.f)
+			{
+				// The plate's left edge, out to the stripe's width: the outline with every point clamped to it.
+				const float Right = Min.X + P.StripeWidth * Scale;
+				TArray<FVector2D> Stripe;
+				for (const FVector2D& Point : Outline)
+				{
+					Stripe.Add(FVector2D(FMath::Min(Point.X, (double)Right), Point.Y));
+				}
+				FillConvex(C, Stripe, P.Stripe);
+			}
+			break;
+		}
+		case FGaspHudFrame::EOp::Shape:
+		{
+			const FGaspHudShape& S = Frame.Shapes[Op.Index];
+			switch (S.Kind)
+			{
+			case FGaspHudShape::EKind::RoundRect:
+				FillConvex(C, RoundRectPoints(ToScreen(S.A, Scale), ToScreen(S.B, Scale), S.Radius * Scale), S.Colour);
+				break;
+			case FGaspHudShape::EKind::Line:
+			{
+				const FVector2D A = ToScreen(S.A, Scale), B = ToScreen(S.B, Scale);
+				const FVector2D Dir = (B - A).GetSafeNormal();
+				const FVector2D Side(-Dir.Y * S.Thickness * Scale * 0.5f, Dir.X * S.Thickness * Scale * 0.5f);
+				const FVector2D Quad[4] = { A + Side, B + Side, B - Side, A - Side };
+				FillConvex(C, Quad, S.Colour);
+				break;
+			}
+			case FGaspHudShape::EKind::Triangle:
+			{
+				const FVector2D Tri[3] = { ToScreen(S.A, Scale), ToScreen(S.B, Scale), ToScreen(S.C, Scale) };
+				FillConvex(C, Tri, S.Colour);
+				break;
+			}
+			case FGaspHudShape::EKind::Annulus:
+			{
+				const FVector2D Centre = ToScreen(S.A, Scale);
+				const int32 Steps = FMath::Clamp(FMath::RoundToInt(S.Radius2 * Scale * 2.f), 16, 96);
+				const TArray<FVector2D> Outer = EllipsePoints(Centre, FVector2D(S.Radius2 * Scale), Steps);
+				if (S.Radius <= 0.f)
+				{
+					FillConvex(C, Outer, S.Colour);
+				}
+				else
+				{
+					FillBand(C, Outer, EllipsePoints(Centre, FVector2D(S.Radius * Scale), Steps), S.Colour);
+				}
+				break;
+			}
+			case FGaspHudShape::EKind::Ellipse:
+			{
+				const FVector2D Centre = ToScreen(S.A, Scale);
+				const FVector2D Half(S.Thickness * Scale * 0.5f);
+				const FVector2D Radii = ToScreen(S.B, Scale);
+				FillBand(C, EllipsePoints(Centre, Radii + Half, 128), EllipsePoints(Centre, Radii - Half, 128), S.Colour);
+				break;
+			}
+			}
+			break;
+		}
+		case FGaspHudFrame::EOp::Text:
+		{
+			const FGaspHudText& T = Frame.Texts[Op.Index];
+			FCanvasTextItem Item(FVector2D(T.DrawX * Scale, T.Slot.Min.Y * Scale), FText::FromString(T.Str), GaspHudStyle::Font(T.Px, T.Weight, Scale), T.Colour);
+			// The text item picks its own blend mode: Slate's font atlas is alpha only.
+			C.DrawItem(Item);
+			break;
+		}
+		}
+	}
+}
+
+// --- The debug readout (gasp.Vitals.Show 1) ---------------------------------------------------------------------------
 
 TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 {
@@ -79,129 +552,7 @@ TArray<FString> AGaspPlayHUD::BuildVitalsLines() const
 			Lines.Append(RigSim->GetReadoutLines());
 		}
 	}
-
-	if (const AGaspPlayerCharacter* Player = Cast<AGaspPlayerCharacter>(Pawn))
-	{
-		if (const AGaspO2Canister* Canister = Player->FindCanisterInReach())
-		{
-			Lines.Add(FString::Printf(TEXT("[X] Take oxygen from the canister (%.2f kg in it)"), Canister->GetOxygenKg()));
-		}
-		else if (Player->GetHelm() && !Player->GetHelm()->IsSeated() && AGaspHelm::FindInReach(GetWorld(), Player->GetCamera()->GetComponentLocation(),
-			(Player->GetController() ? Player->GetController()->GetControlRotation() : Player->GetActorRotation()).Vector()))
-		{
-			Lines.Add(TEXT("[X] Sit at the helm"));
-		}
-	}
 	return Lines;
-}
-
-FString AGaspPlayHUD::BuildBuildHint() const
-{
-	const APawn* Pawn = GetOwningPawn();
-	const UGaspBuildToolComponent* Tool = Pawn ? Pawn->FindComponentByClass<UGaspBuildToolComponent>() : nullptr;
-	if (!Tool || !Tool->IsBuilding())
-	{
-		return FString();
-	}
-	const FGaspPieceDef* Def = Tool->GetSelectedDef();
-	FString Hint = FString::Printf(TEXT("%s, turned %d deg.   "), Def ? *Def->Label : TEXT("?"), (int32)GaspBuild::TurnsToYaw(Tool->GetTurns()));
-	if (!Tool->HasGhost())
-	{
-		Hint += TEXT("Look at the floor within reach.");
-	}
-	else if (Tool->GetGhostCheck() != EGaspBuildCheck::Ok)
-	{
-		Hint += FString::Printf(TEXT("Can't place: %s."), LexToString(Tool->GetGhostCheck()));
-	}
-	else
-	{
-		Hint += TEXT("[RT] place");
-	}
-	if (const AGaspBuildPiece* Target = Tool->GetTargetPiece())
-	{
-		const FGaspPieceDef* TargetDef = GaspBuild::FindPiece(Target->GetPieceId());
-		Hint += FString::Printf(TEXT("   [LT] remove %s"), TargetDef ? *TargetDef->Label : TEXT("piece"));
-	}
-	Hint += TEXT("   [LB/RB] turn   [Y] wheel   [D-pad down] put away");
-	return Hint;
-}
-
-void AGaspPlayHUD::DrawBuildTool()
-{
-	const APawn* Pawn = GetOwningPawn();
-	const UGaspBuildToolComponent* Tool = Pawn ? Pawn->FindComponentByClass<UGaspBuildToolComponent>() : nullptr;
-	if (!Tool || (!Tool->IsBuilding() && !Tool->IsWheelOpen()))
-	{
-		return;
-	}
-	UFont* Font = GEngine->GetMediumFont();
-	const float CentreX = Canvas->ClipX * 0.5f;
-	const float CentreY = Canvas->ClipY * 0.5f;
-
-	// Crosshair: a small cross at the screen's centre.
-	const FLinearColor Cross(1.f, 1.f, 1.f, 0.9f);
-	DrawRect(Cross, CentreX - 6.f, CentreY - 1.f, 12.f, 2.f);
-	DrawRect(Cross, CentreX - 1.f, CentreY - 6.f, 2.f, 12.f);
-
-	// Hints along the bottom, 10 px clear of the edge, centred.
-	const FString Hint = BuildBuildHint();
-	if (!Hint.IsEmpty())
-	{
-		float W = 0.f, H = 0.f;
-		GetTextSize(Hint, W, H, Font, 1.f);
-		const float Top = Canvas->ClipY - 10.f - H - 8.f;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CentreX - W * 0.5f - 8.f, Top, W + 16.f, H + 8.f);
-		DrawText(Hint, FLinearColor(0.85f, 1.f, 0.85f), CentreX - W * 0.5f, Top + 4.f, Font, 1.f);
-	}
-
-	if (!Tool->IsWheelOpen())
-	{
-		return;
-	}
-
-	// The wheel: one label per piece, clockwise from the top, round the screen's centre. The slice the stick
-	// points at is yellow; with the stick at rest, the current piece is.
-	const TArray<FGaspPieceDef>& Pieces = GaspBuild::GetPieces();
-	const int32 Lit = Tool->GetWheelHighlight() != INDEX_NONE ? Tool->GetWheelHighlight() : Tool->GetSelectedIndex();
-	constexpr float Radius = 200.f;
-	constexpr float Pad = 8.f;
-	for (int32 Index = 0; Index < Pieces.Num(); ++Index)
-	{
-		const FVector2D Direction = GaspBuild::WheelStickForSlice(Index, Pieces.Num());
-		// Screen Y grows downwards; the stick's up is the screen's up.
-		const float X = CentreX + Direction.X * Radius;
-		const float Y = CentreY - Direction.Y * Radius;
-		float W = 0.f, H = 0.f;
-		GetTextSize(Pieces[Index].Label, W, H, Font, 1.f);
-		const bool bLit = Index == Lit;
-		DrawRect(bLit ? FLinearColor(0.95f, 0.75f, 0.05f, 0.95f) : FLinearColor(0.15f, 0.17f, 0.20f, 0.9f), X - W * 0.5f - Pad, Y - H * 0.5f - Pad, W + 2.f * Pad, H + 2.f * Pad);
-		DrawText(Pieces[Index].Label, bLit ? FLinearColor::Black : FLinearColor::White, X - W * 0.5f, Y - H * 0.5f, Font, 1.f);
-	}
-	if (Pieces.IsValidIndex(Lit))
-	{
-		const FString Centre = FString::Printf(TEXT("%s\n%.0f kg"), *Pieces[Lit].Label, Pieces[Lit].DryMassKg);
-		float W = 0.f, H = 0.f;
-		GetTextSize(Centre, W, H, Font, 1.f);
-		DrawText(Centre, FLinearColor::White, CentreX - W * 0.5f, CentreY + 18.f, Font, 1.f);
-	}
-}
-
-void AGaspPlayHUD::DrawHUD()
-{
-	Super::DrawHUD();
-	if (!Canvas)
-	{
-		return;
-	}
-	// F13: once the run is over, only the end screen.
-	if (const UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this); Run && Run->HasEnded())
-	{
-		GaspEndScreen::Draw(*Canvas, Run->GetEndReason());
-		return;
-	}
-	DrawBuildTool();
-	DrawVitals();
-	DrawHelmHints();
 }
 
 TArray<FString> AGaspPlayHUD::BuildHelmLines() const
@@ -211,33 +562,15 @@ TArray<FString> AGaspPlayHUD::BuildHelmLines() const
 	return Helm && Helm->IsSeated() ? Helm->GetReadoutLines() : TArray<FString>();
 }
 
-void AGaspPlayHUD::DrawHelmHints()
+void AGaspPlayHUD::DrawDebugReadout(const FGaspHudFrame& Frame, float UIScale, bool bWheelOpen)
 {
-	const APawn* Pawn = GetOwningPawn();
-	const UGaspHelmComponent* Helm = Pawn ? Pawn->FindComponentByClass<UGaspHelmComponent>() : nullptr;
-	if (!Helm || !Helm->IsSeated())
+	using namespace GaspPlayHudImpl;
+	if (!IsVitalsReadoutShown())
 	{
 		return;
 	}
-	// Along the bottom, 10 px clear of the edge, centred, as the build hints.
-	UFont* Font = GEngine->GetMediumFont();
-	const FString Hint = UGaspHelmComponent::GetHintLine();
-	float W = 0.f, H = 0.f;
-	GetTextSize(Hint, W, H, Font, 1.f);
-	const float CentreX = Canvas->ClipX * 0.5f;
-	const float Top = Canvas->ClipY - 10.f - H - 8.f;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CentreX - W * 0.5f - 8.f, Top, W + 16.f, H + 8.f);
-	DrawText(Hint, FLinearColor(0.85f, 1.f, 0.85f), CentreX - W * 0.5f, Top + 4.f, Font, 1.f);
-}
-
-void AGaspPlayHUD::DrawVitals()
-{
-	// Seated at the helm (F9), its readout comes first and always shows; the vitals follow when shown.
 	TArray<FString> Lines = BuildHelmLines();
-	if (IsVitalsReadoutShown())
-	{
-		Lines.Append(BuildVitalsLines());
-	}
+	Lines.Append(BuildVitalsLines());
 	if (Lines.IsEmpty())
 	{
 		return;
@@ -248,15 +581,23 @@ void AGaspPlayHUD::DrawVitals()
 	for (const FString& Line : Lines)
 	{
 		float W = 0.f, H = 0.f;
-		GetTextSize(Line, W, H, Font, ReadoutTextScale);
+		GetTextSize(Line, W, H, Font, 1.f);
 		Width = FMath::Max(Width, W);
 		LineHeight = FMath::Max(LineHeight, H);
 	}
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), ReadoutLeft, ReadoutTop, Width + 2.f * ReadoutPadding, LineHeight * Lines.Num() + 2.f * ReadoutPadding);
-	float Y = ReadoutTop + ReadoutPadding;
+	// Clear of every HUD plate by 12 px: top left when it fits there, else under the top of the HUD (GaspHudLayout).
+	const GaspHudLayout::FDebugReadoutPlacement Place = GaspHudLayout::PlaceDebugReadout(Frame, FVector2f(Width, LineHeight * Lines.Num()), bWheelOpen);
+	if (!Place.bShown)
+	{
+		return;
+	}
+	const FBox2f& R = Place.Rect;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), R.Min.X * UIScale, R.Min.Y * UIScale, R.GetSize().X * UIScale, R.GetSize().Y * UIScale);
+	const float TextScale = Place.TextScale * UIScale;
+	float Y = (R.Min.Y + GaspHudLayout::DebugReadoutPadding) * UIScale;
 	for (const FString& Line : Lines)
 	{
-		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), ReadoutLeft + ReadoutPadding, Y, Font, ReadoutTextScale);
-		Y += LineHeight;
+		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), (R.Min.X + GaspHudLayout::DebugReadoutPadding) * UIScale, Y, Font, TextScale);
+		Y += LineHeight * TextScale;
 	}
 }

@@ -30,6 +30,18 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("ended"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.Dive 3 2") },
 		// Towing (F10): seated at the helm, looking forward from astern and a little below the envelope so the deck shows edge-on; F9's burner and tank pair fitted (as its tests do), a wreck grappled abeam to starboard and towed for 10 minutes with altitude hold on: the line taut and the rig listing to starboard, with the tow readout.
 		{ TEXT("tow"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(5.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Helm.View 3,0; gasp.Helm.Sit 1; gasp.Tow.Demo 600") },
+		// F12 HUD, matching the spec's frames (docs/ux/frames). Walking (frame 01): the deck view looking down at the first oxygen canister, its use prompt showing.
+		{ TEXT("hud-walk"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5") },
+		// Warnings (frame 02): on the deck 264 m above crush depth (crush-depth caution), the suit held at 8% oxygen (danger), 13 C (caution) and a flat battery (its caution sentence, its row red); caution sentences held for the shot.
+		{ TEXT("hud-warnings"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.Dive 264 0; gasp.Hud.Demo warnings; gasp.Hud.HoldCautions 1") },
+		// The build wheel (frame 03): as "build", the wheel held open on the tee.
+		{ TEXT("hud-wheel"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
+		// The helm (frame 05): seated, altitude hold on and holding, the controls card held on for the shot.
+		{ TEXT("hud-helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Hud.CardSeconds 100000") },
+		// The same with the debug readout on (gasp.Vitals.Show 1): it goes under the instrument and card, clear of every HUD plate.
+		{ TEXT("hud-helm-debug"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Hud.CardSeconds 100000; gasp.Vitals.Show 1") },
+		// The helm near crush depth (frame 06): the demo plant (a burner and its tanks), the rig held 59 m above crush depth and climbing 0.09 m/s (crush-depth danger), then a wreck spawned alongside and grappled, and 150 s for the line to load up (the wreck swings in under the winch first): dragged up through the air it pulls the line to about 80% of its break strength (tow caution). The card is skipped, caution sentences held.
+		{ TEXT("hud-dive"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Rig.Demo 1; gasp.Rig.Dive 59 -0.09; gasp.Hud.CardSeconds 0; gasp.Hud.HoldCautions 1"), TEXT("gasp.Tow.Spawn; gasp.Tow.Fire"), 150.f },
 	};
 	return States;
 }
@@ -65,6 +77,11 @@ bool GaspCapture::ParseStateName(const TCHAR* CommandLine, FString& OutName)
 	OutName.Reset();
 	// FParse::Value reads past an empty value into the next switch, so a value starting with "-" counts as empty.
 	return CommandLine && FParse::Value(CommandLine, TEXT("-state="), OutName) && !OutName.IsEmpty() && !OutName.StartsWith(TEXT("-"));
+}
+
+bool GaspCapture::IsCleanCapture(const TCHAR* CommandLine)
+{
+	return CommandLine && FParse::Param(CommandLine, TEXT("CaptureClean"));
 }
 
 bool GaspCapture::ParseOutputPath(const TCHAR* CommandLine, FString& OutPath)

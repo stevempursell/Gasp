@@ -73,6 +73,10 @@ public:
 	/** The current lean of the view, as a world rotation. */
 	FQuat GetViewTilt() const { return ViewTilt; }
 
+	/** F12: View is held (the HUD shows the controls). Tests may set it. */
+	bool IsShowControlsHeld() const { return bShowControlsHeld; }
+	void SetShowControlsHeld(bool bHeld) { bShowControlsHeld = bHeld; }
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -128,4 +132,5 @@ private:
 	TObjectPtr<UGaspPlayerInput> Input;
 
 	FQuat ViewTilt = FQuat::Identity;
+	bool bShowControlsHeld = false;
 };

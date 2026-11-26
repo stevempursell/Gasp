@@ -8,6 +8,9 @@ public class Gasp : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
 
+		// SlateCore and Slate: the F12 HUD draws in the engine's Roboto through Slate's font info and measures with its font measure; RenderCore for the white texture its canvas shapes use.
+		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "Slate", "RenderCore" });
+
 		// GameMapsSettings: the capture harness (S6) starts the game in the requested state's map.
 		PrivateDependencyModuleNames.Add("EngineSettings");
 

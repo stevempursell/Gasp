@@ -1,0 +1,956 @@
+// The float-test HUD's layout. See GaspHudLayout.h; every number is from docs/ux/hud-spec.md.
+
+#include "Play/UI/GaspHudLayout.h"
+
+#include "Play/Build/GaspBuildPieces.h"
+
+namespace GaspHudLayoutImpl
+{
+	using namespace GaspHudStyle;
+	using namespace GaspHudLayout;
+
+	const TCHAR* const Minus = TEXT("−");
+
+	FString SignedWhole(int64 Value)
+	{
+		return FString::Printf(TEXT("%s%s"), Value < 0 ? Minus : TEXT("+"), *FString::FormatAsNumber((int32)FMath::Abs(Value)));
+	}
+
+	/** A value to a number of decimals, signed (no minus on a value that rounds to zero), with a thousands comma. */
+	FString SignedDecimals(double Value, int32 Decimals)
+	{
+		const double Scale = FMath::Pow(10.0, (double)Decimals);
+		int64 Units = (int64)FMath::RoundToDouble(FMath::Abs(Value) * Scale);
+		const bool bNegative = Value < 0.0 && Units != 0;
+		const int64 Whole = Units / (int64)Scale;
+		const int64 Frac = Units % (int64)Scale;
+		FString FracStr = FString::Printf(TEXT("%lld"), Frac);
+		while (FracStr.Len() < Decimals)
+		{
+			FracStr = TEXT("0") + FracStr;
+		}
+		return FString::Printf(TEXT("%s%s.%s"), bNegative ? Minus : TEXT("+"), *FString::FormatAsNumber((int32)Whole), *FracStr);
+	}
+
+	FLinearColor StateColour(EGaspHudLevel Level)
+	{
+		return Level == EGaspHudLevel::Danger ? DangerText : Level == EGaspHudLevel::Caution ? Amber : Text;
+	}
+
+	FLinearColor BarColour(EGaspHudLevel Level)
+	{
+		return Level == EGaspHudLevel::Danger ? DangerFill : Level == EGaspHudLevel::Caution ? Amber : Text;
+	}
+
+	FLinearColor LabelColour(EGaspHudLevel Level)
+	{
+		return Level == EGaspHudLevel::Ok ? Text2 : StateColour(Level);
+	}
+
+	/** Round a width up to an even number, so a centred plate's edges land on whole pixels. */
+	float Even(float W)
+	{
+		float R = FMath::CeilToFloat(W - 0.001f);
+		if (FMath::Fmod(R, 2.f) != 0.f)
+		{
+			R += 1.f;
+		}
+		return R;
+	}
+
+	enum class EGlyph : uint8 { Face, Stick, Shoulder, Dpad };
+	/** D-pad arms to light. */
+	enum EArm : uint8 { ArmNone = 0, ArmUp = 1, ArmDown = 2, ArmLeft = 4, ArmRight = 8 };
+
+	/** One item in a row of glyphs and texts, laid out left to right. */
+	struct FRunItem
+	{
+		enum class EKind : uint8 { Gap, Glyph, Text } Kind = EKind::Gap;
+		float Gap = 0.f;
+		EGlyph Glyph = EGlyph::Face;
+		FString Letter;
+		uint8 Arms = ArmNone;
+		FString Str;
+		float Px = 16.f;
+		FLinearColor Colour = Text;
+
+		static FRunItem MakeGap(float G) { FRunItem I; I.Kind = EKind::Gap; I.Gap = G; return I; }
+		static FRunItem MakeGlyph(EGlyph G, const FString& L, uint8 InArms = ArmNone) { FRunItem I; I.Kind = EKind::Glyph; I.Glyph = G; I.Letter = L; I.Arms = InArms; return I; }
+		static FRunItem MakeText(const FString& S, float InPx = 16.f) { FRunItem I; I.Kind = EKind::Text; I.Str = S; I.Px = InPx; return I; }
+	};
+
+	float GlyphWidth(EGlyph G) { return G == EGlyph::Shoulder ? 38.f : 26.f; }
+
+	class FBuilder
+	{
+	public:
+		FGaspHudFrame Frame;
+		float W = DesignWidth;
+		float H = DesignHeight;
+		float CX = CentreX;
+		float CY = DesignHeight * 0.5f;
+
+		explicit FBuilder(const FVector2f& Screen)
+		{
+			Frame.Screen = Screen;
+			W = Screen.X;
+			H = Screen.Y;
+			CX = W * 0.5f;
+			CY = H * 0.5f;
+		}
+
+		int32 Plate(const FString& Id, float X, float Y, float PW, float PH, const FLinearColor& Fill = GaspHudStyle::Plate, bool bCentred = false)
+		{
+			FGaspHudPlate& P = Frame.Plates.AddDefaulted_GetRef();
+			P.Id = Id;
+			P.Rect = FBox2f(FVector2f(X, Y), FVector2f(X + PW, Y + PH));
+			P.Fill = Fill;
+			P.bCentred = bCentred;
+			Frame.Order.Add({ FGaspHudFrame::EOp::Plate, Frame.Plates.Num() - 1 });
+			return Frame.Plates.Num() - 1;
+		}
+
+		/** A state's border: caution 2 px amber; danger 3 px red. */
+		void StateBorder(int32 PlateIndex, EGaspHudLevel Level, float Pulse)
+		{
+			FGaspHudPlate& P = Frame.Plates[PlateIndex];
+			if (Level == EGaspHudLevel::Caution)
+			{
+				P.BorderWidth = CautionBorderWidth;
+				P.Border = Amber;
+			}
+			else if (Level == EGaspHudLevel::Danger)
+			{
+				P.BorderWidth = DangerBorderWidth;
+				P.Border = DangerEdge;
+				P.Border.A *= Pulse;
+			}
+		}
+
+		/** A text in a slot. Align: -1 left, 0 centre, 1 right. SlotW <= 0 sizes the slot to the longer of the text and
+		 *  Longest (rounded up). */
+		int32 TextAt(const FString& Id, const FString& Str, float X, float Y, float Px, EWeight Weight, const FLinearColor& Colour,
+			float SlotW = 0.f, int32 Align = -1, int32 PlateIndex = INDEX_NONE, const FString& Longest = FString(), bool bIcon = false)
+		{
+			FGaspHudText& T = Frame.Texts.AddDefaulted_GetRef();
+			T.Id = Id;
+			T.Str = Str;
+			T.Longest = Longest.IsEmpty() ? Str : Longest;
+			T.Px = Px;
+			T.Weight = Weight;
+			T.Colour = Colour;
+			T.Width = MeasureWidth(Str, Px, Weight);
+			T.LongestWidth = T.Longest == Str ? T.Width : MeasureWidth(T.Longest, Px, Weight);
+			const float Slot = SlotW > 0.f ? SlotW : FMath::CeilToFloat(FMath::Max(T.Width, T.LongestWidth) - 0.001f);
+			T.Slot = FBox2f(FVector2f(X, Y), FVector2f(X + Slot, Y + LineHeight(Px)));
+			T.DrawX = Align < 0 ? X : Align == 0 ? X + (Slot - T.Width) * 0.5f : X + Slot - T.Width;
+			T.Plate = PlateIndex;
+			T.bIcon = bIcon;
+			Frame.Order.Add({ FGaspHudFrame::EOp::Text, Frame.Texts.Num() - 1 });
+			return Frame.Texts.Num() - 1;
+		}
+
+		FGaspHudShape& Shape(const FString& Id, FGaspHudShape::EKind Kind, const FLinearColor& Colour)
+		{
+			FGaspHudShape& S = Frame.Shapes.AddDefaulted_GetRef();
+			S.Id = Id;
+			S.Kind = Kind;
+			S.Colour = Colour;
+			Frame.Order.Add({ FGaspHudFrame::EOp::Shape, Frame.Shapes.Num() - 1 });
+			return S;
+		}
+
+		void Rect(const FString& Id, float X, float Y, float RW, float RH, float Radius, const FLinearColor& Colour)
+		{
+			if (RW <= 0.f || RH <= 0.f)
+			{
+				return;
+			}
+			FGaspHudShape& S = Shape(Id, FGaspHudShape::EKind::RoundRect, Colour);
+			S.A = FVector2f(X, Y);
+			S.B = FVector2f(RW, RH);
+			S.Radius = FMath::Min(Radius, FMath::Min(RW, RH) * 0.5f);
+		}
+
+		void Line(const FString& Id, const FVector2f& A, const FVector2f& B, float Thickness, const FLinearColor& Colour)
+		{
+			FGaspHudShape& S = Shape(Id, FGaspHudShape::EKind::Line, Colour);
+			S.A = A;
+			S.B = B;
+			S.Thickness = Thickness;
+		}
+
+		void Triangle(const FString& Id, const FVector2f& A, const FVector2f& B, const FVector2f& C, const FLinearColor& Colour)
+		{
+			FGaspHudShape& S = Shape(Id, FGaspHudShape::EKind::Triangle, Colour);
+			S.A = A;
+			S.B = B;
+			S.C = C;
+		}
+
+		void Annulus(const FString& Id, const FVector2f& Centre, float Inner, float Outer, const FLinearColor& Colour)
+		{
+			FGaspHudShape& S = Shape(Id, FGaspHudShape::EKind::Annulus, Colour);
+			S.A = Centre;
+			S.Radius = Inner;
+			S.Radius2 = Outer;
+		}
+
+		void Ellipse(const FString& Id, const FVector2f& Centre, const FVector2f& Radii, float Thickness, const FLinearColor& Colour)
+		{
+			FGaspHudShape& S = Shape(Id, FGaspHudShape::EKind::Ellipse, Colour);
+			S.A = Centre;
+			S.B = Radii;
+			S.Thickness = Thickness;
+		}
+
+		/** A bar: the track, then the fill from the left. */
+		void Bar(const FString& Id, float X, float Y, double Fraction, const FLinearColor& Fill)
+		{
+			Rect(Id + TEXT(".track"), X, Y, 112.f, 6.f, 3.f, Track);
+			const float FillW = FMath::RoundToFloat(112.f * (float)FMath::Clamp(Fraction, 0.0, 1.0));
+			Rect(Id, X, Y, FillW, 6.f, 3.f, Fill);
+		}
+
+		/** Suit temperature: a 0-50 C scale, the 10-40 C band lighter, a 2 x 12 tick at the temperature. */
+		void TemperatureBar(const FString& Id, float X, float Y, double Celsius, EGaspHudLevel Level)
+		{
+			auto ToX = [X](double C) { return X + FMath::RoundToFloat(112.f * (float)FMath::Clamp(C, 0.0, 50.0) / 50.f); };
+			Rect(Id + TEXT(".track"), X, Y, 112.f, 6.f, 3.f, Track);
+			Rect(Id + TEXT(".band"), ToX(10.0), Y, ToX(40.0) - ToX(10.0), 6.f, 0.f, ComfortBand);
+			Rect(Id, ToX(Celsius) - 1.f, Y - 3.f, 2.f, 12.f, 1.f, BarColour(Level));
+		}
+
+		/** A button glyph at a top-left corner; its letter is an icon text. Returns its width. */
+		float Glyph(const FString& Id, EGlyph Kind, const FString& Letter, float X, float Y, uint8 Arms = ArmNone)
+		{
+			const float GW = GlyphWidth(Kind);
+			const FVector2f Centre(X + 13.f, Y + 13.f);
+			switch (Kind)
+			{
+			case EGlyph::Face:
+			case EGlyph::Stick:
+				Annulus(Id + TEXT(".fill"), Centre, 0.f, 11.5f, GlyphFill);
+				Annulus(Id + TEXT(".edge"), Centre, 11.5f, 13.f, GlyphEdge);
+				if (Kind == EGlyph::Stick)
+				{
+					Annulus(Id + TEXT(".stick"), Centre, 8.f, 9.f, Hex(0xFFFFFF, 0.28f));
+				}
+				break;
+			case EGlyph::Shoulder:
+				Rect(Id + TEXT(".edge"), X, Y, GW, 26.f, 7.75f, GlyphEdge);
+				Rect(Id + TEXT(".fill"), X + 1.5f, Y + 1.5f, GW - 3.f, 23.f, 6.25f, GlyphFill);
+				break;
+			case EGlyph::Dpad:
+				// A plus: the vertical bar, then the two side arms, so no part is drawn twice.
+				Rect(Id + TEXT(".edge.v"), X + 8.25f, Y + 0.25f, 9.5f, 25.5f, 1.f, GlyphEdge);
+				Rect(Id + TEXT(".edge.l"), X + 0.25f, Y + 8.25f, 8.f, 9.5f, 1.f, GlyphEdge);
+				Rect(Id + TEXT(".edge.r"), X + 17.75f, Y + 8.25f, 8.f, 9.5f, 1.f, GlyphEdge);
+				Rect(Id + TEXT(".fill.v"), X + 9.75f, Y + 1.75f, 6.5f, 22.5f, 0.f, GlyphFill);
+				Rect(Id + TEXT(".fill.h"), X + 1.75f, Y + 9.75f, 22.5f, 6.5f, 0.f, GlyphFill);
+				if (Arms & ArmUp) { Rect(Id + TEXT(".up"), X + 10.f, Y + 2.f, 6.f, 7.f, 1.f, Text); }
+				if (Arms & ArmDown) { Rect(Id + TEXT(".down"), X + 10.f, Y + 17.f, 6.f, 7.f, 1.f, Text); }
+				if (Arms & ArmLeft) { Rect(Id + TEXT(".left"), X + 2.f, Y + 10.f, 7.f, 6.f, 1.f, Text); }
+				if (Arms & ArmRight) { Rect(Id + TEXT(".right"), X + 17.f, Y + 10.f, 7.f, 6.f, 1.f, Text); }
+				break;
+			}
+			if (!Letter.IsEmpty())
+			{
+				TextAt(Id + TEXT(".letter"), Letter, X, Y + (26.f - LineHeight(14.f)) * 0.5f, 14.f, EWeight::Bold, Text, GW, 0, INDEX_NONE, FString(), true);
+			}
+			return GW;
+		}
+
+		float RunWidth(const TArray<FRunItem>& Items) const
+		{
+			float Sum = 0.f;
+			for (const FRunItem& It : Items)
+			{
+				switch (It.Kind)
+				{
+				case FRunItem::EKind::Gap: Sum += It.Gap; break;
+				case FRunItem::EKind::Glyph: Sum += GlyphWidth(It.Glyph); break;
+				case FRunItem::EKind::Text: Sum += FMath::CeilToFloat(MeasureWidth(It.Str, It.Px, EWeight::Medium) - 0.001f); break;
+				}
+			}
+			return Sum;
+		}
+
+		/** Lays a run out from (X, Y), Y the top of its text line; glyphs centre on the line. */
+		void Run(const FString& IdBase, const TArray<FRunItem>& Items, float X, float Y, int32 PlateIndex)
+		{
+			float At = X;
+			int32 N = 0;
+			for (const FRunItem& It : Items)
+			{
+				if (It.Kind == FRunItem::EKind::Gap)
+				{
+					At += It.Gap;
+					continue;
+				}
+				const FString Id = FString::Printf(TEXT("%s.%d"), *IdBase, N++);
+				if (It.Kind == FRunItem::EKind::Glyph)
+				{
+					At += Glyph(Id, It.Glyph, It.Letter, At, Y + (LineHeight(It.Px) - 26.f) * 0.5f, It.Arms);
+				}
+				else
+				{
+					const int32 T = TextAt(Id, It.Str, At, Y, It.Px, EWeight::Medium, It.Colour, 0.f, -1, PlateIndex);
+					At += Frame.Texts[T].Slot.GetSize().X;
+				}
+			}
+		}
+
+		/** A centred plate holding one run: 16 px sides, 10 px top and bottom, width rounded up to even. */
+		int32 SentencePlate(const FString& Id, const TArray<FRunItem>& Items, float Y, float Px, const FLinearColor& Fill = GaspHudStyle::Plate)
+		{
+			const float Inner = RunWidth(Items);
+			const float PW = Even(Inner + 2.f * PadSide);
+			const float PH = LineHeight(Px) + 2.f * PadTopBottom;
+			const float X = CX - PW * 0.5f;
+			const int32 P = Plate(Id, X, Y, PW, PH, Fill, true);
+			Run(Id, Items, X + PadSide + (PW - 2.f * PadSide - Inner) * 0.5f, Y + PadTopBottom, P);
+			return P;
+		}
+
+		// --- Elements ----------------------------------------------------------------------------------------------
+
+		/** The attitude glyph, 64 x 31 at its top-left: grey wings fixed to the screen, a white bar for the deck turned
+		 *  by roll x3 (right side down turns it clockwise) and raised 2 px per degree of bow-up pitch, both clamped at
+		 *  10 degrees, with a 6 px mast. The raise is also held to the room left in the glyph's 31 px box at that roll,
+		 *  so the bar and mast never leave the box, and so never the plate (Steve, 2026-11-26). */
+		void Attitude(const FString& Id, float X, float Y, double Roll, double Pitch)
+		{
+			const float GY = Y + 15.5f;
+			const FVector2f Mid(X + 32.f, GY);
+			Line(Id + TEXT(".wingL"), FVector2f(X, GY), FVector2f(X + 14.f, GY), 2.f, Text2);
+			Line(Id + TEXT(".wingR"), FVector2f(X + 50.f, GY), FVector2f(X + 64.f, GY), 2.f, Text2);
+			Annulus(Id + TEXT(".dot"), Mid, 0.f, 2.f, Text2);
+			const float Angle = FMath::DegreesToRadians(3.f * (float)FMath::Clamp(Roll, -10.0, 10.0));
+			// How far the turned bar (3 px thick, 44 long) and the mast (2 px thick, 6 long) reach above and below the
+			// bar's centre; the raise keeps both inside the box (half its height, 15.5 px, each way).
+			const float S = FMath::Abs(FMath::Sin(Angle)), C = FMath::Abs(FMath::Cos(Angle));
+			const float BarReach = 22.f * S + 1.5f * C;
+			const float UpReach = FMath::Max(BarReach, 6.f * C + 1.f * S);
+			const float Raise = FMath::Clamp(2.f * (float)FMath::Clamp(Pitch, -10.0, 10.0), -(15.5f - BarReach), 15.5f - UpReach);
+			const FVector2f Centre(Mid.X, Mid.Y - Raise);
+			const FVector2f Along(FMath::Cos(Angle), FMath::Sin(Angle));
+			const FVector2f Up(Along.Y, -Along.X);
+			Line(Id, Centre - Along * 22.f, Centre + Along * 22.f, 3.f, Text);
+			Line(Id + TEXT(".mast"), Centre, Centre + Up * 6.f, 2.f, Text);
+		}
+
+		/** Element 1: the instrument on foot. */
+		float Instrument(const FGaspHudView& V)
+		{
+			const float PW = 266.f, PH = 52.f, X = CX - PW * 0.5f, Y = PadTopBottom;
+			const int32 P = Plate(TEXT("instrument"), X, Y, PW, PH, GaspHudStyle::Plate, true);
+			StateBorder(P, V.InstrumentLevel, V.DangerPulse);
+			const FLinearColor Col = StateColour(V.InstrumentLevel);
+			if (FMath::Abs(V.Climb) > 0.05)
+			{
+				const float AX = X + 16.f, AY = Y + 21.f;
+				if (V.Climb > 0.0)
+				{
+					Triangle(TEXT("instrument.arrow"), FVector2f(AX + 6.f, AY), FVector2f(AX + 12.f, AY + 10.f), FVector2f(AX, AY + 10.f), Col);
+				}
+				else
+				{
+					Triangle(TEXT("instrument.arrow"), FVector2f(AX, AY), FVector2f(AX + 12.f, AY), FVector2f(AX + 6.f, AY + 10.f), Col);
+				}
+			}
+			TextAt(TEXT("instrument.altitude"), FormatAltitudeWhole(V.Altitude), X + 36.f, Y + 10.f, 26.f, EWeight::Bold, Col, 117.f, 1, P,
+				FString::Printf(TEXT("%s2,500 m"), Minus));
+			const float DX = X + 36.f + 117.f + 16.f;
+			Rect(TEXT("instrument.divider"), DX, Y + 12.f, 1.f, PH - 24.f, 0.f, Divider);
+			Attitude(TEXT("instrument.attitude"), DX + 17.f, Y + 10.f, V.RollDegrees, V.PitchDegrees);
+			return Y + PH;
+		}
+
+		/** Element 8: the helm instrument. */
+		float HelmInstrument(const FGaspHudView& V)
+		{
+			const float PW = 16.f + 140.f + 24.f + 132.f + 24.f + 140.f + 24.f + 64.f + 16.f;
+			const float X = CX - PW * 0.5f, Y = PadTopBottom;
+			const float CapY = Y + 10.f, ValY = CapY + LineHeight(14.f) + 12.f, SenY = ValY + LineHeight(26.f) + 12.f;
+			const float PH = SenY + LineHeight(16.f) + 10.f - Y;
+			const int32 P = Plate(TEXT("helm.instrument"), X, Y, PW, PH, GaspHudStyle::Plate, true);
+			StateBorder(P, V.InstrumentLevel, V.DangerPulse);
+			const bool bDanger = V.InstrumentLevel == EGaspHudLevel::Danger;
+			const FLinearColor Caption = bDanger ? DangerText : Text2;
+			const FString LongAlt = FString::Printf(TEXT("%s2,500.0 m"), Minus);
+			struct FColumn { const TCHAR* Key; const TCHAR* Caption; FString Value; float SlotW; FString Longest; FLinearColor Colour; };
+			const FColumn Columns[] = {
+				{ TEXT("altitude"), TEXT("Altitude"), FormatAltitudeTenths(V.Altitude), 140.f, LongAlt, StateColour(V.InstrumentLevel) },
+				{ TEXT("climb"), TEXT("Climb"), FormatClimb(V.Climb), 132.f, FString::Printf(TEXT("%s9.99 m/s"), Minus), bDanger ? DangerText : Text },
+				{ TEXT("target"), TEXT("Hold target"), FormatAltitudeTenths(V.HoldTarget), 140.f, LongAlt, bDanger ? DangerText : V.bHoldOn ? Text : Text2 },
+			};
+			float At = X + 16.f;
+			for (const FColumn& C : Columns)
+			{
+				TextAt(FString::Printf(TEXT("helm.%s.caption"), C.Key), C.Caption, At, CapY, 14.f, EWeight::Medium, Caption, C.SlotW, -1, P);
+				TextAt(FString::Printf(TEXT("helm.%s.value"), C.Key), C.Value, At, ValY, 26.f, EWeight::Bold, C.Colour, C.SlotW, -1, P, C.Longest);
+				At += C.SlotW + 24.f;
+			}
+			TextAt(TEXT("helm.attitude.caption"), TEXT("Attitude"), At, CapY, 14.f, EWeight::Medium, Caption, 64.f, -1, P);
+			Attitude(TEXT("helm.attitude"), At, ValY, V.RollDegrees, V.PitchDegrees);
+			const FLinearColor SentenceColour = bDanger ? DangerText : V.bHoldOn ? Cyan : Text;
+			TextAt(TEXT("helm.hold.sentence"), V.HoldSentence, X + 16.f, SenY, 16.f, EWeight::Medium, SentenceColour, PW - 32.f, -1, P,
+				HoldSentence(true, TEXT("economy"), 10.0));
+			return Y + PH;
+		}
+
+		/** Element 10: the helm control card. */
+		float ControlsCard(float Top)
+		{
+			struct FPair { TArray<FRunItem> Glyphs; const TCHAR* Label; };
+			const TArray<TArray<FPair>> Rows = {
+				{ { { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmUp | ArmDown) }, TEXT("Reactor") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) }, TEXT("Burner") },
+				  { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) }, TEXT("Vent") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")) }, TEXT("Dump ballast") } },
+				{ { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) }, TEXT("Altitude hold") }, { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")) }, TEXT("Hold mode") },
+				  { { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L")) }, TEXT("Hold target") } },
+				{ { { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("R")) }, TEXT("Look") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) }, TEXT("Zoom") },
+				  { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("B")) }, TEXT("Stand up") } },
+			};
+			TArray<TArray<FRunItem>> Runs;
+			float Inner = 0.f;
+			for (const TArray<FPair>& Row : Rows)
+			{
+				TArray<FRunItem>& Items = Runs.AddDefaulted_GetRef();
+				for (int32 I = 0; I < Row.Num(); ++I)
+				{
+					if (I > 0)
+					{
+						Items.Add(FRunItem::MakeGap(24.f));
+					}
+					Items.Append(Row[I].Glyphs);
+					Items.Add(FRunItem::MakeGap(12.f));
+					Items.Add(FRunItem::MakeText(Row[I].Label));
+				}
+				Inner = FMath::Max(Inner, RunWidth(Items));
+			}
+			const FString Title = CardTitle();
+			const float TitleW = FMath::CeilToFloat(MeasureWidth(Title, 16.f, EWeight::Medium) - 0.001f);
+			Inner = FMath::Max(Inner, TitleW);
+			const float PW = Even(Inner + 32.f);
+			const float RowH = 26.f;
+			const float PH = 10.f + LineHeight(16.f) + Runs.Num() * (12.f + RowH) + 10.f;
+			const float X = CX - PW * 0.5f;
+			const int32 P = Plate(TEXT("helm.card"), X, Top, PW, PH, GaspHudStyle::Plate, true);
+			TextAt(TEXT("helm.card.title"), Title, CX - TitleW * 0.5f, Top + 10.f, 16.f, EWeight::Medium, Text2, TitleW, 0, P);
+			for (int32 I = 0; I < Runs.Num(); ++I)
+			{
+				Run(FString::Printf(TEXT("helm.card.row%d"), I + 1), Runs[I], X + 16.f,
+					Top + 10.f + LineHeight(16.f) + 12.f + I * (RowH + 12.f) + (RowH - LineHeight(16.f)) * 0.5f, P);
+			}
+			return Top + PH;
+		}
+
+		/** Element 5: warnings stacked from a top, 8 px apart. */
+		void Warnings(const FGaspHudView& V, float Top)
+		{
+			float Y = Top;
+			for (int32 I = 0; I < V.Warnings.Num(); ++I)
+			{
+				const FGaspShownWarning& Wn = V.Warnings[I];
+				const bool bDanger = Wn.Level == EGaspHudLevel::Danger;
+				FRunItem Item = FRunItem::MakeText(Wn.Sentence, 18.f);
+				Item.Colour = bDanger ? DangerText : Amber;
+				const FString Id = FString::Printf(TEXT("warning.%d"), I + 1);
+				const int32 P = SentencePlate(Id, { Item }, Y, 18.f);
+				FGaspHudPlate& Pl = Frame.Plates[P];
+				if (bDanger)
+				{
+					StateBorder(P, EGaspHudLevel::Danger, V.DangerPulse);
+				}
+				else
+				{
+					Pl.StripeWidth = CautionStripeWidth;
+					Pl.Stripe = Amber;
+				}
+				Y = Pl.Rect.Max.Y + PlateGap;
+			}
+		}
+
+		/** Element 2: the crosshair, a dot or (on something usable) a ring. */
+		void Crosshair(bool bUsable)
+		{
+			const FVector2f C(CX, CY);
+			if (bUsable)
+			{
+				Annulus(TEXT("crosshair.outline"), C, 4.f, 5.f, CrosshairOutline);
+				Annulus(TEXT("crosshair"), C, 2.f, 4.f, Text);
+			}
+			else
+			{
+				Annulus(TEXT("crosshair.outline"), C, 0.f, 3.f, CrosshairOutline);
+				Annulus(TEXT("crosshair"), C, 0.f, 2.f, Text);
+			}
+		}
+
+		/** Element 3: the use prompt, its bottom at Bottom. */
+		void Prompt(const FString& Str, float Bottom)
+		{
+			const float PH = LineHeight(18.f) + 20.f;
+			SentencePlate(TEXT("prompt"), { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")), FRunItem::MakeGap(12.f), FRunItem::MakeText(Str, 18.f) }, Bottom - PH, 18.f);
+		}
+
+		/** Element 4: the vitals panel, bottom left. */
+		void Vitals(const FGaspHudView& V)
+		{
+			const int32 N = V.Vitals.Num();
+			if (N == 0)
+			{
+				return;
+			}
+			const float RowH = LineHeight(16.f);
+			const float PW = 296.f, PH = 20.f + N * RowH + (N - 1) * 12.f;
+			const float X = PadSide, Y = H - PadTopBottom - PH;
+			const int32 P = Plate(TEXT("vitals"), X, Y, PW, PH);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FGaspHudVitalRow& R = V.Vitals[I];
+				const FString Key = R.Label.ToLower();
+				const float RY = Y + 10.f + I * (RowH + 12.f);
+				TextAt(FString::Printf(TEXT("vitals.%s.label"), *Key), R.Label, X + 16.f, RY, 16.f, EWeight::Medium, LabelColour(R.Level), 64.f, -1, P, TEXT("Battery"));
+				const float BX = X + 16.f + 64.f + 12.f;
+				if (R.bTemperature)
+				{
+					TemperatureBar(FString::Printf(TEXT("vitals.%s.bar"), *Key), BX, RY + 7.f, R.Celsius, R.Level);
+				}
+				else
+				{
+					Bar(FString::Printf(TEXT("vitals.%s.bar"), *Key), BX, RY + 7.f, R.Fraction, BarColour(R.Level));
+				}
+				TextAt(FString::Printf(TEXT("vitals.%s.value"), *Key), R.Value, BX + 112.f + 12.f, RY, 16.f, EWeight::Bold, StateColour(R.Level), 60.f, 1, P, R.Longest);
+			}
+		}
+
+		/** Element 9: the helm's systems panel, bottom right. */
+		void Systems(const FGaspHudView& V)
+		{
+			const int32 N = V.Systems.Num();
+			if (N == 0)
+			{
+				return;
+			}
+			const float RowH = LineHeight(16.f);
+			const float PW = 396.f, PH = 20.f + N * RowH + (N - 1) * 12.f;
+			const float X = W - PadSide - PW, Y = H - PadTopBottom - PH;
+			const int32 P = Plate(TEXT("helm.systems"), X, Y, PW, PH);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FGaspHudSystemRow& R = V.Systems[I];
+				const FString Key = R.Label.Replace(TEXT(" "), TEXT("")).ToLower();
+				const float RY = Y + 10.f + I * (RowH + 12.f);
+				TextAt(FString::Printf(TEXT("helm.%s.label"), *Key), R.Label, X + 16.f, RY, 16.f, EWeight::Medium, LabelColour(R.Level), 112.f, -1, P, TEXT("Burner oxygen"));
+				const bool bAuto = R.Owner == TEXT("auto");
+				if (R.Fraction.IsSet())
+				{
+					Bar(FString::Printf(TEXT("helm.%s.bar"), *Key), X + 140.f, RY + 7.f, R.Fraction.GetValue(), bAuto && R.Level == EGaspHudLevel::Ok ? Cyan : BarColour(R.Level));
+				}
+				TextAt(FString::Printf(TEXT("helm.%s.value"), *Key), R.Value, X + 264.f, RY, 16.f, EWeight::Bold, StateColour(R.Level), 72.f, 1, P, R.Longest);
+				if (!R.Owner.IsEmpty())
+				{
+					TextAt(FString::Printf(TEXT("helm.%s.owner"), *Key), R.Owner, X + 348.f, RY + 1.f, 14.f, EWeight::Medium, bAuto ? Cyan : Text2, 32.f, -1, P, TEXT("auto"));
+				}
+			}
+		}
+
+		/** Element 6: the build wheel round the screen's centre. */
+		void Wheel(const FGaspHudView& V)
+		{
+			const float RX = 260.f, RY = 210.f;
+			Ellipse(TEXT("wheel.guide"), FVector2f(CX, CY), FVector2f(RX - 1.f, RY - 1.f), 2.f, WheelGuide);
+			const TArray<FGaspPieceDef>& Pieces = GaspBuild::GetPieces();
+			const int32 N = Pieces.Num();
+			const int32 Lit = Pieces.IsValidIndex(V.WheelLit) ? V.WheelLit : 0;
+			for (int32 I = 0; I < N; ++I)
+			{
+				// Clockwise from the top, as the stick picks them (GaspBuild::WheelStickForSlice).
+				const FVector2D Dir = GaspBuild::WheelStickForSlice(I, N);
+				const float PX = FMath::RoundToFloat(CX + RX * (float)Dir.X);
+				const float PY = FMath::RoundToFloat(CY - RY * (float)Dir.Y);
+				const FString& Name = Pieces[I].Label;
+				// Sized for the wider of its lit (bold) and unlit (medium) label: in Slate's Roboto some medium labels are wider.
+				const float LabelW = FMath::Max(MeasureWidth(Name, 16.f, EWeight::Bold), MeasureWidth(Name, 16.f, EWeight::Medium));
+				const float CW = Even(FMath::CeilToFloat(LabelW - 0.001f) + 32.f);
+				const bool bOn = I == Lit;
+				const int32 P = Plate(FString::Printf(TEXT("wheel.chip%d"), I), PX - CW * 0.5f, PY - 20.f, CW, LineHeight(16.f) + 20.f, bOn ? Amber : GaspHudStyle::Plate);
+				TextAt(FString::Printf(TEXT("wheel.chip%d.label"), I), Name, PX - CW * 0.5f + 16.f, PY - 10.f, 16.f, bOn ? EWeight::Bold : EWeight::Medium,
+					bOn ? Dark : Text, CW - 32.f, 0, P);
+			}
+			// Centre: the lit piece's name and dry mass, sized for the longest name and mass.
+			const FGaspPieceDef* Longest = nullptr;
+			double MaxMass = 0.0;
+			for (const FGaspPieceDef& Def : Pieces)
+			{
+				if (!Longest || MeasureWidth(Def.Label, 20.f, EWeight::Bold) > MeasureWidth(Longest->Label, 20.f, EWeight::Bold))
+				{
+					Longest = &Def;
+				}
+				MaxMass = FMath::Max(MaxMass, Def.DryMassKg);
+			}
+			const FString LongName = Longest ? Longest->Label : FString();
+			const FString LongMass = FormatKg(MaxMass);
+			const float LongW = FMath::CeilToFloat(FMath::Max(MeasureWidth(LongName, 20.f, EWeight::Bold), MeasureWidth(LongMass, 16.f, EWeight::Medium)) - 0.001f);
+			const float PW = Even(LongW + 32.f);
+			const float PH = 10.f + LineHeight(20.f) + 12.f + LineHeight(16.f) + 10.f;
+			const int32 P = Plate(TEXT("wheel.centre"), CX - PW * 0.5f, CY - FMath::RoundToFloat(PH * 0.5f), PW, PH, GaspHudStyle::Plate, true);
+			const float Top = Frame.Plates[P].Rect.Min.Y;
+			if (Pieces.IsValidIndex(Lit))
+			{
+				TextAt(TEXT("wheel.centre.name"), Pieces[Lit].Label, CX - PW * 0.5f + 16.f, Top + 10.f, 20.f, EWeight::Bold, Text, PW - 32.f, 0, P, LongName);
+				TextAt(TEXT("wheel.centre.mass"), FormatKg(Pieces[Lit].DryMassKg), CX - PW * 0.5f + 16.f, Top + 10.f + LineHeight(20.f) + 12.f, 16.f, EWeight::Medium, Text2,
+					PW - 32.f, 0, P, LongMass);
+			}
+			const float R = FMath::CeilToFloat(FMath::Sqrt(FMath::Square(PW * 0.5f) + FMath::Square(PH * 0.5f))) + 10.f;
+			Annulus(TEXT("wheel.ring"), FVector2f(CX, CY), R - 2.f, R, WheelRing);
+			// The pointer: on the ring, turned toward the lit piece.
+			const float Angle = FMath::DegreesToRadians(360.f * Lit / FMath::Max(1, N));
+			auto Turn = [this, Angle](const FVector2f& P0)
+			{
+				const FVector2f D = P0 - FVector2f(CX, CY);
+				return FVector2f(CX + D.X * FMath::Cos(Angle) - D.Y * FMath::Sin(Angle), CY + D.X * FMath::Sin(Angle) + D.Y * FMath::Cos(Angle));
+			};
+			Triangle(TEXT("wheel.pointer"), Turn(FVector2f(CX, CY - R - 14.f)), Turn(FVector2f(CX + 9.f, CY - R - 2.f)), Turn(FVector2f(CX - 9.f, CY - R - 2.f)), Amber);
+		}
+
+		/** Element 7: the build hint, bottom centre. Returns its top. */
+		float BuildHint(const FString& Status, bool bBlocked, bool bLegend)
+		{
+			const float LH = LineHeight(16.f);
+			TArray<FRunItem> Legend;
+			if (bLegend)
+			{
+				struct FEntry { TArray<FRunItem> Glyphs; const TCHAR* Label; };
+				const FEntry Entries[] = {
+					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) }, TEXT("Place") },
+					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) }, TEXT("Remove") },
+					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")), FRunItem::MakeGap(12.f), FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) }, TEXT("Turn") },
+					{ { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) }, TEXT("Pieces") },
+					{ { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmDown) }, TEXT("Put away") },
+				};
+				for (int32 I = 0; I < UE_ARRAY_COUNT(Entries); ++I)
+				{
+					if (I > 0)
+					{
+						Legend.Add(FRunItem::MakeGap(16.f));
+					}
+					Legend.Append(Entries[I].Glyphs);
+					Legend.Add(FRunItem::MakeGap(12.f));
+					Legend.Add(FRunItem::MakeText(Entries[I].Label));
+				}
+			}
+			// The status slot is fixed by the longest status the hint can show, so the plate doesn't change size as you aim.
+			static float CachedLongW = 0.f;
+			static FString CachedLongStr;
+			if (CachedLongW <= 0.f)
+			{
+				for (const FString& S : AllBuildStatuses())
+				{
+					const float SW = FMath::CeilToFloat(MeasureWidth(S, 16.f, EWeight::Medium) - 0.001f);
+					if (SW > CachedLongW)
+					{
+						CachedLongW = SW;
+						CachedLongStr = S;
+					}
+				}
+			}
+			float LongW = FMath::CeilToFloat(MeasureWidth(Status, 16.f, EWeight::Medium) - 0.001f);
+			FString LongStr = Status;
+			if (CachedLongW > LongW)
+			{
+				LongW = CachedLongW;
+				LongStr = CachedLongStr;
+			}
+			const float LegendW = RunWidth(Legend);
+			const float PW = Even(FMath::Max(LongW, LegendW) + 32.f);
+			const float RowH = 26.f;
+			const float PH = bLegend ? 10.f + LH + 12.f + RowH + 10.f : 10.f + LH + 10.f;
+			const float X = CX - PW * 0.5f, Y = H - PadTopBottom - PH;
+			const int32 P = Plate(TEXT("hint"), X, Y, PW, PH, GaspHudStyle::Plate, true);
+			TextAt(TEXT("hint.status"), Status, CX - LongW * 0.5f, Y + 10.f, 16.f, EWeight::Medium, bBlocked ? Amber : Text, LongW, 0, P, LongStr);
+			if (bLegend)
+			{
+				Run(TEXT("hint.legend"), Legend, CX - LegendW * 0.5f, Y + 10.f + LH + 12.f + (RowH - LH) * 0.5f, P);
+			}
+			return Y;
+		}
+	};
+}
+
+// --- Numbers -----------------------------------------------------------------------------------------------------------
+
+FString GaspHudLayout::FormatAltitudeWhole(double Metres)
+{
+	return GaspHudLayoutImpl::SignedWhole((int64)FMath::RoundToDouble(Metres)) + TEXT(" m");
+}
+
+FString GaspHudLayout::FormatAltitudeTenths(double Metres)
+{
+	return GaspHudLayoutImpl::SignedDecimals(Metres, 1) + TEXT(" m");
+}
+
+FString GaspHudLayout::FormatClimb(double MetresPerSecond)
+{
+	// The slot holds -9.99 m/s; anything faster shows as that.
+	return GaspHudLayoutImpl::SignedDecimals(FMath::Clamp(MetresPerSecond, -9.99, 9.99), 2) + TEXT(" m/s");
+}
+
+FString GaspHudLayout::FormatPercent(double Percent)
+{
+	return FString::Printf(TEXT("%d%%"), (int32)FMath::RoundToInt(FMath::Clamp(Percent, 0.0, 100.0)));
+}
+
+FString GaspHudLayout::FormatCelsius(double Celsius)
+{
+	const int32 Whole = (int32)FMath::RoundToInt(Celsius);
+	return FString::Printf(TEXT("%s%d °C"), Whole < 0 ? GaspHudLayoutImpl::Minus : TEXT(""), FMath::Abs(Whole));
+}
+
+FString GaspHudLayout::FormatKg(double Kilograms)
+{
+	return FString::FormatAsNumber((int32)FMath::RoundToInt(FMath::Clamp(Kilograms, 0.0, 9999.0))) + TEXT(" kg");
+}
+
+// --- Sentences ---------------------------------------------------------------------------------------------------------
+
+FString GaspHudLayout::HoldSentence(bool bOn, const TCHAR* Mode, double Off)
+{
+	if (!bOn)
+	{
+		return TEXT("Altitude hold is off, so you’re flying by hand.");
+	}
+	// The code's "holding" band is 2 m (AltitudeHoldTuning::HoldingBand).
+	const TCHAR* Doing = FMath::Abs(Off) <= 2.0 ? TEXT("holding the target") : Off < 0.0 ? TEXT("climbing to the target") : TEXT("descending to the target");
+	return FString::Printf(TEXT("Altitude hold is on in %s mode and %s."), Mode, Doing);
+}
+
+TArray<FString> GaspHudLayout::AllHoldSentences()
+{
+	TArray<FString> All = { HoldSentence(false, TEXT("normal"), 0.0) };
+	for (const TCHAR* Mode : { TEXT("normal"), TEXT("economy") })
+	{
+		for (const double Off : { 0.0, -10.0, 10.0 })
+		{
+			All.Add(HoldSentence(true, Mode, Off));
+		}
+	}
+	return All;
+}
+
+FString GaspHudLayout::BuildStatus(int32 PieceIndex, int32 Turns, bool bHasGhost, EGaspBuildCheck Check)
+{
+	const TArray<FGaspPieceDef>& Pieces = GaspBuild::GetPieces();
+	const FString Piece = Pieces.IsValidIndex(PieceIndex) ? Pieces[PieceIndex].Label : FString(TEXT("piece"));
+	if (!bHasGhost)
+	{
+		return FString::Printf(TEXT("Look at the floor within reach to place the %s."), *Piece.ToLower());
+	}
+	const TCHAR* Reason = TEXT("It can’t go there.");
+	switch (Check)
+	{
+	case EGaspBuildCheck::Ok: Reason = TEXT("It fits here."); break;
+	case EGaspBuildCheck::OffRig: Reason = TEXT("That spot is off the rig."); break;
+	case EGaspBuildCheck::OverlapsDeck: Reason = TEXT("The deck is already floor there."); break;
+	case EGaspBuildCheck::NotAdjacent: Reason = TEXT("It has to touch the deck or another frame."); break;
+	case EGaspBuildCheck::OverlapsPiece: Reason = TEXT("It overlaps another piece."); break;
+	case EGaspBuildCheck::BlocksRig: Reason = TEXT("The railing, cabin or canisters are in the way."); break;
+	case EGaspBuildCheck::BlocksPlayer: Reason = TEXT("You’re standing in the way."); break;
+	case EGaspBuildCheck::OnlyOnePerRig: Reason = TEXT("The rig can only have one of these."); break;
+	default: break;
+	}
+	return FString::Printf(TEXT("%s, turned %d°. %s"), *Piece, (int32)GaspBuild::TurnsToYaw(Turns), Reason);
+}
+
+FString GaspHudLayout::WheelHint()
+{
+	return TEXT("Push the right stick toward a piece, then let go of Y to pick it.");
+}
+
+const TArray<FString>& GaspHudLayout::AllBuildStatuses()
+{
+	static const TArray<FString> All = []()
+	{
+		TArray<FString> Out;
+		const int32 N = GaspBuild::GetPieces().Num();
+		for (int32 Piece = 0; Piece < N; ++Piece)
+		{
+			Out.Add(BuildStatus(Piece, 0, false, EGaspBuildCheck::Ok));
+			for (int32 Turns = 0; Turns < 4; ++Turns)
+			{
+				for (uint8 Check = 0; Check <= (uint8)EGaspBuildCheck::OnlyOnePerRig; ++Check)
+				{
+					Out.AddUnique(BuildStatus(Piece, Turns, true, (EGaspBuildCheck)Check));
+				}
+			}
+		}
+		Out.Add(WheelHint());
+		return Out;
+	}();
+	return All;
+}
+
+FString GaspHudLayout::ValvePrompt(bool bOpen)
+{
+	return bOpen ? TEXT("Close the valve.") : TEXT("Open the valve.");
+}
+
+FString GaspHudLayout::CanisterPrompt(double Kilograms)
+{
+	return FString::Printf(TEXT("Take oxygen from the canister. It has %.2f kg in it."), Kilograms);
+}
+
+FString GaspHudLayout::HelmPrompt()
+{
+	return TEXT("Sit at the helm.");
+}
+
+FString GaspHudLayout::CardTitle()
+{
+	return TEXT("These are the helm controls. Hold View to see them again.");
+}
+
+// --- Layout ------------------------------------------------------------------------------------------------------------
+
+FVector2f GaspHudLayout::DesignScreenFor(const FIntPoint& ScreenSize)
+{
+	const float Scale = FMath::Max(0.01f, GaspHudStyle::UIScaleFor(ScreenSize));
+	return FVector2f(ScreenSize.X / Scale, ScreenSize.Y / Scale);
+}
+
+GaspHudLayout::FDebugReadoutPlacement GaspHudLayout::PlaceDebugReadout(const FGaspHudFrame& Frame, const FVector2f& TextSize, bool bWheelOpen)
+{
+	FDebugReadoutPlacement Out;
+	if (bWheelOpen || TextSize.X <= 0.f || TextSize.Y <= 0.f)
+	{
+		return Out;
+	}
+	const float W = Frame.Screen.X, H = Frame.Screen.Y;
+	const float Pad = DebugReadoutPadding, Clear = DebugReadoutClearance;
+	const float Left = GaspHudStyle::PadSide, Top0 = GaspHudStyle::PadTopBottom;
+	auto Gap = [](const FBox2f& A, const FBox2f& B)
+	{
+		const float HG = FMath::Max(B.Min.X - A.Max.X, A.Min.X - B.Max.X);
+		const float VG = FMath::Max(B.Min.Y - A.Max.Y, A.Min.Y - B.Max.Y);
+		return HG < 0.f && VG < 0.f ? -1.f : FMath::Max(HG, VG);
+	};
+	auto IsClear = [&](const FBox2f& R)
+	{
+		if (R.Max.X > W - GaspHudStyle::PadSide + 0.01f || R.Max.Y > H - GaspHudStyle::PadTopBottom + 0.01f)
+		{
+			return false;
+		}
+		for (const FGaspHudPlate& P : Frame.Plates)
+		{
+			if (Gap(R, P.Rect) < Clear - 0.01f)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	auto RectAt = [&](float Top, float Scale)
+	{
+		return FBox2f(FVector2f(Left, Top), FVector2f(Left + TextSize.X * Scale + 2.f * Pad, Top + TextSize.Y * Scale + 2.f * Pad));
+	};
+
+	// Its own place, top left, when nothing is in the way.
+	if (IsClear(RectAt(Top0, 1.f)))
+	{
+		Out.bShown = true;
+		Out.Rect = RectAt(Top0, 1.f);
+		return Out;
+	}
+
+	// Otherwise under everything in the top half of the screen.
+	float Top = Top0;
+	for (const FGaspHudPlate& P : Frame.Plates)
+	{
+		if (P.Rect.Min.Y < H * 0.5f)
+		{
+			Top = FMath::Max(Top, P.Rect.Max.Y + Clear);
+		}
+	}
+	// As large as fits above the plates below it and inside the screen; narrowing it may clear a panel, so settle twice.
+	float Scale = FMath::Min(1.f, (W - 2.f * GaspHudStyle::PadSide - 2.f * Pad) / TextSize.X);
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		const FBox2f R = RectAt(Top, Scale);
+		float Bottom = H - GaspHudStyle::PadTopBottom;
+		for (const FGaspHudPlate& P : Frame.Plates)
+		{
+			const bool bAcross = P.Rect.Min.X < R.Max.X + Clear && R.Min.X - Clear < P.Rect.Max.X;
+			if (bAcross && P.Rect.Min.Y >= Top)
+			{
+				Bottom = FMath::Min(Bottom, P.Rect.Min.Y - Clear);
+			}
+		}
+		Scale = FMath::Min(Scale, (Bottom - Top - 2.f * Pad) / TextSize.Y);
+	}
+	const FBox2f R = RectAt(Top, Scale);
+	if (Scale >= DebugReadoutMinScale && IsClear(R))
+	{
+		Out.bShown = true;
+		Out.Rect = R;
+		Out.TextScale = Scale;
+	}
+	return Out;
+}
+
+FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Screen)
+{
+	using namespace GaspHudLayoutImpl;
+	FBuilder B(Screen);
+	const bool bSeated = View.Mode == EGaspHudMode::Seated;
+	const bool bWheel = View.Mode == EGaspHudMode::Wheel;
+	const bool bBuilding = View.Mode == EGaspHudMode::Building;
+
+	// Top centre: the instrument (on foot) or the helm instrument and its card (seated); the warnings under them.
+	float WarningsTop = PadTopBottom;
+	if (bSeated)
+	{
+		WarningsTop = B.HelmInstrument(View) + PlateGap;
+		if (View.bShowControlsCard)
+		{
+			WarningsTop = B.ControlsCard(WarningsTop) + PlateGap;
+		}
+	}
+	else if (View.bHasRig)
+	{
+		WarningsTop = B.Instrument(View) + PlateGap;
+	}
+
+	if (bWheel)
+	{
+		B.Wheel(View);
+	}
+	else if (!bSeated)
+	{
+		B.Crosshair(!View.Prompt.IsEmpty());
+	}
+
+	B.Vitals(View);
+	if (bSeated)
+	{
+		B.Systems(View);
+	}
+
+	float PromptBottom = B.H - PadTopBottom;
+	if (bWheel)
+	{
+		B.BuildHint(WheelHint(), false, false);
+	}
+	else if (bBuilding)
+	{
+		PromptBottom = B.BuildHint(View.BuildStatus, View.bBuildBlocked, true) - PlateGap;
+	}
+	if (!bSeated && !bWheel && !View.Prompt.IsEmpty())
+	{
+		B.Prompt(View.Prompt, PromptBottom);
+	}
+
+	B.Warnings(View, WarningsTop);
+	return MoveTemp(B.Frame);
+}

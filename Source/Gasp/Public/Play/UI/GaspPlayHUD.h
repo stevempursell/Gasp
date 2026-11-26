@@ -1,20 +1,58 @@
-// The play HUD. For now (backlog F6) it only draws a debug readout of the suit vitals, off by default:
+// The play HUD (backlog F12, docs/ux/hud-spec.md): the float-test HUD, drawn on the canvas from GaspHudLayout.
 //
-//   gasp.Vitals.Show 1    shows it, 0 hides it
+// On by default (gasp.Hud.Show 0 hides it): the instrument (altitude and attitude) top centre, the vitals panel bottom
+// left, the warnings under the instrument, the crosshair and use prompt, the build hint and wheel while building, and
+// at the helm the helm instrument, the systems panel and the controls card (10 s after sitting, and while View is held).
+// Sizes are the spec's at 1280 x 800, times the UI scale (GaspHudStyle.h).
 //
-// F7 adds the build tool: a crosshair, the piece wheel while Y is held, and a line of build hints at the bottom.
+// The run (F13): the HUD hears the end of the run and player deaths through UGaspRunSubsystem (OnRunEnded,
+// OnPlayerDied). Once the run has ended it hides and only the end screen is drawn; a death clears the warnings, since
+// the player comes back with full vitals.
 //
-// F9 adds the helm: while seated, its readout (altitude, target, climb, hold, reactor, burner, vent) shows top left
-// whatever gasp.Vitals.Show says, with the seated controls along the bottom.
+// The F6 debug readout stays behind gasp.Vitals.Show 1 (with the helm's debug lines while seated): top left when that is
+// 12 px clear of every HUD plate, otherwise under the instruments, card and warnings on the left, shrunk to fit if need
+// be (GaspHudLayout::PlaceDebugReadout); hidden while the build wheel is open.
 //
-// The real HUD (altimeter, attitude, oxygen, temperature, water) is F12, to UX's spec.
+// Capture aids (console variables, off by default): gasp.Hud.HoldCautions 1 keeps caution sentences showing while
+// their condition holds, gasp.Hud.CardSeconds sets how long the helm card shows after sitting (10), and
+// gasp.Hud.Demo warnings holds the suit at frame 02's numbers (oxygen 8 %, 13 C, water 64 %, battery flat).
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "Play/UI/GaspHudLayout.h"
+#include "Play/UI/GaspHudWarnings.h"
 
 #include "GaspPlayHUD.generated.h"
+
+class ACharacter;
+enum class EGaspDeathCause : uint8;
+enum class EGaspRunEndReason : uint8;
+
+/** The helm's controls card: shown for a while after sitting down, and while View is held. */
+struct FGaspHudControlsCard
+{
+	static constexpr double DefaultShowSeconds = 10.0;
+
+	/** Reads a frame: whether the player is seated and holds View, at a time (game s). Returns whether it shows. */
+	bool Update(bool bSeated, bool bViewHeld, double NowSeconds, double ShowSeconds = DefaultShowSeconds)
+	{
+		if (bSeated && !bWasSeated)
+		{
+			SatAt = NowSeconds;
+		}
+		bWasSeated = bSeated;
+		bShown = bSeated && (NowSeconds - SatAt < ShowSeconds || bViewHeld);
+		return bShown;
+	}
+	bool IsShown() const { return bShown; }
+
+private:
+	bool bWasSeated = false;
+	bool bShown = false;
+	double SatAt = 0.0;
+};
 
 UCLASS()
 class GASP_API AGaspPlayHUD : public AHUD
@@ -22,22 +60,46 @@ class GASP_API AGaspPlayHUD : public AHUD
 	GENERATED_BODY()
 
 public:
-	/** True while gasp.Vitals.Show is on. */
+	/** True while gasp.Vitals.Show is on (the debug readout). */
 	static bool IsVitalsReadoutShown();
+	/** True while gasp.Hud.Show is on (the HUD; on by default). */
+	static bool IsHudShown();
 
-	/** The readout's lines for the current pawn, as drawn. Empty without a vitals component. */
+	/** The debug readout's lines for the current pawn, as drawn. Empty without a vitals component. */
 	TArray<FString> BuildVitalsLines() const;
 
-	/** The build hint line for the current pawn (piece, turn, and why a placement is refused). Empty when not building. */
-	FString BuildBuildHint() const;
-
-	/** The helm readout while the pawn is seated at the helm (F9); empty otherwise. */
+	/** The helm's debug lines while the pawn is seated at the helm (F9); empty otherwise. */
 	TArray<FString> BuildHelmLines() const;
 
+	/** Reads the game for a frame at a time (game seconds): updates the warnings and the card, and returns what the
+	 *  HUD shows. */
+	FGaspHudView BuildView(double NowSeconds);
+
+	/** True once the run has ended: the HUD is hidden and only the end screen draws. */
+	bool IsHiddenForRunEnd() const { return bRunEnded; }
+
+	const FGaspHudWarnings& GetWarnings() const { return Warnings; }
+	/** For tests. */
+	FGaspHudWarnings& GetMutableWarnings() { return Warnings; }
+	const FGaspHudControlsCard& GetControlsCard() const { return Card; }
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void DrawHUD() override;
 
 private:
-	void DrawVitals();
-	void DrawHelmHints();
-	void DrawBuildTool();
+	void HookRun();
+	void OnRunEnded(EGaspRunEndReason Reason);
+	void OnPlayerDied(ACharacter* Player, EGaspDeathCause Cause);
+
+	void DrawFrame(const FGaspHudFrame& Frame, float Scale);
+	void DrawDebugReadout(const FGaspHudFrame& Frame, float UIScale, bool bWheelOpen);
+
+	FGaspHudWarnings Warnings;
+	FGaspHudControlsCard Card;
+	bool bRunEnded = false;
+	/** The most oxygen the burner's supply has held: its bar's full mark. */
+	double BurnerOxygenFullKg = 0.0;
+	FDelegateHandle RunEndedHandle;
+	FDelegateHandle PlayerDiedHandle;
 };

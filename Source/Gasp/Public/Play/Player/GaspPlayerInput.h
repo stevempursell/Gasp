@@ -113,6 +113,10 @@ public:
 	UPROPERTY()
 	TObjectPtr<UInputAction> HelmCut;
 
+	/** F12: View held shows the controls (at the helm, the control card). Mapped in both contexts. */
+	UPROPERTY()
+	TObjectPtr<UInputAction> ShowControls;
+
 	/** The seated mapping, used instead of Gamepad while at the helm. */
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Helm;

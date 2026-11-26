@@ -28,6 +28,8 @@ param(
     [string]$Out,
     # Skip compiling the editor target first.
     [switch]$SkipBuild,
+    # A clean capture: no HUD and no debug readout (gasp.Hud.Show 0, gasp.Vitals.Show 0), for UX to draw frames over.
+    [switch]$Clean,
     # Seconds to wait for the game before giving up. The first run compiles shaders and can take many minutes.
     [int]$TimeoutSeconds = 1800,
     # Engine folder. Defaults to $env:GASP_UE_ROOT, then the standard 5.8 install.
@@ -78,6 +80,7 @@ $gameArgs = @(
     '-unattended', '-nosplash', '-nosound', '-NoLoadingScreen',
     "-abslog=`"$LogFile`""
 )
+if ($Clean) { $gameArgs += '-CaptureClean' }
 
 Write-Host "Launching the game into state '$State' (log: $LogFile)..."
 $started = Get-Date

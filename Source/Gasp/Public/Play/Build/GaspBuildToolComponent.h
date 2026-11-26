@@ -45,6 +45,8 @@ public:
 	void PutAway();
 	/** Toggles the valve under the crosshair, if any within GaspBuild::ValveReach. True if one was turned. */
 	bool UseValveInReach();
+	/** The valve under the crosshair within GaspBuild::ValveReach, if any, and whether it is open (the F12 use prompt). */
+	AGaspBuildPiece* FindValveInReach(bool* bOutOpen = nullptr) const;
 
 	// --- State ----------------------------------------------------------------------------------------------------
 

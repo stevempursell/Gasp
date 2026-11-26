@@ -153,13 +153,13 @@ void UGaspBuildToolComponent::PutAway()
 	DestroyGhost();
 }
 
-bool UGaspBuildToolComponent::UseValveInReach()
+AGaspBuildPiece* UGaspBuildToolComponent::FindValveInReach(bool* bOutOpen) const
 {
 	const AGaspRig* Rig = GetRig();
 	UGaspRigBuildComponent* Build = GetRigBuild();
 	if (!Rig || !Build)
 	{
-		return false;
+		return nullptr;
 	}
 	FVector Eye, Direction;
 	GetView(Eye, Direction);
@@ -168,9 +168,21 @@ bool UGaspBuildToolComponent::UseValveInReach()
 	const FGaspPlacedPiece* Placed = Build->FindPlaced(Piece);
 	if (!Placed || Placed->ValveId == 0)
 	{
-		return false;
+		return nullptr;
 	}
-	return Build->SetValveOpen(Piece, !Placed->bValveOpen);
+	if (bOutOpen)
+	{
+		*bOutOpen = Placed->bValveOpen;
+	}
+	return Piece;
+}
+
+bool UGaspBuildToolComponent::UseValveInReach()
+{
+	bool bOpen = false;
+	AGaspBuildPiece* Piece = FindValveInReach(&bOpen);
+	UGaspRigBuildComponent* Build = GetRigBuild();
+	return Piece && Build && Build->SetValveOpen(Piece, !bOpen);
 }
 
 // --- Aim ---------------------------------------------------------------------------------------------------------

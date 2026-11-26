@@ -304,11 +304,11 @@ namespace Gasp::Sim
 		}
 		FRigFlightState State;
 		State.Altitude = GameAltitude;
-		State.VerticalSpeed = -FMath::Max(DescentSpeed, 0.0);
+		State.VerticalSpeed = -DescentSpeed;
 		GetBuoyancy().SetState(State);
 		PreviousState = State;
 		Fluids.SetRigAltitude(GameAltitude);
-		DebugDiveSpeed = FMath::Max(DescentSpeed, 0.0);
+		DebugDiveSpeed = DescentSpeed; // F12: a negative speed climbs (the hud-dive capture)
 		Hull.Reset();
 	}
 
