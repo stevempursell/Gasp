@@ -249,9 +249,24 @@ namespace Gasp::Sim
 
 	void FRigSim::Step()
 	{
+		if (bFlying && Hull.IsLost())
+		{
+			return; // F13: the rig is gone; nothing moves on.
+		}
 		++StepCount;
 		SyncLoads();
-		if (bFlying)
+		if (bFlying && DebugDiveSpeed.IsSet())
+		{
+			// Debug dive: straight down at a fixed speed instead of by buoyancy, the plumbing at the new altitude.
+			PreviousState = GetState();
+			FRigFlightState State;
+			State.Altitude = PreviousState.Altitude - DebugDiveSpeed.GetValue() * HeatTuning::FixedStep;
+			State.VerticalSpeed = -DebugDiveSpeed.GetValue();
+			GetBuoyancy().SetState(State);
+			Fluids.SetRigAltitude(State.Altitude);
+			Fluids.Step();
+		}
+		else if (bFlying)
 		{
 			PreviousState = GetState();
 			// F9: the autopilot trims the controls first, from the state the last step left.
@@ -265,6 +280,27 @@ namespace Gasp::Sim
 			Fluids.Step();
 		}
 		StepCondensers(HeatTuning::FixedStep);
+		if (bFlying)
+		{
+			// F13: the altitude this step ended at decides whether the hull holds.
+			Hull.Update(GetState().Altitude, StepCount, HeatTuning::FixedStep);
+		}
+	}
+
+	void FRigSim::StartDebugDive(double GameAltitude, double DescentSpeed)
+	{
+		if (!bFlying)
+		{
+			return;
+		}
+		FRigFlightState State;
+		State.Altitude = GameAltitude;
+		State.VerticalSpeed = -FMath::Max(DescentSpeed, 0.0);
+		GetBuoyancy().SetState(State);
+		PreviousState = State;
+		Fluids.SetRigAltitude(GameAltitude);
+		DebugDiveSpeed = FMath::Max(DescentSpeed, 0.0);
+		Hull.Reset();
 	}
 
 	void FRigSim::StepCondensers(double Dt)

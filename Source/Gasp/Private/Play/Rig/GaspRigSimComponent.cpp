@@ -10,6 +10,7 @@
 #include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
+#include "Play/Run/GaspRunSubsystem.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAtmosphere.h"
@@ -171,6 +172,46 @@ namespace
 				const double Moles = Sim.FillPiece(Piece, Species, Pascals, Kelvin);
 				return FString::Printf(TEXT("tank %d: added %.1f mol (%.2f kg)"), Index + 1, Moles, Moles * Gasp::Sim::MolarMassOf(Species));
 			});
+		}));
+
+	/** A gasp.Rig.Dive typed before any rig was flying (a capture's setup runs before the map loads): the next
+	 *  flying rig takes it, once. Margin above crush depth (game m) and descent speed (m/s). */
+	TOptional<TPair<double, double>> PendingRigDive;
+
+	void RigSimStartDive(Gasp::Sim::FRigSim& Sim, double Margin, double Speed)
+	{
+		Sim.StartDebugDive(Gasp::Sim::CrushDepthGameAltitude() + Margin, Speed);
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigDiveCommand(
+		TEXT("gasp.Rig.Dive"),
+		TEXT("gasp.Rig.Dive <m above crush depth, default 100> <m/s down, default 2; 0 holds>: debug. Puts every flying rig that far above crush depth "
+			 "(game -2,500 m) and drives it straight down, through the hull's warning band and on to the end of the run. Typed before a rig flies "
+			 "(a capture's setup), the first flying rig takes it."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const double Margin = Args.Num() > 0 ? FCString::Atod(*Args[0]) : 100.0;
+			const double Speed = Args.Num() > 1 ? FMath::Max(0.0, FCString::Atod(*Args[1])) : 2.0;
+			int32 Count = 0;
+			if (World)
+			{
+				for (TActorIterator<AGaspRig> It(World); It; ++It)
+				{
+					UGaspRigSimComponent* Component = It->GetRigSim();
+					if (Component && Component->IsFlying())
+					{
+						RigSimStartDive(Component->GetSim(), Margin, Speed);
+						++Count;
+					}
+				}
+			}
+			if (Count == 0)
+			{
+				PendingRigDive = TPair<double, double>(Margin, Speed);
+			}
+			UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.Dive: %s %.1f m above crush depth (game %.1f m), down at %.2f m/s."),
+				Count > 0 ? *FString::Printf(TEXT("%d rig(s) put"), Count) : TEXT("the next flying rig goes"),
+				Margin, Gasp::Sim::CrushDepthGameAltitude() + Margin, Speed);
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs GaspRigStatusCommand(
@@ -368,6 +409,8 @@ void UGaspRigSimComponent::AdvanceSim(float DeltaSeconds)
 		}
 	}
 	Sim->Advance(DeltaSeconds);
+	// F13: in the same frame as the step that crossed it, so the run ends on that frame.
+	UpdateHull();
 }
 
 void UGaspRigSimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -378,6 +421,43 @@ void UGaspRigSimComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		bDemoDone = true;
 		const int32 Placed = BuildDemo();
 		UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.Demo: %d pieces placed."), Placed);
+	}
+	if (Sim->IsFlying() && PendingRigDive.IsSet())
+	{
+		const TPair<double, double> Dive = PendingRigDive.GetValue();
+		PendingRigDive.Reset(); // Once only, so a restart starts clean.
+		RigSimStartDive(*Sim, Dive.Key, Dive.Value);
+		UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.Dive: %s put %.1f m above crush depth, down at %.2f m/s."), *GetOwner()->GetName(), Dive.Key, Dive.Value);
+	}
+}
+
+void UGaspRigSimComponent::UpdateHull()
+{
+	if (!Sim->IsFlying())
+	{
+		return;
+	}
+	const Gasp::Sim::FHullWatch& Hull = Sim->GetHull();
+	// The hull's sounds. Placeholder: a log line per creak or groan until the rig has real sounds.
+	if (Hull.GetStress() != LastHullStress && !Hull.IsLost())
+	{
+		UE_LOG(LogGaspRigSim, Display, TEXT("Hull: %s, %.0f m above crush depth."), Gasp::Sim::LexToString(Hull.GetStress()), Hull.GetMargin());
+	}
+	LastHullStress = Hull.GetStress();
+	if (Hull.GetCreakCount() > LastCreakCount)
+	{
+		UE_LOG(LogGaspRigSim, Display, TEXT("Hull sound: %s (%.0f m above crush depth)."),
+			Hull.GetStress() == Gasp::Sim::EHullStress::Groaning ? TEXT("the hull groans under the pressure") : TEXT("the hull creaks"), Hull.GetMargin());
+		LastCreakCount = Hull.GetCreakCount();
+	}
+	if (Hull.IsLost() && !bLossReported)
+	{
+		bLossReported = true;
+		UE_LOG(LogGaspRigSim, Display, TEXT("Hull: lost at game %.2f m, on fixed step %lld."), Hull.GetLostAltitude(), Hull.GetLostStep());
+		if (UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this))
+		{
+			Run->EndRun(EGaspRunEndReason::RigLost, GetRig());
+		}
 	}
 }
 
@@ -433,6 +513,12 @@ TArray<FString> UGaspRigSimComponent::GetReadoutLines() const
 		Lines.Add(FString::Printf(TEXT("RIG     alt %+.1f m (%.2f bar, %.0f K)  climb %+.3f m/s  pitch %+.2f deg  roll %+.2f deg  mass %.0f kg  gas %.1f K"),
 			State.Altitude, Air.Pressure / 1.0e5, Air.Temperature, State.VerticalSpeed,
 			FMath::RadiansToDegrees(State.Pitch), FMath::RadiansToDegrees(State.Roll), Sim->GetTotalMass(), Heat.GetGasTemperature()));
+		// F13: the margin to crush depth, and how the hull is taking it.
+		const FHullWatch& Hull = Sim->GetHull();
+		const double Margin = Hull.IsLost() ? CrushMargin(Hull.GetLostAltitude()) : CrushMargin(State.Altitude);
+		Lines.Add(FString::Printf(TEXT("HULL    %.1f m above crush depth (%.0f m), warnings from %.0f m: %s%s"),
+			Margin, CrushDepthGameAltitude(), CrushDepthGameAltitude() + HullTuning::CreakBand, LexToString(Hull.GetStress()),
+			Sim->IsDebugDiving() ? TEXT("  (debug dive)") : TEXT("")));
 	}
 	else
 	{

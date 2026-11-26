@@ -7,6 +7,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspTetherComponent.h"
+#include "Play/Run/GaspRunSubsystem.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAtmosphere.h"
@@ -87,6 +88,13 @@ void UGaspVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	// F13: once the run is over the suit stops; the end screen is up.
+	UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this);
+	if (Run && Run->HasEnded())
+	{
+		return;
+	}
+
 	ACharacter* Character = GetCharacter();
 	Activity = Character ? ClassifyActivity(*Character) : EGaspActivity::Rest;
 	if (AmbientOverride.IsSet())
@@ -109,9 +117,13 @@ void UGaspVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	{
 		LastDeathCause = Vitals.DeathCause;
 		++DeathCount;
-		UE_LOG(LogGaspVitals, Display, TEXT("Vitals: the player died of %s (death %d). Respawning at the clip point."),
-			LexToString(LastDeathCause), DeathCount);
-		Respawn();
+		UE_LOG(LogGaspVitals, Display, TEXT("Vitals: the player died of %s (death %d)."), LexToString(LastDeathCause), DeathCount);
+		// F13: every death goes through the run, which says what happens next (today: respawn at the clip).
+		const EGaspDeathOutcome Outcome = Run ? Run->ReportPlayerDied(Character, LastDeathCause) : EGaspDeathOutcome::RespawnAtClip;
+		if (Outcome == EGaspDeathOutcome::RespawnAtClip)
+		{
+			Respawn();
+		}
 	}
 	ApplySpeedFactor();
 }

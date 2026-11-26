@@ -22,6 +22,7 @@
 #include "Sim/GaspBuoyancy.h"
 #include "Sim/GaspFluids.h"
 #include "Sim/GaspHeat.h"
+#include "Sim/GaspHull.h"
 
 namespace Gasp::Sim
 {
@@ -124,10 +125,25 @@ namespace Gasp::Sim
 		/** The rig's altitude now, game m: the flight state's while flying, else the ground altitude. */
 		double GetAltitude() const;
 
+		// --- Crush depth (F13) --------------------------------------------------------------------------------------
+
+		/** The hull: how far above crush depth the rig is, its creaks, and whether it is lost. Updated at the end of
+		 *  every fixed step while flying. */
+		const FHullWatch& GetHull() const { return Hull; }
+		/** True once a flying rig has passed crush depth. From then on nothing steps: the run is over. */
+		bool IsLost() const { return Hull.IsLost(); }
+
+		/** Debug (gasp.Rig.Dive): puts a flying rig at a game altitude, level, and from then on drives it straight
+		 *  down at a fixed speed (m/s; 0 holds it there) instead of by its buoyancy, so the warning band and the loss
+		 *  can be seen on demand. The plumbing keeps running at the new altitude. Clears the hull's history. */
+		void StartDebugDive(double GameAltitude, double DescentSpeed);
+		bool IsDebugDiving() const { return DebugDiveSpeed.IsSet(); }
+
 		/** Runs as many fixed steps as the frame covers (at most F2's eight), keeping the remainder. Returns steps run. */
 		int32 Advance(double FrameSeconds);
 
-		/** One fixed step: loads, then the heat model (or only the plumbing when not flying), then condensers. */
+		/** One fixed step: loads, then the heat model (or only the plumbing when not flying), then condensers, then the
+		 *  hull. Does nothing once the rig is lost. */
 		void Step();
 		int64 GetStepCount() const { return StepCount; }
 
@@ -178,6 +194,9 @@ namespace Gasp::Sim
 		FFluidContents Supplied;
 
 		FAltitudeHold AltitudeHold;
+
+		FHullWatch Hull;
+		TOptional<double> DebugDiveSpeed;
 
 		bool bFlying = false;
 		double GroundAltitude = 0.0;

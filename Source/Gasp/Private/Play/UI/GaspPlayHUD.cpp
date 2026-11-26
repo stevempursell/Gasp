@@ -16,6 +16,8 @@
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
+#include "Play/Run/GaspRunSubsystem.h"
+#include "Play/UI/GaspEndScreen.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsComponent.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
@@ -189,6 +191,12 @@ void AGaspPlayHUD::DrawHUD()
 	Super::DrawHUD();
 	if (!Canvas)
 	{
+		return;
+	}
+	// F13: once the run is over, only the end screen.
+	if (const UGaspRunSubsystem* Run = UGaspRunSubsystem::Get(this); Run && Run->HasEnded())
+	{
+		GaspEndScreen::Draw(*Canvas, Run->GetEndReason());
 		return;
 	}
 	DrawBuildTool();
