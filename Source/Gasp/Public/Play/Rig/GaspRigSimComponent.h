@@ -17,6 +17,10 @@
 // Console (every rig in the world): gasp.Rig.Reactor, gasp.Rig.Burner, gasp.Rig.Vent (0-1), gasp.Rig.Scoops,
 // gasp.Rig.Condensers (0/1, optional set point in K), gasp.Rig.FillTank <n> <species> <bar>, gasp.Rig.Status. The
 // console variable gasp.Rig.Demo 1 builds a small plant for the "rig" capture.
+//
+// F13: each frame it reads the hull (FRigSim::GetHull): it logs the hull's creaks and groans (placeholder sounds) and
+// reports a lost rig to the run (UGaspRunSubsystem::EndRun). Debug: gasp.Rig.Dive <m above crush depth> <m/s> drives
+// flying rigs straight down from there.
 
 #pragma once
 
@@ -96,6 +100,12 @@ private:
 	AGaspRig* GetRig() const;
 	void AddFixedLoads();
 	void UpdateCrewAndCargo();
+	/** F13: logs the hull's sounds and reports the rig lost to the run. */
+	void UpdateHull();
+
+	Gasp::Sim::EHullStress LastHullStress = Gasp::Sim::EHullStress::Sound;
+	int32 LastCreakCount = 0;
+	bool bLossReported = false;
 
 	TUniquePtr<Gasp::Sim::FRigSim> Sim;
 	bool bFixedLoadsAdded = false;

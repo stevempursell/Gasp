@@ -13,5 +13,11 @@ public class Gasp : ModuleRules
 
 		// RHI: the sky (F11) reads the GPU frame time for its cost log (gasp.Sky.LogCost).
 		PrivateDependencyModuleNames.Add("RHI");
+
+		// UnrealEd (editor builds only): the F13 restart test opens L_Deck in play-in-editor and reloads it.
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
 	}
 }

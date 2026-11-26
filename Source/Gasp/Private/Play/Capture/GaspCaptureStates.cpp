@@ -24,6 +24,10 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("dive"), TEXT("/Game/Maps/L_Deck"), FVector(-4000.f, -3500.f, 151900.f), FRotator(-14.f, 35.f, 0.f), 90.f, false, TEXT("gasp.Rig.HoldTime 5; gasp.Sky.PlaceRig -1500") },
 		// Seated at the helm (F9): the outside rig camera from the stern's port quarter, altitude hold on, with the helm readout and seated controls.
 		{ TEXT("helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 2") },
+		// Near crush depth (F13): seated at the helm, the rig held 40 m above crush depth (game -2,460 m), deep in the hull's warning band, with the readout's HULL line.
+		{ TEXT("crush"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 1; gasp.Vitals.Show 1; gasp.Rig.Dive 40 0") },
+		// The end of the run (F13): the rig driven down through crush depth from 3 m above it; the end screen over the player's view.
+		{ TEXT("ended"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.Dive 3 2") },
 	};
 	return States;
 }
