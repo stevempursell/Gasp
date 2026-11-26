@@ -61,11 +61,6 @@ namespace GaspPlayHudImpl
 		TEXT("Capture aid: 'warnings' holds the suit at frame 02's numbers each frame (oxygen 8%, 13 C, water 64%, battery flat)."),
 		ECVF_Default);
 
-	// The debug readout: 16 px from the left, 10 px from the top.
-	constexpr float ReadoutLeft = 16.f;
-	constexpr float ReadoutTop = 10.f;
-	constexpr float ReadoutPadding = 8.f;
-
 	EGaspHudLevel LevelFor(const FGaspHudWarnings& Warnings, EGaspWarningSubject Subject)
 	{
 		return Warnings.GetLevel(Subject);
@@ -418,8 +413,9 @@ void AGaspPlayHUD::DrawHUD()
 	}
 	const FIntPoint Size(FMath::RoundToInt(Canvas->ClipX), FMath::RoundToInt(Canvas->ClipY));
 	const float Scale = GaspHudStyle::UIScaleFor(Size);
-	DrawFrame(GaspHudLayout::Build(View, GaspHudLayout::DesignScreenFor(Size)), Scale);
-	DrawDebugReadout();
+	const FGaspHudFrame Frame = GaspHudLayout::Build(View, GaspHudLayout::DesignScreenFor(Size));
+	DrawFrame(Frame, Scale);
+	DrawDebugReadout(Frame, Scale, View.Mode == EGaspHudMode::Wheel);
 }
 
 void AGaspPlayHUD::DrawFrame(const FGaspHudFrame& Frame, float Scale)
@@ -566,7 +562,7 @@ TArray<FString> AGaspPlayHUD::BuildHelmLines() const
 	return Helm && Helm->IsSeated() ? Helm->GetReadoutLines() : TArray<FString>();
 }
 
-void AGaspPlayHUD::DrawDebugReadout()
+void AGaspPlayHUD::DrawDebugReadout(const FGaspHudFrame& Frame, float UIScale, bool bWheelOpen)
 {
 	using namespace GaspPlayHudImpl;
 	if (!IsVitalsReadoutShown())
@@ -589,11 +585,19 @@ void AGaspPlayHUD::DrawDebugReadout()
 		Width = FMath::Max(Width, W);
 		LineHeight = FMath::Max(LineHeight, H);
 	}
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), ReadoutLeft, ReadoutTop, Width + 2.f * ReadoutPadding, LineHeight * Lines.Num() + 2.f * ReadoutPadding);
-	float Y = ReadoutTop + ReadoutPadding;
+	// Clear of every HUD plate by 12 px: top left when it fits there, else under the top of the HUD (GaspHudLayout).
+	const GaspHudLayout::FDebugReadoutPlacement Place = GaspHudLayout::PlaceDebugReadout(Frame, FVector2f(Width, LineHeight * Lines.Num()), bWheelOpen);
+	if (!Place.bShown)
+	{
+		return;
+	}
+	const FBox2f& R = Place.Rect;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), R.Min.X * UIScale, R.Min.Y * UIScale, R.GetSize().X * UIScale, R.GetSize().Y * UIScale);
+	const float TextScale = Place.TextScale * UIScale;
+	float Y = (R.Min.Y + GaspHudLayout::DebugReadoutPadding) * UIScale;
 	for (const FString& Line : Lines)
 	{
-		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), ReadoutLeft + ReadoutPadding, Y, Font, 1.f);
-		Y += LineHeight;
+		DrawText(Line, FLinearColor(0.85f, 1.f, 0.85f), (R.Min.X + GaspHudLayout::DebugReadoutPadding) * UIScale, Y, Font, TextScale);
+		Y += LineHeight * TextScale;
 	}
 }

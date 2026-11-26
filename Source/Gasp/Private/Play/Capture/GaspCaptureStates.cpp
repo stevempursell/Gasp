@@ -38,6 +38,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("hud-wheel"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1") },
 		// The helm (frame 05): seated, altitude hold on and holding, the controls card held on for the shot.
 		{ TEXT("hud-helm"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Hud.CardSeconds 100000") },
+		// The same with the debug readout on (gasp.Vitals.Show 1): it goes under the instrument and card, clear of every HUD plate.
+		{ TEXT("hud-helm-debug"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Hud.CardSeconds 100000; gasp.Vitals.Show 1") },
 		// The helm near crush depth (frame 06): the demo plant (a burner and its tanks), the rig held 59 m above crush depth and climbing 0.09 m/s (crush-depth danger), then a wreck spawned alongside and grappled, and 150 s for the line to load up (the wreck swings in under the winch first): dragged up through the air it pulls the line to about 80% of its break strength (tow caution). The card is skipped, caution sentences held.
 		{ TEXT("hud-dive"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Rig.Demo 1; gasp.Rig.Dive 59 -0.09; gasp.Hud.CardSeconds 0; gasp.Hud.HoldCautions 1"), TEXT("gasp.Tow.Spawn; gasp.Tow.Fire"), 150.f },
 	};

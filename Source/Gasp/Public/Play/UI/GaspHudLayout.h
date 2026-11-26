@@ -212,6 +212,27 @@ namespace GaspHudLayout
 	/** The design screen for a real screen size: the real size over the UI scale. */
 	GASP_API FVector2f DesignScreenFor(const FIntPoint& ScreenSize);
 
+	/** Where the debug readout (gasp.Vitals.Show 1) goes on a frame, in design pixels. */
+	struct FDebugReadoutPlacement
+	{
+		bool bShown = false;
+		/** Its plate, padding included. */
+		FBox2f Rect = FBox2f(ForceInit);
+		/** The scale its text is drawn at (1, or smaller to fit). */
+		float TextScale = 1.f;
+	};
+
+	/** Padding round the readout's text, its clearance from every HUD plate, and the smallest text scale it shrinks to. */
+	inline constexpr float DebugReadoutPadding = 8.f;
+	inline constexpr float DebugReadoutClearance = 12.f;
+	inline constexpr float DebugReadoutMinScale = 0.5f;
+
+	/** Places the debug readout, whose text measures TextSize at scale 1, at least 12 px clear of every plate of the frame:
+	 *  top left (16, 10) when it fits there; otherwise under the plates in the top half of the screen (the instruments,
+	 *  the helm's card and the warnings), on the left, shrunk if it must be to fit above the panels below. Not shown
+	 *  while the build wheel is open, or if it would have to shrink below half size. */
+	GASP_API FDebugReadoutPlacement PlaceDebugReadout(const FGaspHudFrame& Frame, const FVector2f& TextSize, bool bWheelOpen);
+
 	/** Lays out a frame on a design screen. */
 	GASP_API FGaspHudFrame Build(const FGaspHudView& View, const FVector2f& Screen = FVector2f(GaspHudStyle::DesignWidth, GaspHudStyle::DesignHeight));
 }

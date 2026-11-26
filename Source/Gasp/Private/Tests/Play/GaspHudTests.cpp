@@ -5,6 +5,8 @@
 //   Gasp.Play.Hud.WarningTiming      caution sentences show 6 s, danger stays; order; three at most; one per subject
 //   Gasp.Play.Hud.TextFits           every player sentence and longest value fits its slot with the spec's margins
 //   Gasp.Play.Hud.Centred            everything centred sits on the screen's centre line (x = 640 at 1280 x 800)
+//   Gasp.Play.Hud.AttitudeInBox      the attitude bar stays inside its glyph box and 2 px inside the plate at any tilt
+//   Gasp.Play.Hud.DebugReadoutClear  the debug readout keeps 12 px clear of every HUD plate
 //   Gasp.Play.Hud.ControlsCard       the helm card shows 10 s after sitting and while View is held
 //   Gasp.Play.Hud.HidesOnRunEnd      the HUD hides when the run ends; a death clears the warnings
 
@@ -583,6 +585,140 @@ bool FGaspHudCentredTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d centred things checked"), Checked));
 	TestTrue(TEXT("something was checked"), Checked > 100);
+	return true;
+}
+
+// The attitude glyph's bar and mast stay inside the glyph's 31 px box, and so at least 2 px inside the instrument's plate,
+// at every tilt up to and past the 10 degree clamp; pitch still raises the bar where there is room.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudAttitudeInBoxTest, "Gasp.Play.Hud.AttitudeInBox", GaspPlayTest::PlayTestFlags)
+
+bool FGaspHudAttitudeInBoxTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspHudTest;
+	// The corners of a thick line as the HUD draws it (a quad, no caps).
+	auto Corners = [](const FGaspHudShape& S, FBox2f& Into)
+	{
+		const FVector2f Dir = (S.B - S.A).GetSafeNormal();
+		const FVector2f Side(-Dir.Y * S.Thickness * 0.5f, Dir.X * S.Thickness * 0.5f);
+		for (const FVector2f& P : { S.A + Side, S.A - Side, S.B + Side, S.B - Side })
+		{
+			Into += P;
+		}
+	};
+	const double Tilts[] = { 0.0, 8.0, -8.0, 10.0, -10.0, 20.0, -20.0 };
+	int32 Checked = 0;
+	for (const EGaspHudMode Mode : { EGaspHudMode::Walking, EGaspHudMode::Seated })
+	{
+		const FString Glyph = Mode == EGaspHudMode::Seated ? TEXT("helm.attitude") : TEXT("instrument.attitude");
+		const FString PlateId = Mode == EGaspHudMode::Seated ? TEXT("helm.instrument") : TEXT("instrument");
+		for (const double Pitch : Tilts)
+		{
+			for (const double Roll : Tilts)
+			{
+				FGaspHudView V = LongestView(Mode);
+				V.PitchDegrees = Pitch;
+				V.RollDegrees = Roll;
+				const FGaspHudFrame F = GaspHudLayout::Build(V);
+				const FGaspHudShape* Bar = F.FindShape(Glyph);
+				const FGaspHudShape* Mast = F.FindShape(Glyph + TEXT(".mast"));
+				const FGaspHudShape* Wing = F.FindShape(Glyph + TEXT(".wingL"));
+				const FGaspHudPlate* Plate = F.FindPlate(PlateId);
+				if (!Bar || !Mast || !Wing || !Plate)
+				{
+					AddError(FString::Printf(TEXT("%s missing at pitch %.0f, roll %.0f"), *Glyph, Pitch, Roll));
+					continue;
+				}
+				FBox2f Ink(ForceInit);
+				Corners(*Bar, Ink);
+				Corners(*Mast, Ink);
+				const FBox2f Box(FVector2f(Wing->A.X, Wing->A.Y - 15.5f), FVector2f(Wing->A.X + 64.f, Wing->A.Y + 15.5f));
+				const FString At = FString::Printf(TEXT("%s, pitch %.0f, roll %.0f: bar and mast %.2f,%.2f to %.2f,%.2f"), *Glyph, Pitch, Roll, Ink.Min.X, Ink.Min.Y, Ink.Max.X, Ink.Max.Y);
+				TestTrue(At + FString::Printf(TEXT(" inside the glyph box %.1f,%.1f to %.1f,%.1f"), Box.Min.X, Box.Min.Y, Box.Max.X, Box.Max.Y),
+					Ink.Min.X >= Box.Min.X - 0.01f && Ink.Max.X <= Box.Max.X + 0.01f && Ink.Min.Y >= Box.Min.Y - 0.01f && Ink.Max.Y <= Box.Max.Y + 0.01f);
+				const FBox2f& P = Plate->Rect;
+				TestTrue(At + TEXT(" at least 2 px inside the plate"),
+					Ink.Min.X - P.Min.X >= 2.f && P.Max.X - Ink.Max.X >= 2.f && Ink.Min.Y - P.Min.Y >= 2.f && P.Max.Y - Ink.Max.Y >= 2.f);
+				++Checked;
+			}
+		}
+		// Pitch still shows: bow up raises the bar, bow down lowers it.
+		auto BarY = [&](double Pitch)
+		{
+			FGaspHudView V = LongestView(Mode);
+			V.PitchDegrees = Pitch;
+			V.RollDegrees = 0.0;
+			return GaspHudLayout::Build(V).FindShape(Glyph)->A.Y;
+		};
+		TestTrue(Glyph + TEXT(": 8 degrees bow up raises the bar"), BarY(8.0) < BarY(0.0) - 5.f);
+		TestTrue(Glyph + TEXT(": 8 degrees bow down lowers it"), BarY(-8.0) > BarY(0.0) + 5.f);
+	}
+	AddInfo(FString::Printf(TEXT("%d tilts checked"), Checked));
+	return true;
+}
+
+// The debug readout (gasp.Vitals.Show 1) keeps at least 12 px clear of every HUD plate, in every mode, and inside the
+// screen; at the helm, with the card and three warnings showing, it still shows.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudDebugReadoutClearTest, "Gasp.Play.Hud.DebugReadoutClear", GaspPlayTest::PlayTestFlags)
+
+bool FGaspHudDebugReadoutClearTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspHudTest;
+	// Text sizes at scale 1: about today's readout on foot (6 suit lines, 3 rig lines), seated (with the helm's 4), and
+	// larger than any of them.
+	const FVector2f Sizes[] = { FVector2f(400.f, 120.f), FVector2f(700.f, 150.f), FVector2f(760.f, 230.f), FVector2f(1400.f, 600.f) };
+	int32 NumShown = 0, NumHidden = 0;
+	for (const TPair<FString, FGaspHudView>& Item : AllViews())
+	{
+		const FGaspHudFrame F = GaspHudLayout::Build(Item.Value);
+		for (const FVector2f& Size : Sizes)
+		{
+			const bool bWheel = Item.Value.Mode == EGaspHudMode::Wheel;
+			const GaspHudLayout::FDebugReadoutPlacement Place = GaspHudLayout::PlaceDebugReadout(F, Size, bWheel);
+			if (bWheel)
+			{
+				TestFalse(Item.Key + TEXT(": hidden while the wheel is open"), Place.bShown);
+			}
+			if (!Place.bShown)
+			{
+				++NumHidden;
+				continue;
+			}
+			++NumShown;
+			const FBox2f& R = Place.Rect;
+			const FString On = FString::Printf(TEXT("%s, %.0f x %.0f text: readout %.1f,%.1f to %.1f,%.1f at scale %.2f"), *Item.Key, Size.X, Size.Y, R.Min.X, R.Min.Y, R.Max.X, R.Max.Y, Place.TextScale);
+			TestTrue(On + TEXT(" inside the screen (16 / 10 px)"), R.Min.X >= 16.f - 0.01f && R.Min.Y >= 10.f - 0.01f && R.Max.X <= F.Screen.X - 16.f + 0.01f && R.Max.Y <= F.Screen.Y - 10.f + 0.01f);
+			TestTrue(On + TEXT(" holds its text"), FMath::IsNearlyEqual(R.GetSize().X, Size.X * Place.TextScale + 16.f, 0.01f) && FMath::IsNearlyEqual(R.GetSize().Y, Size.Y * Place.TextScale + 16.f, 0.01f));
+			TestTrue(On + TEXT(" at least half size"), Place.TextScale >= 0.5f);
+			for (const FGaspHudPlate& P : F.Plates)
+			{
+				const float HG = FMath::Max(P.Rect.Min.X - R.Max.X, R.Min.X - P.Rect.Max.X);
+				const float VG = FMath::Max(P.Rect.Min.Y - R.Max.Y, R.Min.Y - P.Rect.Max.Y);
+				const float Gap = HG < 0.f && VG < 0.f ? -1.f : FMath::Max(HG, VG);
+				if (Gap < 12.f - 0.01f)
+				{
+					AddError(FString::Printf(TEXT("%s is %.1f px from plate '%s' (12 at least)"), *On, Gap, *P.Id));
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d placements shown and checked, %d hidden"), NumShown, NumHidden));
+
+	// At the helm with the card and three warnings, today's size of readout still shows, below them.
+	FGaspHudView Helm = LongestView(EGaspHudMode::Seated);
+	Helm.bShowControlsCard = true;
+	Helm.Warnings = { Shown(EGaspWarning::CrushClose, TEXT("Crush depth is 59 m below you. Climb now.")),
+		Shown(EGaspWarning::TowStrain, TEXT("The tow line is under heavy strain.")), Shown(EGaspWarning::BurnerOxygenLow, TEXT("The burner’s oxygen is running low.")) };
+	const FGaspHudFrame HF = GaspHudLayout::Build(Helm);
+	const GaspHudLayout::FDebugReadoutPlacement HP = GaspHudLayout::PlaceDebugReadout(HF, FVector2f(760.f, 230.f), false);
+	TestTrue(TEXT("seated with the card and three warnings: the readout shows"), HP.bShown);
+	if (const FGaspHudPlate* W3 = HF.FindPlate(TEXT("warning.3")))
+	{
+		TestTrue(TEXT("below the warnings"), HP.Rect.Min.Y >= W3->Rect.Max.Y + 12.f - 0.01f);
+	}
+	// A small readout on foot keeps its top-left place.
+	FGaspHudView Walk = LongestView(EGaspHudMode::Walking);
+	const GaspHudLayout::FDebugReadoutPlacement WP = GaspHudLayout::PlaceDebugReadout(GaspHudLayout::Build(Walk), FVector2f(400.f, 120.f), false);
+	TestTrue(TEXT("a small readout on foot stays top left at 16, 10"), WP.bShown && WP.Rect.Min == FVector2f(16.f, 10.f) && WP.TextScale == 1.f);
 	return true;
 }
 

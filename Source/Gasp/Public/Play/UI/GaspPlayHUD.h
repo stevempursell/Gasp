@@ -9,7 +9,9 @@
 // OnPlayerDied). Once the run has ended it hides and only the end screen is drawn; a death clears the warnings, since
 // the player comes back with full vitals.
 //
-// The F6 debug readout stays behind gasp.Vitals.Show 1, top left (with the helm's debug lines while seated).
+// The F6 debug readout stays behind gasp.Vitals.Show 1 (with the helm's debug lines while seated): top left when that is
+// 12 px clear of every HUD plate, otherwise under the instruments, card and warnings on the left, shrunk to fit if need
+// be (GaspHudLayout::PlaceDebugReadout); hidden while the build wheel is open.
 //
 // Capture aids (console variables, off by default): gasp.Hud.HoldCautions 1 keeps caution sentences showing while
 // their condition holds, gasp.Hud.CardSeconds sets how long the helm card shows after sitting (10), and
@@ -91,7 +93,7 @@ private:
 	void OnPlayerDied(ACharacter* Player, EGaspDeathCause Cause);
 
 	void DrawFrame(const FGaspHudFrame& Frame, float Scale);
-	void DrawDebugReadout();
+	void DrawDebugReadout(const FGaspHudFrame& Frame, float UIScale, bool bWheelOpen);
 
 	FGaspHudWarnings Warnings;
 	FGaspHudControlsCard Card;

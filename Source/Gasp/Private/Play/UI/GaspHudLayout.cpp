@@ -317,7 +317,8 @@ namespace GaspHudLayoutImpl
 
 		/** The attitude glyph, 64 x 31 at its top-left: grey wings fixed to the screen, a white bar for the deck turned
 		 *  by roll x3 (right side down turns it clockwise) and raised 2 px per degree of bow-up pitch, both clamped at
-		 *  10 degrees, with a 6 px mast. */
+		 *  10 degrees, with a 6 px mast. The raise is also held to the room left in the glyph's 31 px box at that roll,
+		 *  so the bar and mast never leave the box, and so never the plate (Steve, 2026-11-26). */
 		void Attitude(const FString& Id, float X, float Y, double Roll, double Pitch)
 		{
 			const float GY = Y + 15.5f;
@@ -326,7 +327,12 @@ namespace GaspHudLayoutImpl
 			Line(Id + TEXT(".wingR"), FVector2f(X + 50.f, GY), FVector2f(X + 64.f, GY), 2.f, Text2);
 			Annulus(Id + TEXT(".dot"), Mid, 0.f, 2.f, Text2);
 			const float Angle = FMath::DegreesToRadians(3.f * (float)FMath::Clamp(Roll, -10.0, 10.0));
-			const float Raise = 2.f * (float)FMath::Clamp(Pitch, -10.0, 10.0);
+			// How far the turned bar (3 px thick, 44 long) and the mast (2 px thick, 6 long) reach above and below the
+			// bar's centre; the raise keeps both inside the box (half its height, 15.5 px, each way).
+			const float S = FMath::Abs(FMath::Sin(Angle)), C = FMath::Abs(FMath::Cos(Angle));
+			const float BarReach = 22.f * S + 1.5f * C;
+			const float UpReach = FMath::Max(BarReach, 6.f * C + 1.f * S);
+			const float Raise = FMath::Clamp(2.f * (float)FMath::Clamp(Pitch, -10.0, 10.0), -(15.5f - BarReach), 15.5f - UpReach);
 			const FVector2f Centre(Mid.X, Mid.Y - Raise);
 			const FVector2f Along(FMath::Cos(Angle), FMath::Sin(Angle));
 			const FVector2f Up(Along.Y, -Along.X);
@@ -812,6 +818,85 @@ FVector2f GaspHudLayout::DesignScreenFor(const FIntPoint& ScreenSize)
 {
 	const float Scale = FMath::Max(0.01f, GaspHudStyle::UIScaleFor(ScreenSize));
 	return FVector2f(ScreenSize.X / Scale, ScreenSize.Y / Scale);
+}
+
+GaspHudLayout::FDebugReadoutPlacement GaspHudLayout::PlaceDebugReadout(const FGaspHudFrame& Frame, const FVector2f& TextSize, bool bWheelOpen)
+{
+	FDebugReadoutPlacement Out;
+	if (bWheelOpen || TextSize.X <= 0.f || TextSize.Y <= 0.f)
+	{
+		return Out;
+	}
+	const float W = Frame.Screen.X, H = Frame.Screen.Y;
+	const float Pad = DebugReadoutPadding, Clear = DebugReadoutClearance;
+	const float Left = GaspHudStyle::PadSide, Top0 = GaspHudStyle::PadTopBottom;
+	auto Gap = [](const FBox2f& A, const FBox2f& B)
+	{
+		const float HG = FMath::Max(B.Min.X - A.Max.X, A.Min.X - B.Max.X);
+		const float VG = FMath::Max(B.Min.Y - A.Max.Y, A.Min.Y - B.Max.Y);
+		return HG < 0.f && VG < 0.f ? -1.f : FMath::Max(HG, VG);
+	};
+	auto IsClear = [&](const FBox2f& R)
+	{
+		if (R.Max.X > W - GaspHudStyle::PadSide + 0.01f || R.Max.Y > H - GaspHudStyle::PadTopBottom + 0.01f)
+		{
+			return false;
+		}
+		for (const FGaspHudPlate& P : Frame.Plates)
+		{
+			if (Gap(R, P.Rect) < Clear - 0.01f)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	auto RectAt = [&](float Top, float Scale)
+	{
+		return FBox2f(FVector2f(Left, Top), FVector2f(Left + TextSize.X * Scale + 2.f * Pad, Top + TextSize.Y * Scale + 2.f * Pad));
+	};
+
+	// Its own place, top left, when nothing is in the way.
+	if (IsClear(RectAt(Top0, 1.f)))
+	{
+		Out.bShown = true;
+		Out.Rect = RectAt(Top0, 1.f);
+		return Out;
+	}
+
+	// Otherwise under everything in the top half of the screen.
+	float Top = Top0;
+	for (const FGaspHudPlate& P : Frame.Plates)
+	{
+		if (P.Rect.Min.Y < H * 0.5f)
+		{
+			Top = FMath::Max(Top, P.Rect.Max.Y + Clear);
+		}
+	}
+	// As large as fits above the plates below it and inside the screen; narrowing it may clear a panel, so settle twice.
+	float Scale = FMath::Min(1.f, (W - 2.f * GaspHudStyle::PadSide - 2.f * Pad) / TextSize.X);
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		const FBox2f R = RectAt(Top, Scale);
+		float Bottom = H - GaspHudStyle::PadTopBottom;
+		for (const FGaspHudPlate& P : Frame.Plates)
+		{
+			const bool bAcross = P.Rect.Min.X < R.Max.X + Clear && R.Min.X - Clear < P.Rect.Max.X;
+			if (bAcross && P.Rect.Min.Y >= Top)
+			{
+				Bottom = FMath::Min(Bottom, P.Rect.Min.Y - Clear);
+			}
+		}
+		Scale = FMath::Min(Scale, (Bottom - Top - 2.f * Pad) / TextSize.Y);
+	}
+	const FBox2f R = RectAt(Top, Scale);
+	if (Scale >= DebugReadoutMinScale && IsClear(R))
+	{
+		Out.bShown = true;
+		Out.Rect = R;
+		Out.TextScale = Scale;
+	}
+	return Out;
 }
 
 FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Screen)
