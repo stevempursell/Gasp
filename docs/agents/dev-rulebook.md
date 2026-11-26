@@ -232,3 +232,24 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** harmless here because git normalises line endings, but the diff can show whole-file changes.
 - **How to apply:** check `git diff --stat` after a scripted edit. There's no Python on this PC; use PowerShell or Perl.
 - **Source:** Dev B, 2026-11-25, F10.
+
+### Canvas text needs a `UFont`, drawn in the text item's own blend mode
+- **Why:** Unreal's canvas only draws Slate font info that carries a `UFont`. F12's first HUD text didn't draw.
+- **How to apply:** wrap Slate's Roboto in a transient `UFont` from the runtime cache, and set the blend mode on the
+  text item itself.
+- **Source:** Dev B, 2026-11-26, F12.
+
+### Measure both weights before sizing a box that switches weight
+- **Why:** in Slate's Roboto some Medium labels measure wider than Bold, so a box sized for Bold clipped.
+- **How to apply:** size the box for the widest of every weight it can show. Slate size = pixel size × 0.75.
+- **Source:** Dev B, 2026-11-26, F12.
+
+### Run capture commands after the world is ready
+- **Why:** commands that spawn or grapple ran before a pending dive had reached the world, and missed.
+- **How to apply:** capture commands run 30 frames into the warm-up; keep it that way when adding a state.
+- **Source:** Dev B, 2026-11-26, F12.
+
+### Test HUD geometry at its worst case, not its typical one
+- **Why:** the attitude bar passed every test at small tilts but poked out of its plate at 8°, seen only in a capture.
+- **How to apply:** test bounds at zero, typical, the clamp and past the clamp, and look at a capture at the extreme.
+- **Source:** PM review, 2026-11-26, F12.

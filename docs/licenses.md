@@ -32,7 +32,7 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Font | Licence | What it asks of us | Status |
 |---|---|---|---|
-| | | | None yet. Pick fonts with the SIL Open Font Licence or a licence that allows embedding in a commercial game |
+| Roboto (Regular, Medium, Bold), Google, the copy that ships with Unreal in `Engine/Content/Slate/Fonts` | Apache License 2.0 | Keep the licence notice with the shipped fonts and credit it on the credits screen | In use (F12 HUD, 2026-11-26) |
 
 ## Art, models and textures
 

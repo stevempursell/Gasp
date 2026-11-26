@@ -55,12 +55,16 @@ Steve's yes).
   (`Play/Tow/GaspWreck`, 2.5 t, sinks under a torn canopy) and `UGaspTowComponent` on the rig. At the helm: A grapple,
   D-pad right reel, D-pad left cut. Securing brings 450 kg aboard as salvage; the frame is cut loose (Steve).
   `gasp.Tow.Spawn|Fire|Reel 0|1|Cut|Status|Demo <s>`, `gasp.Helm.View <pitch>,<yaw>`.
-- F12 HUD spec (merged, not built): `docs/ux/hud-spec.md` and `docs/ux/controls.md`, frames in `docs/ux/frames/`
-  (`node docs/ux/frames/src/build-frames.mjs` redraws and measures them). Steve chose a red border for danger.
-- Capture states: empty, deck, vitals, build, rig, helm, sky, dive, crush, ended, tow.
+- F12 (merged): the HUD, a Canvas HUD drawn from a layout model (`Play/UI/GaspHudLayout`, `GaspHudStyle`,
+  `GaspHudWarnings`), built from `docs/ux/hud-spec.md` (frames in `docs/ux/frames/`; `node docs/ux/frames/src/build-frames.mjs`
+  redraws them). Danger is a 3 px `#E5483B` border, not a plate (Steve). Roboto, Slate size = pixel size × 0.75, UI scale
+  1.0 at 800 px high. View shows the helm controls card. `gasp.Hud.Show 0` hides it; `capture.ps1 -Clean` takes any state
+  with the HUD and debug text off.
+- Capture states: empty, deck, vitals, build, rig, helm, sky, dive, crush, ended, tow, hud-walk, hud-warnings,
+  hud-wheel, hud-helm, hud-helm-debug, hud-dive.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (99 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (108 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -69,4 +73,4 @@ Steve's yes).
 - **Vertical scale (Steve, 2026-11-25):** one game metre of altitude stands for about 100 real metres. Convert where
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
-- Next up: F12 build (the HUD, from the spec, once UX redraws its danger frames). Then F14 (Deck performance) and F15 (playtest).
+- Next up: F14 (Deck performance) and F15 (playtest).

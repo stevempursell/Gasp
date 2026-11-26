@@ -36,7 +36,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F9 | Helm seat: sitting switches to the outside rig camera; reactor, burner, vent and ballast-dump controls; altitude-hold autopilot (Steve, 2026-11-25) | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Sit, fly, trim and stand up again on a gamepad; with altitude hold on, the rig holds a set altitude within a stated band after a load is added |
 | F10 | One piece of wreckage with a grapple and tow line; the salvage brought aboard joins the rig (Steve, 2026-11-25: a 2.5 t wreck towed at full weight, its 450 kg tank cluster kept, frame and canopy cut loose) | Play | done (2026-11-25, merged; not yet played on a real gamepad) | Towing it visibly drags and tilts the rig |
 | F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | done (2026-11-25, merged; not checked on a Deck) | Layers readable from the helm camera at 1280×800 |
-| F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | open (spec merged 2026-11-25 in `docs/ux/`; Steve chose its options, with a red border for danger; UX redraws the danger frames before the build) | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
+| F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | done (2026-11-26, merged; not yet played on a real gamepad; View not pressed) | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
 | F13 | Failure: crush depth loses the rig; restart | Sim + Play | done (2026-11-25, merged; Restart not pressed on a real gamepad) | Sinking past crush depth ends the run and offers a restart |
 | F14 | Deck performance check of the float test | Dev + Distribution | open | Frame rate measured on a Deck (or Deck settings on PC) and written down |
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open | P0–P3 report; Steve answers "is trimming fun?" |
@@ -86,6 +86,10 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   collide with the rig; the winch isn't a build obstacle; in the capture the torn canopy sits beside the frame.
 - F13 gaps: hull creaks and groans are log lines, not sounds; the starter rig wasn't sunk to crush depth without the
   debug dive.
+- F12 HUD gaps for UX: the helm controls card has no tow buttons (A grapple, D-pad right reel, D-pad left cut), and the
+  old hint line that showed them is gone; warnings can overlap the build wheel's top chips when both are up; no frame
+  for building with a blocked piece. The burner-oxygen bar's full mark is the most the supply has held, for want of a
+  capacity in the spec.
 - F12 spec follow-ups: Steam Input button glyphs before the demo; captures with the debug text off for UX; a
   colour-blind check; Roboto needs a `docs/licenses.md` row (Apache 2.0) when it goes in.
 - F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
