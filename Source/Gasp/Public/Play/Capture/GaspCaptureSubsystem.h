@@ -45,6 +45,10 @@ private:
 	FRotator CameraRotation = FRotator::ZeroRotator;
 	float CameraFOV = 90.f;
 	bool bPlayerView = false;
+	FString LateCommand;
+	bool bLateCommandDone = false;
+	float SettleSeconds = 0.f;
+	double LateCommandSeconds = 0.0;
 
 	EStep Step = EStep::WaitForMap;
 	bool bOpenLevelRequested = false;

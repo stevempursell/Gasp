@@ -139,6 +139,10 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->HelmGrapple, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmGrapple);
 	Enhanced->BindAction(Input->HelmReel, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmReel);
 	Enhanced->BindAction(Input->HelmCut, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmCut);
+	// F12: View held shows the controls.
+	Enhanced->BindActionValueLambda(Input->ShowControls, ETriggerEvent::Started, [this](const FInputActionValue&) { bShowControlsHeld = true; });
+	Enhanced->BindActionValueLambda(Input->ShowControls, ETriggerEvent::Completed, [this](const FInputActionValue&) { bShowControlsHeld = false; });
+	Enhanced->BindActionValueLambda(Input->ShowControls, ETriggerEvent::Canceled, [this](const FInputActionValue&) { bShowControlsHeld = false; });
 	for (const ETriggerEvent Event : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
 	{
 		for (UInputAction* Action : { Input->HelmReactor.Get(), Input->HelmBurner.Get(), Input->HelmVent.Get(), Input->HelmBallast.Get(), Input->HelmTarget.Get(), Input->HelmReel.Get() })

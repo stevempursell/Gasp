@@ -64,6 +64,8 @@ void UGaspCaptureSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	CameraRotation = State->CameraRotation;
 	CameraFOV = State->CameraFOV;
 	bPlayerView = State->bPlayerView;
+	LateCommand = State->LateCommand ? State->LateCommand : TEXT("");
+	SettleSeconds = State->SettleSeconds;
 
 	if (State->SetupCommand && *State->SetupCommand && GEngine)
 	{
@@ -75,6 +77,14 @@ void UGaspCaptureSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: running '%s'"), *Command);
 			GEngine->Exec(nullptr, *Command);
 		}
+	}
+
+	// F12: a clean capture has no HUD and no debug readout, for UX to draw frames over.
+	if (GaspCapture::IsCleanCapture(FCommandLine::Get()) && GEngine)
+	{
+		UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: clean capture: HUD and debug readout off"));
+		GEngine->Exec(nullptr, TEXT("gasp.Hud.Show 0"));
+		GEngine->Exec(nullptr, TEXT("gasp.Vitals.Show 0"));
 	}
 
 	if (GaspCapture::ParseOutputPath(FCommandLine::Get(), OutputPath))
@@ -155,6 +165,20 @@ bool UGaspCaptureSubsystem::Tick(float DeltaTime)
 	case EStep::WarmUp:
 	{
 		++WarmUpFrames;
+		// F12: late commands run once, 30 frames in, after anything pending from the setup (a dive) has reached the world.
+		if (!bLateCommandDone && WarmUpFrames >= 30 && !LateCommand.IsEmpty() && GEngine)
+		{
+			bLateCommandDone = true;
+			LateCommandSeconds = Now;
+			TArray<FString> Commands;
+			LateCommand.ParseIntoArray(Commands, TEXT(";"), true);
+			for (FString& Command : Commands)
+			{
+				Command.TrimStartAndEndInline();
+				UE_LOG(LogGaspCapture, Display, TEXT("GaspCapture: running %s (late)"), *Command);
+				GEngine->Exec(World, *Command);
+			}
+		}
 		const int32 ShaderJobs = GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0;
 		const int32 Assets = FAssetCompilingManager::Get().GetNumRemainingAssets();
 		if (ShaderJobs > 0 || Assets > 0)
@@ -174,7 +198,7 @@ bool UGaspCaptureSubsystem::Tick(float DeltaTime)
 		{
 			WarmUpSeconds = Now;
 		}
-		if (WarmUpFrames < MinWarmUpFrames || Now - WarmUpSeconds < MinWarmUpSeconds)
+		if (WarmUpFrames < MinWarmUpFrames || Now - WarmUpSeconds < MinWarmUpSeconds || (SettleSeconds > 0.f && ((!bLateCommandDone && !LateCommand.IsEmpty()) || Now - LateCommandSeconds < SettleSeconds)))
 		{
 			return true;
 		}

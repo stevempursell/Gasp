@@ -81,6 +81,8 @@ namespace Gasp::Sim
 		 *  piece is in). Zeros mean there is no burner. */
 		void SetBurnerFeeds(int32 FuelPiece, int32 OxygenPiece);
 		bool HasBurner() const { return BurnerFuelPiece != 0 || BurnerOxygenPiece != 0; }
+		/** The F3 piece the burner's oxygen comes from, or 0 (the HUD's burner oxygen row, F12). */
+		int32 GetBurnerOxygenPiece() const { return BurnerOxygenPiece; }
 
 		/** Adds a condenser on an F3 piece. Returns its id. */
 		int32 AddCondenser(int32 FluidPiece);
@@ -146,7 +148,7 @@ namespace Gasp::Sim
 		bool IsLost() const { return Hull.IsLost(); }
 
 		/** Debug (gasp.Rig.Dive): puts a flying rig at a game altitude, level, and from then on drives it straight
-		 *  down at a fixed speed (m/s; 0 holds it there) instead of by its buoyancy, so the warning band and the loss
+		 *  down at a fixed speed (m/s; 0 holds it there; negative climbs) instead of by its buoyancy, so the warning band and the loss
 		 *  can be seen on demand. The plumbing keeps running at the new altitude. Clears the hull's history. */
 		void StartDebugDive(double GameAltitude, double DescentSpeed);
 		bool IsDebugDiving() const { return DebugDiveSpeed.IsSet(); }

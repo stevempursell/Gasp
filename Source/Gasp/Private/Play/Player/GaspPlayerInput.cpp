@@ -41,6 +41,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->BuildRotateLeft = MakeAction(Input, TEXT("IA_BuildRotateLeft"), EInputActionValueType::Boolean);
 	Input->BuildRotateRight = MakeAction(Input, TEXT("IA_BuildRotateRight"), EInputActionValueType::Boolean);
 	Input->BuildPutAway = MakeAction(Input, TEXT("IA_BuildPutAway"), EInputActionValueType::Boolean);
+	Input->ShowControls = MakeAction(Input, TEXT("IA_ShowControls"), EInputActionValueType::Boolean);
 
 	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_Gamepad"));
 	MapStick(Context, Input->Move, EKeys::Gamepad_Left2D);
@@ -54,6 +55,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Context->MapKey(Input->BuildRotateLeft, EKeys::Gamepad_LeftShoulder);
 	Context->MapKey(Input->BuildRotateRight, EKeys::Gamepad_RightShoulder);
 	Context->MapKey(Input->BuildPutAway, EKeys::Gamepad_DPad_Down);
+	Context->MapKey(Input->ShowControls, EKeys::Gamepad_Special_Left);
 	Input->Gamepad = Context;
 
 	// F9: the helm, while seated.
@@ -86,6 +88,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmGrapple, EKeys::Gamepad_FaceButton_Bottom);
 	Helm->MapKey(Input->HelmReel, EKeys::Gamepad_DPad_Right);
 	Helm->MapKey(Input->HelmCut, EKeys::Gamepad_DPad_Left);
+	Helm->MapKey(Input->ShowControls, EKeys::Gamepad_Special_Left);
 	Input->Helm = Helm;
 	return Input;
 }
