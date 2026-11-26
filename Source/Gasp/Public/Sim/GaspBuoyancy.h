@@ -32,6 +32,12 @@ namespace Gasp::Sim
 		double PitchRate = 0.0;      // rad/s
 		double Roll = 0.0;           // rad, right side down positive
 		double RollRate = 0.0;       // rad/s
+		// F10: sideways drift through the air, from an external force (a tow line). Metres and m/s along the rig's
+		// placed heading (X bow, Y starboard), from where the rig would be riding the wind. Zero without one.
+		double DriftX = 0.0;
+		double DriftY = 0.0;
+		double DriftSpeedX = 0.0;
+		double DriftSpeedY = 0.0;
 	};
 
 	/** The envelope: how big it is and where its centre of lift sits in the rig frame. */
@@ -56,6 +62,7 @@ namespace Gasp::Sim
 		double Damping = 0.0;           // N, linear damping, opposing the vertical speed
 		double EffectiveMass = 0.0;     // kg: rig + gas + added air mass
 		double Stiffness = 0.0;         // N per game m: how fast lift falls as the rig climbs
+		double External = 0.0;          // N, up: the vertical part of the external force (F10's tow line pulls down)
 	};
 
 	class FRigBuoyancy
@@ -100,6 +107,20 @@ namespace Gasp::Sim
 
 		void SetEnvelope(const FEnvelopeConfig& InEnvelope) { Envelope = InEnvelope; }
 		const FEnvelopeConfig& GetEnvelope() const { return Envelope; }
+
+		// --- External force (F10) ---------------------------------------------------------------------------------
+
+		/**
+		 * One outside force on the rig, N, applied at a rig-frame point (m) until changed or cleared: a tow line's
+		 * pull. The force is in the level frame of the rig's heading (X bow, Y starboard, Z up). Its vertical part is a
+		 * load at that point (it sinks and tilts the rig); its horizontal part drifts the rig through the air against
+		 * the envelope's drag, which acts at the centre of lift. Moments are taken about the centre of mass with the
+		 * point's untilted rig-frame offset (small angles, like the rest of the attitude model).
+		 */
+		void SetExternalForce(const FVector& ForceNewtons, const FVector& RigPoint);
+		void ClearExternalForce();
+		const FVector& GetExternalForce() const { return ExternalForce; }
+		const FVector& GetExternalForcePoint() const { return ExternalPoint; }
 
 		// --- State and stepping ----------------------------------------------------------------------------------
 
@@ -167,6 +188,9 @@ namespace Gasp::Sim
 		int32 NextMassId = 1;
 		double GasTemperature = 330.0;
 		double GasMolarMass = 2.01588e-3;   // pure hydrogen, MolarMassOf(EGasSpecies::H2)
+
+		FVector ExternalForce = FVector::ZeroVector;
+		FVector ExternalPoint = FVector::ZeroVector;
 
 		FRigFlightState State;
 		FRigFlightState PreviousState;

@@ -58,7 +58,8 @@ namespace Gasp::Sim
 
 		// 3. The gas temperature that lifts the rig with that acceleration now. Gas density goes as 1/T at the same
 		//    pressure and mix.
-		const double LiftWanted = Forces.Weight + Forces.Drag + Forces.Damping + Forces.EffectiveMass * Acceleration;
+		//    F10: an outside pull (a tow line, read off the winch's load cell) counts like weight.
+		const double LiftWanted = Forces.Weight + Forces.Drag + Forces.Damping - Forces.External + Forces.EffectiveMass * Acceleration;
 		const double DensityWanted = Gravity > 0.0 && Volume > 0.0 ? Forces.AmbientDensity - LiftWanted / (Volume * Gravity) : 0.0;
 		double TemperatureWanted = DensityWanted > UE_DOUBLE_KINDA_SMALL_NUMBER
 			? GasTemperature * Forces.GasDensity / DensityWanted

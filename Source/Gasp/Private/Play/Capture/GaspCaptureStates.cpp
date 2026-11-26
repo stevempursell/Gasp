@@ -28,6 +28,8 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("crush"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.Sit 1; gasp.Vitals.Show 1; gasp.Rig.Dive 40 0") },
 		// The end of the run (F13): the rig driven down through crush depth from 3 m above it; the end screen over the player's view.
 		{ TEXT("ended"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.Dive 3 2") },
+		// Towing (F10): seated at the helm, looking forward from astern and a little below the envelope so the deck shows edge-on; F9's burner and tank pair fitted (as its tests do), a wreck grappled abeam to starboard and towed for 10 minutes with altitude hold on: the line taut and the rig listing to starboard, with the tow readout.
+		{ TEXT("tow"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(5.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Helm.View 3,0; gasp.Helm.Sit 1; gasp.Tow.Demo 600") },
 	};
 	return States;
 }

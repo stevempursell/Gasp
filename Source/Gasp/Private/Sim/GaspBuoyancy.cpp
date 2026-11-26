@@ -35,6 +35,10 @@ namespace Gasp::Sim
 			Result.PitchRate = FMath::Lerp(A.PitchRate, B.PitchRate, Alpha);
 			Result.Roll = FMath::Lerp(A.Roll, B.Roll, Alpha);
 			Result.RollRate = FMath::Lerp(A.RollRate, B.RollRate, Alpha);
+			Result.DriftX = FMath::Lerp(A.DriftX, B.DriftX, Alpha);
+			Result.DriftY = FMath::Lerp(A.DriftY, B.DriftY, Alpha);
+			Result.DriftSpeedX = FMath::Lerp(A.DriftSpeedX, B.DriftSpeedX, Alpha);
+			Result.DriftSpeedY = FMath::Lerp(A.DriftSpeedY, B.DriftSpeedY, Alpha);
 			return Result;
 		}
 	}
@@ -111,6 +115,20 @@ namespace Gasp::Sim
 	void FRigBuoyancy::SetGasMolarMass(double KilogramsPerMole)
 	{
 		GasMolarMass = KilogramsPerMole > 0.0 ? KilogramsPerMole : MolarMassOf(EGasSpecies::H2);
+	}
+
+	// --- External force (F10) -----------------------------------------------------------------------------------
+
+	void FRigBuoyancy::SetExternalForce(const FVector& ForceNewtons, const FVector& RigPoint)
+	{
+		ExternalForce = ForceNewtons;
+		ExternalPoint = RigPoint;
+	}
+
+	void FRigBuoyancy::ClearExternalForce()
+	{
+		ExternalForce = FVector::ZeroVector;
+		ExternalPoint = FVector::ZeroVector;
 	}
 
 	// --- Static helpers ------------------------------------------------------------------------------------------
@@ -209,6 +227,7 @@ namespace Gasp::Sim
 		Forces.Stiffness = -(LiftAt(State.Altitude + Probe) - LiftAt(State.Altitude - Probe)) / (2.0 * Probe);
 		Forces.Damping = 2.0 * BuoyancyTuning::VerticalDampingRatio * FMath::Sqrt(FMath::Max(Forces.Stiffness, 0.0) * Forces.EffectiveMass)
 			* Speed;
+		Forces.External = ExternalForce.Z;
 		return Forces;
 	}
 
@@ -278,9 +297,26 @@ namespace Gasp::Sim
 
 		// Vertical: semi-implicit Euler (speed first, then position), which keeps an oscillator's energy bounded.
 		const double VerticalAcceleration =
-			(Forces.Lift - Forces.Weight - Forces.Drag - Forces.Damping) / Forces.EffectiveMass;
+			(Forces.Lift - Forces.Weight - Forces.Drag - Forces.Damping + Forces.External) / Forces.EffectiveMass;
 		State.VerticalSpeed += VerticalAcceleration * Dt;
 		State.Altitude += State.VerticalSpeed * Dt;
+
+		// F10: sideways drift. Only an external force starts it, so a rig without one skips this (and stays exactly as
+		// it was before F10). The envelope's drag is the same law as vertically, on the same cross-section, and acts
+		// at the centre of lift; the rig's whole effective mass (hardware, gas and added air) is moved.
+		const bool bExternal = !ExternalForce.IsZero() || State.DriftSpeedX != 0.0 || State.DriftSpeedY != 0.0;
+		FVector SideDrag = FVector::ZeroVector;
+		if (bExternal)
+		{
+			const double Radius = RigEnvelopeRadius(Envelope.Volume);
+			const double DragFactor = 0.5 * Forces.AmbientDensity * BuoyancyTuning::EnvelopeDragCoefficient * UE_DOUBLE_PI * Radius * Radius;
+			const double Speed = FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY);
+			SideDrag = FVector(-DragFactor * Speed * State.DriftSpeedX, -DragFactor * Speed * State.DriftSpeedY, 0.0);
+			State.DriftSpeedX += (ExternalForce.X + SideDrag.X) / Forces.EffectiveMass * Dt;
+			State.DriftSpeedY += (ExternalForce.Y + SideDrag.Y) / Forces.EffectiveMass * Dt;
+			State.DriftX += State.DriftSpeedX * Dt;
+			State.DriftY += State.DriftSpeedY * Dt;
+		}
 
 		// Attitude: lift pushes up at the centre of lift; the rig turns about its centre of mass. With D the centre of
 		// mass relative to the centre of lift in the rig frame, the moments are
@@ -294,6 +330,19 @@ namespace Gasp::Sim
 		const double Lift = Forces.Lift;
 		const double EnvelopeMass = Forces.EffectiveMass - GetTotalMass();
 
+		// F10: moments of the external force at its point and of the side drag at the centre of lift, about the centre
+		// of mass (r = point - centre of mass): pitch (nose up) r.x F.z - r.z F.x, roll (right side down)
+		// r.z F.y - r.y F.z. Lift checks the signs: r = -D, F = (0, 0, L) gives -D.x L and D.y L, as below.
+		double ExternalPitch = 0.0;
+		double ExternalRoll = 0.0;
+		if (bExternal)
+		{
+			const FVector R = ExternalPoint - CentreOfMass;
+			const FVector RDrag = Envelope.CentreOfLift - CentreOfMass;
+			ExternalPitch = R.X * ExternalForce.Z - R.Z * ExternalForce.X - RDrag.Z * SideDrag.X;
+			ExternalRoll = R.Z * ExternalForce.Y - R.Y * ExternalForce.Z + RDrag.Z * SideDrag.Y;
+		}
+
 		auto Rotate = [Dt](double& Angle, double& Rate, double Moment, double Stiffness, double Inertia)
 		{
 			const double Damping = 2.0 * BuoyancyTuning::AttitudeDampingRatio * FMath::Sqrt(FMath::Max(Stiffness, 0.0) * Inertia);
@@ -304,14 +353,14 @@ namespace Gasp::Sim
 		{
 			const double C = FMath::Cos(State.Pitch);
 			const double S = FMath::Sin(State.Pitch);
-			const double Moment = Lift * (-D.X * C + D.Z * S);
+			const double Moment = Lift * (-D.X * C + D.Z * S) + ExternalPitch;
 			const double Stiffness = -Lift * (D.X * S + D.Z * C);
 			Rotate(State.Pitch, State.PitchRate, Moment, Stiffness, AttitudeInertia(0, CentreOfMass, EnvelopeMass));
 		}
 		{
 			const double C = FMath::Cos(State.Roll);
 			const double S = FMath::Sin(State.Roll);
-			const double Moment = Lift * (D.Y * C + D.Z * S);
+			const double Moment = Lift * (D.Y * C + D.Z * S) + ExternalRoll;
 			const double Stiffness = Lift * (D.Y * S - D.Z * C);
 			Rotate(State.Roll, State.RollRate, Moment, Stiffness, AttitudeInertia(1, CentreOfMass, EnvelopeMass));
 		}

@@ -107,5 +107,12 @@ FTransform UGaspSimRigMotion::GetDeckTransform() const
 		return StartTransform;
 	}
 	const Gasp::Sim::FRigFlightState State = Sim->GetSim().GetInterpolatedState();
-	return DeckTransformFor(StartTransform, State.Altitude, State.Pitch, State.Roll);
+	FTransform Deck = DeckTransformFor(StartTransform, State.Altitude, State.Pitch, State.Roll);
+	// F10: a tow line drags the rig sideways through the air (zero without one), along its placed heading.
+	if (State.DriftX != 0.0 || State.DriftY != 0.0)
+	{
+		const FQuat Heading = FRotator(0.0, StartTransform.Rotator().Yaw, 0.0).Quaternion();
+		Deck.AddToTranslation(Heading.RotateVector(FVector(State.DriftX, State.DriftY, 0.0) * 100.0));
+	}
+	return Deck;
 }

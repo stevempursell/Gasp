@@ -136,9 +136,12 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->HelmVent, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmVent);
 	Enhanced->BindAction(Input->HelmBallast, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmBallast);
 	Enhanced->BindAction(Input->HelmTarget, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmTarget);
+	Enhanced->BindAction(Input->HelmGrapple, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmGrapple);
+	Enhanced->BindAction(Input->HelmReel, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmReel);
+	Enhanced->BindAction(Input->HelmCut, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmCut);
 	for (const ETriggerEvent Event : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
 	{
-		for (UInputAction* Action : { Input->HelmReactor.Get(), Input->HelmBurner.Get(), Input->HelmVent.Get(), Input->HelmBallast.Get(), Input->HelmTarget.Get() })
+		for (UInputAction* Action : { Input->HelmReactor.Get(), Input->HelmBurner.Get(), Input->HelmVent.Get(), Input->HelmBallast.Get(), Input->HelmTarget.Get(), Input->HelmReel.Get() })
 		{
 			Enhanced->BindAction(Action, Event, this, &AGaspPlayerCharacter::OnHelmReleased);
 		}
@@ -153,6 +156,7 @@ void AGaspPlayerCharacter::OnHelmReleased(const FInputActionInstance& Instance)
 	else if (Action == Input->HelmVent) { Helm->SetVentInput(0.f); }
 	else if (Action == Input->HelmBallast) { Helm->SetBallastInput(false); }
 	else if (Action == Input->HelmTarget) { Helm->SetTargetInput(0.f); }
+	else if (Action == Input->HelmReel) { Helm->SetReelInput(false); }
 }
 
 void AGaspPlayerCharacter::SetHelmControls(bool bSeated)
@@ -186,6 +190,9 @@ void AGaspPlayerCharacter::OnHelmBurner(const FInputActionValue& Value) { Helm->
 void AGaspPlayerCharacter::OnHelmVent(const FInputActionValue& Value) { Helm->SetVentInput(Value.Get<float>()); }
 void AGaspPlayerCharacter::OnHelmBallast(const FInputActionValue& Value) { Helm->SetBallastInput(Value.Get<bool>()); }
 void AGaspPlayerCharacter::OnHelmTarget(const FInputActionValue& Value) { Helm->SetTargetInput(Value.Get<float>()); }
+void AGaspPlayerCharacter::OnHelmGrapple(const FInputActionValue& Value) { Helm->FireGrapple(); }
+void AGaspPlayerCharacter::OnHelmReel(const FInputActionValue& Value) { Helm->SetReelInput(Value.Get<bool>()); }
+void AGaspPlayerCharacter::OnHelmCut(const FInputActionValue& Value) { Helm->CutTowLine(); }
 
 void AGaspPlayerCharacter::OnMove(const FInputActionValue& Value)
 {

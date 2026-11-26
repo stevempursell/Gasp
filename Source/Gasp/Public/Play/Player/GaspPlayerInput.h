@@ -103,6 +103,16 @@ public:
 	UPROPERTY()
 	TObjectPtr<UInputAction> HelmTarget;
 
+	/** F10 tow, while seated: A fires the grapple, D-pad right reels in while held, D-pad left cuts the line. */
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmGrapple;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmReel;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmCut;
+
 	/** The seated mapping, used instead of Gamepad while at the helm. */
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Helm;
