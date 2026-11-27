@@ -42,6 +42,8 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open (2026-11-26: the first run was cancelled for want of keyboard and mouse controls; F16 added them, and a fresh build follows) | P0–P3 report; Steve answers "is trimming fun?" |
 | F16 | Keyboard and mouse controls, found by the F15 playtest (2026-11-26): WASD and mouse-look do nothing, so the PC is unplayable without a gamepad; prompts show gamepad buttons only ("(X) Take oxygen from the canister") | Play | done (2026-11-26, merged; not tried with a real mouse, gamepad or Deck) | Every float-test action works on keyboard and mouse as well as a gamepad; prompts show the key for the device in use |
 | F17 | Fixes from the F15 second run (2026-11-26): mouse look about 7 times too slow; no controls card on foot; the oxygen prompt shows when near a canister instead of when aimed at | Play | done (2026-11-27, merged) | A full turn takes about 16 cm of mouse at 800 dpi, proved through the real input path; Tab, F1 and View show an on-foot card; use prompts follow the crosshair. Then Steve plays the float test |
+| F18 | Fixes from Steve's own play (2026-11-27): gamepad controls feel inverted (camera and build wheel); no sense of motion; the rig's weight isn't shown; switches don't say what they switch; pipes don't say what flows where | Play | in progress (Dev A, 2026-11-27) | Every gamepad axis checked against the usual convention (stick up looks up, stick right turns right, the wheel picks the slice the stick points at) with a test each, plus an invert-Y setting for the gamepad; altitude change visible in the world (clouds passing, layers moving by); the helm shows the rig's mass and its lift; every switch and valve names what it controls and its state; a pipe shows what's in it and which way it flows |
+| F19 | Engines: steer the rig sideways, burning methane with stored oxygen (Steve, 2026-11-27), for "go from A to B" challenges | Sim + Play | in progress (Dev B, 2026-11-27) | An engine part on the build wheel, fed by pipe with methane and oxygen, that pushes the rig sideways with an honest thrust and propellant use; the helm steers it; spent propellant lightens the rig |
 
 ## 2. Right after the float test
 
@@ -113,6 +115,17 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   - Worked: E refills oxygen (92% to 100%), WASD walking, 81–86 fps at 1600×900 on the GTX 1060.
   - Not tested: the tether, building, the helm and flying, the tow, warnings, crush depth. Playing through
     screenshots is slow and costly; Steve playing, or a scripted capture run, is cheaper.
+- **Steve's own play of the F17 build (2026-11-27):**
+  - P1: controls feel inverted: the camera directions and the radial (build) wheel. Which device and which views not
+    yet known.
+  - P1: no sense of motion. The background looks still whatever the altitude change; the rig seems to sit in place.
+  - P2: the rig's weight isn't shown anywhere clear, so trimming has nothing to read.
+  - P2: switching reactors and valves on and off doesn't say what is being switched or what it does.
+  - P2: pipes place well, but nothing says what material is moving, or from where to where.
+  - Design: the goal reads as "move up and down". Steve expected a "go from A to B" challenge, since the controls are
+    all about manoeuvring. The brief's loop (dive for richer hauls, climb back before the weight sinks you) isn't
+    visible in the float test. The atmosphere model already has wind speed by altitude; the sim rig doesn't drift
+    with it (F8 gap).
 - F17 gaps: the helm use prompt still uses the wide 60° cone; nothing tells a new player that Tab shows the controls
   (Dev B suggests showing the on-foot card for 10 s at the start, as the helm card does); a "Windows Security"
   window (`PickerHost.exe`) opened as the packaged F17 build started, left unanswered for Steve.
