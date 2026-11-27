@@ -17,3 +17,10 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** "it feels slow" can't be fixed; "the rig took 40 s to climb one layer with a full tank" can.
 - **How to apply:** give numbers, times and screenshots where you can.
 - **Source:** PM, 2026-11-24.
+
+### Don't drive a full 3D playthrough through screenshots
+- **Why:** every look and move needs a screenshot, so F15's second run spent a lot of tokens for 15 minutes of play.
+  The computer-use cursor also doesn't reach Unreal's raw mouse input; it took a SendInput script.
+- **How to apply:** use an agent run to catch blockers (controls, prompts, crashes) in a few minutes, then stop. Steve
+  plays for feel, and scripted capture routes (`tools\capture.ps1`) cover the rest.
+- **Source:** Playtest agent and Steve, 2026-11-26, F15 run 2.

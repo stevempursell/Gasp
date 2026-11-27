@@ -79,4 +79,6 @@ Steve's yes).
 - Keyboard and mouse (F16): every gamepad action also has a key; `GaspInputDevice` tracks the last device used and the
   HUD follows it. `gasp.Input.Device gamepad|keyboard|auto`, `gasp.Input.MouseSensitivity`, `gasp.Input.InvertMouseY`.
   Capture states `hud-walk-keys`, `hud-wheel-keys`, `hud-helm-keys`; the other `hud-*` states hold the gamepad.
+- Packaging: `tools\package.ps1 -Out F:\Builds\<name>` makes a Development build with the Visual C++ runtime next to
+  the game (the Deck under Proton needs it). Builds stay outside git.
 - Next up: the F15 playtest on a fresh build, and the Deck numbers for F14 once Steve runs it.

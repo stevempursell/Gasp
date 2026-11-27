@@ -101,6 +101,14 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 - F15 first-run findings on the packaged build (GTX 1060, 2026-11-26): about 15 D3D12 "failed to create compute
   pipeline" errors at startup and no `stable.upipelinecache` (P2); "Failed to find resolution value strings in
   scalability ini" with `-nodeck` (P3). Nothing past the start screen was tested.
+- **F15 second run, stopped after about 15 minutes (2026-11-26, F16 build, simulated mouse and keys):**
+  - P1: mouse look is about 7 times too slow. A full turn takes about 73,500 counts, roughly 117 cm at 1600 dpi
+    against the 16 cm target, at 85 fps and 30 fps alike. Check with a real mouse.
+  - P1: Tab (tap or hold) shows no controls card on foot, so a new player can't find the keys.
+  - P3: the oxygen prompt shows when near a canister, not when aiming at it.
+  - Worked: E refills oxygen (92% to 100%), WASD walking, 81–86 fps at 1600×900 on the GTX 1060.
+  - Not tested: the tether, building, the helm and flying, the tow, warnings, crush depth. Playing through
+    screenshots is slow and costly; Steve playing, or a scripted capture run, is cheaper.
 - F16 gaps: the mouse speed (about 16 cm a full turn) is a guess, not felt; the Deck's trackpads may flip the prompts
   to keyboard labels; standing up with E right after sitting with E relies on Unreal ignoring held keys, untried by
   hand; UX's HUD spec lacks the fourth card row and the keycap and mouse glyphs.

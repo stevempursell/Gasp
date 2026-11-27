@@ -7,8 +7,8 @@ and writes its frame times to a file, which you bring back to the PC.
 
 - **Account:** your own Steam account on the Deck. Nothing is bought, uploaded or signed into: the game is added as a
   "non-Steam game", which is a shortcut on the Deck only. You can remove it afterwards (it can be undone completely).
-- **Build:** the folder `F:\Builds\gasp-f14\Windows\` on the PC (about 1 GB). It is a Development build of
-  the branch `claude/f14-deck-5be423`, Windows only; the Deck runs it through Proton.
+- **Build:** the folder `F:\Builds\gasp-f16-deck\Windows\` on the PC (about 1 GB). It is a Development build of
+  main with F16, Windows only, with the Visual C++ runtime included; the Deck runs it through Proton.
 - **Desktop Mode** is needed to copy the folder and to add the game. Hold the power button, choose **Switch to
   Desktop**. To go back, double-click **Return to Gaming Mode** on the desktop.
 - **Nothing in these steps can't be undone.** Deleting the folder and the shortcut removes everything.
@@ -18,15 +18,15 @@ and writes its frame times to a file, which you bring back to the PC.
 Recommended: **a USB stick**. It needs a USB-C plug (or a USB-C adapter) and the exFAT format, which both Windows and
 the Deck read.
 
-1. On the PC, copy the whole `F:\Builds\gasp-f14\Windows` folder onto the stick.
+1. On the PC, copy the whole `F:\Builds\gasp-f16-deck\Windows` folder onto the stick.
 2. On the Deck, in Desktop Mode, plug in the stick. Open **Dolphin** (the file manager: the folder icon on the task
    bar) and click the stick in the left-hand list.
 3. Copy the `Windows` folder into your home folder under `Games`, so it ends up as
-   `/home/deck/Games/gasp-f14/Windows/`. (Make the `Games` and `gasp-f14` folders with right-click → **Create New** →
+   `/home/deck/Games/gasp-f16-deck/Windows/`. (Make the `Games` and `gasp-f16-deck` folders with right-click → **Create New** →
    **Folder** if they don't exist.)
 
-If you'd rather use the network: share `F:\Builds\gasp-f14` from Windows (right-click → Properties → Sharing), then on
-the Deck in Dolphin type `smb://<your PC's name>/gasp-f14` in the address bar and sign in with your Windows account
+If you'd rather use the network: share `F:\Builds\gasp-f16-deck` from Windows (right-click → Properties → Sharing), then on
+the Deck in Dolphin type `smb://<your PC's name>/gasp-f16-deck` in the address bar and sign in with your Windows account
 there yourself. Copy the `Windows` folder to the same place as above.
 
 ## 2. Add it to Steam as a non-Steam game
@@ -35,7 +35,7 @@ Still in Desktop Mode:
 
 1. Open **Steam** (the icon on the desktop). Choose **Games** → **Add a Non-Steam Game to My Library…**
 2. Click **Browse…**. Change **File type** at the bottom to **All Files**, then go to
-   `/home/deck/Games/gasp-f14/Windows/` and pick **`Gasp.exe`**. Click **Add Selected Programs**.
+   `/home/deck/Games/gasp-f16-deck/Windows/` and pick **`Gasp.exe`**. Click **Add Selected Programs**.
 3. In the library, right-click **Gasp** → **Properties…**
    - **Compatibility:** tick **Force the use of a specific Steam Play compatibility tool** and pick
      **Proton Experimental** (or the newest numbered Proton). This menu only appears once the game is in the library.
@@ -65,12 +65,12 @@ again, and tell us it was needed.
 
 In Desktop Mode, in Dolphin, the results are in:
 
-`/home/deck/Games/gasp-f14/Windows/Gasp/Saved/Benchmark/`
+`/home/deck/Games/gasp-f16-deck/Windows/Gasp/Saved/Benchmark/`
 
 Each run writes two files with the date in the name: `bench-<date>-deck.csv` (the numbers) and
 `bench-<date>-deck.txt` (a short summary you can read). The `-BenchUncapped` run ends in `-deck-uncapped`.
 
-The game's log is `/home/deck/Games/gasp-f14/Windows/Gasp/Saved/Logs/Gasp.log`.
+The game's log is `/home/deck/Games/gasp-f16-deck/Windows/Gasp/Saved/Logs/Gasp.log`.
 
 The summary's first lines should say `Profile: deck (SteamDeck=1 in the environment …)` and `Under Proton: yes`. If it
 says `normal`, the Deck wasn't detected; tell us.
@@ -84,7 +84,7 @@ Deck's numbers to `docs/perf.md`.
 ## Afterwards
 
 To remove everything: in Steam, right-click **Gasp** → **Manage** → **Remove non-Steam game from your library**, then
-delete `/home/deck/Games/gasp-f14` in Dolphin.
+delete `/home/deck/Games/gasp-f16-deck` in Dolphin.
 
 ## Playing it by hand
 
