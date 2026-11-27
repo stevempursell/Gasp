@@ -59,15 +59,36 @@ void AGaspBuildPiece::Build(const FGaspPieceDef& Def, bool bInGhost)
 		Collision->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	}
 
+	// F19: the engine's head swings about the piece's vertical axis, and its propeller spins about the head's X axis.
+	auto MakePivot = [this](const TCHAR* Name, USceneComponent* Parent, const FVector& Location)
+	{
+		USceneComponent* Pivot = NewObject<USceneComponent>(this, Name);
+		Pivot->SetMobility(EComponentMobility::Movable);
+		Pivot->SetupAttachment(Parent);
+		Pivot->SetRelativeLocation(Location);
+		Pivot->RegisterComponent();
+		AddInstanceComponent(Pivot);
+		return Pivot;
+	};
+	if (Def.Shapes.ContainsByPredicate([](const FGaspPieceShapeDef& Shape) { return Shape.bSwivel; }))
+	{
+		Swivel = MakePivot(TEXT("Swivel"), PieceRoot, FVector::ZeroVector);
+	}
+	if (Swivel && Def.Shapes.ContainsByPredicate([](const FGaspPieceShapeDef& Shape) { return Shape.bSpin; }))
+	{
+		Spinner = MakePivot(TEXT("Spinner"), Swivel, Def.SpinHub);
+	}
+
 	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	for (int32 Index = 0; Index < Def.Shapes.Num(); ++Index)
 	{
 		const FGaspPieceShapeDef& Shape = Def.Shapes[Index];
 		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("Shape%d"), Index));
 		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetupAttachment(PieceRoot);
+		const bool bSpins = Shape.bSpin && Spinner;
+		Mesh->SetupAttachment(bSpins ? Spinner.Get() : Shape.bSwivel && Swivel ? Swivel.Get() : PieceRoot.Get());
 		Mesh->SetStaticMesh(PieceMeshFor(Shape.Shape));
-		Mesh->SetRelativeLocation(Shape.Centre);
+		Mesh->SetRelativeLocation(bSpins ? Shape.Centre - Def.SpinHub : Shape.Centre);
 		Mesh->SetRelativeRotation(Shape.Rotation);
 		Mesh->SetRelativeScale3D(Shape.Size / PieceBasicShapeSize);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -97,6 +118,27 @@ void AGaspBuildPiece::SetGhostValid(bool bValid)
 	for (UMaterialInstanceDynamic* Instance : Materials)
 	{
 		Instance->SetVectorParameterValue(TEXT("Color"), bValid ? GhostValidColour : GhostInvalidColour);
+	}
+}
+
+void AGaspBuildPiece::SetSwivelYaw(float Degrees)
+{
+	if (Swivel)
+	{
+		Swivel->SetRelativeRotation(FRotator(0.f, Degrees, 0.f));
+	}
+}
+
+float AGaspBuildPiece::GetSwivelYaw() const
+{
+	return Swivel ? Swivel->GetRelativeRotation().Yaw : 0.f;
+}
+
+void AGaspBuildPiece::AddSpin(float Degrees)
+{
+	if (Spinner && Degrees != 0.f)
+	{
+		Spinner->SetRelativeRotation(FRotator(0.f, 0.f, FRotator::NormalizeAxis(Spinner->GetRelativeRotation().Roll + Degrees)));
 	}
 }
 

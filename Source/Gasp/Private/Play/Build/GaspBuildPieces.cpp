@@ -2,6 +2,8 @@
 
 #include "Play/Build/GaspBuildPieces.h"
 
+#include "Sim/GaspEngineTuning.h"
+
 namespace
 {
 	// Greybox colours. Pipes are a cool grey-blue, machines read apart from them and from the deck.
@@ -20,6 +22,10 @@ namespace
 	const FLinearColor BuildFuelNozzleColour(0.85f, 0.15f, 0.10f);
 	const FLinearColor BuildOxygenNozzleColour(0.15f, 0.45f, 0.90f);
 	const FLinearColor BuildCondenserColour(0.55f, 0.72f, 0.85f);
+	const FLinearColor BuildEngineColour(0.30f, 0.34f, 0.24f);
+	const FLinearColor BuildEngineFinColour(0.90f, 0.62f, 0.05f);
+	const FLinearColor BuildEngineBladeColour(0.12f, 0.12f, 0.13f);
+	const FLinearColor BuildSeparatorColour(0.80f, 0.68f, 0.12f);
 
 	// Pipe look: 16 cm bore line with 24 cm flanges at each end, on a stand.
 	constexpr float BuildPipeDiameter = 16.f;
@@ -199,6 +205,54 @@ namespace
 		return Def;
 	}
 
+	FGaspPieceDef BuildEngine()
+	{
+		// F19: the 200 kW methane-oxygen engine on a skid, methane in at the first end (red flange) and oxygen at the
+		// second (blue). A mast carries the gearbox head and the 4 m propeller with its hub 4.2 m up; the head swings
+		// round on the mast to push the rig any way, its tail fin pointing back from where it pushes.
+		const float Hub = (float)(Gasp::Sim::EngineTuning::HubHeight * 100.0);
+		const float BladeSpan = (float)(Gasp::Sim::EngineTuning::PropellerDiameter * 100.0);
+		FGaspPieceDef Def = BuildMachine(TEXT("Engine"), TEXT("Engine"), EGaspPieceKind::Engine, 450.0, 0.004, Hub + BladeSpan * 0.5f,
+			{ FVector(-1.f, 0.f, 0.f), FVector(1.f, 0.f, 0.f) });
+		Def.bOnePerRig = true;
+		Def.SpinHub = FVector(84.f, 0.f, Hub);
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(0.f, 0.f, 20.f), FVector(140.f, 140.f, 40.f), BuildStandColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(0.f, 0.f, 75.f), FVector(110.f, 100.f, 70.f), BuildEngineColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(-62.f, 0.f, 50.f), FVector(6.f, 30.f, 30.f), BuildFuelNozzleColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(62.f, 0.f, 50.f), FVector(6.f, 30.f, 30.f), BuildOxygenNozzleColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(0.f, 0.f, (110.f + Hub) * 0.5f), FVector(26.f, 26.f, Hub - 110.f), BuildFlangeColour));
+
+		auto Swivel = [&Def](FGaspPieceShapeDef Shape) { Shape.bSwivel = true; Def.Shapes.Add(Shape); };
+		Swivel(BuildTube(FVector(-80.f, 0.f, Hub), FVector(64.f, 0.f, Hub), 56.f, BuildEngineColour));
+		Swivel(BuildShape(EGaspPieceShape::Box, FVector(-78.f, 0.f, Hub + 46.f), FVector(44.f, 5.f, 64.f), BuildEngineFinColour));
+		// The spinner: the cone turned so its tip points along +X.
+		Swivel(BuildShape(EGaspPieceShape::Cone, FVector(84.f, 0.f, Hub), FVector(40.f, 40.f, 34.f), BuildFlangeColour, FRotator(-90.f, 0.f, 0.f)));
+		// Two blades through the hub, one along Z and one along Y, that spin about X.
+		for (const float Roll : { 0.f, 90.f })
+		{
+			FGaspPieceShapeDef Blade = BuildShape(EGaspPieceShape::Box, Def.SpinHub, FVector(8.f, 30.f, BladeSpan), BuildEngineBladeColour, FRotator(0.f, 0.f, Roll));
+			Blade.bSwivel = true;
+			Blade.bSpin = true;
+			Def.Shapes.Add(Blade);
+		}
+		return Def;
+	}
+
+	FGaspPieceDef BuildSeparator()
+	{
+		// F19: a methane separator. A fan draws the air through a cold trap and two carbon beds that hold its methane
+		// (see GaspEngineTuning.h); one outlet nozzle (stern when unturned).
+		FGaspPieceDef Def = BuildMachine(TEXT("Separator"), TEXT("Methane separator"), EGaspPieceKind::Separator, 500.0, 0.05, 200.f, { FVector(-1.f, 0.f, 0.f) });
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(0.f, 0.f, 10.f), FVector(146.f, 146.f, 20.f), BuildStandColour));
+		for (const float Y : { -34.f, 34.f })
+		{
+			Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(18.f, Y, 107.f), FVector(54.f, 54.f, 174.f), BuildSeparatorColour));
+		}
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Box, FVector(-40.f, 0.f, 60.f), FVector(44.f, 120.f, 80.f), BuildFlangeColour));
+		Def.Shapes.Add(BuildShape(EGaspPieceShape::Cylinder, FVector(60.f, 0.f, 60.f), FVector(70.f, 70.f, 12.f), BuildStandColour, FRotator(90.f, 0.f, 0.f)));
+		return Def;
+	}
+
 	FGaspPieceDef BuildCondenser()
 	{
 		// A finned cold coil in a 0.2 m^3 shell, pipe ends at both ends; whatever it is piped into, it cools.
@@ -251,6 +305,8 @@ const TArray<FGaspPieceDef>& GaspBuild::GetPieces()
 		BuildCondenser(),
 		BuildBurner(),
 		BuildReactor(),
+		BuildEngine(),
+		BuildSeparator(),
 	};
 	return Pieces;
 }

@@ -32,13 +32,15 @@ namespace Gasp::Sim::FluidTuning
 	 *  - H2 20.5: about 5/2 R, right for normal hydrogen from about 200 K up. Colder, its rotation freezes out and the
 	 *    true value falls toward 3/2 R (12.5) at 80 K; at the working layer's 165 K it is about 19.
 	 *  - He 12.47: 3/2 R, exact for a monatomic gas.
-	 *  - CH4 27.4, NH3 27.8, H2O 25.3, O2 21.0: Cp - R from standard tables at 298 K. */
-	inline constexpr double GasHeatCapacity[GasSpeciesCount] = { 20.5, 12.47, 27.4, 27.8, 25.3, 21.0 };
+	 *  - CH4 27.4, NH3 27.8, H2O 25.3, O2 21.0, CO2 28.8 (F19): Cp - R from standard tables at 298 K. */
+	inline constexpr double GasHeatCapacity[GasSpeciesCount] = { 20.5, 12.47, 27.4, 27.8, 25.3, 21.0, 28.8 };
 
 	// --- Condensed phase (liquid or ice) ----------------------------------------------------------------------------
 	// Only ammonia and water condense: F1 gives the others no vapour-pressure curve, and in a tank they stay gas over
 	// the rig's whole range (oxygen is above its critical temperature, 155 K, everywhere the rig can go; methane
-	// would need about 25 bar at 165 K). Below its triple point the condensed phase is ice; the model calls it
+	// would need about 25 bar at 165 K, and the model gives it no curve, so a methane tank is ideal gas at any pressure).
+	// Carbon dioxide (F19, the engines' exhaust) would freeze out below about 195 K at 1 bar, but it never stays on
+	// the rig: the exhaust is vented as soon as it is made. Below its triple point the condensed phase is ice; the model calls it
 	// "condensed" and uses one heat capacity and one density for both.
 
 	/** True for species that can condense in a tank: those with a vapour-pressure curve in F1. */
@@ -50,11 +52,11 @@ namespace Gasp::Sim::FluidTuning
 	/** Molar heat capacity of each species when condensed, J/(mol K). Ammonia 80: liquid ammonia near 240 K
 	 *  (solid is about 50 near 180 K). Water 75.3: liquid water at 298 K (ice is about 38). Zero for species that never
 	 *  condense. */
-	inline constexpr double CondensedHeatCapacity[GasSpeciesCount] = { 0.0, 0.0, 0.0, 80.0, 75.3, 0.0 };
+	inline constexpr double CondensedHeatCapacity[GasSpeciesCount] = { 0.0, 0.0, 0.0, 80.0, 75.3, 0.0, 0.0 };
 
 	/** Density of each species when condensed, kg/m^3. Ammonia 682: liquid at its 240 K boiling point (ice is 817).
 	 *  Water 1000. Only used for the room the liquid takes up. Zero for species that never condense. */
-	inline constexpr double CondensedDensity[GasSpeciesCount] = { 0.0, 0.0, 0.0, 682.0, 1000.0, 0.0 };
+	inline constexpr double CondensedDensity[GasSpeciesCount] = { 0.0, 0.0, 0.0, 682.0, 1000.0, 0.0, 0.0 };
 
 	/** Latent heat of each condensable, J/mol: the same values F1's vapour-pressure curves use (L = (L/R) * R), so
 	 *  the energy a phase change moves agrees with the curve that decides it. Ammonia's 31.2 kJ/mol is the
@@ -64,14 +66,14 @@ namespace Gasp::Sim::FluidTuning
 		0.0, 0.0, 0.0,
 		AtmosphereTuning::AmmoniaLatentHeatOverR * GasConstant,
 		AtmosphereTuning::WaterLatentHeatOverR * GasConstant,
-		0.0 };
+		0.0, 0.0 };
 
 	/** Temperature at which the latent heat above is exact, K: each curve's anchor (triple point). */
 	inline constexpr double LatentHeatReferenceTemperature[GasSpeciesCount] = {
 		0.0, 0.0, 0.0,
 		AtmosphereTuning::AmmoniaTriplePointTemperature,
 		AtmosphereTuning::WaterTriplePointTemperature,
-		0.0 };
+		0.0, 0.0 };
 
 	// --- Valves -----------------------------------------------------------------------------------------------------
 

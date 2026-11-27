@@ -34,6 +34,11 @@ enum class EGaspPieceKind : uint8
 	Burner,
 	/** A condenser: one volume joining both ends, cooled to a set temperature while it runs. */
 	Condenser,
+	/** F19: the engine: two inlet volumes, methane on its first end and oxygen on its second, and a propeller on a mast
+	 *  that swings round to push the rig any way. One per rig. */
+	Engine,
+	/** F19: a methane separator: a scoop that keeps only the air's methane. Run and stopped with the scoops. */
+	Separator,
 };
 
 enum class EGaspPieceShape : uint8
@@ -56,6 +61,10 @@ struct FGaspPieceShapeDef
 	FLinearColor Colour = FLinearColor::Gray;
 	/** Shows state: a valve's handwheel, green open and red closed. */
 	bool bIndicator = false;
+	/** F19: turns with the engine's heading, about the piece's vertical axis through its centre. */
+	bool bSwivel = false;
+	/** F19: spins with the propeller, about the swivelling head's X axis through FGaspPieceDef::SpinHub. */
+	bool bSpin = false;
 };
 
 /** A pipe end or machine nozzle: where it is and which way it faces, in the piece's own frame. */
@@ -90,8 +99,11 @@ struct GASP_API FGaspPieceDef
 	TArray<FGaspPortDef> Ports;
 	TArray<FGaspPieceShapeDef> Shapes;
 
-	/** At most one of these on a rig (the reactor and the burner: F4 models one of each). */
+	/** At most one of these on a rig (the reactor and the burner: F4 models one of each; F19's engine). */
 	bool bOnePerRig = false;
+
+	/** F19: the propeller's hub in the piece's own frame, cm (the spinning shapes turn about it). */
+	FVector SpinHub = FVector::ZeroVector;
 
 	bool CarriesFluid() const { return FluidVolumeCount() > 0; }
 
@@ -105,6 +117,7 @@ struct GASP_API FGaspPieceDef
 			return 0;
 		case EGaspPieceKind::Valve:
 		case EGaspPieceKind::Burner:
+		case EGaspPieceKind::Engine:
 			return 2;
 		default:
 			return 1;
@@ -143,7 +156,7 @@ enum class EGaspBuildCheck : uint8
 	BlocksRig,
 	/** It would overlap the player. */
 	BlocksPlayer,
-	/** The rig already has one of these (a reactor or a burner). */
+	/** The rig already has one of these (a reactor, a burner or an engine). */
 	OnlyOnePerRig,
 };
 

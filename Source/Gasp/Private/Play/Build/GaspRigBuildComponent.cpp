@@ -6,6 +6,8 @@
 #include "Play/Build/GaspBuildPiece.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
+#include "Sim/GaspEngineTuning.h"
+#include "Sim/GaspFluidTuning.h"
 
 namespace
 {
@@ -323,6 +325,28 @@ AGaspBuildPiece* UGaspRigBuildComponent::Place(const FGaspPlacement& Placement, 
 	case EGaspPieceKind::Reactor:
 		Sim.SetReactorInstalled(true);
 		break;
+	case EGaspPieceKind::Engine:
+	{
+		// F19: methane in at the first end, oxygen at the second, as the burner; the thrust acts at the propeller's hub.
+		const int32 Methane = Fluids.AddPiece(Def->FluidVolume);
+		const int32 Oxygen = Fluids.AddPiece(Def->FluidVolume);
+		Piece.FluidPieces = { Methane, Oxygen };
+		Piece.PortFluidPieces = { Methane, Oxygen };
+		const FVector Hub = Placement.Centre + FVector(0.0, 0.0, Gasp::Sim::EngineTuning::HubHeight * 100.0);
+		Sim.GetEngine().Install(Methane, Oxygen, Hub / 100.0);
+		break;
+	}
+	case EGaspPieceKind::Separator:
+	{
+		// F19: a scoop that keeps only the methane, run and stopped with the others.
+		const int32 FluidPiece = Fluids.AddPiece(Def->FluidVolume);
+		Piece.FluidPieces.Add(FluidPiece);
+		Piece.PortFluidPieces.Init(FluidPiece, Def->Ports.Num());
+		Piece.ScoopId = Fluids.AddScoop(FluidPiece, Gasp::Sim::EngineTuning::SeparatorIntakeRate, Gasp::Sim::FluidTuning::DefaultScoopMaxPressure);
+		Fluids.SetScoopKeepsOnly(Piece.ScoopId, Gasp::Sim::EGasSpecies::CH4);
+		Sim.AddScoop(Piece.ScoopId);
+		break;
+	}
 	case EGaspPieceKind::Valve:
 	{
 		// One volume per end, the F3 valve between them. Placed open, so a run carries on through it.
@@ -498,6 +522,10 @@ bool UGaspRigBuildComponent::Remove(AGaspBuildPiece* Actor)
 		else if (Def->Kind == EGaspPieceKind::Reactor)
 		{
 			Sim.SetReactorInstalled(false);
+		}
+		else if (Def->Kind == EGaspPieceKind::Engine)
+		{
+			Sim.GetEngine().Remove();
 		}
 	}
 

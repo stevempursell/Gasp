@@ -773,6 +773,14 @@ namespace Gasp::Sim
 		return true;
 	}
 
+	bool FFluidSystem::SetScoopKeepsOnly(int32 ScoopId, EGasSpecies Species)
+	{
+		FFluidScoop* Scoop = Scoops.FindByPredicate([ScoopId](const FFluidScoop& Each) { return Each.Id == ScoopId; });
+		if (!Scoop) { return false; }
+		Scoop->KeepSpecies = static_cast<int32>(Species);
+		return true;
+	}
+
 	void FFluidSystem::SetRigAltitude(double GameAltitude)
 	{
 		RigAltitude = GameAltitude;
@@ -859,6 +867,7 @@ namespace Gasp::Sim
 				FFluidContents Intake;
 				for (int32 Index = 0; Index < GasSpeciesCount; ++Index)
 				{
+					if (Scoop.KeepSpecies >= 0 && Scoop.KeepSpecies != Index) { continue; }   // F19: a separator keeps one
 					const EGasSpecies Species = FluidSpeciesAt(Index);
 					const double SpeciesMoles = Moles * Air.Composition[Species];
 					Intake.GasMoles[Index] = SpeciesMoles;
@@ -866,7 +875,7 @@ namespace Gasp::Sim
 				}
 				if (!FluidTuning::bScoopAftercooled)
 				{
-					Intake.InternalEnergy += Moles * GasConstant * Air.Temperature;   // flow work of the incoming air
+					Intake.InternalEnergy += Intake.GetTotalMoles() * GasConstant * Air.Temperature;   // flow work of the incoming air
 				}
 				Network.AddContents(Intake);
 				Scooped.Add(Intake);

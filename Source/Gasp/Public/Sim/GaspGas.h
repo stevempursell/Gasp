@@ -8,7 +8,8 @@
 namespace Gasp::Sim
 {
 	/** Gas species the simulation tracks: the planet's air (F1), plus oxygen (F3) for breathing and burners. The air
-	 *  itself holds no oxygen. Keep Count last. */
+	 *  itself holds no oxygen. Carbon dioxide (F19) is the engines' exhaust; the air holds none of it either. Keep
+	 *  Count last. */
 	enum class EGasSpecies : uint8
 	{
 		H2,
@@ -17,6 +18,7 @@ namespace Gasp::Sim
 		NH3,
 		H2O,
 		O2,
+		CO2,
 		Count
 	};
 
@@ -36,6 +38,7 @@ namespace Gasp::Sim
 		case EGasSpecies::NH3: return 17.0305e-3;
 		case EGasSpecies::H2O: return 18.01528e-3;
 		case EGasSpecies::O2:  return 31.9988e-3;
+		case EGasSpecies::CO2: return 44.0095e-3;
 		default:               return 0.0;
 		}
 	}
@@ -64,6 +67,7 @@ namespace Gasp::Sim
 		case EGasSpecies::NH3: return Element == EElement::N ? 1 : (Element == EElement::H ? 3 : 0);
 		case EGasSpecies::H2O: return Element == EElement::O ? 1 : (Element == EElement::H ? 2 : 0);
 		case EGasSpecies::O2:  return Element == EElement::O ? 2 : 0;
+		case EGasSpecies::CO2: return Element == EElement::C ? 1 : (Element == EElement::O ? 2 : 0);
 		default:               return 0;
 		}
 	}

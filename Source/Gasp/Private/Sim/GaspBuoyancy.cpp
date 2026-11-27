@@ -131,6 +131,19 @@ namespace Gasp::Sim
 		ExternalPoint = FVector::ZeroVector;
 	}
 
+	void FRigBuoyancy::SetThrust(const FVector& ForceNewtons, const FVector& RigPoint)
+	{
+		Thrust = ForceNewtons;
+		ThrustPoint = RigPoint;
+	}
+
+	double FRigBuoyancy::SideDragFactor(double AirDensity, double EnvelopeVolume)
+	{
+		const double Radius = RigEnvelopeRadius(EnvelopeVolume);
+		const double DragArea = BuoyancyTuning::EnvelopeDragCoefficient * UE_DOUBLE_PI * Radius * Radius + BuoyancyTuning::HullSideDragArea;
+		return 0.5 * FMath::Max(AirDensity, 0.0) * DragArea;
+	}
+
 	// --- Static helpers ------------------------------------------------------------------------------------------
 
 	double FRigBuoyancy::ToModelAltitude(double GameAltitude)
@@ -227,7 +240,7 @@ namespace Gasp::Sim
 		Forces.Stiffness = -(LiftAt(State.Altitude + Probe) - LiftAt(State.Altitude - Probe)) / (2.0 * Probe);
 		Forces.Damping = 2.0 * BuoyancyTuning::VerticalDampingRatio * FMath::Sqrt(FMath::Max(Forces.Stiffness, 0.0) * Forces.EffectiveMass)
 			* Speed;
-		Forces.External = ExternalForce.Z;
+		Forces.External = ExternalForce.Z + Thrust.Z;
 		return Forces;
 	}
 
@@ -304,16 +317,16 @@ namespace Gasp::Sim
 		// F10: sideways drift. Only an external force starts it, so a rig without one skips this (and stays exactly as
 		// it was before F10). The envelope's drag is the same law as vertically, on the same cross-section, and acts
 		// at the centre of lift; the rig's whole effective mass (hardware, gas and added air) is moved.
-		const bool bExternal = !ExternalForce.IsZero() || State.DriftSpeedX != 0.0 || State.DriftSpeedY != 0.0;
+		// F19: the engine's thrust pushes the same way; the hull's drag joins the envelope's (SideDragFactor).
+		const bool bExternal = !ExternalForce.IsZero() || !Thrust.IsZero() || State.DriftSpeedX != 0.0 || State.DriftSpeedY != 0.0;
 		FVector SideDrag = FVector::ZeroVector;
 		if (bExternal)
 		{
-			const double Radius = RigEnvelopeRadius(Envelope.Volume);
-			const double DragFactor = 0.5 * Forces.AmbientDensity * BuoyancyTuning::EnvelopeDragCoefficient * UE_DOUBLE_PI * Radius * Radius;
+			const double DragFactor = SideDragFactor(Forces.AmbientDensity, Envelope.Volume);
 			const double Speed = FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY);
 			SideDrag = FVector(-DragFactor * Speed * State.DriftSpeedX, -DragFactor * Speed * State.DriftSpeedY, 0.0);
-			State.DriftSpeedX += (ExternalForce.X + SideDrag.X) / Forces.EffectiveMass * Dt;
-			State.DriftSpeedY += (ExternalForce.Y + SideDrag.Y) / Forces.EffectiveMass * Dt;
+			State.DriftSpeedX += (ExternalForce.X + Thrust.X + SideDrag.X) / Forces.EffectiveMass * Dt;
+			State.DriftSpeedY += (ExternalForce.Y + Thrust.Y + SideDrag.Y) / Forces.EffectiveMass * Dt;
 			State.DriftX += State.DriftSpeedX * Dt;
 			State.DriftY += State.DriftSpeedY * Dt;
 		}
@@ -341,6 +354,10 @@ namespace Gasp::Sim
 			const FVector RDrag = Envelope.CentreOfLift - CentreOfMass;
 			ExternalPitch = R.X * ExternalForce.Z - R.Z * ExternalForce.X - RDrag.Z * SideDrag.X;
 			ExternalRoll = R.Z * ExternalForce.Y - R.Y * ExternalForce.Z + RDrag.Z * SideDrag.Y;
+			// F19: the thrust at the engine's hub, the same way.
+			const FVector RThrust = ThrustPoint - CentreOfMass;
+			ExternalPitch += RThrust.X * Thrust.Z - RThrust.Z * Thrust.X;
+			ExternalRoll += RThrust.Z * Thrust.Y - RThrust.Y * Thrust.Z;
 		}
 
 		auto Rotate = [Dt](double& Angle, double& Rate, double Moment, double Stiffness, double Inertia)
