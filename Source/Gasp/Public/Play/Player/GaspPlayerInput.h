@@ -206,8 +206,9 @@ namespace GaspLook
 	/** Mouse look's default: degrees of turn per count of mouse movement (about 16 cm of mouse per full turn at 800 dpi). */
 	inline constexpr float DefaultMouseDegreesPerCount = 0.07f;
 
-	/** The view rotation after one frame of right-stick input (stick already past its dead zone, -1 to 1). */
-	GASP_API FRotator ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds);
+	/** The view rotation after one frame of right-stick input (stick already past its dead zone, -1 to 1; up and right
+	 *  positive, as the engine reports them). Stick up looks up and stick right turns right, unless bInvertY (F18). */
+	GASP_API FRotator ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds, bool bInvertY = false);
 
 	/** The view rotation after a mouse move of Delta counts (up positive). Moving the mouse away from you looks up
 	 *  unless bInvertY. */
@@ -216,4 +217,7 @@ namespace GaspLook
 	/** Mouse look's settings: gasp.Input.MouseSensitivity (degrees per count) and gasp.Input.InvertMouseY (0). */
 	GASP_API float GetMouseDegreesPerCount();
 	GASP_API bool GetInvertMouseY();
+
+	/** Stick look's setting: gasp.Input.InvertGamepadY (0). 1 makes pushing the right stick up look down (F18). */
+	GASP_API bool GetInvertGamepadY();
 }

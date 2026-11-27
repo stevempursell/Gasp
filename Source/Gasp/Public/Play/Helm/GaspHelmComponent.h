@@ -100,6 +100,7 @@ public:
 	void SetBallastInput(bool bHeld) { bBallastInput = bHeld; }
 	/** Left stick up/down, -1 to 1. */
 	void SetTargetInput(float Value) { TargetInput = Value; }
+	float GetTargetInput() const { return TargetInput; }
 	/** Y: altitude hold on (at the altitude now) or off. */
 	void ToggleAltitudeHold();
 	/** X: the altitude hold's next mode (Sim/GaspAltitudeHold.h, EHoldMode). */
