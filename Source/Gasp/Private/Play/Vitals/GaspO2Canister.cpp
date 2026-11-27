@@ -99,24 +99,76 @@ AGaspO2Canister* AGaspO2Canister::FindInReach(const UWorld* World, const FVector
 		return nullptr;
 	}
 	const FVector Forward = ViewDirection.GetSafeNormal();
-	AGaspO2Canister* Best = nullptr;
-	double BestDistance = GaspVitalsTuning::UseReach;
+	if (Forward.IsZero())
+	{
+		return nullptr;
+	}
+	// The canister the view ray meets first (F17): an empty one in front hides a full one behind it, as it would the
+	// crosshair.
+	AGaspO2Canister* Nearest = nullptr;
+	double NearestDistance = GaspVitalsTuning::UseReach;
 	for (TActorIterator<AGaspO2Canister> It(const_cast<UWorld*>(World)); It; ++It)
 	{
-		if (It->IsEmpty())
+		const TOptional<double> Hit = RayHitDistance(It->GetActorTransform(), EyeLocation, Forward, GaspVitalsTuning::CanisterAimSlack);
+		if (Hit.IsSet() && Hit.GetValue() <= NearestDistance)
 		{
-			continue;
+			Nearest = *It;
+			NearestDistance = Hit.GetValue();
 		}
-		// Aim at the canister's middle.
-		const FVector Centre = It->GetActorLocation() + It->GetActorUpVector() * (Height * 0.5f);
-		const FVector ToCanister = Centre - EyeLocation;
-		const double Distance = ToCanister.Size();
-		if (Distance > BestDistance || (ToCanister / FMath::Max(Distance, 1.0) | Forward) < GaspVitalsTuning::UseConeCosine)
-		{
-			continue;
-		}
-		Best = *It;
-		BestDistance = Distance;
 	}
-	return Best;
+	return Nearest && !Nearest->IsEmpty() ? Nearest : nullptr;
+}
+
+TOptional<double> AGaspO2Canister::RayHitDistance(const FTransform& CanisterTransform, const FVector& Start, const FVector& Direction, double Slack)
+{
+	// In the canister's own frame it is an upright cylinder: radius Diameter / 2 about its up axis, from its base (z 0)
+	// to Height, grown by Slack all round.
+	const FVector O = CanisterTransform.InverseTransformPositionNoScale(Start);
+	const FVector D = CanisterTransform.InverseTransformVectorNoScale(Direction.GetSafeNormal());
+	const double R = Diameter * 0.5 + Slack;
+	const double Bottom = -Slack, Top = Height + Slack;
+	double Enter = 0.0, Exit = TNumericLimits<double>::Max();
+
+	// The round side: |O.xy + t D.xy| <= R.
+	const double A = D.X * D.X + D.Y * D.Y;
+	const double B = 2.0 * (O.X * D.X + O.Y * D.Y);
+	const double C = O.X * O.X + O.Y * O.Y - R * R;
+	if (A < 1e-12)
+	{
+		if (C > 0.0)
+		{
+			return {};
+		}
+	}
+	else
+	{
+		const double Disc = B * B - 4.0 * A * C;
+		if (Disc < 0.0)
+		{
+			return {};
+		}
+		const double Root = FMath::Sqrt(Disc);
+		Enter = FMath::Max(Enter, (-B - Root) / (2.0 * A));
+		Exit = FMath::Min(Exit, (-B + Root) / (2.0 * A));
+	}
+
+	// The ends: Bottom <= O.z + t D.z <= Top.
+	if (FMath::Abs(D.Z) < 1e-12)
+	{
+		if (O.Z < Bottom || O.Z > Top)
+		{
+			return {};
+		}
+	}
+	else
+	{
+		const double T0 = (Bottom - O.Z) / D.Z, T1 = (Top - O.Z) / D.Z;
+		Enter = FMath::Max(Enter, FMath::Min(T0, T1));
+		Exit = FMath::Min(Exit, FMath::Max(T0, T1));
+	}
+	if (Enter > Exit)
+	{
+		return {};
+	}
+	return Enter;
 }

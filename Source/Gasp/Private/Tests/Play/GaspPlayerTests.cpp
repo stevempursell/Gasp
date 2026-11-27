@@ -454,6 +454,10 @@ namespace GaspInputTest
 	{
 		switch (Control)
 		{
+		case EGaspControl::Move: return { Input->Move };
+		case EGaspControl::Jump: return { Input->Jump };
+		case EGaspControl::Crouch: return { Input->Crouch };
+		case EGaspControl::PickPiece: { TArray<const UInputAction*> Picks; for (const TObjectPtr<UInputAction>& Pick : Input->BuildPick) { Picks.Add(Pick); } return Picks; }
 		case EGaspControl::Use: return { Input->Use };
 		case EGaspControl::Place: return { Input->BuildPlace };
 		case EGaspControl::Remove: return { Input->BuildRemove };

@@ -121,6 +121,11 @@ namespace GaspHudLayoutImpl
 	{
 		if (Device == EGaspInputDevice::KeyboardMouse)
 		{
+			// The ten number keys as one keycap, "1â0", rather than ten.
+			if (Control == EGaspControl::PickPiece)
+			{
+				return { FRunItem::MakeGlyph(EGlyph::Key, TEXT("1–0")) };
+			}
 			TArray<FRunItem> Items;
 			for (const FKey& Key : GaspKeyboard::KeysFor(Control))
 			{
@@ -134,6 +139,9 @@ namespace GaspHudLayoutImpl
 		}
 		switch (Control)
 		{
+		case EGaspControl::Move: return { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L")) };
+		case EGaspControl::Jump: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("A")) };
+		case EGaspControl::Crouch: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("B")) };
 		case EGaspControl::Use: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")) };
 		case EGaspControl::Place: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) };
 		case EGaspControl::Remove: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) };
@@ -164,11 +172,17 @@ namespace GaspHudLayoutImpl
 		TArray<FRunItem> Items;
 		for (int32 I = 0; I < Entries.Num(); ++I)
 		{
-			if (I > 0)
+			// A control the device has no key for (the number keys on a gamepad) is left out.
+			const TArray<FRunItem> Glyphs = ControlGlyphs(Entries[I].Control, Device);
+			if (Glyphs.IsEmpty())
+			{
+				continue;
+			}
+			if (!Items.IsEmpty())
 			{
 				Items.Add(FRunItem::MakeGap(Spacing));
 			}
-			Items.Append(ControlGlyphs(Entries[I].Control, Device));
+			Items.Append(Glyphs);
 			Items.Add(FRunItem::MakeGap(12.f));
 			Items.Add(FRunItem::MakeText(Entries[I].Label));
 		}
@@ -183,6 +197,17 @@ namespace GaspHudLayoutImpl
 			{ { EGaspControl::Hold, TEXT("Altitude hold") }, { EGaspControl::HoldMode, TEXT("Hold mode") }, { EGaspControl::HoldTarget, TEXT("Hold target") } },
 			{ { EGaspControl::Look, TEXT("Look") }, { EGaspControl::Zoom, TEXT("Zoom") }, { EGaspControl::Stand, TEXT("Stand up") } },
 			{ { EGaspControl::Grapple, TEXT("Grapple") }, { EGaspControl::Reel, TEXT("Reel in") }, { EGaspControl::Cut, TEXT("Cut the line") } },
+		};
+		return Rows;
+	}
+
+	/** The on-foot card's rows (F17): every on-foot action. */
+	const TArray<TArray<FControlEntry>>& FootCardRows()
+	{
+		static const TArray<TArray<FControlEntry>> Rows = {
+			{ { EGaspControl::Move, TEXT("Move") }, { EGaspControl::Look, TEXT("Look") }, { EGaspControl::Jump, TEXT("Jump") }, { EGaspControl::Crouch, TEXT("Crouch") } },
+			{ { EGaspControl::Use, TEXT("Use") }, { EGaspControl::Pieces, TEXT("Build wheel") }, { EGaspControl::PickPiece, TEXT("Pick a piece") } },
+			{ { EGaspControl::Place, TEXT("Place") }, { EGaspControl::Remove, TEXT("Remove") }, { EGaspControl::Turn, TEXT("Turn") }, { EGaspControl::PutAway, TEXT("Put the tool away") } },
 		};
 		return Rows;
 	}
@@ -537,15 +562,19 @@ namespace GaspHudLayoutImpl
 			return Y + PH;
 		}
 
-		/** Element 10: the helm control card. Sized for the wider of the two devices' rows, so it keeps its size when the
-		 *  player swaps between the gamepad and the keyboard. */
-		float ControlsCard(float Top)
+		/** Element 10: a controls card, the helm's (seated) or the on-foot one (F17), under the top instrument. Sized for
+		 *  the wider of the two devices' rows and titles, so it keeps its size when the player swaps between the gamepad
+		 *  and the keyboard. */
+		float ControlsCard(float Top, bool bSeatedCard)
 		{
+			const TArray<TArray<FControlEntry>>& Rows = bSeatedCard ? CardRows() : FootCardRows();
+			auto TitleFor = [bSeatedCard](EGaspInputDevice Each) { return bSeatedCard ? CardTitle(Each) : FootCardTitle(Each); };
+			const FString IdBase = bSeatedCard ? TEXT("helm.card") : TEXT("foot.card");
 			TArray<TArray<FRunItem>> Runs;
 			float Inner = 0.f;
 			for (const EGaspInputDevice Each : BothDevices)
 			{
-				for (const TArray<FControlEntry>& Row : CardRows())
+				for (const TArray<FControlEntry>& Row : Rows)
 				{
 					const TArray<FRunItem> Items = ControlRow(Row, Each, 24.f);
 					Inner = FMath::Max(Inner, RunWidth(Items));
@@ -554,20 +583,19 @@ namespace GaspHudLayoutImpl
 						Runs.Add(Items);
 					}
 				}
-				const FString EachTitle = CardTitle(Each);
-				Inner = FMath::Max(Inner, FMath::CeilToFloat(MeasureWidth(EachTitle, 16.f, EWeight::Medium) - 0.001f));
+				Inner = FMath::Max(Inner, FMath::CeilToFloat(MeasureWidth(TitleFor(Each), 16.f, EWeight::Medium) - 0.001f));
 			}
-			const FString Title = CardTitle(Device);
+			const FString Title = TitleFor(Device);
 			const float TitleW = FMath::CeilToFloat(MeasureWidth(Title, 16.f, EWeight::Medium) - 0.001f);
 			const float PW = Even(Inner + 32.f);
 			const float RowH = 26.f;
 			const float PH = 10.f + LineHeight(16.f) + Runs.Num() * (12.f + RowH) + 10.f;
 			const float X = CX - PW * 0.5f;
-			const int32 P = Plate(TEXT("helm.card"), X, Top, PW, PH, GaspHudStyle::Plate, true);
-			TextAt(TEXT("helm.card.title"), Title, CX - TitleW * 0.5f, Top + 10.f, 16.f, EWeight::Medium, Text2, TitleW, 0, P);
+			const int32 P = Plate(IdBase, X, Top, PW, PH, GaspHudStyle::Plate, true);
+			TextAt(IdBase + TEXT(".title"), Title, CX - TitleW * 0.5f, Top + 10.f, 16.f, EWeight::Medium, Text2, TitleW, 0, P);
 			for (int32 I = 0; I < Runs.Num(); ++I)
 			{
-				Run(FString::Printf(TEXT("helm.card.row%d"), I + 1), Runs[I], X + 16.f,
+				Run(FString::Printf(TEXT("%s.row%d"), *IdBase, I + 1), Runs[I], X + 16.f,
 					Top + 10.f + LineHeight(16.f) + 12.f + I * (RowH + 12.f) + (RowH - LineHeight(16.f)) * 0.5f, P);
 			}
 			return Top + PH;
@@ -941,6 +969,14 @@ FString GaspHudLayout::CardTitle(EGaspInputDevice Device)
 	return TEXT("These are the helm controls. Hold View to see them again.");
 }
 
+FString GaspHudLayout::FootCardTitle(EGaspInputDevice Device)
+{
+	const FString Key = Device == EGaspInputDevice::KeyboardMouse
+		? GaspInputDevice::KeyCapLabel(GaspKeyboard::KeysFor(EGaspControl::ShowControls)[0])
+		: FString(TEXT("View"));
+	return FString::Printf(TEXT("These are the controls on foot. They stay up while you hold %s."), *Key);
+}
+
 // --- Layout ------------------------------------------------------------------------------------------------------------
 
 FVector2f GaspHudLayout::DesignScreenFor(const FIntPoint& ScreenSize)
@@ -1044,19 +1080,20 @@ FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Sc
 	const bool bWheel = View.Mode == EGaspHudMode::Wheel;
 	const bool bBuilding = View.Mode == EGaspHudMode::Building;
 
-	// Top centre: the instrument (on foot) or the helm instrument and its card (seated); the warnings under them.
+	// Top centre: the instrument (on foot) or the helm instrument, then the controls card for where the player is
+	// (F17: on foot too, but not over the open build wheel); the warnings under them.
 	float WarningsTop = PadTopBottom;
 	if (bSeated)
 	{
 		WarningsTop = B.HelmInstrument(View) + PlateGap;
-		if (View.bShowControlsCard)
-		{
-			WarningsTop = B.ControlsCard(WarningsTop) + PlateGap;
-		}
 	}
 	else if (View.bHasRig)
 	{
 		WarningsTop = B.Instrument(View) + PlateGap;
+	}
+	if (View.bShowControlsCard && !bWheel)
+	{
+		WarningsTop = B.ControlsCard(WarningsTop, bSeated) + PlateGap;
 	}
 
 	if (bWheel)

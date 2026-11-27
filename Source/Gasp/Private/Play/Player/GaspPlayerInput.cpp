@@ -12,7 +12,7 @@ namespace GaspPlayerInputImpl
 {
 	TAutoConsoleVariable<float> CVarMouseSensitivity(
 		TEXT("gasp.Input.MouseSensitivity"), GaspLook::DefaultMouseDegreesPerCount,
-		TEXT("Mouse look: degrees of turn per count of mouse movement (default 0.07)."));
+		TEXT("Mouse look: degrees of turn per count of mouse movement (default 0.07). Applied to raw counts: DefaultInput.ini keeps the mouse axes at Sensitivity 1, since Enhanced Input would otherwise scale every mouse mapping by it too (F17)."));
 
 	TAutoConsoleVariable<bool> CVarInvertMouseY(
 		TEXT("gasp.Input.InvertMouseY"), false,
@@ -191,12 +191,16 @@ TArray<FKey> GaspKeyboard::KeysFor(EGaspControl Control)
 {
 	switch (Control)
 	{
+	case EGaspControl::Move: return { EKeys::W, EKeys::A, EKeys::S, EKeys::D };
+	case EGaspControl::Jump: return { EKeys::SpaceBar };
+	case EGaspControl::Crouch: return { EKeys::C };
 	case EGaspControl::Use: return { EKeys::E };
 	case EGaspControl::Place: return { EKeys::LeftMouseButton };
 	case EGaspControl::Remove: return { EKeys::RightMouseButton };
 	case EGaspControl::Turn: return { EKeys::Z, EKeys::X };
 	case EGaspControl::Pieces: return { EKeys::Q };
 	case EGaspControl::PutAway: return { EKeys::G };
+	case EGaspControl::PickPiece: return { EKeys::One, EKeys::Zero };
 	case EGaspControl::ShowControls: return { EKeys::Tab };
 	case EGaspControl::Reactor: return { EKeys::R, EKeys::F };
 	case EGaspControl::Burner: return { EKeys::SpaceBar };

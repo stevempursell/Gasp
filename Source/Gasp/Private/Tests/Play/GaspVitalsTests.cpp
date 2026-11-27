@@ -5,6 +5,7 @@
 #include "GaspPlayTestWorld.h"
 
 #include "Camera/CameraComponent.h"
+#include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspSuitVitals.h"
@@ -307,7 +308,20 @@ bool FGaspVitalsCanisterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("canisters ride the deck"), Rig->WorldToDeck(First->GetActorLocation()).Equals(FirstLocal, 0.5));
 
 	UGaspVitalsComponent* Vitals = Player->GetVitals();
-	TestTrue(TEXT("the canister in reach is the one faced"), Player->FindCanisterInReach() == First);
+	UGaspBuildToolComponent* Aim = Player->GetBuildTool();
+	if (!TestNotNull(TEXT("the player has the build tool, whose crosshair aim the use trace shares"), Aim))
+	{
+		return false;
+	}
+	auto MiddleOf = [](const AGaspO2Canister* Canister) { return Canister->GetActorLocation() + Canister->GetActorUpVector() * (AGaspO2Canister::Height * 0.5f); };
+
+	// F17: the crosshair must be on a canister. Facing it but looking 40 cm beside it, still in reach, offers nothing.
+	Aim->AimAtWorld(MiddleOf(First) - Rig->GetActorRightVector() * 40.f);
+	TestNull(TEXT("in reach but not aimed at: no canister"), Player->FindCanisterInReach());
+	Aim->AimAtWorld(MiddleOf(Second));
+	TestTrue(TEXT("aimed at the second, the second is offered, not the nearer first"), Player->FindCanisterInReach() == Second);
+	Aim->AimAtWorld(MiddleOf(First));
+	TestTrue(TEXT("aimed at the first, the first"), Player->FindCanisterInReach() == First);
 
 	// A low suit takes the whole canister.
 	Vitals->GetMutableVitals().OxygenKg = 0.1;
@@ -316,18 +330,68 @@ bool FGaspVitalsCanisterTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the suit gained it"), Vitals->GetVitals().OxygenKg, 0.1 + GaspVitalsTuning::CanisterOxygen, 1e-12);
 	TestTrue(TEXT("the canister is used up"), First->IsEmpty());
 	TestEqual(TEXT("a used canister gives nothing"), First->UseOn(*Vitals), 0.0);
+	TestNull(TEXT("an empty canister under the crosshair is not offered"), Player->FindCanisterInReach());
 
-	// With the first used up, the next one along is in reach. A nearly full suit takes only what fits.
-	TestTrue(TEXT("an empty canister is not offered; the next one is"), Player->FindCanisterInReach() == Second);
+	// Aimed at the next one along. A nearly full suit takes only what fits.
+	Aim->AimAtWorld(MiddleOf(Second));
+	TestTrue(TEXT("the next one is offered when aimed at"), Player->FindCanisterInReach() == Second);
 	Vitals->GetMutableVitals().OxygenKg = GaspVitalsTuning::SuitOxygenCapacity - 0.1;
 	TestEqual(TEXT("a nearly full suit takes what fits"), Player->UseCanisterInReach(), 0.1, 1e-12);
 	TestEqual(TEXT("the suit is full"), Vitals->GetVitals().OxygenKg, GaspVitalsTuning::SuitOxygenCapacity, 1e-12);
 	TestEqual(TEXT("the rest stays in the canister"), Second->GetOxygenKg(), GaspVitalsTuning::CanisterOxygen - 0.1, 1e-12);
 	TestEqual(TEXT("a full suit takes nothing"), Player->UseCanisterInReach(), 0.0);
 
-	// Turned away, or too far, nothing is in reach.
+	// Turned away, nothing is in reach.
+	Aim->ClearAim();
 	Player->SetActorRotation(FRotator(0.f, Yaw + 180.f, 0.f));
 	TestNull(TEXT("nothing in reach behind you"), Player->FindCanisterInReach());
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// F17: a canister is found by the ray it meets, not by being near: the ray against its body, its ends and its reach.
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspVitalsCanisterAimTest, "Gasp.Play.Vitals.CanisterAim", GaspPlayTest::PlayTestFlags)
+
+bool FGaspVitalsCanisterAimTest::RunTest(const FString& Parameters)
+{
+	// A canister standing at (100, 0, 0), tipped 10 degrees as a rolling deck would tip it.
+	const FTransform At(FRotator(0.f, 0.f, 10.f), FVector(100.f, 0.f, 0.f));
+	const FVector Middle = At.TransformPosition(FVector(0.f, 0.f, AGaspO2Canister::Height * 0.5f));
+	const FVector Eye(-100.f, 0.f, 150.f);
+	const double Radius = AGaspO2Canister::Diameter * 0.5;
+
+	const TOptional<double> Centre = AGaspO2Canister::RayHitDistance(At, Eye, Middle - Eye);
+	if (TestTrue(TEXT("a ray at its middle meets it"), Centre.IsSet()))
+	{
+		TestTrue(TEXT("on its near side, before its middle"), Centre.GetValue() > 0.0 && Centre.GetValue() < (Middle - Eye).Size());
+		TestEqual(TEXT("about one radius before its middle"), Centre.GetValue(), (Middle - Eye).Size() - Radius, 3.0);
+	}
+	const FVector Side = At.GetRotation().GetRightVector();
+	TestTrue(TEXT("a ray 2 cm inside its edge meets it"), AGaspO2Canister::RayHitDistance(At, Eye, Middle + Side * (Radius - 2.0) - Eye).IsSet());
+	TestFalse(TEXT("a ray 10 cm outside its edge misses"), AGaspO2Canister::RayHitDistance(At, Eye, Middle + Side * (Radius + 10.0) - Eye).IsSet());
+	TestTrue(TEXT("with 12 cm to spare, that ray meets it"), AGaspO2Canister::RayHitDistance(At, Eye, Middle + Side * (Radius + 10.0) - Eye, 12.0).IsSet());
+	const FVector Up = At.GetRotation().GetUpVector();
+	TestFalse(TEXT("a ray over its top misses"), AGaspO2Canister::RayHitDistance(At, Eye, Middle + Up * (AGaspO2Canister::Height * 0.5 + 15.0) - Eye).IsSet());
+	TestFalse(TEXT("a canister behind the eye is not met"), AGaspO2Canister::RayHitDistance(At, Eye, Eye - Middle).IsSet());
+	TestFalse(TEXT("a ray pointing away along its axis misses"), AGaspO2Canister::RayHitDistance(At, Middle + Up * 200.0, Up).IsSet());
+	const TOptional<double> Down = AGaspO2Canister::RayHitDistance(At, Middle + Up * 200.0, -Up);
+	if (TestTrue(TEXT("a ray straight down its axis meets its top"), Down.IsSet()))
+	{
+		TestEqual(TEXT("at its top"), Down.GetValue(), 200.0 - AGaspO2Canister::Height * 0.5, 1e-6);
+	}
+
+	// In a world: in reach only by where the ray meets it, the nearest hit wins.
+	GaspPlayTest::FPlayWorld Play;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AGaspO2Canister* Near = Play.World->SpawnActor<AGaspO2Canister>(AGaspO2Canister::StaticClass(), FTransform(FVector(150.f, 0.f, 0.f)), Params);
+	AGaspO2Canister* Far = Play.World->SpawnActor<AGaspO2Canister>(AGaspO2Canister::StaticClass(), FTransform(FVector(200.f, 0.f, 0.f)), Params);
+	const FVector Eye2(0.f, 0.f, 30.f);
+	TestTrue(TEXT("looking along the row, the nearer one"), AGaspO2Canister::FindInReach(Play.World, Eye2, FVector::ForwardVector) == Near);
+	TestNull(TEXT("looking 45 degrees beside them, none (a cone would have offered the near one)"), AGaspO2Canister::FindInReach(Play.World, Eye2, FVector(1.f, 1.f, 0.f)));
+	TestNull(TEXT("out of reach, none"), AGaspO2Canister::FindInReach(Play.World, Eye2 - FVector(GaspVitalsTuning::UseReach + 50.0, 0.f, 0.f), FVector::ForwardVector));
+	TestTrue(TEXT("both exist"), Near && Far);
 	return true;
 }
 
