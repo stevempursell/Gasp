@@ -1,4 +1,6 @@
-// Building on the rig (backlog F7): the player's build tool, driven from the gamepad.
+// Building on the rig (backlog F7): the player's build tool, driven from the gamepad (and from F16 the keyboard and
+// mouse: Q wheel, the mouse or its wheel to pick, 1 to 0 to pick at once, left / right click place / remove, Z / X turn,
+// G put away; see GaspPlayerInput.h).
 //
 //   Y (hold)        open the piece wheel; push the right stick towards a piece; let go of Y to pick it
 //   Right trigger   place the ghost piece (green: allowed, red: refused)
@@ -38,6 +40,15 @@ public:
 	void WheelReleased();
 	/** The right stick while the wheel is open. */
 	void WheelStick(const FVector2D& Stick);
+	/** F16: a mouse move while the wheel is open (counts, up positive). It moves a pointer from the wheel's middle; past the
+	 *  wheel's dead zone (GaspBuild::WheelDeadZone of WheelMouseRadius), the piece it points at lights, as the stick would. */
+	void WheelMouse(const FVector2D& Delta);
+	/** F16: the mouse wheel while the wheel is open: lights the next piece clockwise (+1) or anticlockwise (-1). */
+	void WheelStep(int32 Direction);
+	/** F16: a number key: picks that piece (wheel order) and takes the tool out, closing the wheel if it was open. */
+	void PickPiece(int32 Index);
+	/** Mouse counts from the wheel's middle to its full reach. */
+	static constexpr float WheelMouseRadius = 200.f;
 	void RotateLeft();
 	void RotateRight();
 	void Place();
@@ -103,6 +114,8 @@ private:
 	/** Wheel order index into GaspBuild::GetPieces(). Starts on the straight pipe. */
 	int32 Selected = 1;
 	int32 Highlight = INDEX_NONE;
+	/** Where the mouse points on the open wheel, as a stick (0 at the middle, 1 at WheelMouseRadius). */
+	FVector2D WheelPointer = FVector2D::ZeroVector;
 	int32 Turns = 0;
 
 	bool bHasGhost = false;

@@ -3,6 +3,8 @@
 #include "Play/UI/GaspHudLayout.h"
 
 #include "Play/Build/GaspBuildPieces.h"
+#include "Play/Player/GaspInputDevice.h"
+#include "Play/Player/GaspPlayerInput.h"
 
 namespace GaspHudLayoutImpl
 {
@@ -58,9 +60,11 @@ namespace GaspHudLayoutImpl
 		return R;
 	}
 
-	enum class EGlyph : uint8 { Face, Stick, Shoulder, Dpad };
+	enum class EGlyph : uint8 { Face, Stick, Shoulder, Dpad, Key, Mouse };
 	/** D-pad arms to light. */
 	enum EArm : uint8 { ArmNone = 0, ArmUp = 1, ArmDown = 2, ArmLeft = 4, ArmRight = 8 };
+	/** The part of a mouse glyph to light (F16). */
+	enum class EMousePart : uint8 { None, Left, Right, Wheel };
 
 	/** One item in a row of glyphs and texts, laid out left to right. */
 	struct FRunItem
@@ -68,18 +72,132 @@ namespace GaspHudLayoutImpl
 		enum class EKind : uint8 { Gap, Glyph, Text } Kind = EKind::Gap;
 		float Gap = 0.f;
 		EGlyph Glyph = EGlyph::Face;
+		/** The letter on a button, or the name on a keycap. */
 		FString Letter;
 		uint8 Arms = ArmNone;
+		EMousePart MousePart = EMousePart::None;
 		FString Str;
 		float Px = 16.f;
 		FLinearColor Colour = Text;
 
 		static FRunItem MakeGap(float G) { FRunItem I; I.Kind = EKind::Gap; I.Gap = G; return I; }
 		static FRunItem MakeGlyph(EGlyph G, const FString& L, uint8 InArms = ArmNone) { FRunItem I; I.Kind = EKind::Glyph; I.Glyph = G; I.Letter = L; I.Arms = InArms; return I; }
+		static FRunItem MakeMouse(EMousePart Part) { FRunItem I; I.Kind = EKind::Glyph; I.Glyph = EGlyph::Mouse; I.MousePart = Part; return I; }
 		static FRunItem MakeText(const FString& S, float InPx = 16.f) { FRunItem I; I.Kind = EKind::Text; I.Str = S; I.Px = InPx; return I; }
 	};
 
-	float GlyphWidth(EGlyph G) { return G == EGlyph::Shoulder ? 38.f : 26.f; }
+	/** A keycap is as wide as its name needs (14 px bold, 8 px each side), and never narrower than a face button. */
+	float KeyCapWidth(const FString& Label)
+	{
+		return FMath::Max(26.f, FMath::CeilToFloat(MeasureWidth(Label, 14.f, EWeight::Bold) - 0.001f) + 16.f);
+	}
+
+	float GlyphWidth(const FRunItem& It)
+	{
+		switch (It.Glyph)
+		{
+		case EGlyph::Shoulder: return 38.f;
+		case EGlyph::Key: return KeyCapWidth(It.Letter);
+		case EGlyph::Mouse: return 20.f;
+		default: return 26.f;
+		}
+	}
+
+	/** Between two glyphs for one control (LB and RB, R and F): the spec's 12 px, so their letters keep it too. */
+	inline constexpr float GlyphPairGap = 12.f;
+
+	/** The glyph for one keyboard or mouse key (F16). */
+	FRunItem KeyGlyph(const FKey& Key)
+	{
+		if (Key == EKeys::LeftMouseButton) { return FRunItem::MakeMouse(EMousePart::Left); }
+		if (Key == EKeys::RightMouseButton) { return FRunItem::MakeMouse(EMousePart::Right); }
+		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown || Key == EKeys::MouseWheelAxis) { return FRunItem::MakeMouse(EMousePart::Wheel); }
+		if (Key.IsMouseButton() || Key == EKeys::Mouse2D || Key == EKeys::MouseX || Key == EKeys::MouseY) { return FRunItem::MakeMouse(EMousePart::None); }
+		return FRunItem::MakeGlyph(EGlyph::Key, GaspInputDevice::KeyCapLabel(Key));
+	}
+
+	/** The glyphs the HUD shows for a control on a device. The gamepad's are F12's, unchanged. */
+	TArray<FRunItem> ControlGlyphs(EGaspControl Control, EGaspInputDevice Device)
+	{
+		if (Device == EGaspInputDevice::KeyboardMouse)
+		{
+			TArray<FRunItem> Items;
+			for (const FKey& Key : GaspKeyboard::KeysFor(Control))
+			{
+				if (Items.Num() > 0)
+				{
+					Items.Add(FRunItem::MakeGap(GlyphPairGap));
+				}
+				Items.Add(KeyGlyph(Key));
+			}
+			return Items;
+		}
+		switch (Control)
+		{
+		case EGaspControl::Use: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")) };
+		case EGaspControl::Place: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) };
+		case EGaspControl::Remove: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) };
+		case EGaspControl::Turn: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")), FRunItem::MakeGap(GlyphPairGap), FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) };
+		case EGaspControl::Pieces: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) };
+		case EGaspControl::PutAway: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmDown) };
+		case EGaspControl::Reactor: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmUp | ArmDown) };
+		case EGaspControl::Burner: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) };
+		case EGaspControl::Vent: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) };
+		case EGaspControl::Ballast: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")) };
+		case EGaspControl::Hold: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) };
+		case EGaspControl::HoldMode: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")) };
+		case EGaspControl::HoldTarget: return { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L")) };
+		case EGaspControl::Look: return { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("R")) };
+		case EGaspControl::Zoom: return { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) };
+		case EGaspControl::Stand: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("B")) };
+		case EGaspControl::Grapple: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("A")) };
+		case EGaspControl::Reel: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmRight) };
+		case EGaspControl::Cut: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmLeft) };
+		default: return {};
+		}
+	}
+
+	/** A row of controls with their labels: glyphs, 12 px, label, and Spacing between entries. */
+	struct FControlEntry { EGaspControl Control; const TCHAR* Label; };
+	TArray<FRunItem> ControlRow(TConstArrayView<FControlEntry> Entries, EGaspInputDevice Device, float Spacing)
+	{
+		TArray<FRunItem> Items;
+		for (int32 I = 0; I < Entries.Num(); ++I)
+		{
+			if (I > 0)
+			{
+				Items.Add(FRunItem::MakeGap(Spacing));
+			}
+			Items.Append(ControlGlyphs(Entries[I].Control, Device));
+			Items.Add(FRunItem::MakeGap(12.f));
+			Items.Add(FRunItem::MakeText(Entries[I].Label));
+		}
+		return Items;
+	}
+
+	/** The helm card's rows (F12, with F10's tow row added in F16). */
+	const TArray<TArray<FControlEntry>>& CardRows()
+	{
+		static const TArray<TArray<FControlEntry>> Rows = {
+			{ { EGaspControl::Reactor, TEXT("Reactor") }, { EGaspControl::Burner, TEXT("Burner") }, { EGaspControl::Vent, TEXT("Vent") }, { EGaspControl::Ballast, TEXT("Dump ballast") } },
+			{ { EGaspControl::Hold, TEXT("Altitude hold") }, { EGaspControl::HoldMode, TEXT("Hold mode") }, { EGaspControl::HoldTarget, TEXT("Hold target") } },
+			{ { EGaspControl::Look, TEXT("Look") }, { EGaspControl::Zoom, TEXT("Zoom") }, { EGaspControl::Stand, TEXT("Stand up") } },
+			{ { EGaspControl::Grapple, TEXT("Grapple") }, { EGaspControl::Reel, TEXT("Reel in") }, { EGaspControl::Cut, TEXT("Cut the line") } },
+		};
+		return Rows;
+	}
+
+	/** The build hint's legend (F12). */
+	TConstArrayView<FControlEntry> LegendEntries()
+	{
+		static const FControlEntry Entries[] = {
+			{ EGaspControl::Place, TEXT("Place") }, { EGaspControl::Remove, TEXT("Remove") }, { EGaspControl::Turn, TEXT("Turn") },
+			{ EGaspControl::Pieces, TEXT("Pieces") }, { EGaspControl::PutAway, TEXT("Put away") },
+		};
+		return Entries;
+	}
+
+	const EGaspInputDevice BothDevices[] = { EGaspInputDevice::Gamepad, EGaspInputDevice::KeyboardMouse };
 
 	class FBuilder
 	{
@@ -89,6 +207,8 @@ namespace GaspHudLayoutImpl
 		float H = DesignHeight;
 		float CX = CentreX;
 		float CY = DesignHeight * 0.5f;
+		/** Whose keys the glyphs show (F16). */
+		EGaspInputDevice Device = EGaspInputDevice::Gamepad;
 
 		explicit FBuilder(const FVector2f& Screen)
 		{
@@ -222,9 +342,11 @@ namespace GaspHudLayoutImpl
 		}
 
 		/** A button glyph at a top-left corner; its letter is an icon text. Returns its width. */
-		float Glyph(const FString& Id, EGlyph Kind, const FString& Letter, float X, float Y, uint8 Arms = ArmNone)
+		float Glyph(const FString& Id, const FRunItem& It, float X, float Y)
 		{
-			const float GW = GlyphWidth(Kind);
+			const EGlyph Kind = It.Glyph;
+			const uint8 Arms = It.Arms;
+			const float GW = GlyphWidth(It);
 			const FVector2f Centre(X + 13.f, Y + 13.f);
 			switch (Kind)
 			{
@@ -241,6 +363,21 @@ namespace GaspHudLayoutImpl
 				Rect(Id + TEXT(".edge"), X, Y, GW, 26.f, 7.75f, GlyphEdge);
 				Rect(Id + TEXT(".fill"), X + 1.5f, Y + 1.5f, GW - 3.f, 23.f, 6.25f, GlyphFill);
 				break;
+			case EGlyph::Key:
+				// A keycap (F16): squarer than a shoulder button, as wide as its name.
+				Rect(Id + TEXT(".edge"), X, Y, GW, 26.f, 4.f, GlyphEdge);
+				Rect(Id + TEXT(".fill"), X + 1.5f, Y + 1.5f, GW - 3.f, 23.f, 2.5f, GlyphFill);
+				break;
+			case EGlyph::Mouse:
+				// A mouse seen from above (F16): the body, the line between the buttons, and the part used lit.
+				Rect(Id + TEXT(".edge"), X, Y, GW, 26.f, 10.f, GlyphEdge);
+				Rect(Id + TEXT(".fill"), X + 1.5f, Y + 1.5f, GW - 3.f, 23.f, 8.5f, GlyphFill);
+				Rect(Id + TEXT(".split"), X + 1.5f, Y + 11.f, GW - 3.f, 1.5f, 0.f, GlyphEdge);
+				Rect(Id + TEXT(".gap"), X + 9.25f, Y + 1.5f, 1.5f, 9.5f, 0.f, GlyphEdge);
+				if (It.MousePart == EMousePart::Left) { Rect(Id + TEXT(".left"), X + 3.5f, Y + 3.5f, 4.5f, 6.f, 1.f, Text); }
+				if (It.MousePart == EMousePart::Right) { Rect(Id + TEXT(".right"), X + 12.f, Y + 3.5f, 4.5f, 6.f, 1.f, Text); }
+				if (It.MousePart == EMousePart::Wheel) { Rect(Id + TEXT(".wheel"), X + 8.5f, Y + 3.f, 3.f, 7.f, 1.5f, Text); }
+				break;
 			case EGlyph::Dpad:
 				// A plus: the vertical bar, then the two side arms, so no part is drawn twice.
 				Rect(Id + TEXT(".edge.v"), X + 8.25f, Y + 0.25f, 9.5f, 25.5f, 1.f, GlyphEdge);
@@ -254,9 +391,9 @@ namespace GaspHudLayoutImpl
 				if (Arms & ArmRight) { Rect(Id + TEXT(".right"), X + 17.f, Y + 10.f, 7.f, 6.f, 1.f, Text); }
 				break;
 			}
-			if (!Letter.IsEmpty())
+			if (!It.Letter.IsEmpty())
 			{
-				TextAt(Id + TEXT(".letter"), Letter, X, Y + (26.f - LineHeight(14.f)) * 0.5f, 14.f, EWeight::Bold, Text, GW, 0, INDEX_NONE, FString(), true);
+				TextAt(Id + TEXT(".letter"), It.Letter, X, Y + (26.f - LineHeight(14.f)) * 0.5f, 14.f, EWeight::Bold, Text, GW, 0, INDEX_NONE, FString(), true);
 			}
 			return GW;
 		}
@@ -269,7 +406,7 @@ namespace GaspHudLayoutImpl
 				switch (It.Kind)
 				{
 				case FRunItem::EKind::Gap: Sum += It.Gap; break;
-				case FRunItem::EKind::Glyph: Sum += GlyphWidth(It.Glyph); break;
+				case FRunItem::EKind::Glyph: Sum += GlyphWidth(It); break;
 				case FRunItem::EKind::Text: Sum += FMath::CeilToFloat(MeasureWidth(It.Str, It.Px, EWeight::Medium) - 0.001f); break;
 				}
 			}
@@ -291,7 +428,7 @@ namespace GaspHudLayoutImpl
 				const FString Id = FString::Printf(TEXT("%s.%d"), *IdBase, N++);
 				if (It.Kind == FRunItem::EKind::Glyph)
 				{
-					At += Glyph(Id, It.Glyph, It.Letter, At, Y + (LineHeight(It.Px) - 26.f) * 0.5f, It.Arms);
+					At += Glyph(Id, It, At, Y + (LineHeight(It.Px) - 26.f) * 0.5f);
 				}
 				else
 				{
@@ -400,38 +537,28 @@ namespace GaspHudLayoutImpl
 			return Y + PH;
 		}
 
-		/** Element 10: the helm control card. */
+		/** Element 10: the helm control card. Sized for the wider of the two devices' rows, so it keeps its size when the
+		 *  player swaps between the gamepad and the keyboard. */
 		float ControlsCard(float Top)
 		{
-			struct FPair { TArray<FRunItem> Glyphs; const TCHAR* Label; };
-			const TArray<TArray<FPair>> Rows = {
-				{ { { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmUp | ArmDown) }, TEXT("Reactor") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) }, TEXT("Burner") },
-				  { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) }, TEXT("Vent") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")) }, TEXT("Dump ballast") } },
-				{ { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) }, TEXT("Altitude hold") }, { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")) }, TEXT("Hold mode") },
-				  { { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L")) }, TEXT("Hold target") } },
-				{ { { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("R")) }, TEXT("Look") }, { { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) }, TEXT("Zoom") },
-				  { { FRunItem::MakeGlyph(EGlyph::Face, TEXT("B")) }, TEXT("Stand up") } },
-			};
 			TArray<TArray<FRunItem>> Runs;
 			float Inner = 0.f;
-			for (const TArray<FPair>& Row : Rows)
+			for (const EGaspInputDevice Each : BothDevices)
 			{
-				TArray<FRunItem>& Items = Runs.AddDefaulted_GetRef();
-				for (int32 I = 0; I < Row.Num(); ++I)
+				for (const TArray<FControlEntry>& Row : CardRows())
 				{
-					if (I > 0)
+					const TArray<FRunItem> Items = ControlRow(Row, Each, 24.f);
+					Inner = FMath::Max(Inner, RunWidth(Items));
+					if (Each == Device)
 					{
-						Items.Add(FRunItem::MakeGap(24.f));
+						Runs.Add(Items);
 					}
-					Items.Append(Row[I].Glyphs);
-					Items.Add(FRunItem::MakeGap(12.f));
-					Items.Add(FRunItem::MakeText(Row[I].Label));
 				}
-				Inner = FMath::Max(Inner, RunWidth(Items));
+				const FString EachTitle = CardTitle(Each);
+				Inner = FMath::Max(Inner, FMath::CeilToFloat(MeasureWidth(EachTitle, 16.f, EWeight::Medium) - 0.001f));
 			}
-			const FString Title = CardTitle();
+			const FString Title = CardTitle(Device);
 			const float TitleW = FMath::CeilToFloat(MeasureWidth(Title, 16.f, EWeight::Medium) - 0.001f);
-			Inner = FMath::Max(Inner, TitleW);
 			const float PW = Even(Inner + 32.f);
 			const float RowH = 26.f;
 			const float PH = 10.f + LineHeight(16.f) + Runs.Num() * (12.f + RowH) + 10.f;
@@ -492,7 +619,10 @@ namespace GaspHudLayoutImpl
 		void Prompt(const FString& Str, float Bottom)
 		{
 			const float PH = LineHeight(18.f) + 20.f;
-			SentencePlate(TEXT("prompt"), { FRunItem::MakeGlyph(EGlyph::Face, TEXT("X")), FRunItem::MakeGap(12.f), FRunItem::MakeText(Str, 18.f) }, Bottom - PH, 18.f);
+			TArray<FRunItem> Items = ControlGlyphs(EGaspControl::Use, Device);
+			Items.Add(FRunItem::MakeGap(12.f));
+			Items.Add(FRunItem::MakeText(Str, 18.f));
+			SentencePlate(TEXT("prompt"), Items, Bottom - PH, 18.f);
 		}
 
 		/** Element 4: the vitals panel, bottom left. */
@@ -621,25 +751,14 @@ namespace GaspHudLayoutImpl
 		{
 			const float LH = LineHeight(16.f);
 			TArray<FRunItem> Legend;
+			float LegendW = 0.f;
 			if (bLegend)
 			{
-				struct FEntry { TArray<FRunItem> Glyphs; const TCHAR* Label; };
-				const FEntry Entries[] = {
-					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RT")) }, TEXT("Place") },
-					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LT")) }, TEXT("Remove") },
-					{ { FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("LB")), FRunItem::MakeGap(12.f), FRunItem::MakeGlyph(EGlyph::Shoulder, TEXT("RB")) }, TEXT("Turn") },
-					{ { FRunItem::MakeGlyph(EGlyph::Face, TEXT("Y")) }, TEXT("Pieces") },
-					{ { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmDown) }, TEXT("Put away") },
-				};
-				for (int32 I = 0; I < UE_ARRAY_COUNT(Entries); ++I)
+				// Sized for the wider of the two devices' legends, so the plate keeps its size when the player swaps.
+				Legend = ControlRow(LegendEntries(), Device, 16.f);
+				for (const EGaspInputDevice Each : BothDevices)
 				{
-					if (I > 0)
-					{
-						Legend.Add(FRunItem::MakeGap(16.f));
-					}
-					Legend.Append(Entries[I].Glyphs);
-					Legend.Add(FRunItem::MakeGap(12.f));
-					Legend.Add(FRunItem::MakeText(Entries[I].Label));
+					LegendW = FMath::Max(LegendW, RunWidth(ControlRow(LegendEntries(), Each, 16.f)));
 				}
 			}
 			// The status slot is fixed by the longest status the hint can show, so the plate doesn't change size as you aim.
@@ -664,7 +783,6 @@ namespace GaspHudLayoutImpl
 				LongW = CachedLongW;
 				LongStr = CachedLongStr;
 			}
-			const float LegendW = RunWidth(Legend);
 			const float PW = Even(FMath::Max(LongW, LegendW) + 32.f);
 			const float RowH = 26.f;
 			const float PH = bLegend ? 10.f + LH + 12.f + RowH + 10.f : 10.f + LH + 10.f;
@@ -673,7 +791,7 @@ namespace GaspHudLayoutImpl
 			TextAt(TEXT("hint.status"), Status, CX - LongW * 0.5f, Y + 10.f, 16.f, EWeight::Medium, bBlocked ? Amber : Text, LongW, 0, P, LongStr);
 			if (bLegend)
 			{
-				Run(TEXT("hint.legend"), Legend, CX - LegendW * 0.5f, Y + 10.f + LH + 12.f + (RowH - LH) * 0.5f, P);
+				Run(TEXT("hint.legend"), Legend, CX - RunWidth(Legend) * 0.5f, Y + 10.f + LH + 12.f + (RowH - LH) * 0.5f, P);
 			}
 			return Y;
 		}
@@ -764,8 +882,13 @@ FString GaspHudLayout::BuildStatus(int32 PieceIndex, int32 Turns, bool bHasGhost
 	return FString::Printf(TEXT("%s, turned %d°. %s"), *Piece, (int32)GaspBuild::TurnsToYaw(Turns), Reason);
 }
 
-FString GaspHudLayout::WheelHint()
+FString GaspHudLayout::WheelHint(EGaspInputDevice Device)
 {
+	if (Device == EGaspInputDevice::KeyboardMouse)
+	{
+		return FString::Printf(TEXT("Move the mouse toward a piece or scroll to it, then let go of %s to pick it."),
+			*GaspInputDevice::KeyCapLabel(GaspKeyboard::KeysFor(EGaspControl::Pieces)[0]));
+	}
 	return TEXT("Push the right stick toward a piece, then let go of Y to pick it.");
 }
 
@@ -786,7 +909,8 @@ const TArray<FString>& GaspHudLayout::AllBuildStatuses()
 				}
 			}
 		}
-		Out.Add(WheelHint());
+		Out.Add(WheelHint(EGaspInputDevice::Gamepad));
+		Out.Add(WheelHint(EGaspInputDevice::KeyboardMouse));
 		return Out;
 	}();
 	return All;
@@ -807,8 +931,13 @@ FString GaspHudLayout::HelmPrompt()
 	return TEXT("Sit at the helm.");
 }
 
-FString GaspHudLayout::CardTitle()
+FString GaspHudLayout::CardTitle(EGaspInputDevice Device)
 {
+	if (Device == EGaspInputDevice::KeyboardMouse)
+	{
+		return FString::Printf(TEXT("These are the helm controls. Hold %s to see them again."),
+			*GaspInputDevice::KeyCapLabel(GaspKeyboard::KeysFor(EGaspControl::ShowControls)[0]));
+	}
 	return TEXT("These are the helm controls. Hold View to see them again.");
 }
 
@@ -864,13 +993,20 @@ GaspHudLayout::FDebugReadoutPlacement GaspHudLayout::PlaceDebugReadout(const FGa
 		return Out;
 	}
 
-	// Otherwise under everything in the top half of the screen.
-	float Top = Top0;
+	// Otherwise under everything stacked from the top: the plates that start in the top half, and any that start before the
+	// stack above them has ended (the third warning under the helm card can start below the middle, F16).
+	TArray<const FGaspHudPlate*> ByTop;
 	for (const FGaspHudPlate& P : Frame.Plates)
 	{
-		if (P.Rect.Min.Y < H * 0.5f)
+		ByTop.Add(&P);
+	}
+	ByTop.Sort([](const FGaspHudPlate& A, const FGaspHudPlate& B) { return A.Rect.Min.Y < B.Rect.Min.Y; });
+	float Top = Top0;
+	for (const FGaspHudPlate* P : ByTop)
+	{
+		if (P->Rect.Min.Y < FMath::Max(H * 0.5f, Top))
 		{
-			Top = FMath::Max(Top, P.Rect.Max.Y + Clear);
+			Top = FMath::Max(Top, P->Rect.Max.Y + Clear);
 		}
 	}
 	// As large as fits above the plates below it and inside the screen; narrowing it may clear a panel, so settle twice.
@@ -903,6 +1039,7 @@ FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Sc
 {
 	using namespace GaspHudLayoutImpl;
 	FBuilder B(Screen);
+	B.Device = View.Device;
 	const bool bSeated = View.Mode == EGaspHudMode::Seated;
 	const bool bWheel = View.Mode == EGaspHudMode::Wheel;
 	const bool bBuilding = View.Mode == EGaspHudMode::Building;
@@ -940,7 +1077,7 @@ FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Sc
 	float PromptBottom = B.H - PadTopBottom;
 	if (bWheel)
 	{
-		B.BuildHint(WheelHint(), false, false);
+		B.BuildHint(WheelHint(View.Device), false, false);
 	}
 	else if (bBuilding)
 	{

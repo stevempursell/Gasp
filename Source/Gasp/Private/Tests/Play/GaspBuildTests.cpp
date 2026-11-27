@@ -476,4 +476,63 @@ bool FGaspBuildRidesDeckTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// F16: the wheel with a mouse and the number keys. Moving the mouse toward a piece lights it as the stick does; a small
+// move lights nothing; the mouse wheel steps round; a number key picks a piece and takes the tool out at once.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspBuildWheelMouseTest, "Gasp.Play.Build.WheelMouseAndKeys", GaspPlayTest::PlayTestFlags)
+
+bool FGaspBuildWheelMouseTest::RunTest(const FString& Parameters)
+{
+	GaspPlayTest::FPlayWorld Play;
+	AGaspRig* Rig = Play.SpawnRig();
+	AGaspPlayerCharacter* Player = Play.SpawnPlayer(Rig, FVector(-400.f, 0.f, 0.f));
+	Play.Tick();
+	UGaspBuildToolComponent* Tool = Player ? Player->GetBuildTool() : nullptr;
+	if (!TestNotNull(TEXT("player with a build tool"), Tool))
+	{
+		return false;
+	}
+	const int32 Count = GaspBuild::GetPieces().Num();
+	const float R = UGaspBuildToolComponent::WheelMouseRadius;
+	for (int32 Slice = 0; Slice < Count; ++Slice)
+	{
+		Tool->WheelPressed();
+		Tool->WheelMouse(GaspBuild::WheelStickForSlice(Slice, Count) * R * 0.3);
+		TestEqual(FString::Printf(TEXT("a small move toward slice %d lights nothing"), Slice), Tool->GetWheelHighlight(), (int32)INDEX_NONE);
+		Tool->WheelMouse(GaspBuild::WheelStickForSlice(Slice, Count) * R * 0.4);
+		TestEqual(FString::Printf(TEXT("moving on toward slice %d lights it"), Slice), Tool->GetWheelHighlight(), Slice);
+		// Far past the rim, then back toward the next piece: the pointer stays on the rim, so it answers at once.
+		Tool->WheelMouse(GaspBuild::WheelStickForSlice(Slice, Count) * R * 10.0);
+		const int32 Next = (Slice + 1) % Count;
+		Tool->WheelMouse((GaspBuild::WheelStickForSlice(Next, Count) - GaspBuild::WheelStickForSlice(Slice, Count)) * R);
+		TestEqual(FString::Printf(TEXT("from slice %d, moving toward %d lights it"), Slice, Next), Tool->GetWheelHighlight(), Next);
+		Tool->WheelReleased();
+		TestTrue(FString::Printf(TEXT("letting go takes piece %d"), Next), Tool->IsBuilding() && Tool->GetSelectedIndex() == Next);
+	}
+
+	// The mouse wheel steps from the piece in hand, both ways, round the end.
+	Tool->PickPiece(0);
+	Tool->WheelPressed();
+	Tool->WheelStep(-1);
+	TestEqual(TEXT("one step anticlockwise from the first piece lights the last"), Tool->GetWheelHighlight(), Count - 1);
+	Tool->WheelStep(1);
+	Tool->WheelStep(1);
+	TestEqual(TEXT("two steps clockwise light the second"), Tool->GetWheelHighlight(), 1);
+	Tool->WheelReleased();
+	TestEqual(TEXT("letting go takes it"), Tool->GetSelectedIndex(), 1);
+
+	// A number key: straight to the piece, the tool out, the wheel shut even if it was open.
+	Tool->PutAway();
+	Tool->PickPiece(5);
+	TestTrue(TEXT("a number key takes the tool out on that piece"), Tool->IsBuilding() && Tool->GetSelectedIndex() == 5);
+	Tool->WheelPressed();
+	Tool->PickPiece(9);
+	TestTrue(TEXT("with the wheel open, it shuts it and takes the piece"), !Tool->IsWheelOpen() && Tool->GetSelectedIndex() == 9);
+	Tool->WheelReleased();
+	TestEqual(TEXT("letting go of Q afterwards changes nothing"), Tool->GetSelectedIndex(), 9);
+	Tool->PickPiece(Count);
+	TestEqual(TEXT("a number past the last piece does nothing"), Tool->GetSelectedIndex(), 9);
+	Tool->PutAway();
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

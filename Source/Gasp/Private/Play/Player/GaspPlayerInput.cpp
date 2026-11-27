@@ -1,14 +1,23 @@
-// Player controls (backlog F5). See GaspPlayerInput.h.
+// Player controls (backlog F5; keyboard and mouse, F16). See GaspPlayerInput.h.
 
 #include "Play/Player/GaspPlayerInput.h"
 
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 
-namespace
+namespace GaspPlayerInputImpl
 {
+	TAutoConsoleVariable<float> CVarMouseSensitivity(
+		TEXT("gasp.Input.MouseSensitivity"), GaspLook::DefaultMouseDegreesPerCount,
+		TEXT("Mouse look: degrees of turn per count of mouse movement (default 0.07)."));
+
+	TAutoConsoleVariable<bool> CVarInvertMouseY(
+		TEXT("gasp.Input.InvertMouseY"), false,
+		TEXT("Mouse look: 1 makes moving the mouse away from you look down (default 0)."));
+
 	UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType Type)
 	{
 		UInputAction* Action = NewObject<UInputAction>(Outer, Name);
@@ -25,13 +34,91 @@ namespace
 		DeadZone->Type = EDeadZoneType::Radial;
 		Mapping.Modifiers.Add(DeadZone);
 	}
+
+	/** A key that drives an axis the other way (-1). */
+	void MapNegated(UInputMappingContext* Context, UInputAction* Action, const FKey& Key)
+	{
+		FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
+		Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
+	}
+
+	/** A key that drives a 2D axis's Y (forward), +1 or -1. */
+	void MapForward(UInputMappingContext* Context, UInputAction* Action, const FKey& Key, bool bBack)
+	{
+		FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
+		Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context)); // YXZ: the key's 1 goes to Y
+		if (bBack)
+		{
+			Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
+		}
+	}
+
+	const FKey& NumberKey(int32 Index)
+	{
+		static const FKey* Keys[] = { &EKeys::One, &EKeys::Two, &EKeys::Three, &EKeys::Four, &EKeys::Five, &EKeys::Six, &EKeys::Seven, &EKeys::Eight, &EKeys::Nine, &EKeys::Zero };
+		return *Keys[FMath::Clamp(Index, 0, (int32)UE_ARRAY_COUNT(Keys) - 1)];
+	}
+
+	/** On foot, keyboard and mouse (F16). The keys the HUD shows come from GaspKeyboard::KeysFor and must match these. */
+	void MapOnFootKeyboard(UGaspPlayerInput* Input, UInputMappingContext* Context)
+	{
+		MapForward(Context, Input->Move, EKeys::W, false);
+		MapForward(Context, Input->Move, EKeys::S, true);
+		MapNegated(Context, Input->Move, EKeys::A);
+		Context->MapKey(Input->Move, EKeys::D);
+		Context->MapKey(Input->LookMouse, EKeys::Mouse2D);
+		Context->MapKey(Input->Jump, EKeys::SpaceBar);
+		Context->MapKey(Input->Crouch, EKeys::C);
+		Context->MapKey(Input->Crouch, EKeys::LeftControl);
+		Context->MapKey(Input->Use, EKeys::E);
+		Context->MapKey(Input->BuildWheel, EKeys::Q);
+		Context->MapKey(Input->BuildPlace, EKeys::LeftMouseButton);
+		Context->MapKey(Input->BuildRemove, EKeys::RightMouseButton);
+		Context->MapKey(Input->BuildRotateLeft, EKeys::Z);
+		Context->MapKey(Input->BuildRotateRight, EKeys::X);
+		Context->MapKey(Input->BuildPutAway, EKeys::G);
+		Context->MapKey(Input->BuildScroll, EKeys::MouseScrollUp);
+		MapNegated(Context, Input->BuildScroll, EKeys::MouseScrollDown);
+		for (int32 Index = 0; Index < Input->BuildPick.Num(); ++Index)
+		{
+			Context->MapKey(Input->BuildPick[Index], NumberKey(Index));
+		}
+		Context->MapKey(Input->ShowControls, EKeys::Tab);
+		Context->MapKey(Input->ShowControls, EKeys::F1);
+	}
+
+	/** Seated at the helm, keyboard and mouse (F16). */
+	void MapHelmKeyboard(UGaspPlayerInput* Input, UInputMappingContext* Helm)
+	{
+		Helm->MapKey(Input->LookMouse, EKeys::Mouse2D);
+		Helm->MapKey(Input->HelmStand, EKeys::E);
+		Helm->MapKey(Input->HelmHold, EKeys::H);
+		Helm->MapKey(Input->HelmMode, EKeys::M);
+		Helm->MapKey(Input->HelmZoom, EKeys::MouseScrollUp);
+		Helm->MapKey(Input->HelmZoom, EKeys::MouseScrollDown);
+		Helm->MapKey(Input->HelmZoom, EKeys::Z);
+		Helm->MapKey(Input->HelmReactor, EKeys::R);
+		MapNegated(Helm, Input->HelmReactor, EKeys::F);
+		Helm->MapKey(Input->HelmBurner, EKeys::SpaceBar);
+		Helm->MapKey(Input->HelmVent, EKeys::V);
+		Helm->MapKey(Input->HelmBallast, EKeys::B);
+		Helm->MapKey(Input->HelmTarget, EKeys::W);
+		MapNegated(Helm, Input->HelmTarget, EKeys::S);
+		Helm->MapKey(Input->HelmGrapple, EKeys::LeftMouseButton);
+		Helm->MapKey(Input->HelmReel, EKeys::RightMouseButton);
+		Helm->MapKey(Input->HelmCut, EKeys::X);
+		Helm->MapKey(Input->ShowControls, EKeys::Tab);
+		Helm->MapKey(Input->ShowControls, EKeys::F1);
+	}
 }
 
 UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 {
+	using namespace GaspPlayerInputImpl;
 	UGaspPlayerInput* Input = NewObject<UGaspPlayerInput>(Outer, TEXT("GaspPlayerInput"));
 	Input->Move = MakeAction(Input, TEXT("IA_Move"), EInputActionValueType::Axis2D);
 	Input->Look = MakeAction(Input, TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	Input->LookMouse = MakeAction(Input, TEXT("IA_LookMouse"), EInputActionValueType::Axis2D);
 	Input->Jump = MakeAction(Input, TEXT("IA_Jump"), EInputActionValueType::Boolean);
 	Input->Crouch = MakeAction(Input, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
 	Input->Use = MakeAction(Input, TEXT("IA_Use"), EInputActionValueType::Boolean);
@@ -41,9 +128,15 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->BuildRotateLeft = MakeAction(Input, TEXT("IA_BuildRotateLeft"), EInputActionValueType::Boolean);
 	Input->BuildRotateRight = MakeAction(Input, TEXT("IA_BuildRotateRight"), EInputActionValueType::Boolean);
 	Input->BuildPutAway = MakeAction(Input, TEXT("IA_BuildPutAway"), EInputActionValueType::Boolean);
+	Input->BuildScroll = MakeAction(Input, TEXT("IA_BuildScroll"), EInputActionValueType::Axis1D);
+	for (int32 Index = 0; Index < NumberKeyCount; ++Index)
+	{
+		Input->BuildPick.Add(MakeAction(Input, *FString::Printf(TEXT("IA_BuildPick%d"), Index + 1), EInputActionValueType::Boolean));
+	}
 	Input->ShowControls = MakeAction(Input, TEXT("IA_ShowControls"), EInputActionValueType::Boolean);
 
-	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_Gamepad"));
+	// The gamepad, exactly as F5, F7 and F12 left it.
+	UInputMappingContext* Context = NewObject<UInputMappingContext>(Input, TEXT("IMC_OnFoot"));
 	MapStick(Context, Input->Move, EKeys::Gamepad_Left2D);
 	MapStick(Context, Input->Look, EKeys::Gamepad_Right2D);
 	Context->MapKey(Input->Jump, EKeys::Gamepad_FaceButton_Bottom);
@@ -56,7 +149,8 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Context->MapKey(Input->BuildRotateRight, EKeys::Gamepad_RightShoulder);
 	Context->MapKey(Input->BuildPutAway, EKeys::Gamepad_DPad_Down);
 	Context->MapKey(Input->ShowControls, EKeys::Gamepad_Special_Left);
-	Input->Gamepad = Context;
+	MapOnFootKeyboard(Input, Context);
+	Input->OnFoot = Context;
 
 	// F9: the helm, while seated.
 	Input->HelmStand = MakeAction(Input, TEXT("IA_HelmStand"), EInputActionValueType::Boolean);
@@ -79,8 +173,7 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmZoom, EKeys::Gamepad_RightShoulder);
 	Helm->MapKey(Input->HelmMode, EKeys::Gamepad_FaceButton_Left);
 	Helm->MapKey(Input->HelmReactor, EKeys::Gamepad_DPad_Up);
-	FEnhancedActionKeyMapping& ReactorDown = Helm->MapKey(Input->HelmReactor, EKeys::Gamepad_DPad_Down);
-	ReactorDown.Modifiers.Add(NewObject<UInputModifierNegate>(Helm));
+	MapNegated(Helm, Input->HelmReactor, EKeys::Gamepad_DPad_Down);
 	Helm->MapKey(Input->HelmBurner, EKeys::Gamepad_RightTriggerAxis);
 	Helm->MapKey(Input->HelmVent, EKeys::Gamepad_LeftTriggerAxis);
 	Helm->MapKey(Input->HelmBallast, EKeys::Gamepad_LeftShoulder);
@@ -89,8 +182,42 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmReel, EKeys::Gamepad_DPad_Right);
 	Helm->MapKey(Input->HelmCut, EKeys::Gamepad_DPad_Left);
 	Helm->MapKey(Input->ShowControls, EKeys::Gamepad_Special_Left);
+	MapHelmKeyboard(Input, Helm);
 	Input->Helm = Helm;
 	return Input;
+}
+
+TArray<FKey> GaspKeyboard::KeysFor(EGaspControl Control)
+{
+	switch (Control)
+	{
+	case EGaspControl::Use: return { EKeys::E };
+	case EGaspControl::Place: return { EKeys::LeftMouseButton };
+	case EGaspControl::Remove: return { EKeys::RightMouseButton };
+	case EGaspControl::Turn: return { EKeys::Z, EKeys::X };
+	case EGaspControl::Pieces: return { EKeys::Q };
+	case EGaspControl::PutAway: return { EKeys::G };
+	case EGaspControl::ShowControls: return { EKeys::Tab };
+	case EGaspControl::Reactor: return { EKeys::R, EKeys::F };
+	case EGaspControl::Burner: return { EKeys::SpaceBar };
+	case EGaspControl::Vent: return { EKeys::V };
+	case EGaspControl::Ballast: return { EKeys::B };
+	case EGaspControl::Hold: return { EKeys::H };
+	case EGaspControl::HoldMode: return { EKeys::M };
+	case EGaspControl::HoldTarget: return { EKeys::W, EKeys::S };
+	case EGaspControl::Look: return { EKeys::Mouse2D };
+	case EGaspControl::Zoom: return { EKeys::MouseScrollUp };
+	case EGaspControl::Stand: return { EKeys::E };
+	case EGaspControl::Grapple: return { EKeys::LeftMouseButton };
+	case EGaspControl::Reel: return { EKeys::RightMouseButton };
+	case EGaspControl::Cut: return { EKeys::X };
+	default: return {};
+	}
+}
+
+bool GaspKeyboard::IsSeatedControl(EGaspControl Control)
+{
+	return Control >= EGaspControl::Reactor && Control != EGaspControl::Count;
 }
 
 FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds)
@@ -107,4 +234,28 @@ FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, f
 	Result.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Current.Pitch) + Curved.Y * PitchRate * DeltaSeconds, -PitchLimit, PitchLimit);
 	Result.Roll = 0.0;
 	return Result;
+}
+
+FRotator GaspLook::ApplyMouse(const FRotator& Current, const FVector2D& Delta, float DegreesPerCount, bool bInvertY)
+{
+	if (Delta.IsZero())
+	{
+		return Current;
+	}
+	// No curve and no time: the view turns with the hand, one-to-one.
+	FRotator Result = Current;
+	Result.Yaw = FRotator::NormalizeAxis(Current.Yaw + Delta.X * DegreesPerCount);
+	Result.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Current.Pitch) + Delta.Y * DegreesPerCount * (bInvertY ? -1.0 : 1.0), -PitchLimit, PitchLimit);
+	Result.Roll = 0.0;
+	return Result;
+}
+
+float GaspLook::GetMouseDegreesPerCount()
+{
+	return FMath::Max(0.f, GaspPlayerInputImpl::CVarMouseSensitivity.GetValueOnGameThread());
+}
+
+bool GaspLook::GetInvertMouseY()
+{
+	return GaspPlayerInputImpl::CVarInvertMouseY.GetValueOnGameThread();
 }

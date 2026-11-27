@@ -90,7 +90,7 @@ void AGaspPlayerCharacter::NotifyControllerChanged()
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
 	{
-		Subsystem->AddMappingContext(Input->Gamepad, 0);
+		Subsystem->AddMappingContext(Input->OnFoot, 0);
 	}
 	if (PlayerController->PlayerCameraManager)
 	{
@@ -114,6 +114,7 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	}
 	Enhanced->BindAction(Input->Move, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnMove);
 	Enhanced->BindAction(Input->Look, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnLook);
+	Enhanced->BindAction(Input->LookMouse, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnLookMouse);
 	Enhanced->BindAction(Input->Jump, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnJumpPressed);
 	Enhanced->BindAction(Input->Jump, ETriggerEvent::Completed, this, &AGaspPlayerCharacter::OnJumpReleased);
 	Enhanced->BindAction(Input->Crouch, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnCrouch);
@@ -126,6 +127,12 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->BuildRotateLeft, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateLeft);
 	Enhanced->BindAction(Input->BuildRotateRight, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::RotateRight);
 	Enhanced->BindAction(Input->BuildPutAway, ETriggerEvent::Started, BuildTool.Get(), &UGaspBuildToolComponent::PutAway);
+	// F16: the mouse wheel and the number keys.
+	Enhanced->BindAction(Input->BuildScroll, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnBuildScroll);
+	for (int32 Index = 0; Index < Input->BuildPick.Num(); ++Index)
+	{
+		Enhanced->BindActionValueLambda(Input->BuildPick[Index], ETriggerEvent::Started, [this, Index](const FInputActionValue&) { if (BuildTool) { BuildTool->PickPiece(Index); } });
+	}
 	// F9 helm (only mapped while seated). Held controls take their value each frame and drop to zero on release.
 	Enhanced->BindAction(Input->HelmStand, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmStand);
 	Enhanced->BindAction(Input->HelmHold, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmHold);
@@ -174,13 +181,13 @@ void AGaspPlayerCharacter::SetHelmControls(bool bSeated)
 	{
 		if (bSeated)
 		{
-			Subsystem->RemoveMappingContext(Input->Gamepad);
+			Subsystem->RemoveMappingContext(Input->OnFoot);
 			Subsystem->AddMappingContext(Input->Helm, 0);
 		}
 		else
 		{
 			Subsystem->RemoveMappingContext(Input->Helm);
-			Subsystem->AddMappingContext(Input->Gamepad, 0);
+			Subsystem->AddMappingContext(Input->OnFoot, 0);
 		}
 	}
 }
@@ -212,6 +219,55 @@ void AGaspPlayerCharacter::OnLook(const FInputActionValue& Value)
 		return;
 	}
 	ApplyLookStick(Value.Get<FVector2D>(), GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f);
+}
+
+void AGaspPlayerCharacter::OnLookMouse(const FInputActionValue& Value)
+{
+	const FVector2D Delta = Value.Get<FVector2D>();
+	// While the build wheel is open the mouse points at a piece instead of looking.
+	if (BuildTool && BuildTool->IsWheelOpen())
+	{
+		BuildTool->WheelMouse(Delta);
+		return;
+	}
+	ApplyLookMouse(Delta);
+}
+
+void AGaspPlayerCharacter::ApplyLookMouse(const FVector2D& Delta)
+{
+	if (!Controller)
+	{
+		return;
+	}
+	FRotator View = GaspLook::ApplyMouse(Controller->GetControlRotation(), Delta, GaspLook::GetMouseDegreesPerCount(), GaspLook::GetInvertMouseY());
+	// Seated, the orbit camera stops at its own pitch limits; hold the view there too, so moving back answers at once.
+	if (Helm && Helm->IsSeated())
+	{
+		View.Pitch = FMath::Clamp(View.Pitch, GaspHelmTuning::OrbitPitchMin, GaspHelmTuning::OrbitPitchMax);
+	}
+	Controller->SetControlRotation(View);
+}
+
+void AGaspPlayerCharacter::OnBuildScroll(const FInputActionValue& Value)
+{
+	const float Step = Value.Get<float>();
+	if (!BuildTool || Step == 0.f)
+	{
+		return;
+	}
+	// The wheel open: step through the pieces. The tool out: turn the ghost (up anticlockwise, as Z).
+	if (BuildTool->IsWheelOpen())
+	{
+		BuildTool->WheelStep(Step > 0.f ? -1 : 1);
+	}
+	else if (Step > 0.f)
+	{
+		BuildTool->RotateLeft();
+	}
+	else
+	{
+		BuildTool->RotateRight();
+	}
 }
 
 void AGaspPlayerCharacter::OnJumpPressed(const FInputActionValue& Value)
