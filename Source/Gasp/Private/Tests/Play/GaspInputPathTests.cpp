@@ -8,6 +8,8 @@
 //   (Sensitivity 0.07 for Mouse2D in DefaultInput.ini) as a hidden scale on every mouse mapping.
 // - Gasp.Play.Input.ControlsKeys: Tab, F1 and the gamepad's View button each hold the controls card on foot and at the
 //   helm, and letting go hides it.
+// - Gasp.Play.Input.EngineControls (F19): the engine's throttle and swing keys and stick at the helm, and the rig
+//   moving the way the engine pushes.
 
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
@@ -23,7 +25,10 @@
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Player/GaspPlayerInput.h"
+#include "Play/Rig/GaspRig.h"
+#include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/UI/GaspHudLayout.h"
+#include "Sim/GaspRigSim.h"
 
 #if WITH_EDITOR
 #include "Tests/AutomationCommon.h"
@@ -549,6 +554,158 @@ bool FGaspInputGamepadPathTest::RunTest(const FString& Parameters)
 	{
 		AddInfo(FString::Printf(TEXT("helm, left stick up: hold target input %+.2f"), Run->Target));
 		TestTrue(TEXT("at the helm, left stick up raises the hold target"), Run->Target > 0.5f);
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+// --- F19: the engine at the helm, through the real input path ------------------------------------------------------
+//
+// Gasp.Play.Input.EngineControls: on L_Deck in play, with the engine demo built on the rig and the player at the helm,
+// L3 and T step the throttle up a quarter and G steps it down; L3 at full goes back to off; D (held) and the left stick
+// pushed right swing the engine to starboard, A and the stick pushed left to port, and the stick's left and right leave
+// the hold target alone. Then at full throttle, pushing to starboard, the rig moves that way in the world.
+
+namespace GaspInputPathTest
+{
+	Gasp::Sim::FRigSim* EngineSim()
+	{
+		UWorld* World = FindPlayWorld();
+		for (TActorIterator<AGaspRig> It(World); World && It; ++It)
+		{
+			if (UGaspRigSimComponent* RigSim = It->GetRigSim())
+			{
+				return &RigSim->GetSim();
+			}
+		}
+		return nullptr;
+	}
+
+	AGaspRig* EngineRig()
+	{
+		UWorld* World = FindPlayWorld();
+		for (TActorIterator<AGaspRig> It(World); World && It; ++It)
+		{
+			return *It;
+		}
+		return nullptr;
+	}
+
+	double EngineThrottle()
+	{
+		const Gasp::Sim::FRigSim* Sim = EngineSim();
+		return Sim ? Sim->GetEngine().GetThrottle() : -1.0;
+	}
+
+	double EngineHeading()
+	{
+		const Gasp::Sim::FRigSim* Sim = EngineSim();
+		return Sim ? Sim->GetEngine().GetHeading() : 0.0;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspInputEngineControlsTest, "Gasp.Play.Input.EngineControls", GaspInputPathTest::PathFlags)
+
+bool FGaspInputEngineControlsTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspInputPathTest;
+	TSharedRef<FState> State = MakeShared<FState>();
+	TSharedRef<FStickRun> Run = MakeShared<FStickRun>();
+	struct FEngineRun { double Heading = 0.0; FVector RigStart = FVector::ZeroVector; FVector Right = FVector::ZeroVector; double Started = 0.0; };
+	TSharedRef<FEngineRun> Engine = MakeShared<FEngineRun>();
+	AddStartPlay(*this, State);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this]()
+	{
+		AGaspRig* Rig = EngineRig();
+		UGaspRigSimComponent* RigSim = Rig ? Rig->GetRigSim() : nullptr;
+		TestEqual(TEXT("the engine demo places its four pieces"), RigSim ? RigSim->BuildEngineDemo() : 0, 4);
+		TestTrue(TEXT("the rig has an engine"), EngineSim() && EngineSim()->HasEngine());
+		return true;
+	}));
+	AddSit(*this, State);
+
+	auto AddPress = [this, State](const FKey& Key, double Expected, const TCHAR* What)
+	{
+		AddKey(State, Key, IE_Pressed);
+		AddKey(State, Key, IE_Released);
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Expected, What = FString(What)]()
+		{
+			TestEqual(What, EngineThrottle(), Expected, 1.0e-9);
+			return true;
+		}));
+	};
+	AddPress(EKeys::Gamepad_LeftThumbstick, 0.25, TEXT("L3 steps the throttle up to 25%"));
+	AddPress(EKeys::T, 0.5, TEXT("T steps it up to 50%"));
+	AddPress(EKeys::G, 0.25, TEXT("G steps it down to 25%"));
+	AddPress(EKeys::Gamepad_LeftThumbstick, 0.5, TEXT("L3 to 50%"));
+	AddPress(EKeys::Gamepad_LeftThumbstick, 0.75, TEXT("L3 to 75%"));
+	AddPress(EKeys::Gamepad_LeftThumbstick, 1.0, TEXT("L3 to full"));
+	AddPress(EKeys::Gamepad_LeftThumbstick, 0.0, TEXT("L3 at full goes back to off"));
+	AddPress(EKeys::G, 0.0, TEXT("G at off stays off"));
+
+	// Swinging: keys held, then the stick.
+	auto AddSwing = [this, State, Engine](TFunction<void()> Hold, const TCHAR* What, double Sign)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Engine]() { Engine->Heading = EngineHeading(); return true; }));
+		Hold();
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Engine, What = FString(What), Sign]()
+		{
+			const double Turned = FMath::UnwindDegrees(EngineHeading() - Engine->Heading);
+			AddInfo(FString::Printf(TEXT("%s: the engine turned %+.1f degrees"), *What, Turned));
+			TestTrue(What, Turned * Sign > 5.0);
+			return true;
+		}));
+	};
+	AddSwing([State]() { AddKey(State, EKeys::D, IE_Pressed); AddFrames(State, 30); AddKey(State, EKeys::D, IE_Released); }, TEXT("D swings it to starboard"), 1.0);
+	AddSwing([State]() { AddKey(State, EKeys::A, IE_Pressed); AddFrames(State, 30); AddKey(State, EKeys::A, IE_Released); }, TEXT("A swings it to port"), -1.0);
+	AddSwing([Run]() { AddStickHold(Run, false, FVector2D(1.0, 0.0), 30); }, TEXT("the left stick right swings it to starboard"), 1.0);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		TestTrue(TEXT("the left stick's right leaves the hold target alone"), FMath::Abs(Run->Target) < 0.01f);
+		return true;
+	}));
+	AddSwing([Run]() { AddStickHold(Run, false, FVector2D(-1.0, 0.0), 30); }, TEXT("the left stick left swings it to port"), -1.0);
+	AddFrames(State, 5);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this]()
+	{
+		const AGaspPlayerCharacter* Player = FindPlayer();
+		TestTrue(TEXT("letting go of the stick stops the swing"), Player && Player->GetHelm() && Player->GetHelm()->GetEngineTurnInput() == 0.f);
+		return true;
+	}));
+
+	// Full throttle, pushing straight to starboard: the rig moves that way in the world.
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Engine]()
+	{
+		AGaspRig* Rig = EngineRig();
+		if (Gasp::Sim::FRigSim* Sim = EngineSim())
+		{
+			Sim->GetEngine().SetHeading(90.0);
+		}
+		Engine->RigStart = Rig ? Rig->GetActorLocation() : FVector::ZeroVector;
+		Engine->Right = Rig ? Rig->GetDeckTransform().GetRotation().GetRightVector() : FVector::RightVector;
+		Engine->Started = FPlatformTime::Seconds();
+		return true;
+	}));
+	for (int32 Press = 0; Press < 4; ++Press)
+	{
+		AddKey(State, EKeys::T, IE_Pressed);
+		AddKey(State, EKeys::T, IE_Released);
+	}
+	AddWait(*this, State, TEXT("ten seconds of thrust"), [Engine]() { return FPlatformTime::Seconds() - Engine->Started > 10.0; });
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Engine]()
+	{
+		const AGaspRig* Rig = EngineRig();
+		const Gasp::Sim::FRigSim* Sim = EngineSim();
+		const FVector Moved = (Rig ? Rig->GetActorLocation() : Engine->RigStart) - Engine->RigStart;
+		const FVector Flat(Moved.X, Moved.Y, 0.0);
+		const double Sideways = FVector::DotProduct(Flat, Engine->Right) / 100.0;
+		AddInfo(FString::Printf(TEXT("full throttle to starboard for 10 s: rig moved %.2f m to starboard, %.2f m along the bow; thrust %.0f N, speed %.2f m/s"),
+			Sideways, FVector::DotProduct(Flat, FVector::CrossProduct(Engine->Right, FVector::UpVector)) / 100.0,
+			Sim ? Sim->GetEngine().GetReadout().Thrust : 0.0, Sim ? FMath::Sqrt(FMath::Square(Sim->GetState().DriftSpeedX) + FMath::Square(Sim->GetState().DriftSpeedY)) : 0.0));
+		TestEqual(TEXT("the throttle is full"), EngineThrottle(), 1.0, 1.0e-9);
+		TestTrue(TEXT("the rig moved to starboard"), Sideways > 1.0);
+		TestTrue(TEXT("and mostly that way"), Sideways > 5.0 * FMath::Abs(FVector::DotProduct(Flat, FVector::CrossProduct(Engine->Right, FVector::UpVector)) / 100.0));
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

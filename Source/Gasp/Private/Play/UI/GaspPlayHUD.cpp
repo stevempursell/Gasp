@@ -338,6 +338,7 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 			return R;
 		};
 		View.Systems.Append(WeightRowsFor(*Sim));
+		View.Engine = EngineViewFor(*Sim); // F19
 		View.Systems.Add(Control(TEXT("Reactor"), Sim->IsReactorInstalled(), Heat.GetReactorThrottle(), EHoldControl::Reactor));
 		View.Systems.Add(Control(TEXT("Burner"), Sim->HasBurner(), Heat.GetBurnerThrottle(), EHoldControl::Burner));
 		View.Systems.Add(Control(TEXT("Vent"), true, Heat.GetVentOpening(), EHoldControl::Vent));
@@ -419,6 +420,40 @@ double AGaspPlayHUD::SpareLiftKg(const Gasp::Sim::FRigSim& Sim)
 TArray<FGaspHudSystemRow> AGaspPlayHUD::WeightRowsFor(const Gasp::Sim::FRigSim& Sim)
 {
 	return GaspHudLayout::WeightRows(Sim.GetTotalMass(), SpareLiftKg(Sim));
+}
+
+FGaspHudEngineView AGaspPlayHUD::EngineViewFor(const Gasp::Sim::FRigSim& Sim)
+{
+	using namespace Gasp::Sim;
+	if (!Sim.HasEngine())
+	{
+		return FGaspHudEngineView();
+	}
+	const FRigEngine& Engine = Sim.GetEngine();
+	const FRigEngineReadout& Out = Engine.GetReadout();
+	const FFluidSystem& Fluids = Sim.GetFluids();
+	const double AmbientPressure = Sim.GetHeat().GetReadout().AmbientPressure;
+	// What each feed's network holds, and how much of it its pressure can push out against the air (as the engine draws).
+	auto Feed = [&Fluids, AmbientPressure](int32 Piece, EGasSpecies Species, double& OutKg)
+	{
+		OutKg = 0.0;
+		const FFluidVolume* Network = Fluids.GetNetwork(Fluids.GetNetworkOf(Piece));
+		if (!Network)
+		{
+			return 0.0;
+		}
+		OutKg = (Network->GetGasMoles(Species) + Network->GetCondensedMoles(Species)) * MolarMassOf(Species);
+		const double Pressure = Network->GetPressure();
+		return Pressure > AmbientPressure ? Network->GetGasMoles(Species) * (1.0 - AmbientPressure / Pressure) : 0.0;
+	};
+	double MethaneKg = 0.0, OxygenKg = 0.0;
+	const double Methane = Feed(Engine.GetMethanePiece(), EGasSpecies::CH4, MethaneKg);
+	const double Burns = FMath::Min(Methane, 0.5 * Feed(Engine.GetOxygenPiece(), EGasSpecies::O2, OxygenKg));
+	const bool bOxygenFirst = Burns < Methane;
+	const double MinutesLeft = Out.MethaneBurnRate > 0.0 ? Burns / Out.MethaneBurnRate / 60.0 : -1.0;
+	const FRigFlightState& State = Sim.GetState();
+	const double Speed = FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY);
+	return GaspHudLayout::EngineView(Engine.GetThrottle(), Engine.GetHeading(), Out.Thrust, Speed, MethaneKg, MinutesLeft, bOxygenFirst, Out.bStarved);
 }
 
 // --- Drawing -------------------------------------------------------------------------------------------------------------

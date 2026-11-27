@@ -111,6 +111,10 @@ namespace GaspPlayerInputImpl
 		Helm->MapKey(Input->HelmGrapple, EKeys::LeftMouseButton);
 		Helm->MapKey(Input->HelmReel, EKeys::RightMouseButton);
 		Helm->MapKey(Input->HelmCut, EKeys::X);
+		Helm->MapKey(Input->HelmEngineThrottle, EKeys::T);
+		MapNegated(Helm, Input->HelmEngineThrottle, EKeys::G);
+		MapNegated(Helm, Input->HelmEngineTurn, EKeys::A);
+		Helm->MapKey(Input->HelmEngineTurn, EKeys::D);
 		Helm->MapKey(Input->ShowControls, EKeys::Tab);
 		Helm->MapKey(Input->ShowControls, EKeys::F1);
 	}
@@ -169,6 +173,8 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Input->HelmGrapple = MakeAction(Input, TEXT("IA_HelmGrapple"), EInputActionValueType::Boolean);
 	Input->HelmReel = MakeAction(Input, TEXT("IA_HelmReel"), EInputActionValueType::Boolean);
 	Input->HelmCut = MakeAction(Input, TEXT("IA_HelmCut"), EInputActionValueType::Boolean);
+	Input->HelmEngineThrottle = MakeAction(Input, TEXT("IA_HelmEngineThrottle"), EInputActionValueType::Axis1D);
+	Input->HelmEngineTurn = MakeAction(Input, TEXT("IA_HelmEngineTurn"), EInputActionValueType::Axis1D);
 
 	UInputMappingContext* Helm = NewObject<UInputMappingContext>(Input, TEXT("IMC_Helm"));
 	MapStick(Helm, Input->Look, EKeys::Gamepad_Right2D);
@@ -185,6 +191,8 @@ UGaspPlayerInput* UGaspPlayerInput::Create(UObject* Outer)
 	Helm->MapKey(Input->HelmGrapple, EKeys::Gamepad_FaceButton_Bottom);
 	Helm->MapKey(Input->HelmReel, EKeys::Gamepad_DPad_Right);
 	Helm->MapKey(Input->HelmCut, EKeys::Gamepad_DPad_Left);
+	Helm->MapKey(Input->HelmEngineThrottle, EKeys::Gamepad_LeftThumbstick);
+	MapStick(Helm, Input->HelmEngineTurn, EKeys::Gamepad_LeftX);
 	Helm->MapKey(Input->ShowControls, EKeys::Gamepad_Special_Left);
 	MapHelmKeyboard(Input, Helm);
 	Input->Helm = Helm;
@@ -219,6 +227,8 @@ TArray<FKey> GaspKeyboard::KeysFor(EGaspControl Control)
 	case EGaspControl::Grapple: return { EKeys::LeftMouseButton };
 	case EGaspControl::Reel: return { EKeys::RightMouseButton };
 	case EGaspControl::Cut: return { EKeys::X };
+	case EGaspControl::EngineThrottle: return { EKeys::T, EKeys::G };
+	case EGaspControl::EngineTurn: return { EKeys::A, EKeys::D };
 	default: return {};
 	}
 }

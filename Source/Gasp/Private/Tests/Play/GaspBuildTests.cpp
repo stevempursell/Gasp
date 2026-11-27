@@ -99,7 +99,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspBuildWheelAndTurnsTest, "Gasp.Play.Build.W
 bool FGaspBuildWheelAndTurnsTest::RunTest(const FString& Parameters)
 {
 	const int32 Count = GaspBuild::GetPieces().Num();
-	TestTrue(TEXT("the wheel has a frame, four pipe pieces, a tank, a scoop and F8's condenser, burner and reactor"), Count == 10);
+	TestTrue(TEXT("the wheel has a frame, four pipe pieces, a tank, a scoop, F8's condenser, burner and reactor, and F19's engine and methane separator"), Count == 12);
 	for (int32 Slice = 0; Slice < Count; ++Slice)
 	{
 		const FVector2D Stick = GaspBuild::WheelStickForSlice(Slice, Count);

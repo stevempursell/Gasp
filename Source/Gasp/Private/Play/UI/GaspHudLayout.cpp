@@ -161,6 +161,9 @@ namespace GaspHudLayoutImpl
 		case EGaspControl::Grapple: return { FRunItem::MakeGlyph(EGlyph::Face, TEXT("A")) };
 		case EGaspControl::Reel: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmRight) };
 		case EGaspControl::Cut: return { FRunItem::MakeGlyph(EGlyph::Dpad, FString(), ArmLeft) };
+		// F19: the left stick clicked, and the left stick pushed left or right (its sides lit).
+		case EGaspControl::EngineThrottle: return { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L3")) };
+		case EGaspControl::EngineTurn: return { FRunItem::MakeGlyph(EGlyph::Stick, TEXT("L"), ArmLeft | ArmRight) };
 		default: return {};
 		}
 	}
@@ -195,7 +198,9 @@ namespace GaspHudLayoutImpl
 		static const TArray<TArray<FControlEntry>> Rows = {
 			{ { EGaspControl::Reactor, TEXT("Reactor") }, { EGaspControl::Burner, TEXT("Burner") }, { EGaspControl::Vent, TEXT("Vent") }, { EGaspControl::Ballast, TEXT("Dump ballast") } },
 			{ { EGaspControl::Hold, TEXT("Altitude hold") }, { EGaspControl::HoldMode, TEXT("Hold mode") }, { EGaspControl::HoldTarget, TEXT("Hold target") } },
-			{ { EGaspControl::Look, TEXT("Look") }, { EGaspControl::Zoom, TEXT("Zoom") }, { EGaspControl::Stand, TEXT("Stand up") } },
+			// F19: the engine's throttle and steering share the camera's row, so the card keeps its four rows.
+			{ { EGaspControl::Look, TEXT("Look") }, { EGaspControl::Zoom, TEXT("Zoom") }, { EGaspControl::EngineThrottle, TEXT("Engine") },
+				{ EGaspControl::EngineTurn, TEXT("Steer") }, { EGaspControl::Stand, TEXT("Stand up") } },
 			{ { EGaspControl::Grapple, TEXT("Grapple") }, { EGaspControl::Reel, TEXT("Reel in") }, { EGaspControl::Cut, TEXT("Cut the line") } },
 		};
 		return Rows;
@@ -382,6 +387,9 @@ namespace GaspHudLayoutImpl
 				if (Kind == EGlyph::Stick)
 				{
 					Annulus(Id + TEXT(".stick"), Centre, 8.f, 9.f, Hex(0xFFFFFF, 0.28f));
+					// F19: a stick pushed one way lights a tick on that side, outside the letter.
+					if (Arms & ArmLeft) { Rect(Id + TEXT(".left"), X + 2.5f, Y + 10.f, 3.f, 6.f, 1.f, Text); }
+					if (Arms & ArmRight) { Rect(Id + TEXT(".right"), X + 20.5f, Y + 10.f, 3.f, 6.f, 1.f, Text); }
 				}
 				break;
 			case EGlyph::Shoulder:
@@ -731,10 +739,58 @@ namespace GaspHudLayoutImpl
 			}
 		}
 
+		/** F19: the engine's panel, bottom centre while seated: four readings (caption over value) and a sentence under
+		 *  them. Sized for the longest value and sentence it can show, so it never changes size. */
+		void EnginePanel(const FGaspHudEngineView& V)
+		{
+			struct FColumn { const TCHAR* Key; const TCHAR* Caption; const FString& Value; FString Longest; };
+			const FColumn Columns[] = {
+				{ TEXT("throttle"), TEXT("Engine"), V.Throttle, TEXT("100%") },
+				{ TEXT("thrust"), TEXT("Thrust"), V.Thrust, TEXT("99.9 kN") },
+				{ TEXT("speed"), TEXT("Speed"), V.Speed, TEXT("99.9 m/s") },
+				{ TEXT("methane"), TEXT("Methane"), V.Methane, TEXT("9,999 kg") },
+			};
+			constexpr float ValuePx = 20.f;
+			float Slots[UE_ARRAY_COUNT(Columns)];
+			float Inner = 0.f;
+			for (int32 I = 0; I < (int32)UE_ARRAY_COUNT(Columns); ++I)
+			{
+				Slots[I] = FMath::CeilToFloat(FMath::Max(MeasureWidth(Columns[I].Caption, 14.f, EWeight::Medium),
+					MeasureWidth(Columns[I].Longest, ValuePx, EWeight::Bold)) - 0.001f);
+				Inner += Slots[I] + (I > 0 ? 24.f : 0.f);
+			}
+			float SentenceW = 0.f;
+			for (const FString& Each : GaspHudLayout::AllEngineSentences())
+			{
+				SentenceW = FMath::Max(SentenceW, FMath::CeilToFloat(MeasureWidth(Each, 16.f, EWeight::Medium) - 0.001f));
+			}
+			Inner = FMath::Max(Inner, SentenceW);
+			const float PW = Even(Inner + 2.f * PadSide);
+			const float CapY = 10.f, ValY = CapY + LineHeight(14.f) + 12.f, SenY = ValY + LineHeight(ValuePx) + 12.f;
+			const float Sen2Y = SenY + LineHeight(16.f) + 12.f;
+			const float PH = Sen2Y + LineHeight(16.f) + 10.f;
+			const float X = CX - PW * 0.5f, Y = H - PadTopBottom - PH;
+			const int32 P = Plate(TEXT("helm.engine"), X, Y, PW, PH, GaspHudStyle::Plate, true);
+			StateBorder(P, V.Level, 1.f);
+			float At = X + PadSide;
+			for (int32 I = 0; I < (int32)UE_ARRAY_COUNT(Columns); ++I)
+			{
+				const FColumn& C = Columns[I];
+				TextAt(FString::Printf(TEXT("helm.engine.%s.caption"), C.Key), C.Caption, At, Y + CapY, 14.f, EWeight::Medium, Text2, Slots[I], -1, P);
+				TextAt(FString::Printf(TEXT("helm.engine.%s.value"), C.Key), C.Value, At, Y + ValY, ValuePx, EWeight::Bold, Text, Slots[I], -1, P, C.Longest);
+				At += Slots[I] + 24.f;
+			}
+			TextAt(TEXT("helm.engine.push"), V.Push, X + PadSide, Y + SenY, 16.f, EWeight::Medium, Text, PW - 2.f * PadSide, -1, P);
+			TextAt(TEXT("helm.engine.supply"), V.Supply, X + PadSide, Y + Sen2Y, 16.f, EWeight::Medium, V.Level == EGaspHudLevel::Ok ? Text : Amber,
+				PW - 2.f * PadSide, -1, P);
+		}
+
 		/** Element 6: the build wheel round the screen's centre. */
 		void Wheel(const FGaspHudView& V)
 		{
-			const float RX = 260.f, RY = 210.f;
+			// F19: 310 wide (the spec's 260 until the wheel held 12 pieces): the top chip and "Methane separator" next to
+			// it keep 8 px apart.
+			const float RX = 310.f, RY = 210.f;
 			Ellipse(TEXT("wheel.guide"), FVector2f(CX, CY), FVector2f(RX - 1.f, RY - 1.f), 2.f, WheelGuide);
 			const TArray<FGaspPieceDef>& Pieces = GaspBuild::GetPieces();
 			const int32 N = Pieces.Num();
@@ -901,6 +957,88 @@ TArray<FGaspHudSystemRow> GaspHudLayout::WeightRows(double MassKg, double SpareL
 	// Short of lift: the rig is sinking unless something holds it up. Caution, not danger: the hold may be catching it.
 	Spare.Level = SpareLiftKg <= -GaspHudLayout::SpareLiftCautionKg ? EGaspHudLevel::Caution : EGaspHudLevel::Ok;
 	return Rows;
+}
+
+// --- F19: the engine at the helm ----------------------------------------------------------------------------------------
+
+FString GaspHudLayout::EngineHeadingWords(double HeadingDegrees)
+{
+	const double Unwound = FMath::UnwindDegrees(HeadingDegrees);
+	const int32 Degrees = (int32)FMath::RoundToInt(FMath::Abs(Unwound));
+	if (Degrees == 0)
+	{
+		return TEXT("straight ahead");
+	}
+	if (Degrees == 180)
+	{
+		return TEXT("straight astern");
+	}
+	return FString::Printf(TEXT("%d° to %s"), Degrees, Unwound > 0.0 ? TEXT("starboard") : TEXT("port"));
+}
+
+FString GaspHudLayout::EnginePushSentence(double Throttle, double HeadingDegrees)
+{
+	const FString Way = EngineHeadingWords(HeadingDegrees);
+	return Throttle <= 0.0 ? FString::Printf(TEXT("The engine is off, pointing %s."), *Way) : FString::Printf(TEXT("The engine is pushing %s."), *Way);
+}
+
+FString GaspHudLayout::EngineSupplySentence(double Throttle, double MinutesLeft, bool bOxygenFirst, bool bStarved)
+{
+	const TCHAR* Feed = bOxygenFirst ? TEXT("oxygen") : TEXT("methane");
+	if (Throttle <= 0.0)
+	{
+		return TEXT("It burns methane with the rig’s oxygen.");
+	}
+	if (bStarved || MinutesLeft < 0.0)
+	{
+		return FString::Printf(TEXT("It’s short of %s, so it can’t run at this setting."), Feed);
+	}
+	if (MinutesLeft < 1.0)
+	{
+		return FString::Printf(TEXT("There’s under a minute of %s left."), Feed);
+	}
+	if (MinutesLeft >= 120.0)
+	{
+		return FString::Printf(TEXT("There’s %s for %d hours at this setting."), Feed, (int32)FMath::Min(FMath::FloorToDouble(MinutesLeft / 60.0), 99.0));
+	}
+	const int32 Minutes = (int32)FMath::FloorToDouble(MinutesLeft);
+	return FString::Printf(TEXT("There’s %s for %d minute%s at this setting."), Feed, Minutes, Minutes == 1 ? TEXT("") : TEXT("s"));
+}
+
+TArray<FString> GaspHudLayout::AllEngineSentences()
+{
+	TArray<FString> All;
+	for (const double Heading : { 0.0, 180.0, 179.0, -179.0, 135.0 })
+	{
+		All.Add(EnginePushSentence(0.0, Heading));
+		All.Add(EnginePushSentence(1.0, Heading));
+	}
+	for (const bool bOxygen : { false, true })
+	{
+		All.Add(EngineSupplySentence(0.0, 10.0, bOxygen, false));
+		All.Add(EngineSupplySentence(1.0, 10.0, bOxygen, true));
+		for (const double Minutes : { -1.0, 0.5, 1.0, 88.0, 119.0, 6000.0 })
+		{
+			All.Add(EngineSupplySentence(1.0, Minutes, bOxygen, false));
+		}
+	}
+	return All;
+}
+
+FGaspHudEngineView GaspHudLayout::EngineView(double Throttle, double HeadingDegrees, double ThrustNewtons, double SpeedMetresPerSecond,
+	double MethaneKg, double MinutesLeft, bool bOxygenFirst, bool bStarved)
+{
+	FGaspHudEngineView V;
+	V.bShown = true;
+	V.Throttle = Throttle <= 0.0 ? FString(TEXT("Off")) : FString::Printf(TEXT("%d%%"), (int32)FMath::RoundToInt(100.0 * FMath::Min(Throttle, 1.0)));
+	V.Thrust = FString::Printf(TEXT("%.1f kN"), FMath::Clamp(ThrustNewtons / 1000.0, 0.0, 99.9));
+	V.Speed = FString::Printf(TEXT("%.1f m/s"), FMath::Clamp(SpeedMetresPerSecond, 0.0, 99.9));
+	const double Kg = FMath::Clamp(MethaneKg, 0.0, 9999.0);
+	V.Methane = Kg < 100.0 ? FString::Printf(TEXT("%.1f kg"), Kg) : FString::FormatAsNumber((int32)FMath::RoundToInt(Kg)) + TEXT(" kg");
+	V.Push = EnginePushSentence(Throttle, HeadingDegrees);
+	V.Supply = EngineSupplySentence(Throttle, MinutesLeft, bOxygenFirst, bStarved);
+	V.Level = Throttle > 0.0 && (bStarved || (MinutesLeft >= 0.0 && MinutesLeft < EngineLowMinutes)) ? EGaspHudLevel::Caution : EGaspHudLevel::Ok;
+	return V;
 }
 
 // --- Sentences ---------------------------------------------------------------------------------------------------------
@@ -1152,6 +1290,10 @@ FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Sc
 	if (bSeated)
 	{
 		B.Systems(View);
+		if (View.Engine.bShown)
+		{
+			B.EnginePanel(View.Engine); // F19
+		}
 	}
 
 	float PromptBottom = B.H - PadTopBottom;

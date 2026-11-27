@@ -18,7 +18,8 @@
 // Seated at the helm (F9) a second mapping replaces this one; its buttons are listed in GaspHelmComponent.h, and its
 // keys in MapHelmKeyboard (GaspPlayerInput.cpp): E stand up, R / F reactor up / down, Space burner, V vent, B dump
 // ballast, H altitude hold, M hold mode, W / S hold target, mouse look, mouse wheel or Z zoom, left click grapple, right
-// click (held) reel in, X cut the line, Tab or F1 the controls card.
+// click (held) reel in, X cut the line, Tab or F1 the controls card; F19: T / G engine throttle up / down, A / D swing
+// the engine left / right.
 //
 // Both mappings carry both devices; which one the HUD shows keys for is GaspInputDevice::Get(). The Steam Deck uses the
 // gamepad buttons through Steam Input's gamepad layout; the gamepad mappings are unchanged from F5, F9, F10 and F12.
@@ -139,6 +140,14 @@ public:
 	UPROPERTY()
 	TObjectPtr<UInputAction> HelmCut;
 
+	/** F19 engine, while seated: L3 (T) steps the throttle up a quarter, from full back to off; G steps it down. Left
+	 *  stick left/right (A, D) swings the engine round while held. */
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmEngineThrottle;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> HelmEngineTurn;
+
 	/** F12: View held shows the controls (at the helm, the control card). Mapped in both contexts. */
 	UPROPERTY()
 	TObjectPtr<UInputAction> ShowControls;
@@ -178,6 +187,10 @@ enum class EGaspControl : uint8
 	Grapple,
 	Reel,
 	Cut,
+	/** F19: the engine's throttle, a step at a time (L3; T up, G down). */
+	EngineThrottle,
+	/** F19: swing the engine round (left stick left/right; A and D). */
+	EngineTurn,
 	Count
 };
 

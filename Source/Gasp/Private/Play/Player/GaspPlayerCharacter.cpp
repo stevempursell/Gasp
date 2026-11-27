@@ -146,6 +146,15 @@ void AGaspPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	Enhanced->BindAction(Input->HelmGrapple, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmGrapple);
 	Enhanced->BindAction(Input->HelmReel, ETriggerEvent::Triggered, this, &AGaspPlayerCharacter::OnHelmReel);
 	Enhanced->BindAction(Input->HelmCut, ETriggerEvent::Started, this, &AGaspPlayerCharacter::OnHelmCut);
+	// F19: the engine. A press steps the throttle (up for L3 and T, down for G); the stick swings it while held.
+	Enhanced->BindActionValueLambda(Input->HelmEngineThrottle, ETriggerEvent::Started,
+		[this](const FInputActionValue& Value) { Helm->StepEngineThrottle(Value.Get<float>() < 0.f ? -1 : 1); });
+	Enhanced->BindActionValueLambda(Input->HelmEngineTurn, ETriggerEvent::Triggered,
+		[this](const FInputActionValue& Value) { Helm->SetEngineTurnInput(Value.Get<float>()); });
+	for (const ETriggerEvent Event : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
+	{
+		Enhanced->BindActionValueLambda(Input->HelmEngineTurn, Event, [this](const FInputActionValue&) { Helm->SetEngineTurnInput(0.f); });
+	}
 	// F12: View held shows the controls.
 	Enhanced->BindActionValueLambda(Input->ShowControls, ETriggerEvent::Started, [this](const FInputActionValue&) { bShowControlsHeld = true; });
 	Enhanced->BindActionValueLambda(Input->ShowControls, ETriggerEvent::Completed, [this](const FInputActionValue&) { bShowControlsHeld = false; });

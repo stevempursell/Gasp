@@ -47,6 +47,12 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("hud-pipe"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Build.Demo 3; gasp.Input.Device gamepad") },
 		// F18: the helm without the card, showing the systems panel with the rig's weight and spare lift, and the wisps.
 		{ TEXT("hud-helm-weight"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, 35.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -15,35; gasp.Helm.Sit 2; gasp.Hud.CardSeconds 0; gasp.Input.Device gamepad") },
+		// F19: the engine demo (separator, methane tank, engine, oxygen tank along the starboard side aft), seen from the
+		// starboard quarter at the helm with hold on; the engine run at full, pushing 30 degrees to starboard, for 60 s,
+		// so the engine panel shows thrust, speed and methane. Without the card; then with it, on each device.
+		{ TEXT("engine"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 0; gasp.Input.Device gamepad"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
+		{ TEXT("hud-helm-engine"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 100000; gasp.Input.Device gamepad"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
+		{ TEXT("hud-helm-engine-keys"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 100000; gasp.Input.Device keyboard"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
 		// The build wheel (frame 03): as "build", the wheel held open on the tee.
 		{ TEXT("hud-wheel"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1; gasp.Input.Device gamepad") },
 		// F16: the same with keyboard keys (the wheel's hint names the mouse and Q).

@@ -15,6 +15,7 @@
 #include "Play/Tow/GaspTowComponent.h"
 #include "Sim/GaspAltitudeHold.h"
 #include "Sim/GaspAtmosphere.h"
+#include "Sim/GaspEngineTuning.h"
 #include "Sim/GaspRigSim.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGaspHelm, Log, All);
@@ -135,6 +136,7 @@ void UGaspHelmComponent::Stand()
 	SetBallastInput(false);
 	SetTargetInput(0.f);
 	SetReelInput(false);
+	SetEngineTurnInput(0.f);
 	ApplyControls(0.f);
 	if (AGaspRig* Rig = GetRig())
 	{
@@ -286,6 +288,49 @@ void UGaspHelmComponent::ApplyControls(float DeltaSeconds)
 	{
 		Hold.NudgeTarget(TargetInput * GaspHelmTuning::TargetRate * DeltaSeconds);
 	}
+
+	// F19: the engine swings round while the stick is held.
+	FRigEngine& Engine = Sim->GetEngine();
+	if (Engine.IsInstalled() && FMath::Abs(EngineTurnInput) > 0.f)
+	{
+		Engine.SetHeading(Engine.GetHeading() + FMath::Clamp((double)EngineTurnInput, -1.0, 1.0) * EngineTuning::SwingRate * DeltaSeconds);
+	}
+}
+
+void UGaspHelmComponent::StepEngineThrottle(int32 Direction)
+{
+	using namespace Gasp::Sim;
+	FRigSim* Sim = GetSim();
+	if (!Sim || !Sim->HasEngine() || Direction == 0)
+	{
+		return;
+	}
+	FRigEngine& Engine = Sim->GetEngine();
+	const double Steps = FMath::RoundToDouble(Engine.GetThrottle() / EngineTuning::ThrottleStep);
+	double Next = (Steps + FMath::Sign((double)Direction)) * EngineTuning::ThrottleStep;
+	if (Direction > 0 && Engine.GetThrottle() >= 1.0 - UE_KINDA_SMALL_NUMBER)
+	{
+		Next = 0.0; // from full back to off: one button does it all on a gamepad
+	}
+	Engine.SetThrottle(FMath::Clamp(Next, 0.0, 1.0));
+	UE_LOG(LogGaspHelm, Display, TEXT("Helm: engine throttle %.0f%%."), 100.0 * Engine.GetThrottle());
+}
+
+FString UGaspHelmComponent::GetEngineReadoutLine() const
+{
+	using namespace Gasp::Sim;
+	const FRigSim* Sim = GetSim();
+	if (!Sim || !Sim->HasEngine())
+	{
+		return FString();
+	}
+	const FRigEngine& Engine = Sim->GetEngine();
+	const FRigEngineReadout& Out = Engine.GetReadout();
+	const FRigFlightState& State = Sim->GetState();
+	return FString::Printf(TEXT("        engine %.0f%% heading %+.0f deg, thrust %.2f kN, speed %.2f m/s, CH4 %.2f kg/min, O2 %.2f kg/min%s"),
+		100.0 * Engine.GetThrottle(), Engine.GetHeading(), Out.Thrust / 1000.0,
+		FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY), Out.MethaneKgPerMinute, Out.OxygenKgPerMinute,
+		Out.bStarved ? TEXT(" (starved)") : TEXT(""));
 }
 
 void UGaspHelmComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -352,6 +397,12 @@ TArray<FString> UGaspHelmComponent::GetReadoutLines() const
 	Lines.Add(FString::Printf(TEXT("        vent %.0f%%%s   ballast dump %s   gas %.1f K   mass %.0f kg"),
 		100.0 * Heat.GetVentOpening(), Who(EHoldControl::Vent), Heat.IsBallastDumpOpen() ? TEXT("open") : TEXT("shut"),
 		Heat.GetGasTemperature(), Sim->GetTotalMass()));
+	// F19: the engine.
+	const FString EngineLine = GetEngineReadoutLine();
+	if (!EngineLine.IsEmpty())
+	{
+		Lines.Add(EngineLine);
+	}
 	// F10: the tow.
 	if (const UGaspTowComponent* Tow = GetRig() ? GetRig()->GetTow() : nullptr)
 	{
@@ -362,7 +413,7 @@ TArray<FString> UGaspHelmComponent::GetReadoutLines() const
 
 FString UGaspHelmComponent::GetHintLine()
 {
-	return TEXT("[Up/Down] reactor  [RT] burner  [LT] vent  [LB] ballast  [Y] hold  [X] mode  [L-stick] target  [A] grapple  [Right] reel  [Left] cut  [RB] zoom  [B] stand");
+	return TEXT("[Up/Down] reactor  [RT] burner  [LT] vent  [LB] ballast  [Y] hold  [X] mode  [L-stick] target  [A] grapple  [Right] reel  [Left] cut  [L3] engine  [L-stick L/R] steer  [RB] zoom  [B] stand");
 }
 
 void UGaspHelmComponent::FireGrapple()

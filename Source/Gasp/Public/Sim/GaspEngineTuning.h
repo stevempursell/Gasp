@@ -20,7 +20,7 @@ namespace Gasp::Sim::EngineTuning
 	inline constexpr double MethaneHeatOfCombustion = 802.3e3;
 
 	/** Shaft power at full throttle, W. 200 kW (about 270 hp) is a light-aircraft engine; it drives the 10 t starter
-	 *  rig and its 58 m envelope at about 6.5 m/s (23 km/h) in the working layer's air. Twice the power buys only about
+	 *  rig and its 58 m envelope at about 6.4 m/s (23 km/h) in the working layer's air. Twice the power buys only about
 	 *  a quarter more speed: the envelope's drag grows with the square of speed. */
 	inline constexpr double ShaftPower = 2.0e5;
 
@@ -46,7 +46,7 @@ namespace Gasp::Sim::EngineTuning
 
 	/** The propeller's thrust follows ideal momentum theory (an actuator disc), times this: the share of the ideal a
 	 *  real propeller reaches, which is about 0.8-0.88 for a good one. At the starter rig's top speed the ideal itself
-	 *  is only about 18% efficient (the disc is small for the push this envelope needs in thin air). */
+	 *  is only about 17% efficient (the disc is small for the push this envelope needs in thin air). */
 	inline constexpr double PropellerEfficiency = 0.85;
 
 	/** Where the propeller's hub is above the floor the engine stands on, m. Its tips clear 2.2 m, above anyone
