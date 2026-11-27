@@ -119,7 +119,8 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   files only appear once the work is committed. F6 passed in its own worktree but failed in the PM's re-run with
   C4459 and ambiguous-symbol errors (`Tuning`, `FrameSeconds`, `Top`).
 - **How to apply:** after committing, run the test script again from a clean `git status` (or build with
-  `-DisableAdaptiveUnity`) before reporting done.
+  `-DisableAdaptiveUnity`) before reporting done. Put that run's exit code and test count in your report: the PM no
+  longer re-runs your branch (Steve, 2026-11-26), so your clean run is the only one it gets before the merge.
 - **Source:** PM, 2026-11-25, F6 re-run.
 
 ### Don't reuse common names in Sim or Play headers
@@ -287,3 +288,20 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   settings back leaves them stuck.
 - **How to apply:** set those variables with `ECVF_SetByScalability`, and restore scalability last.
 - **Source:** Dev A, 2026-11-26, F14.
+
+### Scale the mouse yourself, and keep mouse look apart from stick look
+- **Why:** Enhanced Input reads raw mouse counts, so the mouse sensitivity in `BaseInput.ini` doesn't apply. Stick look
+  is a rate times time; mouse look is a distance. On one action, each scales the other wrongly.
+- **How to apply:** give mouse look its own action and its own scale (`gasp.Input.MouseSensitivity`).
+- **Source:** Dev B, 2026-11-26, F16.
+
+### Place things by following a stack, not by "top half of the screen"
+- **Why:** F16's extra controls-card row pushed the third warning past the middle, and the debug readout's placement
+  rule, which only looked at boxes starting in the top half, missed it.
+- **How to apply:** walk the stack down from the top and place below its last box.
+- **Source:** Dev B, 2026-11-26, F16.
+
+### Size a box that shows either device's labels for the wider set
+- **Why:** a box that changes size when the player switches between gamepad and keyboard looks broken.
+- **How to apply:** measure both devices' labels and size for the wider; test both.
+- **Source:** Dev B, 2026-11-26, F16.

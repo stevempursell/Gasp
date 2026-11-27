@@ -64,7 +64,7 @@ Steve's yes).
   hud-wheel, hud-helm, hud-helm-debug, hud-dive.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (113 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (117 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -76,4 +76,7 @@ Steve's yes).
 - Deck graphics profile (F14): `Play/Perf/GaspDeckProfile`, on by itself on a Deck; `-deck`, `-nodeck`, `gasp.Deck 0|1`.
   Benchmark: `-GaspBench` (never `-benchmark`), or `tools\bench.ps1 -Profile deck|normal [-Uncapped]`; see `docs/perf.md`.
   `capture.ps1 -Deck` takes a state with the Deck profile. The game has never run Lumen, on the PC either.
-- Next up: the Deck numbers for F14 (once Steve runs the build on his Deck), then F15 (playtest).
+- Keyboard and mouse (F16): every gamepad action also has a key; `GaspInputDevice` tracks the last device used and the
+  HUD follows it. `gasp.Input.Device gamepad|keyboard|auto`, `gasp.Input.MouseSensitivity`, `gasp.Input.InvertMouseY`.
+  Capture states `hud-walk-keys`, `hud-wheel-keys`, `hud-helm-keys`; the other `hud-*` states hold the gamepad.
+- Next up: the F15 playtest on a fresh build, and the Deck numbers for F14 once Steve runs it.
