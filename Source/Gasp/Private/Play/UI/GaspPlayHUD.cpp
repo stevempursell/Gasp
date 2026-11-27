@@ -56,6 +56,12 @@ namespace GaspPlayHudImpl
 		TEXT("Seconds the helm's controls card shows after sitting down (10). Captures set it high to hold the card, or 0 to skip it."),
 		ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarGaspHudShowControls(
+		TEXT("gasp.Hud.ShowControls"),
+		0,
+		TEXT("Capture aid: 1 holds the controls card up, on foot or at the helm, as if View (Tab, F1) were held."),
+		ECVF_Default);
+
 	TAutoConsoleVariable<FString> CVarGaspHudDemo(
 		TEXT("gasp.Hud.Demo"),
 		TEXT(""),
@@ -298,7 +304,8 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 
 	// Seated: the helm instrument, the systems and the card.
 	const double CardSeconds = FMath::Max(0.0, (double)GaspPlayHudImpl::CVarGaspHudCardSeconds.GetValueOnGameThread());
-	View.bShowControlsCard = Card.Update(bSeated, Player && Player->IsShowControlsHeld(), NowSeconds, CardSeconds);
+	const bool bViewHeld = (Player && Player->IsShowControlsHeld()) || GaspPlayHudImpl::CVarGaspHudShowControls.GetValueOnGameThread() != 0;
+	View.bShowControlsCard = Card.Update(bSeated, bViewHeld, NowSeconds, CardSeconds);
 	if (bSeated && Sim)
 	{
 		const FAltitudeHold& Hold = Sim->GetAltitudeHold();

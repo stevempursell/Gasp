@@ -79,6 +79,7 @@ struct FGaspHudView
 	double HoldTarget = 0.0;
 	FString HoldSentence;
 	TArray<FGaspHudSystemRow> Systems;
+	/** The controls card: the helm's while seated, the on-foot one otherwise (F17; never over the open wheel). */
 	bool bShowControlsCard = false;
 
 	// On foot: the crosshair turns to a ring and the prompt shows when something usable is under it.
@@ -211,6 +212,8 @@ namespace GaspHudLayout
 
 	/** The helm card's title, naming the key that brings it back on a device. */
 	GASP_API FString CardTitle(EGaspInputDevice Device);
+	/** The on-foot card's title (F17), naming the key that holds it up on a device. */
+	GASP_API FString FootCardTitle(EGaspInputDevice Device);
 
 	// --- Layout -------------------------------------------------------------------------------------------------------
 

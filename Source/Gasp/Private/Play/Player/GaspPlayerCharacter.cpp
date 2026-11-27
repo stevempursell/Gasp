@@ -398,8 +398,13 @@ void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
 
 AGaspO2Canister* AGaspPlayerCharacter::FindCanisterInReach() const
 {
-	const FVector Eye = Camera->GetComponentLocation();
-	const FVector Forward = (Controller ? Controller->GetControlRotation() : GetActorRotation()).Vector();
+	// The crosshair's view, as the valve trace uses it (the control rotation leaned with the deck, as the camera draws it).
+	FVector Eye = Camera->GetComponentLocation();
+	FVector Forward = (Controller ? Controller->GetControlRotation() : GetActorRotation()).Vector();
+	if (BuildTool)
+	{
+		BuildTool->GetView(Eye, Forward);
+	}
 	return AGaspO2Canister::FindInReach(GetWorld(), Eye, Forward);
 }
 

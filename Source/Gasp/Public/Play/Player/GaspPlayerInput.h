@@ -152,12 +152,17 @@ public:
 enum class EGaspControl : uint8
 {
 	// On foot
+	Move,
+	Jump,
+	Crouch,
 	Use,
 	Place,
 	Remove,
 	Turn,
 	Pieces,
 	PutAway,
+	/** The number keys (keyboard only: the gamepad picks pieces on the wheel). */
+	PickPiece,
 	ShowControls,
 	// Seated
 	Reactor,

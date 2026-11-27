@@ -53,7 +53,7 @@ public:
 	/** Swaps the gamepad mapping between walking and seated at the helm (F9). The helm component calls this. */
 	void SetHelmControls(bool bSeated);
 
-	/** The oxygen canister the player could use now (in reach, in view), or nullptr. */
+	/** The oxygen canister the crosshair is on, in reach (F17: along the same view as the valve trace), or nullptr. */
 	AGaspO2Canister* FindCanisterInReach() const;
 
 	/** Uses the canister in reach, if any (the X button). Returns the kg of oxygen taken. */

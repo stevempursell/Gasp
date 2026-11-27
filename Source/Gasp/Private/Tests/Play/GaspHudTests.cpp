@@ -10,6 +10,7 @@
 //   Gasp.Play.Hud.ControlsCard       the helm card shows 10 s after sitting and while View is held
 //   Gasp.Play.Hud.HidesOnRunEnd      the HUD hides when the run ends; a death clears the warnings
 //   Gasp.Play.Hud.KeyLabels          prompts and the helm card show the last device's keys and keep their size (F16)
+//   Gasp.Play.Hud.FootCard          the on-foot card lists every on-foot action in each device's keys, same size, centred (F17)
 
 #include "Misc/AutomationTest.h"
 
@@ -281,10 +282,6 @@ namespace GaspHudTest
 			{
 				FGaspHudView V = LongestView(Mode);
 				V.bShowControlsCard = Card == 1;
-				if (Mode != EGaspHudMode::Seated && Card == 1)
-				{
-					continue;
-				}
 				for (int32 Level = 0; Level < 3; ++Level)
 				{
 					V.InstrumentLevel = (EGaspHudLevel)Level;
@@ -736,7 +733,8 @@ bool FGaspHudDebugReadoutClearTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// The helm's controls card shows for 10 s after sitting down at a real helm, and while View is held; not on foot.
+// The helm's controls card shows for 10 s after sitting down at a real helm, and while View is held; on foot, the on-foot
+// card shows only while View is held (F17).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudControlsCardTest, "Gasp.Play.Hud.ControlsCard", GaspPlayTest::PlayTestFlags)
 
 bool FGaspHudControlsCardTest::RunTest(const FString& Parameters)
@@ -755,8 +753,10 @@ bool FGaspHudControlsCardTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("not shown on foot"), Frame(0.0));
 	Player->SetShowControlsHeld(true);
-	TestFalse(TEXT("not shown on foot even with View held"), Frame(0.5));
+	TestTrue(TEXT("on foot, shown while View is held (F17)"), Frame(0.5));
+	TestTrue(TEXT("on foot, still shown 20 s later while held"), Frame(20.5));
 	Player->SetShowControlsHeld(false);
+	TestFalse(TEXT("on foot, gone when View is let go"), Frame(21.0));
 
 	TestTrue(TEXT("sits at the helm"), Helm->Sit(Rig->GetHelm()));
 	TestTrue(TEXT("shown on sitting down"), Frame(1.0));
@@ -959,6 +959,129 @@ bool FGaspHudKeyLabelsTest::RunTest(const FString& Parameters)
 	// The end screen names Enter on the keyboard and A on the gamepad.
 	TestEqual(TEXT("end screen, keyboard"), GaspEndScreen::GetLines(EGaspRunEndReason::RigLost, D::KeyboardMouse).Last().Text, FString(TEXT("Press Enter to start again.")));
 	TestEqual(TEXT("end screen, gamepad"), GaspEndScreen::GetLines(EGaspRunEndReason::RigLost, D::Gamepad).Last().Text, FString(TEXT("Press A to start again.")));
+	return true;
+}
+
+// F17: holding View (Tab or F1) on foot shows a card of every on-foot action, in the keys of the device used last. It is
+// the same size on both devices, centred on the screen's centre line under the instrument, with the warnings under it,
+// never over the open wheel, and at 1280 x 800 every frame it can be in keeps the spec's clearances (16 px sides, 10 px
+// top and bottom, 12 px between texts) with either device's labels.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudFootCardTest, "Gasp.Play.Hud.FootCard", GaspPlayTest::PlayTestFlags)
+
+bool FGaspHudFootCardTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspHudTest;
+	using D = EGaspInputDevice;
+	const FVector2f Deck(1280.f, 800.f);
+	auto Collect = [](const FGaspHudFrame& F, const FString& Prefix, bool bIcons)
+	{
+		TArray<FString> Out;
+		for (const FGaspHudText& T : F.Texts)
+		{
+			if (T.bIcon == bIcons && T.Id.StartsWith(Prefix))
+			{
+				Out.Add(T.Str);
+			}
+		}
+		return FString::Join(Out, bIcons ? TEXT(" ") : TEXT(", "));
+	};
+
+	FGaspHudView Walk = LongestView(EGaspHudMode::Walking);
+	Walk.bShowControlsCard = true;
+	TMap<D, FBox2f> CardRects;
+	for (const D Device : { D::Gamepad, D::KeyboardMouse })
+	{
+		const FString Name = GaspInputDevice::Name(Device);
+		FGaspHudView V = Walk;
+		V.Device = Device;
+		const FGaspHudFrame F = GaspHudLayout::Build(V, Deck);
+		const FGaspHudPlate* Card = F.FindPlate(TEXT("foot.card"));
+		const FGaspHudPlate* Instrument = F.FindPlate(TEXT("instrument"));
+		TestNull(FString::Printf(TEXT("%s: no helm card on foot"), *Name), F.FindPlate(TEXT("helm.card")));
+		if (!TestNotNull(FString::Printf(TEXT("%s: the on-foot card shows"), *Name), Card) || !Instrument)
+		{
+			continue;
+		}
+		CardRects.Add(Device, Card->Rect);
+
+		// Every on-foot action, by row.
+		TestEqual(Name + TEXT(": row 1"), Collect(F, TEXT("foot.card.row1."), false), FString(TEXT("Move, Look, Jump, Crouch")));
+		TestEqual(Name + TEXT(": row 2"), Collect(F, TEXT("foot.card.row2."), false),
+			FString(Device == D::Gamepad ? TEXT("Use, Build wheel") : TEXT("Use, Build wheel, Pick a piece")));
+		TestEqual(Name + TEXT(": row 3"), Collect(F, TEXT("foot.card.row3."), false), FString(TEXT("Place, Remove, Turn, Put the tool away")));
+		TestEqual(Name + TEXT(": the keys"), Collect(F, TEXT("foot.card.row"), true),
+			FString(Device == D::Gamepad ? TEXT("L R A B X Y RT LT LB RB") : TEXT("W A S D Space C E Q 1–0 Z X G")));
+		const FGaspHudText* Title = F.FindText(TEXT("foot.card.title"));
+		TestTrue(Name + TEXT(": the title names the key that holds it"), Title && Title->Str.Contains(Device == D::Gamepad ? TEXT("hold View.") : TEXT("hold Tab.")));
+
+		// Centred on the screen's middle line, 8 px under the instrument, the warnings 8 px under it.
+		TestEqual(Name + TEXT(": centred on x = 640"), (Card->Rect.Min.X + Card->Rect.Max.X) * 0.5f, 640.f, 0.01f);
+		TestTrue(Name + TEXT(": marked centred"), Card->bCentred);
+		if (Title)
+		{
+			TestEqual(Name + TEXT(": its title is centred too"), Title->DrawX + Title->Width * 0.5f, 640.f, 0.51f);
+		}
+		TestEqual(Name + TEXT(": 8 px under the instrument"), Card->Rect.Min.Y, Instrument->Rect.Max.Y + 8.f, 0.01f);
+		if (const FGaspHudPlate* Warning = F.FindPlate(TEXT("warning.1")))
+		{
+			TestEqual(Name + TEXT(": warnings 8 px under the card"), Warning->Rect.Min.Y, Card->Rect.Max.Y + 8.f, 0.01f);
+		}
+
+		// The widest row's room, for the report.
+		float Widest = 0.f;
+		for (const FGaspHudText& T : F.Texts)
+		{
+			if (T.Id.StartsWith(TEXT("foot.card.row")))
+			{
+				Widest = FMath::Max(Widest, T.Slot.Max.X);
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%s: on-foot card %.0f x %.0f at (%.0f, %.0f); its widest row ends %.0f px from the card's right edge"),
+			*Name, Card->Rect.GetSize().X, Card->Rect.GetSize().Y, Card->Rect.Min.X, Card->Rect.Min.Y, Card->Rect.Max.X - Widest));
+	}
+	if (CardRects.Num() == 2)
+	{
+		TestTrue(TEXT("the same size and place on both devices"), CardRects[D::Gamepad] == CardRects[D::KeyboardMouse]);
+	}
+
+	// Never over the open wheel.
+	FGaspHudView Wheel = LongestView(EGaspHudMode::Wheel);
+	Wheel.bShowControlsCard = true;
+	TestNull(TEXT("not over the open build wheel"), GaspHudLayout::Build(Wheel, Deck).FindPlate(TEXT("foot.card")));
+
+	// Every frame it can be in, at 1280 x 800, on both devices: walking and building with a prompt, with no rig (no
+	// instrument), and with the three longest warnings under it, at every instrument level.
+	TArray<FString> Sentences = AllWarningSentences();
+	Sentences.Sort([](const FString& A, const FString& B) { return GaspHudStyle::MeasureWidth(A, 18.f, EWeight::Medium) > GaspHudStyle::MeasureWidth(B, 18.f, EWeight::Medium); });
+	int32 Frames = 0, Problems = 0;
+	for (const D Device : { D::Gamepad, D::KeyboardMouse })
+	{
+		for (const EGaspHudMode Mode : { EGaspHudMode::Walking, EGaspHudMode::Building })
+		{
+			for (int32 Case = 0; Case < 3; ++Case)
+			{
+				for (int32 Level = 0; Level < 3; ++Level)
+				{
+					FGaspHudView V = LongestView(Mode);
+					V.Device = Device;
+					V.bShowControlsCard = true;
+					V.InstrumentLevel = (EGaspHudLevel)Level;
+					V.bHasRig = Case != 1;
+					if (Case == 2)
+					{
+						V.Warnings = { Shown(EGaspWarning::OxygenOut, Sentences[0]), Shown(EGaspWarning::BatteryLow, Sentences[1]), Shown(EGaspWarning::OxygenLow, Sentences[2]) };
+					}
+					const FGaspHudFrame F = GaspHudLayout::Build(V, Deck);
+					const FString What = FString::Printf(TEXT("%s, mode %d, case %d, level %d"), GaspInputDevice::Name(Device), (int32)Mode, Case, Level);
+					TestNotNull(What + TEXT(": card shown"), F.FindPlate(TEXT("foot.card")));
+					Problems += CheckFrame(*this, What, F);
+					++Frames;
+				}
+			}
+		}
+	}
+	TestEqual(TEXT("no clearance problems in any frame with the on-foot card"), Problems, 0);
+	AddInfo(FString::Printf(TEXT("%d frames with the on-foot card checked at 1280 x 800, %d problems"), Frames, Problems));
 	return true;
 }
 

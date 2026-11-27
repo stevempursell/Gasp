@@ -33,8 +33,13 @@ public:
 	/** Tops up a suit. Returns the kg moved; 0 when empty or the suit is full. */
 	double UseOn(UGaspVitalsComponent& Vitals);
 
-	/** The usable canister nearest the eyes within reach and inside the view cone, or nullptr. */
+	/** The usable canister the crosshair is on (F17): the nearest whose body the view ray meets within reach, with
+	 *  GaspVitalsTuning::CanisterAimSlack to spare round it, or nullptr. Being near one is not enough. */
 	static AGaspO2Canister* FindInReach(const UWorld* World, const FVector& EyeLocation, const FVector& ViewDirection);
+
+	/** How far along a ray (Start, Direction) it first meets a canister standing at a transform, its body grown by Slack
+	 *  cm all round; unset if it misses or the canister is behind Start. */
+	static TOptional<double> RayHitDistance(const FTransform& CanisterTransform, const FVector& Start, const FVector& Direction, double Slack = 0.0);
 
 	virtual void BeginPlay() override;
 

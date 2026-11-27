@@ -34,6 +34,11 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		{ TEXT("hud-walk"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Input.Device gamepad") },
 		// F16: the same with keyboard keys (the prompt shows E).
 		{ TEXT("hud-walk-keys"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Input.Device keyboard") },
+		// F17: standing as hud-walk does, looking at the deck just left of the canisters: no prompt (the old 60 degree cone showed one).
+		{ TEXT("hud-walk-beside"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 8.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Input.Device keyboard") },
+		// F17: the walking view with the on-foot controls card held up (View, or Tab on the keyboard), gamepad then keys.
+		{ TEXT("hud-foot-card"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Hud.ShowControls 1; gasp.Input.Device gamepad") },
+		{ TEXT("hud-foot-card-keys"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-32.f, 22.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Hud.ShowControls 1; gasp.Input.Device keyboard") },
 		// Warnings (frame 02): on the deck 264 m above crush depth (crush-depth caution), the suit held at 8% oxygen (danger), 13 C (caution) and a flat battery (its caution sentence, its row red); caution sentences held for the shot.
 		{ TEXT("hud-warnings"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-6.f, 20.f, 0.f), 90.f, true, TEXT("gasp.Rig.Dive 264 0; gasp.Hud.Demo warnings; gasp.Hud.HoldCautions 1") },
 		// The build wheel (frame 03): as "build", the wheel held open on the tee.

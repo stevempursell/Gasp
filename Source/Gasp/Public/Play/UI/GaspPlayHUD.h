@@ -3,6 +3,7 @@
 // On by default (gasp.Hud.Show 0 hides it): the instrument (altitude and attitude) top centre, the vitals panel bottom
 // left, the warnings under the instrument, the crosshair and use prompt, the build hint and wheel while building, and
 // at the helm the helm instrument, the systems panel and the controls card (10 s after sitting, and while View is held).
+// On foot, holding View (Tab or F1) shows the on-foot controls card (F17).
 // Sizes are the spec's at 1280 x 800, times the UI scale (GaspHudStyle.h).
 //
 // The run (F13): the HUD hears the end of the run and player deaths through UGaspRunSubsystem (OnRunEnded,
@@ -14,8 +15,9 @@
 // be (GaspHudLayout::PlaceDebugReadout); hidden while the build wheel is open.
 //
 // Capture aids (console variables, off by default): gasp.Hud.HoldCautions 1 keeps caution sentences showing while
-// their condition holds, gasp.Hud.CardSeconds sets how long the helm card shows after sitting (10), and
-// gasp.Hud.Demo warnings holds the suit at frame 02's numbers (oxygen 8 %, 13 C, water 64 %, battery flat).
+// their condition holds, gasp.Hud.CardSeconds sets how long the helm card shows after sitting (10),
+// gasp.Hud.ShowControls 1 holds the controls card up as if View were held (F17), and gasp.Hud.Demo warnings holds the
+// suit at frame 02's numbers (oxygen 8 %, 13 C, water 64 %, battery flat).
 
 #pragma once
 
@@ -43,7 +45,7 @@ struct FGaspHudControlsCard
 			SatAt = NowSeconds;
 		}
 		bWasSeated = bSeated;
-		bShown = bSeated && (NowSeconds - SatAt < ShowSeconds || bViewHeld);
+		bShown = bViewHeld || (bSeated && NowSeconds - SatAt < ShowSeconds);
 		return bShown;
 	}
 	bool IsShown() const { return bShown; }

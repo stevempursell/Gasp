@@ -131,4 +131,8 @@ namespace GaspVitalsTuning
 	 *  0.5 is 60 degrees). */
 	inline constexpr double UseReach = 250.0;
 	inline constexpr double UseConeCosine = 0.5;
+
+	/** A canister is used by aiming at it (F17), as valves are: the view ray must meet its body, or pass within this
+	 *  many cm of it. The reach above is then measured to where the ray meets it. */
+	inline constexpr double CanisterAimSlack = 3.0;
 }
