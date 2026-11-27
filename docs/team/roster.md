@@ -28,7 +28,6 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| playtest-f15b | Playtest | F15 float-test playtest, second run | the PM | 2026-11-26 | own worktree; plays `F:\Builds\gasp-f16\Windows\` |
 
 ## Queue
 

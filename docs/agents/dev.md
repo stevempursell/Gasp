@@ -28,7 +28,7 @@ Art files (Art's), UX specs (UX's), site and store copy (Content's), `main` (the
 One Art, UX or Playtest delegate at a time for your task, with a free roster slot and the PM's go-ahead (which needs
 Steve's yes).
 
-## Current state (2026-11-26)
+## Current state (2026-11-27)
 - Merged into `main`: S4 and S5 (project, LFS, tests), F1 (atmosphere), S6 (capture harness), F2 (buoyancy,
   `FRigBuoyancy` in `Sim/`), F5 (player on a moving rig, `Play/Rig` and `Play/Player`, map `L_Deck`) F3 (fluid volumes,
   `FFluidSystem` in `Sim/GaspFluids.h`), F6 (suit vitals, `Play/Vitals`; `gasp.Vitals.Show 1` shows the readout), F4 (heat,
@@ -64,7 +64,7 @@ Steve's yes).
   hud-wheel, hud-helm, hud-helm-debug, hud-dive.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (117 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (121 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -81,4 +81,5 @@ Steve's yes).
   Capture states `hud-walk-keys`, `hud-wheel-keys`, `hud-helm-keys`; the other `hud-*` states hold the gamepad.
 - Packaging: `tools\package.ps1 -Out F:\Builds\<name>` makes a Development build with the Visual C++ runtime next to
   the game (the Deck under Proton needs it). Builds stay outside git.
-- Next up: the F15 playtest on a fresh build, and the Deck numbers for F14 once Steve runs it.
+- Playtest fixes (F17): the old `DefaultInput.ini` mouse-axis sensitivity stays at 1 (Enhanced Input applies it); `Gasp.Play.Input.MousePath` proves mouse speed through the real input path. Tab, F1 or View holds the on-foot controls card (`gasp.Hud.ShowControls 1` for captures: `hud-foot-card`, `hud-foot-card-keys`, `hud-walk-beside`). Canister use follows the crosshair.
+- Next up: Steve plays the F17 build (`F:\Builds\gasp-f17\Windows\`); the Deck numbers for F14 once Steve runs it.

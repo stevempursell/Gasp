@@ -41,6 +41,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F14 | Deck performance check of the float test | Dev + Distribution | in progress (2026-11-26: Deck profile, `-GaspBench` benchmark and PC numbers merged; the test build at `F:\Builds\gasp-f14\Windows\` waits for Steve's Deck run, steps in `docs/deck-test.md`; then a Dev adds the Deck numbers to `docs/perf.md`) | Frame rate measured on a Deck (or Deck settings on PC) and written down |
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open (2026-11-26: the first run was cancelled for want of keyboard and mouse controls; F16 added them, and a fresh build follows) | P0–P3 report; Steve answers "is trimming fun?" |
 | F16 | Keyboard and mouse controls, found by the F15 playtest (2026-11-26): WASD and mouse-look do nothing, so the PC is unplayable without a gamepad; prompts show gamepad buttons only ("(X) Take oxygen from the canister") | Play | done (2026-11-26, merged; not tried with a real mouse, gamepad or Deck) | Every float-test action works on keyboard and mouse as well as a gamepad; prompts show the key for the device in use |
+| F17 | Fixes from the F15 second run (2026-11-26): mouse look about 7 times too slow; no controls card on foot; the oxygen prompt shows when near a canister instead of when aimed at | Play | done (2026-11-27, merged) | A full turn takes about 16 cm of mouse at 800 dpi, proved through the real input path; Tab, F1 and View show an on-foot card; use prompts follow the crosshair. Then Steve plays the float test |
 
 ## 2. Right after the float test
 
@@ -109,6 +110,9 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   - Worked: E refills oxygen (92% to 100%), WASD walking, 81–86 fps at 1600×900 on the GTX 1060.
   - Not tested: the tether, building, the helm and flying, the tow, warnings, crush depth. Playing through
     screenshots is slow and costly; Steve playing, or a scripted capture run, is cheaper.
+- F17 gaps: the helm use prompt still uses the wide 60° cone; nothing tells a new player that Tab shows the controls
+  (Dev B suggests showing the on-foot card for 10 s at the start, as the helm card does); a "Windows Security"
+  window (`PickerHost.exe`) opened as the packaged F17 build started, left unanswered for Steve.
 - F16 gaps: the mouse speed (about 16 cm a full turn) is a guess, not felt; the Deck's trackpads may flip the prompts
   to keyboard labels; standing up with E right after sitting with E relies on Unreal ignoring held keys, untried by
   hand; UX's HUD spec lacks the fourth card row and the keycap and mouse glyphs.

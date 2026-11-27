@@ -289,11 +289,26 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **How to apply:** set those variables with `ECVF_SetByScalability`, and restore scalability last.
 - **Source:** Dev A, 2026-11-26, F14.
 
-### Scale the mouse yourself, and keep mouse look apart from stick look
-- **Why:** Enhanced Input reads raw mouse counts, so the mouse sensitivity in `BaseInput.ini` doesn't apply. Stick look
-  is a rate times time; mouse look is a distance. On one action, each scales the other wrongly.
-- **How to apply:** give mouse look its own action and its own scale (`gasp.Input.MouseSensitivity`).
-- **Source:** Dev B, 2026-11-26, F16.
+### Keep mouse look apart from stick look, and keep the old mouse sensitivity at 1
+- **Why:** stick look is a rate times time; mouse look is a distance, so on one action each scales the other wrongly.
+  And Enhanced Input *does* apply the project's old mouse-axis sensitivity from `DefaultInput.ini`, as a hidden scale
+  on every mouse mapping: its 0.07 times our own 0.07° a count made mouse look 14 times too slow, which F16 missed
+  and the F15 playtest found. (F16's first version of this lesson said the old setting didn't apply; that was wrong.)
+- **How to apply:** give mouse look its own action and its own scale (`gasp.Input.MouseSensitivity`), keep the mouse
+  axes in `DefaultInput.ini` at sensitivity 1, and test mouse look through the player controller (as
+  `Gasp.Play.Input.MousePath` does), not just the constant.
+- **Source:** Dev B, 2026-11-26, F16; corrected 2026-11-27, F17.
+
+### Prove a config fix by putting the old file back
+- **Why:** a config change needs no rebuild, so the same binary can show the test failing on the old file and passing
+  on the new one.
+- **How to apply:** run the test with the old config restored on the same build, and say so in the report.
+- **Source:** Dev B, 2026-11-27, F17.
+
+### Run Perl with `-CSD` when a script writes non-ASCII text
+- **Why:** Perl in Git Bash read UTF-8 as bytes and double-encoded the "−" sign.
+- **How to apply:** use `perl -CSD`, or edit with the Edit tool.
+- **Source:** Dev B, 2026-11-27, F17.
 
 ### Place things by following a stack, not by "top half of the screen"
 - **Why:** F16's extra controls-card row pushed the third warning past the middle, and the debug readout's placement
