@@ -64,7 +64,7 @@ Steve's yes).
   hud-wheel, hud-helm, hud-helm-debug, hud-dive.
 - The game and editor start in `L_Deck`. The rig takes its motion from a rig-motion source; today a scripted one.
   F8 plugs `FRigBuoyancy` in through that interface.
-- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (121 tests pass). Exit 0 is a
+- Run every test with `powershell -ExecutionPolicy Bypass -File tools/run-tests.ps1` (125 tests pass). Exit 0 is a
   pass, 1 a test failure, 2 a build failure or another Unreal process open. `-SkipBuild` and `-Filter` exist.
 - Screenshots: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture.ps1 -State <name> -Out captures\<name>.png`.
   Add a state with one line in `GaspCaptureStates.cpp`. Captures are git-ignored.
@@ -82,4 +82,5 @@ Steve's yes).
 - Packaging: `tools\package.ps1 -Out F:\Builds\<name>` makes a Development build with the Visual C++ runtime next to
   the game (the Deck under Proton needs it). Builds stay outside git.
 - Playtest fixes (F17): the old `DefaultInput.ini` mouse-axis sensitivity stays at 1 (Enhanced Input applies it); `Gasp.Play.Input.MousePath` proves mouse speed through the real input path. Tab, F1 or View holds the on-foot controls card (`gasp.Hud.ShowControls 1` for captures: `hud-foot-card`, `hud-foot-card-keys`, `hud-walk-beside`). Canister use follows the crosshair.
-- Next up: Steve plays the F17 build (`F:\Builds\gasp-f17\Windows\`).
+- Clarity (F18): `Gasp.Play.Input.GamepadPath` tests every stick direction; `gasp.Input.InvertGamepadY`; cloud wisps and drifting decks (`Play/Sky/GaspSkyMotion`); weight and spare lift on the helm panel; every piece describes itself (`Play/Build/GaspPieceInfo.h`).
+- Next up: F19 engines (Dev B); Steve plays the F17 build (`F:\Builds\gasp-f17\Windows\`).

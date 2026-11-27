@@ -320,3 +320,18 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** a box that changes size when the player switches between gamepad and keyboard looks broken.
 - **How to apply:** measure both devices' labels and size for the wider; test both.
 - **Source:** Dev B, 2026-11-26, F16.
+
+### Tick "used with instanced static meshes" on any material an instanced mesh uses
+- **Why:** without the flag Unreal silently draws the default material (dark squares); only the log warns.
+- **How to apply:** set `bUsedWithInstancedStaticMeshes` on the material, and check a capture of the instances, not just the log.
+- **Source:** Dev A, 2026-11-27, F18.
+
+### Pass the editor's `-script=` path with forward slashes
+- **Why:** with backslashes, `\t` in `\tools` became a tab and the script wasn't found.
+- **How to apply:** build `-script=` paths with `/`, or replace `\` with `/` before passing them.
+- **Source:** Dev A, 2026-11-27, F18.
+
+### Don't run Perl multi-line substitutions on CRLF files
+- **Why:** the pattern misses on `\r\n` and Perl reports no error, so the edit silently doesn't happen.
+- **How to apply:** use the Edit tool, or convert the line endings first and check the diff afterwards.
+- **Source:** Dev A, 2026-11-27, F18.
