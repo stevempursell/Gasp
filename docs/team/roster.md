@@ -28,7 +28,6 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| dev-a-f18 | Dev A | F18 fixes from Steve's play: gamepad axes, motion cues, weight, switch and pipe labels | the PM | 2026-11-27 | own worktree |
 | dev-b-f19 | Dev B | F19 engines: methane and oxygen, sideways steering | the PM | 2026-11-27 | own worktree |
 
 ## Queue
