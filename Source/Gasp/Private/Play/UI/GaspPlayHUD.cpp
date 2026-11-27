@@ -12,6 +12,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Build/GaspBuildToolComponent.h"
+#include "Play/Build/GaspPieceInfo.h"
+#include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspInputDevice.h"
@@ -25,6 +27,7 @@
 #include "Play/Vitals/GaspVitalsComponent.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAltitudeHold.h"
+#include "Sim/GaspAtmosphereTuning.h"
 #include "Sim/GaspHeat.h"
 #include "Sim/GaspRigSim.h"
 #include "Sim/GaspTow.h"
@@ -334,6 +337,7 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 			}
 			return R;
 		};
+		View.Systems.Append(WeightRowsFor(*Sim));
 		View.Systems.Add(Control(TEXT("Reactor"), Sim->IsReactorInstalled(), Heat.GetReactorThrottle(), EHoldControl::Reactor));
 		View.Systems.Add(Control(TEXT("Burner"), Sim->HasBurner(), Heat.GetBurnerThrottle(), EHoldControl::Burner));
 		View.Systems.Add(Control(TEXT("Vent"), true, Heat.GetVentOpening(), EHoldControl::Vent));
@@ -368,14 +372,23 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 	// On foot: what X would use (a valve first, then a canister, then the helm, as the code does it).
 	if (Player && (View.Mode == EGaspHudMode::Walking || View.Mode == EGaspHudMode::Building))
 	{
-		bool bOpen = false;
-		if (Tool && Tool->FindValveInReach(&bOpen))
+		// F18: a piece under the crosshair says what it is and its state; one Use works on comes first, one that only
+		// informs gives way to a canister in reach (as Use does), and shows no button.
+		const UGaspRigBuildComponent* Build = Rig ? Rig->GetBuild() : nullptr;
+		const FGaspPieceInfo Piece = Tool && Build ? GaspPieceInfo::Describe(*Build, Tool->FindPieceInReach()) : FGaspPieceInfo();
+		const AGaspO2Canister* Canister = Player->FindCanisterInReach();
+		if (Piece.IsUsable())
 		{
-			View.Prompt = GaspHudLayout::ValvePrompt(bOpen);
+			View.Prompt = Piece.Sentence;
 		}
-		else if (const AGaspO2Canister* Canister = Player->FindCanisterInReach())
+		else if (Canister)
 		{
 			View.Prompt = GaspHudLayout::CanisterPrompt(Canister->GetOxygenKg());
+		}
+		else if (!Piece.IsEmpty())
+		{
+			View.Prompt = Piece.Sentence;
+			View.bPromptUse = false;
 		}
 		else if (Helm && AGaspHelm::FindInReach(GetWorld(), Player->GetCamera()->GetComponentLocation(),
 			(Player->GetController() ? Player->GetController()->GetControlRotation() : Player->GetActorRotation()).Vector()))
@@ -395,6 +408,17 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 		View.WheelLit = Tool->GetWheelHighlight() != INDEX_NONE ? Tool->GetWheelHighlight() : Tool->GetSelectedIndex();
 	}
 	return View;
+}
+
+double AGaspPlayHUD::SpareLiftKg(const Gasp::Sim::FRigSim& Sim)
+{
+	const Gasp::Sim::FRigForces Forces = Sim.GetBuoyancy().ComputeForces();
+	return (Forces.Lift + Forces.External - Forces.Weight) / Gasp::Sim::AtmosphereTuning::Gravity;
+}
+
+TArray<FGaspHudSystemRow> AGaspPlayHUD::WeightRowsFor(const Gasp::Sim::FRigSim& Sim)
+{
+	return GaspHudLayout::WeightRows(Sim.GetTotalMass(), SpareLiftKg(Sim));
 }
 
 // --- Drawing -------------------------------------------------------------------------------------------------------------

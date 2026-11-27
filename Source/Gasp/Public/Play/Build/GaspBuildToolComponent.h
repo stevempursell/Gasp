@@ -58,6 +58,12 @@ public:
 	bool UseValveInReach();
 	/** The valve under the crosshair within GaspBuild::ValveReach, if any, and whether it is open (the F12 use prompt). */
 	AGaspBuildPiece* FindValveInReach(bool* bOutOpen = nullptr) const;
+	/** F18: the placed piece under the crosshair within GaspBuild::ValveReach, if any (any kind: the prompt says what it
+	 *  is, GaspPieceInfo.h). */
+	AGaspBuildPiece* FindPieceInReach() const;
+	/** F18: uses the piece under the crosshair (GaspPieceInfo::Use: a valve turns, scoops or condensers start or stop).
+	 *  True if Use did something; false for a piece that only informs, or none. */
+	bool UsePieceInReach();
 
 	// --- State ----------------------------------------------------------------------------------------------------
 

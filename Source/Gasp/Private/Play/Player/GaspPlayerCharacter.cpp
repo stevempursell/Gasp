@@ -387,8 +387,9 @@ void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
 
 void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
 {
-	// A valve under the crosshair comes first (F7), then a canister in reach (F6).
-	if (BuildTool && BuildTool->UseValveInReach())
+	// A piece under the crosshair that Use works on comes first (F7's valves; F18 adds the scoops and condensers), then a
+	// canister in reach (F6).
+	if (BuildTool && BuildTool->UsePieceInReach())
 	{
 		return;
 	}

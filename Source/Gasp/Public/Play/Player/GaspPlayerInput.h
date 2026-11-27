@@ -5,7 +5,7 @@
 //   Right stick   mouse              look
 //   A (bottom)    Space              jump
 //   B (right)     C or Left Ctrl     crouch, press to toggle
-//   X (left)      E                  use: turn a valve (F7), take oxygen from a canister (F6), sit at the helm (F9)
+//   X (left)      E                  use: turn a valve (F7), start or stop the scoops or condensers (F18), take oxygen from a canister (F6), sit at the helm (F9)
 //   Y (top)       Q                  hold for the build wheel (F7); the right stick or the mouse picks a piece (the
 //                                    mouse wheel steps through them), letting go takes it
 //   -             1 to 9, 0          pick that piece of the wheel straight away and take the tool out

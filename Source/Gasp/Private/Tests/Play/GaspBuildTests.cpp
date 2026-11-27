@@ -6,9 +6,11 @@
 
 #include "Play/Build/GaspBuildPiece.h"
 #include "Play/Build/GaspBuildPieces.h"
+#include "Play/Build/GaspPieceInfo.h"
 #include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Build/GaspRigBuildComponent.h"
 #include "Sim/GaspFluids.h"
+#include "Sim/GaspRigSim.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -532,6 +534,121 @@ bool FGaspBuildWheelMouseTest::RunTest(const FString& Parameters)
 	Tool->PickPiece(Count);
 	TestEqual(TEXT("a number past the last piece does nothing"), Tool->GetSelectedIndex(), 9);
 	Tool->PutAway();
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// F18: aiming at a piece says what it is and its state; a pipe says what's in it and which way it moves. Built from the
+// game's own pieces, filled and run through the rig's own simulation:
+//   tank - pipe A - valve - pipe B - scoop
+
+namespace GaspBuildTest
+{
+	/** What the crosshair on a piece's top shows. */
+	FGaspPieceInfo PieceInfoTestAim(FBuildTestScene& Scene, const AGaspBuildPiece* Piece)
+	{
+		const FBox Bounds = GaspBuild::PlacedBounds(*GaspBuild::FindPiece(Piece->GetPieceId()), Piece->GetPlacement());
+		Scene.Tool->AimAtWorld(Scene.Rig->DeckToWorld(FVector(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Max.Z - 1.0)));
+		const AGaspBuildPiece* Aimed = Scene.Tool->FindPieceInReach();
+		return Aimed == Piece ? GaspPieceInfo::Describe(*Scene.Build, Aimed) : FGaspPieceInfo();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspBuildPieceSentencesTest, "Gasp.Play.Build.PieceSentences", GaspPlayTest::PlayTestFlags)
+
+bool FGaspBuildPieceSentencesTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspBuildTest;
+	FBuildTestScene Scene(FVector(75.f, 150.f, 0.f));
+	Gasp::Sim::FRigSim& Sim = Scene.Build->GetSim();
+	Gasp::Sim::FFluidSystem& Fluids = Scene.Build->GetFluids();
+	Fluids.SetRigAltitude(0.0);
+
+	BuildTestPick(Scene.Tool, TEXT("Tank"));
+	AGaspBuildPiece* Tank = BuildTestPlaceAt(Scene.Tool, Scene.Rig, FVector(-75.f, 375.f, 0.f));
+	BuildTestPick(Scene.Tool, TEXT("PipeStraight"));
+	AGaspBuildPiece* PipeA = BuildTestPlaceAt(Scene.Tool, Scene.Rig, FVector(25.f, 375.f, 0.f));
+	BuildTestPick(Scene.Tool, TEXT("Valve"));
+	AGaspBuildPiece* Valve = BuildTestPlaceAt(Scene.Tool, Scene.Rig, FVector(75.f, 375.f, 0.f));
+	BuildTestPick(Scene.Tool, TEXT("PipeStraight"));
+	AGaspBuildPiece* PipeB = BuildTestPlaceAt(Scene.Tool, Scene.Rig, FVector(125.f, 375.f, 0.f));
+	BuildTestPick(Scene.Tool, TEXT("Scoop"));
+	AGaspBuildPiece* Scoop = BuildTestPlaceAt(Scene.Tool, Scene.Rig, FVector(225.f, 375.f, 0.f));
+	if (!TestTrue(TEXT("tank, pipe, valve, pipe and scoop placed"), Tank && PipeA && Valve && PipeB && Scoop))
+	{
+		return false;
+	}
+	Scene.Tool->PutAway();
+	auto Say = [this](const TCHAR* What, const FGaspPieceInfo& Info) { AddInfo(FString::Printf(TEXT("%s: \"%s\""), What, *Info.Sentence)); };
+
+	// Empty plumbing.
+	FGaspPieceInfo Info = PieceInfoTestAim(Scene, PipeA);
+	Say(TEXT("an empty pipe"), Info);
+	TestEqual(TEXT("an empty pipe says so"), Info.Sentence, FString(TEXT("This pipe is empty.")));
+	TestFalse(TEXT("and Use does nothing to it (no button)"), Info.IsUsable());
+	Info = PieceInfoTestAim(Scene, Tank);
+	TestEqual(TEXT("so does an empty tank"), Info.Sentence, FString(TEXT("This tank is empty.")));
+
+	// The valve names what it sits between (following the pipes to the machines), and its state; Use turns it.
+	Info = PieceInfoTestAim(Scene, Valve);
+	Say(TEXT("the open valve"), Info);
+	TestEqual(TEXT("the open valve"), Info.Sentence, FString(TEXT("This valve between the scoop and the tank is open. Close it.")));
+	TestTrue(TEXT("Use works on a valve"), Info.Use == EGaspPieceUse::ToggleValve);
+	TestTrue(TEXT("Use closes it"), Scene.Tool->UsePieceInReach() && !Scene.Build->IsValveOpen(Valve));
+	Info = PieceInfoTestAim(Scene, Valve);
+	Say(TEXT("the closed valve"), Info);
+	TestEqual(TEXT("the closed valve"), Info.Sentence, FString(TEXT("This valve between the scoop and the tank is closed. Open it.")));
+
+	// Hydrogen in the tank, the valve closed: the tank's run is still.
+	const int32 TankFluid = Scene.Build->FindPlaced(Tank)->FluidPieces[0];
+	Sim.FillPiece(TankFluid, Gasp::Sim::EGasSpecies::H2, 5.0e5, 300.0);
+	for (int32 Step = 0; Step < 120; ++Step)
+	{
+		Fluids.Step();
+	}
+	Info = PieceInfoTestAim(Scene, PipeA);
+	Say(TEXT("a still pipe of hydrogen"), Info);
+	TestTrue(TEXT("a pipe says what gas is in it and its pressure"), Info.Sentence.StartsWith(TEXT("This pipe holds hydrogen at ")) && Info.Sentence.Contains(TEXT(" bar")));
+	TestTrue(TEXT("and that nothing moves"), Info.Sentence.EndsWith(TEXT("Nothing is moving through it.")));
+	Info = PieceInfoTestAim(Scene, Tank);
+	Say(TEXT("a tank of hydrogen"), Info);
+	TestTrue(TEXT("a tank says what it holds"), Info.Sentence.StartsWith(TEXT("This tank holds hydrogen at ")));
+
+	// The scoop: Use runs every scoop, and the sentence says so.
+	Info = PieceInfoTestAim(Scene, Scoop);
+	TestEqual(TEXT("the stopped scoop"), Info.Sentence, FString(TEXT("The scoop is stopped. Start it.")));
+	TestTrue(TEXT("Use starts the scoops"), Scene.Tool->UsePieceInReach() && Sim.AreScoopsRunning());
+	Info = PieceInfoTestAim(Scene, Scoop);
+	TestEqual(TEXT("the running scoop"), Info.Sentence, FString(TEXT("The scoop is running. Stop it.")));
+	for (int32 Step = 0; Step < 10; ++Step) // a sixth of a second: the line is not yet near its 10 bar top
+	{
+		Fluids.Step();
+	}
+	Info = PieceInfoTestAim(Scene, PipeB);
+	Say(TEXT("a pipe from a running scoop to a closed valve"), Info);
+	TestTrue(TEXT("a pipe from a running scoop says where the gas comes from"), Info.Sentence.StartsWith(TEXT("This pipe carries hydrogen and some helium at ")) && Info.Sentence.EndsWith(TEXT("from the scoop, filling the line.")));
+
+	// Stop the scoop and open the valve: the tank's 5 bar runs toward the scoop's side, and both say so.
+	Sim.SetScoopsRunning(false);
+	TestTrue(TEXT("the scoop's side is below the tank's"), Fluids.GetNetwork(Fluids.GetNetworkOf(Scene.Build->FindPlaced(PipeB)->FluidPieces[0]))->GetPressure() < 4.0e5);
+	Scene.Build->SetValveOpen(Valve, true);
+	Info = PieceInfoTestAim(Scene, Valve);
+	Say(TEXT("the valve letting gas through"), Info);
+	TestEqual(TEXT("an open valve with gas moving says which way"), Info.Sentence, FString(TEXT("This valve is open, letting gas from the tank to the scoop. Close it.")));
+	Info = PieceInfoTestAim(Scene, PipeA);
+	Say(TEXT("the tank's pipe while the valve lets gas through"), Info);
+	TestTrue(TEXT("the tank's pipe says the gas goes from the tank to the valve"), Info.Sentence.EndsWith(TEXT("from the tank to the valve.")));
+
+	// A scoop whose line is full takes nothing more in, so the pipe says nothing moves, though the scoop runs.
+	Scene.Build->SetValveOpen(Valve, false);
+	Sim.SetScoopsRunning(true);
+	for (int32 Step = 0; Step < 60 * 60; ++Step)
+	{
+		Fluids.Step();
+	}
+	Info = PieceInfoTestAim(Scene, PipeB);
+	Say(TEXT("a pipe from a scoop whose line is full"), Info);
+	TestTrue(TEXT("a full line from a running scoop is still"), Info.Sentence.EndsWith(TEXT("Nothing is moving through it.")));
 	return true;
 }
 

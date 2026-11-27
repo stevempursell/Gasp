@@ -92,6 +92,33 @@ namespace GaspSkyTuning
 		{ EKeyAnchor::CrushDepth,    0.0, 0.03f, FLinearColor(1.00f, 0.42f, 0.18f), FLinearColor(0.16f, 0.05f, 0.02f), 0.0050f, FLinearColor(0.60f, 0.25f, 0.12f), -2.8f },
 	};
 
+	// --- Sense of motion (F18) --------------------------------------------------------------------------------------
+	// Scraps of cloud hang in the air round the rig: still in the air, so climbing or diving streams them past at the
+	// rig's own vertical speed. They ride along sideways with the rig (a floating rig drifts with the air it is in), and
+	// wrap from one end of their band to the other, so there are always some above and below. Flat, like the decks.
+	inline constexpr int32 WispCount = 36;
+	/** Horizontal distance from the rig's centre, cm: clear of the 58 m envelope, near enough to see pass. */
+	inline constexpr double WispMinRadiusCm = 4000.0;
+	inline constexpr double WispMaxRadiusCm = 13000.0;
+	/** Half the height of the band they fill, cm, above and below the rig. */
+	inline constexpr double WispHalfSpanCm = 6000.0;
+	/** Width of a scrap, cm. */
+	inline constexpr float WispMinSizeCm = 1600.f;
+	inline constexpr float WispMaxSizeCm = 4200.f;
+	inline constexpr float WispOpacity = 0.6f;
+	/** Their bands are much finer than a deck's, so a scrap shows streaks. */
+	inline constexpr float WispNoiseScaleCm = 500.f;
+	inline constexpr float WispNoiseAmount = 0.5f;
+	/** Soft round edge (the material's EdgeFade), and the camera distance they fade out within (NearFade, cm). */
+	inline constexpr float WispEdgeFade = 0.7f;
+	inline constexpr float WispNearFadeCm = 1500.f;
+	/** A pale, thin haze: whiter than the ammonia deck, lit as the air at the viewer's altitude. */
+	inline const FLinearColor WispAlbedo(1.0f, 0.95f, 0.86f);
+
+	// The cloud decks drift: each deck's bands move east-west by the wind at the deck minus the wind where the viewer is
+	// (the wind shear: a floating rig moves with its own air, so only the difference shows). The model's winds are in
+	// real m/s, and the horizontal scale is real, so the shear is used as it is.
+
 	/** How fast the height fog thickens downwards (Unreal's FogHeightFalloff; about 1/e per kilometre of world space). */
 	inline constexpr float FogHeightFalloff = 0.01f;
 	/** Most the fog may hide, 0-1: a little of the far decks always shows through. */
