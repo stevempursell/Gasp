@@ -17,6 +17,9 @@ public class Gasp : ModuleRules
 		// RHI: the sky (F11) reads the GPU frame time for its cost log (gasp.Sky.LogCost).
 		PrivateDependencyModuleNames.Add("RHI");
 
+		// ApplicationCore: the Deck profile (F14) reads the main screen size to help detect a Steam Deck.
+		PrivateDependencyModuleNames.Add("ApplicationCore");
+
 		// UnrealEd (editor builds only): the F13 restart test opens L_Deck in play-in-editor and reloads it.
 		if (Target.bBuildEditor)
 		{

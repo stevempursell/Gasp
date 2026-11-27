@@ -30,6 +30,8 @@ param(
     [switch]$SkipBuild,
     # A clean capture: no HUD and no debug readout (gasp.Hud.Show 0, gasp.Vitals.Show 0), for UX to draw frames over.
     [switch]$Clean,
+    # Shoot at the Steam Deck graphics settings (passes -deck; F14). Without it the PC picks its normal settings.
+    [switch]$Deck,
     # Seconds to wait for the game before giving up. The first run compiles shaders and can take many minutes.
     [int]$TimeoutSeconds = 1800,
     # Engine folder. Defaults to $env:GASP_UE_ROOT, then the standard 5.8 install.
@@ -81,6 +83,7 @@ $gameArgs = @(
     "-abslog=`"$LogFile`""
 )
 if ($Clean) { $gameArgs += '-CaptureClean' }
+if ($Deck) { $gameArgs += '-deck' }
 
 Write-Host "Launching the game into state '$State' (log: $LogFile)..."
 $started = Get-Date

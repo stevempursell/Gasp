@@ -42,3 +42,9 @@ Desktop.ini
 
 # Screenshots from tools/capture.ps1
 captures/
+
+# Benchmark results from tools/bench.ps1
+benchmarks/
+
+# Packaging writes these file-open-order logs
+Build/*/FileOpenOrder/
