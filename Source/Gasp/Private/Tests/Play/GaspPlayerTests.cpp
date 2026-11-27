@@ -13,6 +13,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Misc/AutomationTest.h"
+#include "Play/Player/GaspInputDevice.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Player/GaspPlayerInput.h"
 #include "Play/Player/GaspTetherComponent.h"
@@ -438,26 +439,197 @@ bool FGaspTetherReturnTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Controls: gamepad only, and the look stick turns at the stated rates.
+// Controls (F5, keyboard and mouse F16): the gamepad mappings are exactly F5's, F9's, F10's and F12's; every action the
+// gamepad drives also has a keyboard or mouse key in the same mapping; no keyboard key does two things in one mapping;
+// and the keys the HUD shows for each control are the keys mapped to it.
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerInputTest, "Gasp.Play.Input.GamepadOnly", GaspPlayTest::PlayTestFlags)
+namespace GaspInputTest
+{
+	FString MappingLine(const UInputMappingContext* Context, const FEnhancedActionKeyMapping& Mapping)
+	{
+		return FString::Printf(TEXT("%s %s %s %d"), *Context->GetName(), *GetNameSafe(Mapping.Action), *Mapping.Key.GetFName().ToString(), Mapping.Modifiers.Num());
+	}
+
+	TArray<const UInputAction*> ActionsFor(const UGaspPlayerInput* Input, EGaspControl Control)
+	{
+		switch (Control)
+		{
+		case EGaspControl::Use: return { Input->Use };
+		case EGaspControl::Place: return { Input->BuildPlace };
+		case EGaspControl::Remove: return { Input->BuildRemove };
+		case EGaspControl::Turn: return { Input->BuildRotateLeft, Input->BuildRotateRight };
+		case EGaspControl::Pieces: return { Input->BuildWheel };
+		case EGaspControl::PutAway: return { Input->BuildPutAway };
+		case EGaspControl::ShowControls: return { Input->ShowControls };
+		case EGaspControl::Reactor: return { Input->HelmReactor };
+		case EGaspControl::Burner: return { Input->HelmBurner };
+		case EGaspControl::Vent: return { Input->HelmVent };
+		case EGaspControl::Ballast: return { Input->HelmBallast };
+		case EGaspControl::Hold: return { Input->HelmHold };
+		case EGaspControl::HoldMode: return { Input->HelmMode };
+		case EGaspControl::HoldTarget: return { Input->HelmTarget };
+		case EGaspControl::Look: return { Input->LookMouse };
+		case EGaspControl::Zoom: return { Input->HelmZoom };
+		case EGaspControl::Stand: return { Input->HelmStand };
+		case EGaspControl::Grapple: return { Input->HelmGrapple };
+		case EGaspControl::Reel: return { Input->HelmReel };
+		case EGaspControl::Cut: return { Input->HelmCut };
+		default: return {};
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspPlayerInputTest, "Gasp.Play.Input.Bindings", GaspPlayTest::PlayTestFlags)
 
 bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 {
+	using namespace GaspInputTest;
 	UGaspPlayerInput* Input = UGaspPlayerInput::Create(GetTransientPackage());
-	const TArray<FEnhancedActionKeyMapping>& Mappings = Input->Gamepad->GetMappings();
 
-	TSet<const UInputAction*> Mapped;
-	for (const FEnhancedActionKeyMapping& Mapping : Mappings)
+	// The gamepad, as it was before F16: context, action, key, and how many modifiers (a stick's dead zone, a negate).
+	const TArray<FString> ExpectedGamepad = {
+		TEXT("IMC_OnFoot IA_Move Gamepad_Left2D 1"), TEXT("IMC_OnFoot IA_Look Gamepad_Right2D 1"), TEXT("IMC_OnFoot IA_Jump Gamepad_FaceButton_Bottom 0"),
+		TEXT("IMC_OnFoot IA_Crouch Gamepad_FaceButton_Right 0"), TEXT("IMC_OnFoot IA_Use Gamepad_FaceButton_Left 0"), TEXT("IMC_OnFoot IA_BuildWheel Gamepad_FaceButton_Top 0"),
+		TEXT("IMC_OnFoot IA_BuildPlace Gamepad_RightTrigger 0"), TEXT("IMC_OnFoot IA_BuildRemove Gamepad_LeftTrigger 0"), TEXT("IMC_OnFoot IA_BuildRotateLeft Gamepad_LeftShoulder 0"),
+		TEXT("IMC_OnFoot IA_BuildRotateRight Gamepad_RightShoulder 0"), TEXT("IMC_OnFoot IA_BuildPutAway Gamepad_DPad_Down 0"), TEXT("IMC_OnFoot IA_ShowControls Gamepad_Special_Left 0"),
+		TEXT("IMC_Helm IA_Look Gamepad_Right2D 1"), TEXT("IMC_Helm IA_HelmStand Gamepad_FaceButton_Right 0"), TEXT("IMC_Helm IA_HelmHold Gamepad_FaceButton_Top 0"),
+		TEXT("IMC_Helm IA_HelmZoom Gamepad_RightShoulder 0"), TEXT("IMC_Helm IA_HelmMode Gamepad_FaceButton_Left 0"), TEXT("IMC_Helm IA_HelmReactor Gamepad_DPad_Up 0"),
+		TEXT("IMC_Helm IA_HelmReactor Gamepad_DPad_Down 1"), TEXT("IMC_Helm IA_HelmBurner Gamepad_RightTriggerAxis 0"), TEXT("IMC_Helm IA_HelmVent Gamepad_LeftTriggerAxis 0"),
+		TEXT("IMC_Helm IA_HelmBallast Gamepad_LeftShoulder 0"), TEXT("IMC_Helm IA_HelmTarget Gamepad_LeftY 1"), TEXT("IMC_Helm IA_HelmGrapple Gamepad_FaceButton_Bottom 0"),
+		TEXT("IMC_Helm IA_HelmReel Gamepad_DPad_Right 0"), TEXT("IMC_Helm IA_HelmCut Gamepad_DPad_Left 0"), TEXT("IMC_Helm IA_ShowControls Gamepad_Special_Left 0"),
+	};
+	TArray<FString> Gamepad;
+	int32 KeyboardMappings = 0;
+	for (const UInputMappingContext* Context : { Input->OnFoot.Get(), Input->Helm.Get() })
 	{
-		Mapped.Add(Mapping.Action);
-		TestTrue(FString::Printf(TEXT("%s is a gamepad key"), *Mapping.Key.ToString()), Mapping.Key.IsGamepadKey());
-		TestFalse(FString::Printf(TEXT("%s is not a mouse key"), *Mapping.Key.ToString()), Mapping.Key.IsMouseButton() || Mapping.Key.IsTouch());
+		TSet<const UInputAction*> ByPad, ByKeyboard;
+		TMap<FKey, const UInputAction*> KeyOwner;
+		for (const FEnhancedActionKeyMapping& Mapping : Context->GetMappings())
+		{
+			if (Mapping.Key.IsGamepadKey())
+			{
+				Gamepad.Add(MappingLine(Context, Mapping));
+				ByPad.Add(Mapping.Action);
+				continue;
+			}
+			++KeyboardMappings;
+			ByKeyboard.Add(Mapping.Action);
+			TestFalse(FString::Printf(TEXT("%s: %s is a keyboard or mouse key"), *Context->GetName(), *Mapping.Key.ToString()), Mapping.Key.IsTouch() || Mapping.Key.IsGesture());
+			if (const UInputAction* const* Owner = KeyOwner.Find(Mapping.Key))
+			{
+				TestTrue(FString::Printf(TEXT("%s: %s drives only one action (%s and %s)"), *Context->GetName(), *Mapping.Key.ToString(), *GetNameSafe(*Owner), *GetNameSafe(Mapping.Action)), *Owner == Mapping.Action);
+			}
+			KeyOwner.Add(Mapping.Key, Mapping.Action);
+		}
+		for (const UInputAction* Action : ByPad)
+		{
+			// The right stick's Look is a rate; the mouse drives its own LookMouse (a distance).
+			const UInputAction* Partner = Action == Input->Look ? Input->LookMouse.Get() : Action;
+			TestTrue(FString::Printf(TEXT("%s: %s has a keyboard or mouse key"), *Context->GetName(), *GetNameSafe(Action)), ByKeyboard.Contains(Partner));
+		}
 	}
-	for (const UInputAction* Action : { Input->Move.Get(), Input->Look.Get(), Input->Jump.Get(), Input->Crouch.Get(), Input->Use.Get() })
+	Gamepad.Sort();
+	TArray<FString> Expected = ExpectedGamepad;
+	Expected.Sort();
+	TestEqual(TEXT("gamepad mappings count unchanged"), Gamepad.Num(), Expected.Num());
+	for (const FString& Line : Expected)
 	{
-		TestTrue(FString::Printf(TEXT("%s is mapped"), *GetNameSafe(Action)), Mapped.Contains(Action));
+		TestTrue(FString::Printf(TEXT("gamepad mapping kept: %s"), *Line), Gamepad.Contains(Line));
 	}
+	for (const FString& Line : Gamepad)
+	{
+		TestTrue(FString::Printf(TEXT("no new gamepad mapping: %s"), *Line), Expected.Contains(Line));
+	}
+
+	// The keys the HUD shows are the keys mapped to the control, in the mapping the control lives in.
+	for (int32 C = 0; C < (int32)EGaspControl::Count; ++C)
+	{
+		const EGaspControl Control = (EGaspControl)C;
+		const UInputMappingContext* Context = GaspKeyboard::IsSeatedControl(Control) ? Input->Helm.Get() : Input->OnFoot.Get();
+		const TArray<const UInputAction*> Actions = ActionsFor(Input, Control);
+		const TArray<FKey> Keys = GaspKeyboard::KeysFor(Control);
+		TestTrue(FString::Printf(TEXT("control %d shows a key"), C), Keys.Num() > 0);
+		for (const FKey& Key : Keys)
+		{
+			const bool bMapped = Context->GetMappings().ContainsByPredicate([&](const FEnhancedActionKeyMapping& M) { return M.Key == Key && Actions.Contains(M.Action); });
+			TestTrue(FString::Printf(TEXT("control %d: the HUD's %s is mapped to it in %s"), C, *Key.ToString(), *Context->GetName()), bMapped);
+		}
+	}
+
+	// The number keys pick pieces 1 to 9 then 10.
+	TestEqual(TEXT("ten number keys"), Input->BuildPick.Num(), UGaspPlayerInput::NumberKeyCount);
+	auto KeyOf = [&](const UInputAction* Action)
+	{
+		const FEnhancedActionKeyMapping* M = Input->OnFoot->GetMappings().FindByPredicate([Action](const FEnhancedActionKeyMapping& Mm) { return Mm.Action == Action; });
+		return M ? M->Key : EKeys::Invalid;
+	};
+	TestTrue(TEXT("1 picks the first piece"), KeyOf(Input->BuildPick[0]) == EKeys::One);
+	TestTrue(TEXT("0 picks the tenth"), KeyOf(Input->BuildPick[9]) == EKeys::Zero);
+	AddInfo(FString::Printf(TEXT("%d gamepad mappings unchanged, %d keyboard and mouse mappings"), Gamepad.Num(), KeyboardMappings));
+	return true;
+}
+
+// Mouse look turns with the hand: a set number of degrees per count, not inverted by default, clamped like the stick.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspLookMouseTest, "Gasp.Play.Input.LookMouse", GaspPlayTest::PlayTestFlags)
+
+bool FGaspLookMouseTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("default sensitivity 0.07 degrees a count"), GaspLook::GetMouseDegreesPerCount(), GaspLook::DefaultMouseDegreesPerCount, 1e-6f);
+	TestFalse(TEXT("not inverted by default"), GaspLook::GetInvertMouseY());
+	const float Sens = GaspLook::DefaultMouseDegreesPerCount;
+	TestEqual(TEXT("100 counts right turns 7 degrees right"), GaspLook::ApplyMouse(FRotator::ZeroRotator, FVector2D(100.0, 0.0), Sens, false).Yaw, 7.0, 1e-4);
+	TestEqual(TEXT("moving the mouse away looks up"), GaspLook::ApplyMouse(FRotator::ZeroRotator, FVector2D(0.0, 50.0), Sens, false).Pitch, 3.5, 1e-4);
+	TestEqual(TEXT("inverted, it looks down"), GaspLook::ApplyMouse(FRotator::ZeroRotator, FVector2D(0.0, 50.0), Sens, true).Pitch, -3.5, 1e-4);
+	// Frame-rate free: two half moves land where one whole move does.
+	const FRotator Whole = GaspLook::ApplyMouse(FRotator(5.f, 10.f, 0.f), FVector2D(40.0, -30.0), Sens, false);
+	const FRotator Halves = GaspLook::ApplyMouse(GaspLook::ApplyMouse(FRotator(5.f, 10.f, 0.f), FVector2D(20.0, -15.0), Sens, false), FVector2D(20.0, -15.0), Sens, false);
+	TestTrue(TEXT("two half moves equal one whole move"), Whole.Equals(Halves, 1e-4));
+	TestEqual(TEXT("pitch stops at the limit"), GaspLook::ApplyMouse(FRotator::ZeroRotator, FVector2D(0.0, 1e5), Sens, false).Pitch, (double)GaspLook::PitchLimit, 1e-4);
+	TestEqual(TEXT("no roll"), GaspLook::ApplyMouse(FRotator(0.f, 0.f, 10.f), FVector2D(3.0, 3.0), Sens, false).Roll, 0.0);
+	// A full turn takes 360 / 0.07 counts: about 16 cm of mouse at 800 counts an inch.
+	AddInfo(FString::Printf(TEXT("a full turn is %.0f counts, %.1f cm at 800 dpi"), 360.0 / Sens, 360.0 / Sens / 800.0 * 2.54));
+	return true;
+}
+
+// The last device used: a press on either switches; sticks and the mouse only past their thresholds; a pin wins.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspLastDeviceTest, "Gasp.Play.Input.LastDevice", GaspPlayTest::PlayTestFlags)
+
+bool FGaspLastDeviceTest::RunTest(const FString& Parameters)
+{
+	const EGaspInputDevice SavedLast = GaspInputDevice::GetLastUsed();
+	const TOptional<EGaspInputDevice> SavedPin = GaspInputDevice::GetPinned();
+	GaspInputDevice::SetPinned(TOptional<EGaspInputDevice>());
+	using D = EGaspInputDevice;
+
+	GaspInputDevice::SetLastUsed(D::Gamepad);
+	GaspInputDevice::NoteKey(EKeys::E);
+	TestTrue(TEXT("E switches to the keyboard"), GaspInputDevice::Get() == D::KeyboardMouse);
+	GaspInputDevice::NoteKey(EKeys::Gamepad_LeftX, 0.1f);
+	TestTrue(TEXT("a stick resting at 0.1 doesn't switch"), GaspInputDevice::Get() == D::KeyboardMouse);
+	GaspInputDevice::NoteKey(EKeys::Gamepad_LeftX, -0.6f);
+	TestTrue(TEXT("a stick pushed to 0.6 switches to the gamepad"), GaspInputDevice::Get() == D::Gamepad);
+	GaspInputDevice::NoteMouseMove(FVector2D(1.0, 1.0));
+	TestTrue(TEXT("a 1 px mouse jitter doesn't switch"), GaspInputDevice::Get() == D::Gamepad);
+	GaspInputDevice::NoteMouseMove(FVector2D(10.0, 0.0));
+	TestTrue(TEXT("a 10 px mouse move switches to the keyboard and mouse"), GaspInputDevice::Get() == D::KeyboardMouse);
+	GaspInputDevice::NoteKey(EKeys::Gamepad_FaceButton_Left);
+	TestTrue(TEXT("X switches to the gamepad"), GaspInputDevice::Get() == D::Gamepad);
+	GaspInputDevice::NoteKey(EKeys::LeftMouseButton);
+	TestTrue(TEXT("a left click switches to the keyboard and mouse"), GaspInputDevice::Get() == D::KeyboardMouse);
+	GaspInputDevice::NoteKey(EKeys::Gamepad_RightTriggerAxis, 1.f);
+	TestTrue(TEXT("a trigger pulled all the way switches to the gamepad"), GaspInputDevice::Get() == D::Gamepad);
+
+	GaspInputDevice::SetPinned(D::Gamepad);
+	GaspInputDevice::NoteKey(EKeys::E);
+	TestTrue(TEXT("pinned to the gamepad, E doesn't switch what's shown"), GaspInputDevice::Get() == D::Gamepad);
+	GaspInputDevice::SetPinned(TOptional<EGaspInputDevice>());
+	TestTrue(TEXT("unpinned, it shows the last device used (the keyboard)"), GaspInputDevice::Get() == D::KeyboardMouse);
+
+	TestEqual(TEXT("keycap names"), GaspInputDevice::KeyCapLabel(EKeys::SpaceBar) + TEXT(",") + GaspInputDevice::KeyCapLabel(EKeys::E) + TEXT(",") + GaspInputDevice::KeyCapLabel(EKeys::Tab)
+		+ TEXT(",") + GaspInputDevice::KeyCapLabel(EKeys::One) + TEXT(",") + GaspInputDevice::KeyCapLabel(EKeys::F1), FString(TEXT("Space,E,Tab,1,F1")));
+
+	GaspInputDevice::SetLastUsed(SavedLast);
+	GaspInputDevice::SetPinned(SavedPin);
 	return true;
 }
 

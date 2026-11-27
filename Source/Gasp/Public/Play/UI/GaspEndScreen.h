@@ -10,6 +10,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Play/Player/GaspInputDevice.h"
 
 class UCanvas;
 class UFont;
@@ -41,8 +42,9 @@ namespace GaspEndScreen
 	inline constexpr float LineGap = 8.f;
 	inline constexpr float SectionGap = 16.f;
 
-	/** What the screen says, for a reason the run ended. Plain sentences; the title first, the prompt last. */
-	GASP_API TArray<FGaspEndScreenLine> GetLines(EGaspRunEndReason Reason);
+	/** What the screen says, for a reason the run ended. Plain sentences; the title first, the prompt last, which names
+	 *  the key or button to press on the device used last (F16). */
+	GASP_API TArray<FGaspEndScreenLine> GetLines(EGaspRunEndReason Reason, EGaspInputDevice Device = EGaspInputDevice::Gamepad);
 
 	/** The font a line is drawn in. */
 	GASP_API UFont* GetFont(FGaspEndScreenLine::EStyle Style);
@@ -60,5 +62,5 @@ namespace GaspEndScreen
 	GASP_API FGaspEndScreenLayout Layout(TConstArrayView<FGaspEndScreenLine> Lines, TConstArrayView<FVector2D> Sizes, const FVector2D& Screen);
 
 	/** Draws the end screen on a canvas. */
-	GASP_API void Draw(UCanvas& Canvas, EGaspRunEndReason Reason);
+	GASP_API void Draw(UCanvas& Canvas, EGaspRunEndReason Reason, EGaspInputDevice Device = EGaspInputDevice::Gamepad);
 }

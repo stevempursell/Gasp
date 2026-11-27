@@ -14,6 +14,7 @@
 #include "CoreMinimal.h"
 #include "Play/UI/GaspHudStyle.h"
 #include "Play/UI/GaspHudWarnings.h"
+#include "Play/Player/GaspInputDevice.h"
 
 enum class EGaspBuildCheck : uint8;
 
@@ -60,6 +61,9 @@ struct FGaspHudSystemRow
 struct FGaspHudView
 {
 	EGaspHudMode Mode = EGaspHudMode::Walking;
+
+	/** Whose keys the prompts, the build legend and the helm card show: the device used last (F16). */
+	EGaspInputDevice Device = EGaspInputDevice::Gamepad;
 
 	/** Whether there is a rig to show the instrument for. */
 	bool bHasRig = true;
@@ -195,8 +199,8 @@ namespace GaspHudLayout
 
 	/** The build hint's status: "{Piece}, turned {n}°. {Reason}", or the look-at-the-floor sentence without a ghost. */
 	GASP_API FString BuildStatus(int32 PieceIndex, int32 Turns, bool bHasGhost, EGaspBuildCheck Check);
-	/** The sentence while the wheel is open. */
-	GASP_API FString WheelHint();
+	/** The sentence while the wheel is open, for a device. */
+	GASP_API FString WheelHint(EGaspInputDevice Device);
 	/** Every status the build hint can show, for every piece and turn (for the fit checks and the hint's width). */
 	GASP_API const TArray<FString>& AllBuildStatuses();
 
@@ -205,7 +209,8 @@ namespace GaspHudLayout
 	GASP_API FString CanisterPrompt(double Kilograms);
 	GASP_API FString HelmPrompt();
 
-	GASP_API FString CardTitle();
+	/** The helm card's title, naming the key that brings it back on a device. */
+	GASP_API FString CardTitle(EGaspInputDevice Device);
 
 	// --- Layout -------------------------------------------------------------------------------------------------------
 
@@ -228,8 +233,8 @@ namespace GaspHudLayout
 	inline constexpr float DebugReadoutMinScale = 0.5f;
 
 	/** Places the debug readout, whose text measures TextSize at scale 1, at least 12 px clear of every plate of the frame:
-	 *  top left (16, 10) when it fits there; otherwise under the plates in the top half of the screen (the instruments,
-	 *  the helm's card and the warnings), on the left, shrunk if it must be to fit above the panels below. Not shown
+	 *  top left (16, 10) when it fits there; otherwise under the plates stacked from the top (the instruments, the
+	 *  helm's card and the warnings, which may run past the middle), on the left, shrunk if it must be to fit above the panels below. Not shown
 	 *  while the build wheel is open, or if it would have to shrink below half size. */
 	GASP_API FDebugReadoutPlacement PlaceDebugReadout(const FGaspHudFrame& Frame, const FVector2f& TextSize, bool bWheelOpen);
 

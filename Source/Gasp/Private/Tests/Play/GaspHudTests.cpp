@@ -9,15 +9,18 @@
 //   Gasp.Play.Hud.DebugReadoutClear  the debug readout keeps 12 px clear of every HUD plate
 //   Gasp.Play.Hud.ControlsCard       the helm card shows 10 s after sitting and while View is held
 //   Gasp.Play.Hud.HidesOnRunEnd      the HUD hides when the run ends; a death clears the warnings
+//   Gasp.Play.Hud.KeyLabels          prompts and the helm card show the last device's keys and keep their size (F16)
 
 #include "Misc/AutomationTest.h"
 
 #include "Play/Build/GaspBuildPieces.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
+#include "Play/Player/GaspInputDevice.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Run/GaspRunSubsystem.h"
+#include "Play/UI/GaspEndScreen.h"
 #include "Play/UI/GaspHudLayout.h"
 #include "Play/UI/GaspHudStyle.h"
 #include "Play/UI/GaspHudWarnings.h"
@@ -344,7 +347,18 @@ namespace GaspHudTest
 		FGaspHudView NoTow = LongestView(EGaspHudMode::Seated);
 		NoTow.Systems.Pop();
 		Views.Add({ TEXT("seated without a tow"), NoTow });
-		return Views;
+		// F16: every frame with the gamepad's glyphs and with the keyboard's.
+		TArray<TPair<FString, FGaspHudView>> Both;
+		for (const TPair<FString, FGaspHudView>& Item : Views)
+		{
+			for (const EGaspInputDevice Device : { EGaspInputDevice::Gamepad, EGaspInputDevice::KeyboardMouse })
+			{
+				FGaspHudView V = Item.Value;
+				V.Device = Device;
+				Both.Add({ FString::Printf(TEXT("%s, %s"), *Item.Key, GaspInputDevice::Name(Device)), V });
+			}
+		}
+		return Both;
 	}
 }
 
@@ -777,7 +791,7 @@ bool FGaspHudControlsCardTest::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("card laid out"), CardPlate) && Instrument && Warning)
 	{
 		TestEqual(TEXT("card 8 px under the instrument (y 129)"), CardPlate->Rect.Min.Y, Instrument->Rect.Max.Y + 8.f, 0.01f);
-		TestEqual(TEXT("card 153 tall"), CardPlate->Rect.GetSize().Y, 153.f, 0.01f);
+		TestEqual(TEXT("card 191 tall (a title and four rows)"), CardPlate->Rect.GetSize().Y, 191.f, 0.01f);
 		TestEqual(TEXT("warnings 8 px under the card"), Warning->Rect.Min.Y, CardPlate->Rect.Max.Y + 8.f, 0.01f);
 	}
 	V.bShowControlsCard = false;
@@ -816,6 +830,135 @@ bool FGaspHudHidesOnRunEndTest::RunTest(const FString& Parameters)
 
 	Run->EndRun(EGaspRunEndReason::RigLost);
 	TestTrue(TEXT("hidden once the run ends"), Hud->IsHiddenForRunEnd());
+	return true;
+}
+
+// F16: the prompts, the build legend and the helm card show the keys of the device used last, and switch with it. The
+// card, the prompt and the hint keep their size across the switch (sized for the wider device), the card has the tow
+// row, and with the keyboard's labels the helm frame at 1280 x 800 keeps the spec's clearances (16 px sides, 10 px top
+// and bottom, 12 px between texts), with the card and three warnings showing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudKeyLabelsTest, "Gasp.Play.Hud.KeyLabels", GaspPlayTest::PlayTestFlags)
+
+bool FGaspHudKeyLabelsTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspHudTest;
+	using D = EGaspInputDevice;
+	auto Letters = [](const FGaspHudFrame& F, const FString& Prefix)
+	{
+		TArray<FString> Out;
+		for (const FGaspHudText& T : F.Texts)
+		{
+			if (T.bIcon && T.Id.StartsWith(Prefix))
+			{
+				Out.Add(T.Str);
+			}
+		}
+		return Out;
+	};
+	auto Labels = [](const FGaspHudFrame& F, const FString& Prefix)
+	{
+		TArray<FString> Out;
+		for (const FGaspHudText& T : F.Texts)
+		{
+			if (!T.bIcon && T.Id.StartsWith(Prefix))
+			{
+				Out.Add(T.Str);
+			}
+		}
+		return Out;
+	};
+
+	// The prompt follows the device the game says was used last, through the HUD's own reading of the game.
+	const D SavedLast = GaspInputDevice::GetLastUsed();
+	const TOptional<D> SavedPin = GaspInputDevice::GetPinned();
+	GaspInputDevice::SetPinned(TOptional<D>());
+	{
+		GaspPlayTest::FPlayWorld World;
+		AGaspPlayHUD* Hud = World.World->SpawnActor<AGaspPlayHUD>();
+		if (TestNotNull(TEXT("a HUD"), Hud))
+		{
+			for (const TPair<FKey, D>& Press : { TPair<FKey, D>(EKeys::E, D::KeyboardMouse), TPair<FKey, D>(EKeys::Gamepad_FaceButton_Left, D::Gamepad),
+				TPair<FKey, D>(EKeys::LeftMouseButton, D::KeyboardMouse), TPair<FKey, D>(EKeys::Gamepad_LeftY, D::Gamepad) })
+			{
+				GaspInputDevice::NoteKey(Press.Key, 0.8f);
+				FGaspHudView V = Hud->BuildView(0.0);
+				TestTrue(FString::Printf(TEXT("after %s the HUD reads %s"), *Press.Key.ToString(), GaspInputDevice::Name(Press.Value)), V.Device == Press.Value);
+				V.Mode = EGaspHudMode::Walking;
+				V.Prompt = GaspHudLayout::CanisterPrompt(0.25);
+				const FGaspHudFrame F = GaspHudLayout::Build(V);
+				const TArray<FString> PromptKeys = Letters(F, TEXT("prompt."));
+				TestEqual(FString::Printf(TEXT("after %s the prompt shows %s"), *Press.Key.ToString(), Press.Value == D::Gamepad ? TEXT("X") : TEXT("E")),
+					PromptKeys.Num() == 1 ? PromptKeys[0] : FString(), FString(Press.Value == D::Gamepad ? TEXT("X") : TEXT("E")));
+			}
+		}
+	}
+	GaspInputDevice::SetLastUsed(SavedLast);
+	GaspInputDevice::SetPinned(SavedPin);
+
+	// Same sizes either way.
+	auto PlateOf = [](const FGaspHudView& V, D Device, const TCHAR* Id)
+	{
+		FGaspHudView W = V;
+		W.Device = Device;
+		const FGaspHudPlate* P = GaspHudLayout::Build(W).FindPlate(Id);
+		return P ? P->Rect : FBox2f(ForceInit);
+	};
+	FGaspHudView Seated = LongestView(EGaspHudMode::Seated);
+	Seated.bShowControlsCard = true;
+	const FGaspHudView Building = LongestView(EGaspHudMode::Building);
+	TestTrue(TEXT("the card is the same size on both devices"), PlateOf(Seated, D::Gamepad, TEXT("helm.card")) == PlateOf(Seated, D::KeyboardMouse, TEXT("helm.card")));
+	TestTrue(TEXT("the prompt is the same size on both devices"), PlateOf(Building, D::Gamepad, TEXT("prompt")) == PlateOf(Building, D::KeyboardMouse, TEXT("prompt")));
+	TestTrue(TEXT("the build hint is the same size on both devices"), PlateOf(Building, D::Gamepad, TEXT("hint")) == PlateOf(Building, D::KeyboardMouse, TEXT("hint")));
+
+	// The card's rows: the tow row on both, the right keys on each.
+	for (const D Device : { D::Gamepad, D::KeyboardMouse })
+	{
+		FGaspHudView V = Seated;
+		V.Device = Device;
+		const FGaspHudFrame F = GaspHudLayout::Build(V);
+		TestEqual(FString::Printf(TEXT("%s: the tow row"), GaspInputDevice::Name(Device)), FString::Join(Labels(F, TEXT("helm.card.row4.")), TEXT(", ")), FString(TEXT("Grapple, Reel in, Cut the line")));
+		const FString Keys = FString::Join(Letters(F, TEXT("helm.card.row")), TEXT(" "));
+		const FString Want = Device == D::Gamepad ? TEXT("RT LT LB Y X L R RB B A") : TEXT("R F Space V B H M W S E X");
+		TestEqual(FString::Printf(TEXT("%s: the card's key letters"), GaspInputDevice::Name(Device)), Keys, Want);
+		const FGaspHudText* Title = F.FindText(TEXT("helm.card.title"));
+		TestTrue(FString::Printf(TEXT("%s: the title names the right key"), GaspInputDevice::Name(Device)),
+			Title && Title->Str.Contains(Device == D::Gamepad ? TEXT("Hold View") : TEXT("Hold Tab")));
+		const FGaspHudPlate* Card = F.FindPlate(TEXT("helm.card"));
+		if (Card)
+		{
+			// The widest row on each device and how much room it leaves.
+			float Widest = 0.f;
+			for (int32 Row = 1; Row <= 4; ++Row)
+			{
+				float L = TNumericLimits<float>::Max(), R = -TNumericLimits<float>::Max();
+				for (const FGaspHudText& T : F.Texts)
+				{
+					if (T.Id.StartsWith(FString::Printf(TEXT("helm.card.row%d."), Row)))
+					{
+						L = FMath::Min(L, T.Slot.Min.X);
+						R = FMath::Max(R, T.Slot.Max.X);
+					}
+				}
+				Widest = FMath::Max(Widest, R - Card->Rect.Min.X);
+			}
+			AddInfo(FString::Printf(TEXT("%s: card %.0f x %.0f at x %.0f, %.0f px from the screen's sides; its widest row ends %.0f px from the card's right edge"),
+				GaspInputDevice::Name(Device), Card->Rect.GetSize().X, Card->Rect.GetSize().Y, Card->Rect.Min.X, Card->Rect.Min.X, Card->Rect.GetSize().X - Widest));
+		}
+	}
+
+	// At 1280 x 800 with the keyboard's labels, the card and the three longest warnings: the spec's clearances hold.
+	TArray<FString> Sentences = AllWarningSentences();
+	Sentences.Sort([](const FString& A, const FString& B) { return GaspHudStyle::MeasureWidth(A, 18.f, EWeight::Medium) > GaspHudStyle::MeasureWidth(B, 18.f, EWeight::Medium); });
+	FGaspHudView Worst = Seated;
+	Worst.Device = D::KeyboardMouse;
+	Worst.InstrumentLevel = EGaspHudLevel::Danger;
+	Worst.Warnings = { Shown(EGaspWarning::OxygenOut, Sentences[0]), Shown(EGaspWarning::BatteryLow, Sentences[1]), Shown(EGaspWarning::OxygenLow, Sentences[2]) };
+	const FGaspHudFrame WF = GaspHudLayout::Build(Worst, FVector2f(1280.f, 800.f));
+	TestEqual(TEXT("keyboard labels, card and three warnings at 1280 x 800: no clearance problems"), CheckFrame(*this, TEXT("keyboard worst case"), WF), 0);
+
+	// The end screen names Enter on the keyboard and A on the gamepad.
+	TestEqual(TEXT("end screen, keyboard"), GaspEndScreen::GetLines(EGaspRunEndReason::RigLost, D::KeyboardMouse).Last().Text, FString(TEXT("Press Enter to start again.")));
+	TestEqual(TEXT("end screen, gamepad"), GaspEndScreen::GetLines(EGaspRunEndReason::RigLost, D::Gamepad).Last().Text, FString(TEXT("Press A to start again.")));
 	return true;
 }
 

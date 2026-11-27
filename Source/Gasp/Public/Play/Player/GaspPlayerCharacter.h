@@ -68,6 +68,9 @@ public:
 	/** Turns the view by a right-stick value over one frame. */
 	void ApplyLookStick(const FVector2D& Stick, float DeltaSeconds);
 
+	/** Turns the view by a mouse move, in counts (F16): gasp.Input.MouseSensitivity degrees a count, not inverted by default. */
+	void ApplyLookMouse(const FVector2D& Delta);
+
 	void ToggleCrouch();
 
 	/** The current lean of the view, as a world rotation. */
@@ -86,6 +89,8 @@ public:
 private:
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
+	void OnLookMouse(const FInputActionValue& Value);
+	void OnBuildScroll(const FInputActionValue& Value);
 	void OnJumpPressed(const FInputActionValue& Value);
 	void OnJumpReleased(const FInputActionValue& Value);
 	void OnCrouch(const FInputActionValue& Value);

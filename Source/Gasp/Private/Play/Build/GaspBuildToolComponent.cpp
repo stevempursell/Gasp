@@ -53,12 +53,13 @@ UGaspRigBuildComponent* UGaspBuildToolComponent::GetRigBuild() const
 	return Rig ? Rig->GetBuild() : nullptr;
 }
 
-// --- Gamepad actions ---------------------------------------------------------------------------------------------
+// --- Actions (gamepad, keyboard and mouse) ----------------------------------------------------------------------------
 
 void UGaspBuildToolComponent::WheelPressed()
 {
 	bWheelOpen = true;
 	Highlight = INDEX_NONE;
+	WheelPointer = FVector2D::ZeroVector;
 }
 
 void UGaspBuildToolComponent::WheelStick(const FVector2D& Stick)
@@ -72,6 +73,47 @@ void UGaspBuildToolComponent::WheelStick(const FVector2D& Stick)
 	{
 		Highlight = Slice;
 	}
+}
+
+void UGaspBuildToolComponent::WheelMouse(const FVector2D& Delta)
+{
+	if (!bWheelOpen)
+	{
+		return;
+	}
+	// The pointer stays on the wheel's rim at most, so turning back toward another piece answers at once.
+	WheelPointer += Delta / WheelMouseRadius;
+	if (WheelPointer.Size() > 1.0)
+	{
+		WheelPointer = WheelPointer.GetSafeNormal();
+	}
+	WheelStick(WheelPointer);
+}
+
+void UGaspBuildToolComponent::WheelStep(int32 Direction)
+{
+	const int32 Count = GaspBuild::GetPieces().Num();
+	if (!bWheelOpen || Count <= 0 || Direction == 0)
+	{
+		return;
+	}
+	const int32 From = Highlight != INDEX_NONE ? Highlight : Selected;
+	Highlight = ((From + (Direction > 0 ? 1 : -1)) % Count + Count) % Count;
+	// The mouse pointer starts again from the middle, so a small move doesn't undo the step.
+	WheelPointer = FVector2D::ZeroVector;
+}
+
+void UGaspBuildToolComponent::PickPiece(int32 Index)
+{
+	if (!GaspBuild::GetPieces().IsValidIndex(Index))
+	{
+		return;
+	}
+	Selected = Index;
+	bWheelOpen = false;
+	Highlight = INDEX_NONE;
+	bBuilding = true;
+	UpdateAim();
 }
 
 void UGaspBuildToolComponent::WheelReleased()

@@ -4,20 +4,20 @@
 // (in the style of Space Engineers). B stands up again, beside the seat, in first person. The suit's vitals keep
 // running while seated (the player rests).
 //
-// Seated controls (gamepad; the walking and building buttons are off while seated):
-//   Right stick        orbit the camera round the rig
-//   RB                 zoom: near, middle, far, and round again
-//   D-pad up / down    reactor throttle up / down, while held (25% a second)
-//   RT                 burner, as far as the trigger is pulled, while held
-//   LT                 crown vent, as far as the trigger is pulled, while held
-//   LB                 ballast dump, open while held
-//   Y                  altitude hold on / off (on: holds the altitude the rig is at)
-//   X                  altitude hold mode: normal, economy, and round again (works with hold on or off)
-//   Left stick up/down move the altitude hold's target up / down (up to 2 m a second)
-//   A                  fire the tow grapple at the wreck, if it is in range (F10)
-//   D-pad right        reel the tow line in, while held (F10)
-//   D-pad left         cut the tow line (F10)
-//   B                  stand up
+// Seated controls (the walking and building buttons are off while seated; keyboard and mouse from F16):
+//   Right stick        mouse              orbit the camera round the rig
+//   RB                 wheel or Z         zoom: near, middle, far, and round again
+//   D-pad up / down    R / F              reactor throttle up / down, while held (25% a second)
+//   RT                 Space              burner, as far as the trigger is pulled (a key: fully), while held
+//   LT                 V                  crown vent, as far as the trigger is pulled (a key: fully), while held
+//   LB                 B                  ballast dump, open while held
+//   Y                  H                  altitude hold on / off (on: holds the altitude the rig is at)
+//   X                  M                  altitude hold mode: normal, economy, and round again (with hold on or off)
+//   Left stick up/down W / S              move the altitude hold's target up / down (up to 2 m a second)
+//   A                  left click         fire the tow grapple at the wreck, if it is in range (F10)
+//   D-pad right        right click (held) reel the tow line in, while held (F10)
+//   D-pad left         X                  cut the tow line (F10)
+//   B                  E                  stand up
 // The controls work on the rig's simulation through the same calls as the gasp.Rig.* console commands. While a
 // control is held it is the player's: the altitude hold leaves it alone until it is let go (Sim/GaspAltitudeHold.h).
 // Letting go of the burner or the vent shuts it (the hold may open it again).

@@ -9,7 +9,7 @@
 #include "Play/Run/GaspRunSubsystem.h"
 #include "Sim/GaspHull.h"
 
-TArray<FGaspEndScreenLine> GaspEndScreen::GetLines(EGaspRunEndReason Reason)
+TArray<FGaspEndScreenLine> GaspEndScreen::GetLines(EGaspRunEndReason Reason, EGaspInputDevice Device)
 {
 	using EStyle = FGaspEndScreenLine::EStyle;
 	TArray<FGaspEndScreenLine> Lines;
@@ -24,7 +24,8 @@ TArray<FGaspEndScreenLine> GaspEndScreen::GetLines(EGaspRunEndReason Reason)
 	{
 		Lines.Add({ TEXT("The run is over"), EStyle::Title });
 	}
-	Lines.Add({ TEXT("Press A to start again."), EStyle::Prompt });
+	// UGaspRunSubsystem::Tick restarts on A, Enter or Space.
+	Lines.Add({ Device == EGaspInputDevice::KeyboardMouse ? TEXT("Press Enter to start again.") : TEXT("Press A to start again."), EStyle::Prompt });
 	return Lines;
 }
 
@@ -103,9 +104,9 @@ FGaspEndScreenLayout GaspEndScreen::Layout(TConstArrayView<FGaspEndScreenLine> L
 	return Result;
 }
 
-void GaspEndScreen::Draw(UCanvas& Canvas, EGaspRunEndReason Reason)
+void GaspEndScreen::Draw(UCanvas& Canvas, EGaspRunEndReason Reason, EGaspInputDevice Device)
 {
-	const TArray<FGaspEndScreenLine> Lines = GetLines(Reason);
+	const TArray<FGaspEndScreenLine> Lines = GetLines(Reason, Device);
 	TArray<FVector2D> Sizes;
 	for (const FGaspEndScreenLine& Line : Lines)
 	{

@@ -14,6 +14,7 @@
 #include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
+#include "Play/Player/GaspInputDevice.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
 #include "Play/Rig/GaspRigSimComponent.h"
@@ -219,6 +220,7 @@ FGaspHudView AGaspPlayHUD::BuildView(double NowSeconds)
 	UGaspHelmComponent* Helm = Player ? Player->GetHelm() : nullptr;
 	const bool bSeated = Helm && Helm->IsSeated();
 	const UGaspBuildToolComponent* Tool = Player ? Player->GetBuildTool() : nullptr;
+	View.Device = GaspInputDevice::Get();
 	View.Mode = bSeated ? EGaspHudMode::Seated
 		: Tool && Tool->IsWheelOpen() ? EGaspHudMode::Wheel
 		: Tool && Tool->IsBuilding() ? EGaspHudMode::Building
@@ -403,7 +405,7 @@ void AGaspPlayHUD::DrawHUD()
 	if (bRunEnded || (Run && Run->HasEnded()))
 	{
 		bRunEnded = true;
-		GaspEndScreen::Draw(*Canvas, Run ? Run->GetEndReason() : EGaspRunEndReason::RigLost);
+		GaspEndScreen::Draw(*Canvas, Run ? Run->GetEndReason() : EGaspRunEndReason::RigLost, GaspInputDevice::Get());
 		return;
 	}
 	const FGaspHudView View = BuildView(GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
