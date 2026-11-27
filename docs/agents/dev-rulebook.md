@@ -253,3 +253,37 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** the attitude bar passed every test at small tilts but poked out of its plate at 8°, seen only in a capture.
 - **How to apply:** test bounds at zero, typical, the clamp and past the clamp, and look at a capture at the extreme.
 - **Source:** PM review, 2026-11-26, F12.
+
+### Never launch a benchmark with `-benchmark`
+- **Why:** that is the engine's own switch. It fixes the time step at 1/30 s a frame and ignores the frame cap, so the
+  numbers mean nothing.
+- **How to apply:** use `-GaspBench`. The game refuses to run its route under `-benchmark`.
+- **Source:** Dev A, 2026-11-26, F14.
+
+### Apply a graphics profile before the first map loads
+- **Why:** applied later, the sun keeps the shadow setup it was created with and casts no shadow until the map reloads.
+- **How to apply:** set render settings once the engine is up and before any map loads; a live switch also reloads
+  or re-creates the lights it affects.
+- **Source:** Dev A, 2026-11-26, F14.
+
+### Check the shadow cascade count after lowering scalability
+- **Why:** medium shadow quality gives one cascade, which left the deck with no sun shadows at all.
+- **How to apply:** set `r.Shadow.CSM.MaxCascades` yourself (the Deck profile uses 3) and look at a capture of the deck.
+- **Source:** Dev A, 2026-11-26, F14.
+
+### Measure GPU cost uncapped; check "does it hold" capped
+- **Why:** under a frame cap the GPU idles and clocks down, so its time per frame reads about twice the real cost.
+- **How to apply:** use an uncapped run for costs and a capped run for whether the frame rate holds.
+- **Source:** Dev A, 2026-11-26, F14.
+
+### Write names to files in the spelling you want, not from an `FName`
+- **Why:** an `FName` ignores case and keeps the first spelling the engine saw, so it can print a different case
+  from the one you typed.
+- **How to apply:** keep a plain string for anything written to a CSV, log or doc, and test its spelling.
+- **Source:** Dev A, 2026-11-26, F14.
+
+### Set variables that scalability owns at scalability's priority
+- **Why:** set at code priority, they block later scalability changes from reaching them, and putting the old
+  settings back leaves them stuck.
+- **How to apply:** set those variables with `ECVF_SetByScalability`, and restore scalability last.
+- **Source:** Dev A, 2026-11-26, F14.

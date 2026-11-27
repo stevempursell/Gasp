@@ -38,7 +38,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | done (2026-11-25, merged; not checked on a Deck) | Layers readable from the helm camera at 1280×800 |
 | F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | done (2026-11-26, merged; not yet played on a real gamepad; View not pressed) | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
 | F13 | Failure: crush depth loses the rig; restart | Sim + Play | done (2026-11-25, merged; Restart not pressed on a real gamepad) | Sinking past crush depth ends the run and offers a restart |
-| F14 | Deck performance check of the float test | Dev + Distribution | open | Frame rate measured on a Deck (or Deck settings on PC) and written down |
+| F14 | Deck performance check of the float test | Dev + Distribution | in progress (2026-11-26: Deck profile, `-GaspBench` benchmark and PC numbers merged; the test build at `F:\Builds\gasp-f14\Windows\` waits for Steve's Deck run, steps in `docs/deck-test.md`; then a Dev adds the Deck numbers to `docs/perf.md`) | Frame rate measured on a Deck (or Deck settings on PC) and written down |
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open | P0–P3 report; Steve answers "is trimming fun?" |
 
 ## 2. Right after the float test
@@ -92,6 +92,11 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   capacity in the spec.
 - F12 spec follow-ups: Steam Input button glyphs before the demo; captures with the debug text off for UX; a
   colour-blind check; Roboto needs a `docs/licenses.md` row (Apache 2.0) when it goes in.
+- **Decision for Steve and Art (F14, 2026-11-26):** the game has never run Lumen, on the PC either: the project never
+  turned it on and the engine's default is off, so every capture so far is without it. Turning it on for the PC changes
+  the look and costs GPU time. The Deck stays off either way.
+- F14 PC numbers (GTX 1060): the Deck profile costs 2.8–3.0 ms of GPU a frame and holds 40 fps on every scene; Normal
+  costs 5.5–5.8 ms.
 - F7 limits: frames only at deck level (no stacking, no vertical pipe runs); outboard frames not walked on yet.
 - F5 cabin renders white instead of grey-blue under auto exposure.
 - Easier mode (Steve, 2026-11-24).
