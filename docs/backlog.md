@@ -38,7 +38,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F11 | Greybox sky: two visible cloud layers and a crush-depth floor | Play | done (2026-11-25, merged; not checked on a Deck) | Layers readable from the helm camera at 1280×800 |
 | F12 | HUD at 1280×800: altimeter, attitude, oxygen, temperature, water | Play (UX spec) | done (2026-11-26, merged; not yet played on a real gamepad; View not pressed) | Matches UX's spec numbers; text fits with 16 px side and 10 px top and bottom clearance |
 | F13 | Failure: crush depth loses the rig; restart | Sim + Play | done (2026-11-25, merged; Restart not pressed on a real gamepad) | Sinking past crush depth ends the run and offers a restart |
-| F14 | Deck performance check of the float test | Dev + Distribution | in progress (2026-11-26: Deck profile, `-GaspBench` benchmark and PC numbers merged; the test build at `F:\Builds\gasp-f14\Windows\` waits for Steve's Deck run, steps in `docs/deck-test.md`; then a Dev adds the Deck numbers to `docs/perf.md`) | Frame rate measured on a Deck (or Deck settings on PC) and written down |
+| F14 | Deck performance check of the float test | Dev + Distribution | done (2026-11-27: the Deck holds 40 fps on every benchmark scene, numbers in `docs/perf.md`) | Frame rate measured on a Deck (or Deck settings on PC) and written down |
 | F15 | Playtest: Steve and the Playtest agent play the float test | Playtest | open (2026-11-26: the first run was cancelled for want of keyboard and mouse controls; F16 added them, and a fresh build follows) | P0–P3 report; Steve answers "is trimming fun?" |
 | F16 | Keyboard and mouse controls, found by the F15 playtest (2026-11-26): WASD and mouse-look do nothing, so the PC is unplayable without a gamepad; prompts show gamepad buttons only ("(X) Take oxygen from the canister") | Play | done (2026-11-26, merged; not tried with a real mouse, gamepad or Deck) | Every float-test action works on keyboard and mouse as well as a gamepad; prompts show the key for the device in use |
 | F17 | Fixes from the F15 second run (2026-11-26): mouse look about 7 times too slow; no controls card on foot; the oxygen prompt shows when near a canister instead of when aimed at | Play | done (2026-11-27, merged) | A full turn takes about 16 cm of mouse at 800 dpi, proved through the real input path; Tab, F1 and View show an on-foot card; use prompts follow the crosshair. Then Steve plays the float test |
@@ -99,6 +99,9 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   the look and costs GPU time. The Deck stays off either way.
 - F14 PC numbers (GTX 1060): the Deck profile costs 2.8–3.0 ms of GPU a frame and holds 40 fps on every scene; Normal
   costs 5.5–5.8 ms.
+- F14 Deck follow-ups (2026-11-27): run the benchmark uncapped on the Deck (`-BenchUncapped`) to learn the true GPU cost
+  (capped, the heaviest scene reads 11.5 ms of 25); one 32 ms hitch on `deck-plant` in one of two runs, not a shader stall,
+  watch for it again.
 - F15 first-run findings on the packaged build (GTX 1060, 2026-11-26): about 15 D3D12 "failed to create compute
   pipeline" errors at startup and no `stable.upipelinecache` (P2); "Failed to find resolution value strings in
   scalability ini" with `-nodeck` (P3). Nothing past the start screen was tested.

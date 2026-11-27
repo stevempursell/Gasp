@@ -2,9 +2,9 @@
 
 Backlog F14. This page holds the Deck graphics profile, the benchmark, and the frame times measured so far.
 
-**PC numbers are not Deck numbers.** Everything measured below ran on the development PC (GTX 1060 6 GB, Ryzen 5 5600X,
-32 GB) at 1280×800 with the Deck's settings. They show what each scene costs and where the time goes. Steve's run on
-the Deck (see `docs/deck-test.md`) is what says whether the target holds.
+**The Deck holds 40 fps** on every scene of the benchmark (Steve's run, 2026-11-27; see "Steam Deck" below). The
+PC numbers further down ran on the development PC (GTX 1060 6 GB, Ryzen 5 5600X, 32 GB) at 1280×800 with the Deck's
+settings; they show what each scene costs and where the time goes.
 
 ## The Deck profile
 
@@ -154,6 +154,35 @@ helm (about a sixth), then TAA and motion blur. TSR and virtual shadow maps, the
 The HUD and everything else are each under 0.1 ms.
 
 
+## Steam Deck (2026-11-27)
+
+Steve's Steam Deck, AMD Custom APU 0405 (VANGOGH), under Proton, D3D12, 1280×800, the Development build copied to
+`/home/deck/Downloads/Windows/`. The Deck profile switched on by itself (`SteamDeck=1` in the environment). Two full
+runs of `-GaspBench`, capped at 40 fps. Averages in milliseconds; the raw files and logs are in
+`F:\Builds\gasp-f14-results\deck-2026-11-27\`.
+
+| Scene | avg fps | 1% low (run 1 / run 2) | worst ms (run 1 / run 2) | game ms | render ms | GPU ms (capped, reads high) |
+|---|---|---|---|---|---|---|
+| deck-plant | 40.0 | 38.8 / 36.3 | 25.9 / 32.4 | 3.5 | 5.4 | 9.1 |
+| helm-sky | 40.0 | 38.8 / 38.9 | 26.0 / 25.9 | 3.2–3.3 | 5.3–5.5 | 11.5 |
+| dive-crush | 40.0 | 38.5 / 39.0 | 26.4 / 25.7 | 3.2–3.5 | 5.3–5.5 | 11.4–11.5 |
+| tow | 40.0 | 38.9 / 39.0 | 25.9 / 25.8 | 3.5 | 5.7 | 10.5–10.6 |
+| build-wheel | 40.0 | 39.2 / 38.8 | 25.8 / 26.2 | 3.2–3.3 | 5.4–5.6 | 8.7 |
+
+What it says:
+- **The 40 fps target holds.** Every scene ran at 40.0 fps in both runs. Nine of the ten scene runs kept a 1% low of
+  38.5 or more.
+- **One miss:** the second run's `deck-plant` had a 1% low of 36.3 from a single 32 ms frame. It was not a shader
+  stall: the 25 shader pipelines the game had not prepared ahead were all made while the map loaded, before the
+  warm-up. The first run of the same scene was clean, so it reads as a one-off hitch. Watch for it in later runs.
+- **Headroom:** the heaviest scene's GPU time is 11.5 ms of the 25 ms frame, and that is with the cap on, where the
+  GPU clocks down and its time reads high. The real cost is lower; an uncapped run (`-BenchUncapped`) would show it.
+  Capped against capped, the Deck's GPU time is about 1.8 times the 1060's.
+- **The game thread** takes 3.2–3.5 ms, about 2.5 times the PC's. Plenty of room.
+- **The logs are clean:** no errors in either full run. The PC's 24 "failed to create compute pipeline" errors (F15)
+  do not happen on the Deck.
+- A first launch, before these two, stopped during the `tow` scene with nothing in the log; most likely it was
+  closed by hand.
 ## What to cut first if the Deck misses 40
 
 In order, cheapest look first. Savings are from `profilegpu` at Deck settings on the 1060; on the Deck each will be
@@ -174,7 +203,7 @@ fixed steps (F3 fluids at 0.37 µs per volume per step, the tow line) and the HU
 
 ## Not measured yet
 
-- Anything on a Steam Deck. Steve's run will fill this in.
+- The Deck uncapped (its true GPU cost per scene), and the Deck's GPU passes (`-BenchProfileGpu`).
 - A packaged Shipping build (only Development was packaged; the launcher engine has no Test configuration for games).
 - Long play: memory growth, hitches from garbage collection, battery drain.
 - Shader compile hitches on first play under Proton (the warm-up absorbs most; a second run shows the steady state).

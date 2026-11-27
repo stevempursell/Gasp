@@ -74,7 +74,7 @@ Steve's yes).
   game code calls the model; don't change the model.
 - Visual Studio Community 2022 17.14 is at `F:\VS2022`. Unreal also writes a VS 2026 `.slnx`; ignore it.
 - Deck graphics profile (F14): `Play/Perf/GaspDeckProfile`, on by itself on a Deck; `-deck`, `-nodeck`, `gasp.Deck 0|1`.
-  Benchmark: `-GaspBench` (never `-benchmark`), or `tools\bench.ps1 -Profile deck|normal [-Uncapped]`; see `docs/perf.md`.
+  Benchmark: `-GaspBench` (never `-benchmark`), or `tools\bench.ps1 -Profile deck|normal [-Uncapped]`; see `docs/perf.md` (the Deck holds 40 fps on every scene, 2026-11-27).
   `capture.ps1 -Deck` takes a state with the Deck profile. The game has never run Lumen, on the PC either.
 - Keyboard and mouse (F16): every gamepad action also has a key; `GaspInputDevice` tracks the last device used and the
   HUD follows it. `gasp.Input.Device gamepad|keyboard|auto`, `gasp.Input.MouseSensitivity`, `gasp.Input.InvertMouseY`.
@@ -82,4 +82,4 @@ Steve's yes).
 - Packaging: `tools\package.ps1 -Out F:\Builds\<name>` makes a Development build with the Visual C++ runtime next to
   the game (the Deck under Proton needs it). Builds stay outside git.
 - Playtest fixes (F17): the old `DefaultInput.ini` mouse-axis sensitivity stays at 1 (Enhanced Input applies it); `Gasp.Play.Input.MousePath` proves mouse speed through the real input path. Tab, F1 or View holds the on-foot controls card (`gasp.Hud.ShowControls 1` for captures: `hud-foot-card`, `hud-foot-card-keys`, `hud-walk-beside`). Canister use follows the crosshair.
-- Next up: Steve plays the F17 build (`F:\Builds\gasp-f17\Windows\`); the Deck numbers for F14 once Steve runs it.
+- Next up: Steve plays the F17 build (`F:\Builds\gasp-f17\Windows\`).
