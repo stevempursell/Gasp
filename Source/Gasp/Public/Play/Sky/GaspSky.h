@@ -5,21 +5,27 @@
 // camera so their edges never show. Every frame it reads the camera's altitude and sets the sun, sky tint, fog and
 // exposure from GaspSky::LookAt, so going down gets darker, warmer and hazier.
 //
+// F18: it also draws the motion cues of GaspSkyMotion.h: cloud wisps still in the air round the nearest rig (one
+// instanced mesh), and each deck's bands drifting by the wind shear between the deck and the viewer.
+//
 // Console:
 //   gasp.Sky.PlaceRig <game m>  moves every rig held on its scripted motion (gasp.Rig.HoldTime) to that altitude
 //                               (the dive capture uses it). Run before the map loads or during play.
-//   gasp.Sky.Hide <bits>        hides layers for cost checks: 1 ammonia, 2 water, 4 the deep.
+//   gasp.Sky.Hide <bits>        hides layers for cost checks: 1 ammonia, 2 water, 4 the deep, 8 the wisps (F18).
 //   gasp.Sky.LogCost 1          logs the GPU frame time every 60 frames.
+//   gasp.Sky.Motion 0           stops the motion cues (F18) and hides the wisps, for cost checks.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Play/Sky/GaspSkyMotion.h"
 
 #include "GaspSky.generated.h"
 
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
+class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UPostProcessComponent;
 class USkyAtmosphereComponent;
@@ -51,6 +57,14 @@ public:
 
 	UDirectionalLightComponent* GetSun() const { return Sun; }
 	UExponentialHeightFogComponent* GetFog() const { return Fog; }
+
+	/** F18: the wisps round the rig, their mesh, and how far each deck's bands have drifted (cm, by layer name). */
+	const FGaspWispField& GetWispField() const { return WispField; }
+	UInstancedStaticMeshComponent* GetWispMesh() const { return WispMesh; }
+	double GetDeckDrift(FName LayerName) const;
+
+	/** F18: moves the motion cues on by a frame for a viewer, round a focus (the nearest rig's centre). */
+	void UpdateMotion(const FVector& ViewLocation, const FVector& Focus, float DeltaSeconds);
 	USkyAtmosphereComponent* GetAtmosphere() const { return Atmosphere; }
 
 	/** The altitude gasp.Sky.PlaceRig asked for, if any, game m. */
@@ -62,6 +76,7 @@ private:
 	void ApplyMaterials();
 	void PlaceRequestedRigs();
 	void LogCost();
+	void ApplyWispMaterial();
 
 	UPROPERTY(VisibleAnywhere, Category = "Sky")
 	TObjectPtr<USceneComponent> Root;
@@ -87,6 +102,13 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Sky")
 	TArray<TObjectPtr<UStaticMeshComponent>> SlicePlanes;
+
+	/** F18: the wisps, one instance each. */
+	UPROPERTY(VisibleAnywhere, Category = "Sky")
+	TObjectPtr<UInstancedStaticMeshComponent> WispMesh;
+
+	FGaspWispField WispField;
+	TMap<FName, double> DeckDrift;
 
 	/** Which layer each slice plane draws, parallel to SlicePlanes. */
 	TArray<FName> SliceLayers;

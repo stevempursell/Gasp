@@ -85,6 +85,8 @@ struct FGaspHudView
 	// On foot: the crosshair turns to a ring and the prompt shows when something usable is under it.
 	FString Prompt;
 	FString PromptLongest;
+	/** F18: false when the prompt only says what something is (a pipe, a tank): no button shows before it. */
+	bool bPromptUse = true;
 
 	TArray<FGaspHudVitalRow> Vitals;
 
@@ -190,6 +192,18 @@ namespace GaspHudLayout
 	GASP_API FString FormatPercent(double Percent);
 	GASP_API FString FormatCelsius(double Celsius);
 	GASP_API FString FormatKg(double Kilograms);
+
+	// --- F18: the rig's weight and lift at the helm -------------------------------------------------------------------
+
+	/** A rig's mass, up to 99,999 kg ("9,925 kg"). */
+	GASP_API FString FormatRigKg(double Kilograms);
+	/** Lift less weight, signed ("+6 kg", "0 kg", "−120 kg"). */
+	GASP_API FString FormatSpareKg(double Kilograms);
+	/** Spare lift at or below minus this shows as a caution: the rig is short of lift and sinks unless held up. */
+	inline constexpr double SpareLiftCautionKg = 100.0;
+	/** The helm's weight rows: "Weight" (every load on the rig) and "Spare lift" (what the envelope holds up, less the
+	 *  weight and any downward pull such as a tow line, in kg). */
+	GASP_API TArray<FGaspHudSystemRow> WeightRows(double MassKg, double SpareLiftKg);
 
 	// --- Sentences ----------------------------------------------------------------------------------------------------
 

@@ -9,16 +9,21 @@
 // - Gasp.Play.Input.ControlsKeys: Tab, F1 and the gamepad's View button each hold the controls card on foot and at the
 //   helm, and letting go hides it.
 
+#include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 
+#include "Play/Build/GaspBuildPieces.h"
+#include "Play/Build/GaspBuildToolComponent.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Player/GaspPlayerInput.h"
+#include "Play/UI/GaspHudLayout.h"
 
 #if WITH_EDITOR
 #include "Tests/AutomationCommon.h"
@@ -268,6 +273,284 @@ bool FGaspInputControlsKeysTest::RunTest(const FString& Parameters)
 	{
 		AddHoldCheck(Key, TEXT("at the helm"));
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+// --- F18: the gamepad, axis by axis ----------------------------------------------------------------------------------
+//
+// Gasp.Play.Input.GamepadPath: each stick held as the engine's gamepad layer sends it (Gamepad_LeftX/LeftY and
+// Gamepad_RightX/RightY axis events every frame, up and right positive, as Unreal 5.8's GameInput gamepad processor
+// reports them), through the mappings and their dead zones:
+// - on foot: right stick right turns right, right stick up looks up (down with gasp.Input.InvertGamepadY 1); left stick
+//   up walks the way the view faces, left stick right walks to the right;
+// - the build wheel: the right stick pointed up, right, down and left lights the slice drawn at the top, right, bottom
+//   and left of the screen, and letting go of Y takes that piece;
+// - at the helm: right stick right turns the outside camera's view right, right stick up looks up, and the view stays
+//   inside the orbit's pitch limits so pushing back answers at once; left stick up raises the hold target.
+
+namespace GaspInputPathTest
+{
+	struct FStickRun
+	{
+		FRotator ControlBefore = FRotator::ZeroRotator;
+		FRotator ControlAfter = FRotator::ZeroRotator;
+		FRotator CameraBefore = FRotator::ZeroRotator;
+		FRotator CameraAfter = FRotator::ZeroRotator;
+		/** The walk input the character took on the last held frame (world, unit-free). */
+		FVector Walk = FVector::ZeroVector;
+		/** The helm's hold-target input on the last held frame. */
+		float Target = 0.f;
+		/** The wheel's lit slice on the last held frame. */
+		int32 Lit = INDEX_NONE;
+		int32 Frame = 0;
+		double ControlYaw() const { return FRotator::NormalizeAxis(ControlAfter.Yaw - ControlBefore.Yaw); }
+		double ControlPitch() const { return FRotator::NormalizeAxis(ControlAfter.Pitch) - FRotator::NormalizeAxis(ControlBefore.Pitch); }
+		double CameraYaw() const { return FRotator::NormalizeAxis(CameraAfter.Yaw - CameraBefore.Yaw); }
+		double CameraPitch() const { return FRotator::NormalizeAxis(CameraAfter.Pitch) - FRotator::NormalizeAxis(CameraBefore.Pitch); }
+	};
+
+	FRotator RigCameraRotation()
+	{
+		const AGaspPlayerCharacter* Player = FindPlayer();
+		const UGaspHelmComponent* Helm = Player ? Player->GetHelm() : nullptr;
+		return Helm && Helm->GetRigCamera() ? Helm->GetRigCamera()->GetComponentRotation() : FRotator::ZeroRotator;
+	}
+
+	void SendStick(APlayerController& Controller, bool bRight, const FVector2D& Value)
+	{
+		Controller.InputKey(FInputKeyEventArgs::CreateSimulated(bRight ? EKeys::Gamepad_RightX : EKeys::Gamepad_LeftX, IE_Axis, (float)Value.X, 1));
+		Controller.InputKey(FInputKeyEventArgs::CreateSimulated(bRight ? EKeys::Gamepad_RightY : EKeys::Gamepad_LeftY, IE_Axis, (float)Value.Y, 1));
+	}
+
+	/** Adds latent steps that hold a stick for some frames, recording what it did, then let it go. */
+	void AddStickHold(TSharedRef<FStickRun> Run, bool bRight, FVector2D Value, int32 Frames)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Run]()
+		{
+			*Run = FStickRun();
+			if (APlayerController* Controller = FindController())
+			{
+				Run->ControlBefore = Controller->GetControlRotation();
+			}
+			Run->CameraBefore = RigCameraRotation();
+			return true;
+		}));
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Run, bRight, Value, Frames]()
+		{
+			APlayerController* Controller = FindController();
+			AGaspPlayerCharacter* Player = FindPlayer();
+			if (!Controller || !Player)
+			{
+				return true;
+			}
+			if (Run->Frame >= 2)
+			{
+				// What the last frame's input did (the character takes its walk input during the world's tick).
+				Run->Walk = Player->GetLastMovementInputVector();
+				Run->Target = Player->GetHelm() ? Player->GetHelm()->GetTargetInput() : 0.f;
+				Run->Lit = Player->GetBuildTool() ? Player->GetBuildTool()->GetWheelHighlight() : INDEX_NONE;
+				Run->ControlAfter = Controller->GetControlRotation();
+				Run->CameraAfter = RigCameraRotation();
+			}
+			if (Run->Frame >= Frames)
+			{
+				SendStick(*Controller, bRight, FVector2D::ZeroVector);
+				return true;
+			}
+			SendStick(*Controller, bRight, Value);
+			++Run->Frame;
+			return false;
+		}));
+	}
+
+	void AddSetView(const FRotator& View)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([View]()
+		{
+			if (APlayerController* Controller = FindController())
+			{
+				Controller->SetControlRotation(View);
+			}
+			return true;
+		}));
+	}
+
+	void AddKey(TSharedRef<FState> State, const FKey& Key, EInputEvent Event)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Key, Event]()
+		{
+			if (APlayerController* Controller = FindController())
+			{
+				SendKey(*Controller, Key, Event);
+			}
+			return true;
+		}));
+		AddFrames(State, 3);
+	}
+
+	void SetInvertGamepadY(bool bInvert)
+	{
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("gasp.Input.InvertGamepadY")))
+		{
+			Var->Set(bInvert ? 1 : 0, ECVF_SetByConsole);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspInputGamepadPathTest, "Gasp.Play.Input.GamepadPath", GaspInputPathTest::PathFlags)
+
+bool FGaspInputGamepadPathTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspInputPathTest;
+	TSharedRef<FState> State = MakeShared<FState>();
+	TSharedRef<FStickRun> Run = MakeShared<FStickRun>();
+	constexpr int32 HoldFrames = 12;
+	// Degrees a held stick must turn the view at least, and the most it may turn the other axis.
+	constexpr double MinTurn = 1.0;
+	constexpr double Cross = 0.25;
+
+	AddStartPlay(*this, State);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this]()
+	{
+		TestFalse(TEXT("gamepad look is not inverted by default"), GaspLook::GetInvertGamepadY());
+		return true;
+	}));
+
+	// On foot, right stick.
+	AddSetView(FRotator(0.f, 30.f, 0.f));
+	AddStickHold(Run, true, FVector2D(1.0, 0.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("on foot, right stick right: yaw %+.2f, pitch %+.2f"), Run->ControlYaw(), Run->ControlPitch()));
+		TestTrue(TEXT("on foot, right stick right turns the view right"), Run->ControlYaw() > MinTurn);
+		TestTrue(TEXT("and doesn't tip it up or down"), FMath::Abs(Run->ControlPitch()) < Cross);
+		return true;
+	}));
+	AddSetView(FRotator(0.f, 30.f, 0.f));
+	AddStickHold(Run, true, FVector2D(0.0, 1.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("on foot, right stick up: pitch %+.2f, yaw %+.2f"), Run->ControlPitch(), Run->ControlYaw()));
+		TestTrue(TEXT("on foot, right stick up looks up"), Run->ControlPitch() > MinTurn);
+		TestTrue(TEXT("and doesn't turn it sideways"), FMath::Abs(Run->ControlYaw()) < Cross);
+		SetInvertGamepadY(true);
+		return true;
+	}));
+	AddSetView(FRotator(0.f, 30.f, 0.f));
+	AddStickHold(Run, true, FVector2D(0.0, 1.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("on foot, right stick up, inverted: pitch %+.2f"), Run->ControlPitch()));
+		TestTrue(TEXT("with gasp.Input.InvertGamepadY 1, right stick up looks down"), Run->ControlPitch() < -MinTurn);
+		SetInvertGamepadY(false);
+		return true;
+	}));
+
+	// On foot, left stick: the walk input against the view's own forward and right.
+	AddSetView(FRotator(0.f, 30.f, 0.f));
+	AddStickHold(Run, false, FVector2D(0.0, 1.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		const FVector Forward = FRotator(0.f, 30.f, 0.f).Vector();
+		const FVector Dir = Run->Walk.GetSafeNormal();
+		AddInfo(FString::Printf(TEXT("on foot, left stick up: walk input %s"), *Run->Walk.ToCompactString()));
+		TestTrue(TEXT("on foot, left stick up walks the way the view faces"), FVector::DotProduct(Dir, Forward) > 0.99);
+		return true;
+	}));
+	AddStickHold(Run, false, FVector2D(1.0, 0.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		const FVector Right = FRotationMatrix(FRotator(0.f, 30.f, 0.f)).GetUnitAxis(EAxis::Y);
+		AddInfo(FString::Printf(TEXT("on foot, left stick right: walk input %s"), *Run->Walk.ToCompactString()));
+		TestTrue(TEXT("on foot, left stick right walks to the right"), FVector::DotProduct(Run->Walk.GetSafeNormal(), Right) > 0.99);
+		return true;
+	}));
+
+	// The build wheel: Y held, the right stick points, the slice drawn there lights, letting go of Y takes it.
+	struct FWheelCase { const TCHAR* Name; FVector2D Stick; };
+	static const FWheelCase WheelCases[] = {
+		{ TEXT("up"), FVector2D(0.0, 1.0) }, { TEXT("right"), FVector2D(1.0, 0.0) },
+		{ TEXT("down"), FVector2D(0.0, -1.0) }, { TEXT("left"), FVector2D(-1.0, 0.0) } };
+	for (const FWheelCase& Case : WheelCases)
+	{
+		AddKey(State, EKeys::Gamepad_FaceButton_Top, IE_Pressed);
+		AddStickHold(Run, true, Case.Stick, HoldFrames);
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run, Case]()
+		{
+			const int32 N = GaspBuild::GetPieces().Num();
+			const int32 Expected = GaspBuild::WheelSliceForStick(Case.Stick, N);
+			TestEqual(FString::Printf(TEXT("wheel, stick %s lights slice %d"), Case.Name, Expected), Run->Lit, Expected);
+			TestTrue(FString::Printf(TEXT("wheel, stick %s: the view doesn't move while the wheel is open"), Case.Name),
+				FMath::Abs(Run->ControlYaw()) < Cross && FMath::Abs(Run->ControlPitch()) < Cross);
+			// Where the HUD draws the lit slice: the way the stick points, from the screen's centre.
+			FGaspHudView View;
+			View.Mode = EGaspHudMode::Wheel;
+			View.WheelLit = Run->Lit;
+			const FGaspHudFrame Frame = GaspHudLayout::Build(View);
+			const FGaspHudPlate* Chip = Frame.FindPlate(FString::Printf(TEXT("wheel.chip%d"), Run->Lit));
+			TestNotNull(TEXT("the lit chip is drawn"), Chip);
+			if (Chip)
+			{
+				const FVector2f Off = Chip->Rect.GetCenter() - Frame.Screen * 0.5f;
+				// Screen y grows downward; the stick's grows upward.
+				const FVector2D Drawn = FVector2D(Off.X, -Off.Y).GetSafeNormal();
+				AddInfo(FString::Printf(TEXT("wheel, stick %s: slice %d drawn at (%+.0f, %+.0f) from the centre"), Case.Name, Run->Lit, Off.X, Off.Y));
+				TestTrue(FString::Printf(TEXT("wheel, stick %s: the lit slice is drawn %s of the centre"), Case.Name, Case.Name),
+					FVector2D::DotProduct(Drawn, Case.Stick) > 0.9);
+			}
+			return true;
+		}));
+		AddKey(State, EKeys::Gamepad_FaceButton_Top, IE_Released);
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run, Case]()
+		{
+			const AGaspPlayerCharacter* Player = FindPlayer();
+			const UGaspBuildToolComponent* Tool = Player ? Player->GetBuildTool() : nullptr;
+			TestTrue(FString::Printf(TEXT("wheel, stick %s: letting go of Y takes the lit piece"), Case.Name), Tool && !Tool->IsWheelOpen() && Tool->GetSelectedIndex() == Run->Lit);
+			return true;
+		}));
+		AddKey(State, EKeys::Gamepad_DPad_Down, IE_Pressed);
+		AddKey(State, EKeys::Gamepad_DPad_Down, IE_Released);
+	}
+
+	// At the helm: the outside camera.
+	AddSit(*this, State);
+	AddStickHold(Run, true, FVector2D(1.0, 0.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("helm, right stick right: view yaw %+.2f, camera yaw %+.2f, camera pitch %+.2f"), Run->ControlYaw(), Run->CameraYaw(), Run->CameraPitch()));
+		TestTrue(TEXT("at the helm, right stick right swings the camera's view right"), Run->CameraYaw() > MinTurn);
+		TestTrue(TEXT("and doesn't tip it"), FMath::Abs(Run->CameraPitch()) < Cross);
+		return true;
+	}));
+	AddStickHold(Run, true, FVector2D(0.0, 1.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("helm, right stick up: camera pitch %+.2f"), Run->CameraPitch()));
+		TestTrue(TEXT("at the helm, right stick up looks up"), Run->CameraPitch() > MinTurn);
+		return true;
+	}));
+	// Up well past the orbit's top: the view stays at the limit, so the first push down moves the camera at once.
+	AddStickHold(Run, true, FVector2D(0.0, 1.0), 120);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		TestTrue(TEXT("at the helm the view stops at the orbit's top"), Run->ControlAfter.Pitch <= GaspHelmTuning::OrbitPitchMax + 0.01);
+		return true;
+	}));
+	AddStickHold(Run, true, FVector2D(0.0, -1.0), 4);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("helm, right stick down from the top: camera pitch %+.2f"), Run->CameraPitch()));
+		TestTrue(TEXT("at the helm, right stick down from the top looks down at once"), Run->CameraPitch() < -0.1);
+		return true;
+	}));
+	AddStickHold(Run, false, FVector2D(0.0, 1.0), HoldFrames);
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Run]()
+	{
+		AddInfo(FString::Printf(TEXT("helm, left stick up: hold target input %+.2f"), Run->Target));
+		TestTrue(TEXT("at the helm, left stick up raises the hold target"), Run->Target > 0.5f);
+		return true;
+	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	return true;
 }

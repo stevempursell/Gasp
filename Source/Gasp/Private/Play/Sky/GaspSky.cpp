@@ -8,6 +8,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -33,7 +34,13 @@ namespace GaspSkyActorPrivate
 	TAutoConsoleVariable<int32> CVarSkyHide(
 		TEXT("gasp.Sky.Hide"),
 		0,
-		TEXT("Hides sky layers, for cost checks: 1 the ammonia deck, 2 the water deck, 4 the deep. 0 shows all."),
+		TEXT("Hides sky layers, for cost checks: 1 the ammonia deck, 2 the water deck, 4 the deep, 8 the wisps round the rig (F18). 0 shows all."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarSkyMotion(
+		TEXT("gasp.Sky.Motion"),
+		1,
+		TEXT("1 (default) draws the motion cues (F18): cloud wisps round the rig and the decks drifting by the wind shear. 0 stops them and hides the wisps, for cost checks."),
 		ECVF_Default);
 
 	TAutoConsoleVariable<int32> CVarSkyLogCost(
@@ -152,6 +159,106 @@ AGaspSky::AGaspSky()
 	AddSlices(TEXT("Ammonia"), UE_ARRAY_COUNT(GaspSkyTuning::AmmoniaSlices));
 	AddSlices(TEXT("Water"), UE_ARRAY_COUNT(GaspSkyTuning::WaterSlices));
 	AddSlices(TEXT("Deep"), UE_ARRAY_COUNT(GaspSkyTuning::DeepSlices));
+
+	// F18: the wisps round the rig, one instanced plane each (one draw), placed every frame by UpdateMotion.
+	WispMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Wisps"));
+	WispMesh->SetupAttachment(Root);
+	WispMesh->SetUsingAbsoluteLocation(true);
+	WispMesh->SetUsingAbsoluteRotation(true);
+	WispMesh->SetUsingAbsoluteScale(true);
+	if (PlaneFinder.Succeeded())
+	{
+		WispMesh->SetStaticMesh(PlaneFinder.Object);
+	}
+	WispMesh->SetMobility(EComponentMobility::Movable);
+	WispMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WispMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+	WispMesh->SetCastShadow(false);
+	WispMesh->SetReceivesDecals(false);
+	WispMesh->bAffectDistanceFieldLighting = false;
+	WispMesh->bAffectDynamicIndirectLighting = false;
+	WispMesh->bVisibleInRayTracing = false;
+	WispMesh->bUseAsOccluder = false;
+	WispMesh->SetGenerateOverlapEvents(false);
+	WispMesh->SetCanEverAffectNavigation(false);
+	// The instances move with the rig, far from the component's own origin: never cull them by its old bounds.
+	WispMesh->bNeverDistanceCull = true;
+}
+
+double AGaspSky::GetDeckDrift(FName LayerName) const
+{
+	const double* Drift = DeckDrift.Find(LayerName);
+	return Drift ? *Drift : 0.0;
+}
+
+void AGaspSky::ApplyWispMaterial()
+{
+	UMaterialInterface* Material = LayerMaterial.LoadSynchronous();
+	if (!Material || !WispMesh)
+	{
+		return;
+	}
+	UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(WispMesh->GetMaterial(0));
+	if (!Instance || Instance->Parent != Material)
+	{
+		Instance = UMaterialInstanceDynamic::Create(Material, WispMesh);
+		WispMesh->SetMaterial(0, Instance);
+	}
+	Instance->SetScalarParameterValue(TEXT("Opacity"), GaspSkyTuning::WispOpacity);
+	Instance->SetScalarParameterValue(TEXT("NoiseScale"), GaspSkyTuning::WispNoiseScaleCm);
+	Instance->SetScalarParameterValue(TEXT("NoiseAmount"), GaspSkyTuning::WispNoiseAmount);
+	Instance->SetScalarParameterValue(TEXT("EdgeFade"), GaspSkyTuning::WispEdgeFade);
+	Instance->SetScalarParameterValue(TEXT("NearFade"), GaspSkyTuning::WispNearFadeCm);
+}
+
+void AGaspSky::UpdateMotion(const FVector& ViewLocation, const FVector& Focus, float DeltaSeconds)
+{
+	using Gasp::Sim::WorldAltitude::GameAltitudeFromWorldZ;
+	const double ViewerGame = GameAltitudeFromWorldZ(ViewLocation.Z);
+
+	// The decks: each one's bands slide by the shear between it and the viewer.
+	const FGaspSkyLayout& Layout = GaspSky::GetSkyLayout();
+	for (const FGaspSkyLayer* Layer : Layout.Layers())
+	{
+		double& Drift = DeckDrift.FindOrAdd(Layer->Name);
+		Drift += GaspSkyMotion::DeckDriftSpeed(Layer->BaseGameAltitude, ViewerGame) * FMath::Max(0.f, DeltaSeconds);
+		for (UStaticMeshComponent* Plane : GetSlices(Layer->Name))
+		{
+			if (UMaterialInstanceDynamic* Instance = Plane ? Cast<UMaterialInstanceDynamic>(Plane->GetMaterial(0)) : nullptr)
+			{
+				Instance->SetVectorParameterValue(TEXT("Drift"), FLinearColor((float)Drift, 0.f, 0.f, 0.f));
+			}
+		}
+	}
+
+	// The wisps: still in the air up and down, beside the rig sideways.
+	WispField.Follow(Focus);
+	if (!WispMesh)
+	{
+		return;
+	}
+	WispMesh->SetWorldLocation(Focus);
+	const TArray<FGaspWisp>& Wisps = WispField.GetWisps();
+	TArray<FTransform> Transforms;
+	Transforms.Reserve(Wisps.Num());
+	for (const FGaspWisp& Wisp : Wisps)
+	{
+		const double Scale = Wisp.SizeCm / 100.0; // the engine plane is 1 m across
+		Transforms.Emplace(FRotator(0.f, Wisp.YawDegrees, 0.f), FGaspWispField::WorldLocation(Wisp, Focus) - Focus, FVector(Scale, Scale, 1.0));
+	}
+	if (WispMesh->GetInstanceCount() != Transforms.Num())
+	{
+		WispMesh->ClearInstances();
+		WispMesh->AddInstances(Transforms, false, false, false);
+	}
+	else
+	{
+		WispMesh->BatchUpdateInstancesTransforms(0, Transforms, false, true, true);
+	}
+	if (UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(WispMesh->GetMaterial(0)))
+	{
+		Instance->SetVectorParameterValue(TEXT("Colour"), GaspSkyMotion::WispEmissive(ViewerGame));
+	}
 }
 
 TOptional<double> AGaspSky::GetRequestedRigAltitude()
@@ -190,6 +297,7 @@ void AGaspSky::BeginPlay()
 	Super::BeginPlay();
 	PlaceSlices();
 	ApplyMaterials();
+	ApplyWispMaterial();
 }
 
 void AGaspSky::PlaceSlices()
@@ -256,10 +364,22 @@ void AGaspSky::Tick(float DeltaSeconds)
 	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (Controller && Controller->PlayerCameraManager)
 	{
-		UpdateForView(Controller->PlayerCameraManager->GetCameraLocation());
+		const FVector View = Controller->PlayerCameraManager->GetCameraLocation();
+		UpdateForView(View);
+		// F18: the wisps gather round the rig nearest the camera (at the helm the camera is far out; the rig is not).
+		if (GaspSkyActorPrivate::CVarSkyMotion.GetValueOnGameThread() != 0)
+		{
+			const AGaspRig* Rig = AGaspRig::FindNearestRig(GetWorld(), View);
+			UpdateMotion(View, Rig ? Rig->GetActorLocation() : View, DeltaSeconds);
+		}
 	}
 
 	const int32 Hide = GaspSkyActorPrivate::CVarSkyHide.GetValueOnGameThread();
+	const bool bWispsShown = (Hide & 8) == 0 && GaspSkyActorPrivate::CVarSkyMotion.GetValueOnGameThread() != 0;
+	if (WispMesh && WispMesh->IsVisible() != bWispsShown)
+	{
+		WispMesh->SetVisibility(bWispsShown);
+	}
 	for (int32 Index = 0; Index < SlicePlanes.Num(); ++Index)
 	{
 		const bool bVisible = (Hide & GaspSkyActorPrivate::HideBit(SliceLayers.IsValidIndex(Index) ? SliceLayers[Index] : NAME_None)) == 0;

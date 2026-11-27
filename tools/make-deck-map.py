@@ -9,13 +9,20 @@
 # M_GaspSkyLayer (/Game/Sky): the cloud material AGaspSky puts on its planes. Translucent, unlit, two-sided, fogged per
 # pixel (the planes are 600 km wide, so per-vertex fog would fog them whole). Parameters: Colour (emissive), Opacity,
 # NoiseScale (cm) and NoiseAmount (0-1), which thin and darken the plane in wavy east-west bands made from a few sines
-# (a small custom-HLSL node, about 20 instructions). No textures.
+# (a small custom-HLSL node, about 20 instructions). No textures. F18 adds Drift (cm, the bands' east-west offset: the
+# sky moves it by the wind shear between each deck and the viewer), EdgeFade (0 off; above 0 the plane fades out
+# towards a round edge, for the small cloud wisps near the rig) and NearFade (cm, 0 off: the plane fades out within
+# NearFade to 2 x NearFade of the camera, so a wisp never fills the screen).
+#
+# -script="...make-deck-map.py --material-only" rebuilds the material and leaves L_Deck alone.
 #
 # L_Deck: one GaspRig 3 km up (its deck, railings, cabin and motion all come from C++), a player start on the deck
 # 4 m aft of the middle facing the bow, and one GaspSky at the origin (the sun, sky, sky light, fog, exposure, and the
 # cloud decks and the deep, all placed from the atmosphere model in C++). The world settings' game mode is
 # GaspPlayGameMode, which spawns the first-person player.
 # Re-running replaces both.
+
+import sys
 
 import unreal
 
@@ -51,6 +58,8 @@ def make_sky_material():
     material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     material.set_editor_property("two_sided", True)
     material.set_editor_property("compute_fog_per_pixel", True)
+    # F18: the wisps round the rig are one instanced mesh.
+    material.set_editor_property("used_with_instanced_static_meshes", True)
 
     def expression(cls, x, y):
         return mel.create_material_expression(material, cls, x, y)
@@ -71,6 +80,11 @@ def make_sky_material():
     opacity = scalar("Opacity", 0.5, -700, 100)
     noise_scale = scalar("NoiseScale", 60000.0, -1300, 300)
     noise_amount = scalar("NoiseAmount", 0.7, -700, 450)
+    edge_fade = scalar("EdgeFade", 0.0, -1300, 600)
+    near_fade = scalar("NearFade", 0.0, -1300, 700)
+    drift = expression(unreal.MaterialExpressionVectorParameter, -1300, 450)
+    drift.set_editor_property("parameter_name", "Drift")
+    drift.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
 
     # Bands: wavy east-west stripes (the way the zonal winds blow) from a few sines of world X and Y, in [0, 1].
     # Pure arithmetic, about 20 instructions: no textures.
@@ -79,13 +93,13 @@ def make_sky_material():
     bands.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     bands.set_editor_property("description", "GaspCloudBands")
     custom_inputs = []
-    for name in ("P", "S"):
+    for name in ("P", "S", "D"):
         custom_input = unreal.CustomInput()
         custom_input.set_editor_property("input_name", name)
         custom_inputs.append(custom_input)
     bands.set_editor_property("inputs", custom_inputs)
     bands.set_editor_property("code", "\n".join([
-        "float2 q = float2(P.xy) / S;",
+        "float2 q = (float2(P.xy) - D.xy) / S;",
         "float wave = sin(q.x * 0.21 + 1.9 * sin(q.y * 0.29));",
         "float broad = sin(q.y + 0.9 * sin(q.x * 0.13) + 0.6 * wave);",
         "float fine = sin(q.y * 2.9 + 1.4 * sin(q.x * 0.37 + q.y * 0.5));",
@@ -93,6 +107,31 @@ def make_sky_material():
     ]))
     connect(position, "", bands, "P")
     connect(noise_scale, "", bands, "S")
+    connect(drift, "", bands, "D")
+
+    # F18: the fade, 1 everywhere unless EdgeFade or NearFade is set (UV is the plane's own 0-1 square).
+    uv = expression(unreal.MaterialExpressionTextureCoordinate, -1300, 800)
+    camera = expression(unreal.MaterialExpressionCameraPositionWS, -1300, 900)
+    fade = expression(unreal.MaterialExpressionCustom, -1000, 700)
+    fade.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    fade.set_editor_property("description", "GaspCloudFade")
+    fade_inputs = []
+    for name in ("UV", "E", "P", "C", "N"):
+        custom_input = unreal.CustomInput()
+        custom_input.set_editor_property("input_name", name)
+        fade_inputs.append(custom_input)
+    fade.set_editor_property("inputs", fade_inputs)
+    fade.set_editor_property("code", "\n".join([
+        "float a = 1.0;",
+        "if (E > 0.0) { float r = saturate((1.0 - length(float2(UV.xy) - 0.5) * 2.0) / E); a = r * r; }",
+        "if (N > 0.0) { a *= saturate(length(float3(P) - float3(C)) / N - 1.0); }",
+        "return a;",
+    ]))
+    connect(uv, "", fade, "UV")
+    connect(edge_fade, "", fade, "E")
+    connect(position, "", fade, "P")
+    connect(camera, "", fade, "C")
+    connect(near_fade, "", fade, "N")
 
     # Shade = 1 - NoiseAmount x bands: thins and darkens the plane in stripes.
     patch = expression(unreal.MaterialExpressionMultiply, -500, 350)
@@ -104,9 +143,12 @@ def make_sky_material():
     emissive = expression(unreal.MaterialExpressionMultiply, -200, -150)
     connect(colour, "", emissive, "A")
     connect(shade, "", emissive, "B")
+    shaded = expression(unreal.MaterialExpressionMultiply, -350, 150)
+    connect(opacity, "", shaded, "A")
+    connect(shade, "", shaded, "B")
     alpha = expression(unreal.MaterialExpressionMultiply, -200, 150)
-    connect(opacity, "", alpha, "A")
-    connect(shade, "", alpha, "B")
+    connect(shaded, "", alpha, "A")
+    connect(fade, "", alpha, "B")
 
     mel.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
@@ -157,4 +199,5 @@ def make_deck():
 
 
 make_sky_material()
-make_deck()
+if "--material-only" not in " ".join(sys.argv):
+    make_deck()

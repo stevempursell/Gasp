@@ -308,10 +308,18 @@ void AGaspPlayerCharacter::ApplyMoveStickAtYaw(const FVector2D& Stick, float Vie
 
 void AGaspPlayerCharacter::ApplyLookStick(const FVector2D& Stick, float DeltaSeconds)
 {
-	if (Controller)
+	if (!Controller)
 	{
-		Controller->SetControlRotation(GaspLook::ApplyStick(Controller->GetControlRotation(), Stick, DeltaSeconds));
+		return;
 	}
+	FRotator View = GaspLook::ApplyStick(Controller->GetControlRotation(), Stick, DeltaSeconds, GaspLook::GetInvertGamepadY());
+	// F18: seated, hold the view at the orbit camera's pitch limits, as the mouse does, so pushing back answers at once
+	// instead of first winding back from the on-foot limit the camera never showed.
+	if (Helm && Helm->IsSeated())
+	{
+		View.Pitch = FMath::Clamp(View.Pitch, GaspHelmTuning::OrbitPitchMin, GaspHelmTuning::OrbitPitchMax);
+	}
+	Controller->SetControlRotation(View);
 }
 
 void AGaspPlayerCharacter::ToggleCrouch()
@@ -379,8 +387,9 @@ void AGaspPlayerCharacter::UpdateViewTilt(float DeltaSeconds)
 
 void AGaspPlayerCharacter::OnUse(const FInputActionValue& Value)
 {
-	// A valve under the crosshair comes first (F7), then a canister in reach (F6).
-	if (BuildTool && BuildTool->UseValveInReach())
+	// A piece under the crosshair that Use works on comes first (F7's valves; F18 adds the scoops and condensers), then a
+	// canister in reach (F6).
+	if (BuildTool && BuildTool->UsePieceInReach())
 	{
 		return;
 	}
