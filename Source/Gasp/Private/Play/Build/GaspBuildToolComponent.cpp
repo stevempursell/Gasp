@@ -9,6 +9,7 @@
 #include "GameFramework/Controller.h"
 #include "HAL/IConsoleManager.h"
 #include "Play/Build/GaspBuildPiece.h"
+#include "Play/Build/GaspPieceInfo.h"
 #include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Player/GaspTetherComponent.h"
@@ -19,7 +20,7 @@ namespace
 	TAutoConsoleVariable<int32> CVarGaspBuildDemo(
 		TEXT("gasp.Build.Demo"),
 		0,
-		TEXT("1 lays out a few build pieces in front of the player start and holds the build wheel open (the capture's build state)."),
+		TEXT("1 lays out a few build pieces in front of the player start and holds the build wheel open (the capture's build state). F18: 2 lays them out with hydrogen in the tank and a second tank on the scoop's pipe, stands the player among them and aims at the valve; 3 does the same with the scoops running and aims at the pipe they fill."),
 		ECVF_Default);
 }
 
@@ -219,6 +220,27 @@ AGaspBuildPiece* UGaspBuildToolComponent::FindValveInReach(bool* bOutOpen) const
 	return Piece;
 }
 
+AGaspBuildPiece* UGaspBuildToolComponent::FindPieceInReach() const
+{
+	const AGaspRig* Rig = GetRig();
+	UGaspRigBuildComponent* Build = GetRigBuild();
+	if (!Rig || !Build)
+	{
+		return nullptr;
+	}
+	FVector Eye, Direction;
+	GetView(Eye, Direction);
+	const FTransform Deck = Rig->GetDeckTransform();
+	return Build->FindPieceAlongRay(Deck.InverseTransformPosition(Eye), Deck.InverseTransformVector(Direction), GaspBuild::ValveReach);
+}
+
+bool UGaspBuildToolComponent::UsePieceInReach()
+{
+	AGaspBuildPiece* Piece = FindPieceInReach();
+	UGaspRigBuildComponent* Build = GetRigBuild();
+	return Piece && Build && GaspPieceInfo::Use(*Build, Piece);
+}
+
 bool UGaspBuildToolComponent::UseValveInReach()
 {
 	bool bOpen = false;
@@ -404,6 +426,36 @@ void UGaspBuildToolComponent::RunDemo()
 	Put(TEXT("PipeStraight"), -125.0, 25.0, 1);
 	Put(TEXT("Scoop"), 25.0, -175.0, 0);
 	Put(TEXT("PipeStraight"), -75.0, -175.0, 0);
+
+	// F18: the prompt captures. Hydrogen in the first tank, a second tank for the scoop to fill, and the player standing
+	// between the two runs, looking at the valve (2) or at the scoop's pipe with the scoops running (3).
+	const int32 Mode = CVarGaspBuildDemo.GetValueOnGameThread();
+	if (Mode == 2 || Mode == 3)
+	{
+		Put(TEXT("Tank"), -175.0, -175.0, 0);
+		for (const FGaspPlacedPiece* Tank : Build->GetPlacedOfKind(EGaspPieceKind::Tank))
+		{
+			Build->GetSim().FillPiece(Tank->FluidPieces[0], Gasp::Sim::EGasSpecies::H2, 5.0e5, 300.0);
+			break; // the first tank only
+		}
+		Build->GetSim().SetScoopsRunning(Mode == 3);
+		ACharacter* Character = Cast<ACharacter>(GetOwner());
+		AGaspRig* Rig = GetRig();
+		if (Character && Rig)
+		{
+			const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			Character->SetActorLocation(Rig->DeckToWorld(FVector(-75.0, -20.0, 0.0)) + FVector(0.0, 0.0, HalfHeight + 2.0), false, nullptr, ETeleportType::TeleportPhysics);
+			const FVector LookAt = Rig->DeckToWorld(Mode == 2 ? FVector(-125.0, 75.0, GaspBuild::PortHeight) : FVector(-75.0, -175.0, GaspBuild::PortHeight));
+			const AGaspPlayerCharacter* Player = Cast<AGaspPlayerCharacter>(Character);
+			const FVector Eye = Player && Player->GetCamera() ? Player->GetCamera()->GetComponentLocation() : Character->GetPawnViewLocation();
+			if (AController* Controller = Character->GetController())
+			{
+				Controller->SetControlRotation((LookAt - Eye).Rotation());
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("gasp.Build.Demo %d: %d pieces placed, aiming at the %s"), Mode, Build->GetPieceCount(), Mode == 2 ? TEXT("valve") : TEXT("scoop's pipe"));
+		return;
+	}
 
 	// Pick the tee on the wheel, aim just off the free pipe end, then hold the wheel open on the tee.
 	const int32 Tee = GaspBuild::FindPieceIndex(TEXT("PipeTee"));

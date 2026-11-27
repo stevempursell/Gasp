@@ -3,6 +3,7 @@
 // On by default (gasp.Hud.Show 0 hides it): the instrument (altitude and attitude) top centre, the vitals panel bottom
 // left, the warnings under the instrument, the crosshair and use prompt, the build hint and wheel while building, and
 // at the helm the helm instrument, the systems panel and the controls card (10 s after sitting, and while View is held).
+// F18: the systems panel starts with the rig's weight and its spare lift (lift less weight), so trimming has a number.
 // On foot, holding View (Tab or F1) shows the on-foot controls card (F17).
 // Sizes are the spec's at 1280 x 800, times the UI scale (GaspHudStyle.h).
 //
@@ -31,6 +32,7 @@
 class ACharacter;
 enum class EGaspDeathCause : uint8;
 enum class EGaspRunEndReason : uint8;
+namespace Gasp::Sim { class FRigSim; }
 
 /** The helm's controls card: shown for a while after sitting down, and while View is held. */
 struct FGaspHudControlsCard
@@ -76,6 +78,13 @@ public:
 	/** Reads the game for a frame at a time (game seconds): updates the warnings and the card, and returns what the
 	 *  HUD shows. */
 	FGaspHudView BuildView(double NowSeconds);
+
+	/** F18: the rig's spare lift, kg: what its envelope holds up, plus any upward outside force (a tow line pulls down,
+	 *  so it counts against), less its weight. Zero means it floats level; above zero it climbs. */
+	static double SpareLiftKg(const Gasp::Sim::FRigSim& Sim);
+
+	/** F18: the helm's weight rows for a rig (GaspHudLayout::WeightRows), read from its simulation. */
+	static TArray<FGaspHudSystemRow> WeightRowsFor(const Gasp::Sim::FRigSim& Sim);
 
 	/** True once the run has ended: the HUD is hidden and only the end screen draws. */
 	bool IsHiddenForRunEnd() const { return bRunEnded; }

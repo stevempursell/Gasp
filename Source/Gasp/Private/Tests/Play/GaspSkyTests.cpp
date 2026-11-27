@@ -2,12 +2,14 @@
 // they move when the model's altitudes move, the light darkens going down, and the sky actor draws what the layout says.
 
 #include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GaspPlayTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Play/Capture/GaspCaptureStates.h"
 #include "Play/Sky/GaspSky.h"
 #include "Play/Sky/GaspSkyLayout.h"
+#include "Play/Sky/GaspSkyMotion.h"
 #include "Play/Sky/GaspSkyTuning.h"
 #include "Sim/GaspAtmosphere.h"
 #include "Sim/GaspWorldAltitude.h"
@@ -259,6 +261,126 @@ bool FGaspSkyCaptureStatesTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the dive holds the rig"), Command.Contains(TEXT("gasp.Rig.HoldTime")));
 	TestTrue(TEXT("the dive camera is above the water deck"), Dive->CameraLocation.Z > Layout.Water.TopWorldZ());
+	return true;
+}
+
+// --- F18: a sense of motion --------------------------------------------------------------------------------------------
+
+namespace GaspSkyTest
+{
+	/** The model's wind at a real altitude, interpolated from the tuning table by hand (not through the model). */
+	double HandWind(double ModelAltitude)
+	{
+		const auto& Profile = Gasp::Sim::AtmosphereTuning::WindProfile;
+		const int32 Count = UE_ARRAY_COUNT(Profile);
+		if (ModelAltitude >= Profile[0].Altitude)
+		{
+			return Profile[0].Speed;
+		}
+		for (int32 Index = 1; Index < Count; ++Index)
+		{
+			if (ModelAltitude >= Profile[Index].Altitude)
+			{
+				const double T = (ModelAltitude - Profile[Index - 1].Altitude) / (Profile[Index].Altitude - Profile[Index - 1].Altitude);
+				return Profile[Index - 1].Speed + T * (Profile[Index].Speed - Profile[Index - 1].Speed);
+			}
+		}
+		return Profile[Count - 1].Speed;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspSkyMotionTest, "Gasp.Play.Sky.Motion", GaspSkyTest::SkyTestFlags)
+
+bool FGaspSkyMotionTest::RunTest(const FString& Parameters)
+{
+	using namespace GaspSkyTest;
+	const double H = GaspSkyTuning::WispHalfSpanCm;
+
+	// Wrapping keeps an offset in the band and moves it by whole spans only.
+	for (const double Offset : { 0.0, 100.0, -H, H - 1.0, H, H + 10.0, -H - 10.0, 5.5 * H, -7.25 * H })
+	{
+		const double Wrapped = FGaspWispField::WrapOffset(Offset, H);
+		TestTrue(FString::Printf(TEXT("%.0f wraps into the band"), Offset), Wrapped >= -H && Wrapped < H);
+		const double Spans = (Offset - Wrapped) / (2.0 * H);
+		TestNearlyEqual(FString::Printf(TEXT("%.0f moves by whole spans"), Offset), Spans, (double)FMath::RoundToInt(Spans), 1e-9);
+	}
+
+	// Scattered round the rig: clear of the envelope, within reach, above and below.
+	const FVector Rig(1000.0, -2000.0, 300710.0);
+	FGaspWispField Field;
+	Field.Scatter(Rig);
+	TestEqual(TEXT("every wisp is there"), Field.GetWisps().Num(), GaspSkyTuning::WispCount);
+	int32 Above = 0;
+	for (const FGaspWisp& Wisp : Field.GetWisps())
+	{
+		const double Radius = Wisp.Offset.Size();
+		TestTrue(TEXT("a wisp is clear of the envelope and near enough to see"), Radius >= GaspSkyTuning::WispMinRadiusCm - 1.0 && Radius <= GaspSkyTuning::WispMaxRadiusCm + 1.0);
+		TestTrue(TEXT("a wisp is in the band round the rig"), FMath::Abs(Wisp.WorldZ - Rig.Z) <= H);
+		Above += Wisp.WorldZ > Rig.Z ? 1 : 0;
+	}
+	TestTrue(TEXT("about half are above the rig"), Above >= GaspSkyTuning::WispCount / 3 && Above <= 2 * GaspSkyTuning::WispCount / 3);
+
+	// Climbing: the wisps stay where they are in the air (so they pass the rig at its own speed), unless they wrap round.
+	const TArray<FGaspWisp> Before = Field.GetWisps();
+	const double Climb = 250.0; // 2.5 m: one second of a quick climb
+	const FVector Climbed = Rig + FVector(300.0, 0.0, Climb);
+	Field.Follow(Climbed);
+	int32 Stayed = 0;
+	for (int32 Index = 0; Index < Before.Num(); ++Index)
+	{
+		const FGaspWisp& Now = Field.GetWisps()[Index];
+		const double Moved = Now.WorldZ - Before[Index].WorldZ;
+		const bool bStill = FMath::IsNearlyEqual(Moved, 0.0, 1e-6);
+		const bool bWrapped = FMath::IsNearlyEqual(Moved, 2.0 * H, 1e-6);
+		TestTrue(TEXT("a wisp stays still in the air, or wraps from the bottom to the top"), bStill || bWrapped);
+		Stayed += bStill ? 1 : 0;
+		const FVector Where = FGaspWispField::WorldLocation(Now, Climbed);
+		TestNearlyEqual(TEXT("sideways it keeps its place beside the rig (X)"), Where.X - Climbed.X, Before[Index].Offset.X, 1e-6);
+		TestTrue(TEXT("and stays in the band"), FMath::Abs(Now.WorldZ - Climbed.Z) <= H);
+	}
+	TestTrue(TEXT("most wisps stay still for a short climb"), Stayed >= GaspSkyTuning::WispCount - 3);
+	AddInfo(FString::Printf(TEXT("a 2.5 m climb: %d of %d wisps stayed still in the air, %d wrapped to the top"), Stayed, GaspSkyTuning::WispCount, GaspSkyTuning::WispCount - Stayed));
+
+	// The decks drift by the wind shear, from the model's own wind table.
+	const FGaspSkyLayout& Layout = GaspSky::GetSkyLayout();
+	const double RigGame = 7.1;
+	for (const FGaspSkyLayer* Layer : Layout.Layers())
+	{
+		const double Speed = GaspSkyMotion::DeckDriftSpeed(Layer->BaseGameAltitude, RigGame);
+		const double Hand = (HandWind(Layer->BaseGameAltitude * 100.0) - HandWind(RigGame * 100.0)) * 100.0;
+		TestNearlyEqual(FString::Printf(TEXT("%s drifts at the shear from the wind table"), *Layer->Name.ToString()), Speed, Hand, 1.0);
+		TestNearlyEqual(FString::Printf(TEXT("%s doesn't drift past a viewer at its own height"), *Layer->Name.ToString()),
+			GaspSkyMotion::DeckDriftSpeed(Layer->BaseGameAltitude, Layer->BaseGameAltitude), 0.0, 1e-9);
+		AddInfo(FString::Printf(TEXT("seen from game %+.1f m, the %s deck (game %+.0f m) drifts %+.1f m/s"), RigGame, *Layer->Name.ToString(), Layer->BaseGameAltitude, Speed / 100.0));
+	}
+	TestTrue(TEXT("seen from the rig, the water deck below visibly drifts (over 20 m/s)"), FMath::Abs(GaspSkyMotion::DeckDriftSpeed(Layout.Water.BaseGameAltitude, RigGame)) > 2000.0);
+
+	// The sky actor draws them: one instance per wisp round the focus, and the decks' drift grows with time.
+	GaspPlayTest::FPlayWorld Play;
+	AGaspSky* Sky = Play.World->SpawnActor<AGaspSky>(AGaspSky::StaticClass(), FTransform::Identity);
+	if (!TestNotNull(TEXT("the sky spawns"), Sky))
+	{
+		return false;
+	}
+	const FVector View = Rig + FVector(-9000.0, 0.0, 2000.0);
+	Sky->UpdateMotion(View, Rig, 0.5f);
+	Sky->UpdateMotion(View, Rig, 0.5f);
+	UInstancedStaticMeshComponent* Mesh = Sky->GetWispMesh();
+	if (TestNotNull(TEXT("the wisps have a mesh"), Mesh))
+	{
+		TestEqual(TEXT("one instance per wisp"), Mesh->GetInstanceCount(), GaspSkyTuning::WispCount);
+		TestTrue(TEXT("the wisps cast no shadow"), !Mesh->CastShadow);
+		TestTrue(TEXT("the wisps have no collision"), Mesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+		for (int32 Index = 0; Index < Mesh->GetInstanceCount(); ++Index)
+		{
+			FTransform Instance;
+			Mesh->GetInstanceTransform(Index, Instance, true);
+			TestNearlyEqual(TEXT("an instance sits where its wisp is"), Instance.GetLocation().Z, Sky->GetWispField().GetWisps()[Index].WorldZ, 0.01);
+		}
+	}
+	const double ViewGame = Gasp::Sim::WorldAltitude::GameAltitudeFromWorldZ(View.Z);
+	TestNearlyEqual(TEXT("after a second the water deck has drifted a second's shear"), Sky->GetDeckDrift(TEXT("Water")),
+		GaspSkyMotion::DeckDriftSpeed(Layout.Water.BaseGameAltitude, ViewGame), 1.0);
 	return true;
 }
 

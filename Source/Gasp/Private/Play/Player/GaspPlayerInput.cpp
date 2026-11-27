@@ -18,6 +18,10 @@ namespace GaspPlayerInputImpl
 		TEXT("gasp.Input.InvertMouseY"), false,
 		TEXT("Mouse look: 1 makes moving the mouse away from you look down (default 0)."));
 
+	TAutoConsoleVariable<bool> CVarInvertGamepadY(
+		TEXT("gasp.Input.InvertGamepadY"), false,
+		TEXT("Stick look: 1 makes pushing the right stick up look down, on foot and at the helm (default 0)."));
+
 	UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType Type)
 	{
 		UInputAction* Action = NewObject<UInputAction>(Outer, Name);
@@ -224,7 +228,7 @@ bool GaspKeyboard::IsSeatedControl(EGaspControl Control)
 	return Control >= EGaspControl::Reactor && Control != EGaspControl::Count;
 }
 
-FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds)
+FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, float DeltaSeconds, bool bInvertY)
 {
 	const double Size = FMath::Min(1.0, Stick.Size());
 	if (Size <= UE_KINDA_SMALL_NUMBER || DeltaSeconds <= 0.f)
@@ -235,7 +239,7 @@ FRotator GaspLook::ApplyStick(const FRotator& Current, const FVector2D& Stick, f
 	const FVector2D Curved = Stick / Stick.Size() * FMath::Pow(Size, (double)CurveExponent);
 	FRotator Result = Current;
 	Result.Yaw = FRotator::NormalizeAxis(Current.Yaw + Curved.X * YawRate * DeltaSeconds);
-	Result.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Current.Pitch) + Curved.Y * PitchRate * DeltaSeconds, -PitchLimit, PitchLimit);
+	Result.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Current.Pitch) + Curved.Y * (bInvertY ? -1.0 : 1.0) * PitchRate * DeltaSeconds, -PitchLimit, PitchLimit);
 	Result.Roll = 0.0;
 	return Result;
 }
@@ -262,4 +266,9 @@ float GaspLook::GetMouseDegreesPerCount()
 bool GaspLook::GetInvertMouseY()
 {
 	return GaspPlayerInputImpl::CVarInvertMouseY.GetValueOnGameThread();
+}
+
+bool GaspLook::GetInvertGamepadY()
+{
+	return GaspPlayerInputImpl::CVarInvertGamepadY.GetValueOnGameThread();
 }

@@ -643,13 +643,27 @@ namespace GaspHudLayoutImpl
 			}
 		}
 
-		/** Element 3: the use prompt, its bottom at Bottom. */
-		void Prompt(const FString& Str, float Bottom)
+		/** Element 3: the use prompt, its bottom at Bottom. Without bUse (F18: a pipe or tank that only says what is in
+		 *  it) the sentence shows alone, with no button before it. */
+		void Prompt(const FString& Str, float Bottom, bool bUse = true)
 		{
 			const float PH = LineHeight(18.f) + 20.f;
-			TArray<FRunItem> Items = ControlGlyphs(EGaspControl::Use, Device);
-			Items.Add(FRunItem::MakeGap(12.f));
+			TArray<FRunItem> Items;
+			if (bUse)
+			{
+				Items = ControlGlyphs(EGaspControl::Use, Device);
+				Items.Add(FRunItem::MakeGap(12.f));
+			}
 			Items.Add(FRunItem::MakeText(Str, 18.f));
+			// F18: a sentence too wide for the room beside the vitals panel goes up above it instead.
+			if (const FGaspHudPlate* VitalsPlate = Frame.FindPlate(TEXT("vitals")))
+			{
+				const float PW = Even(RunWidth(Items) + 2.f * PadSide);
+				if (CX - PW * 0.5f < VitalsPlate->Rect.Max.X + PlateGap)
+				{
+					Bottom = FMath::Min(Bottom, VitalsPlate->Rect.Min.Y - PlateGap);
+				}
+			}
 			SentencePlate(TEXT("prompt"), Items, Bottom - PH, 18.f);
 		}
 
@@ -707,7 +721,9 @@ namespace GaspHudLayoutImpl
 				{
 					Bar(FString::Printf(TEXT("helm.%s.bar"), *Key), X + 140.f, RY + 7.f, R.Fraction.GetValue(), bAuto && R.Level == EGaspHudLevel::Ok ? Cyan : BarColour(R.Level));
 				}
-				TextAt(FString::Printf(TEXT("helm.%s.value"), *Key), R.Value, X + 264.f, RY, 16.f, EWeight::Bold, StateColour(R.Level), 72.f, 1, P, R.Longest);
+				// A row without a bar (ballast, the rig's weight) may use the bar's room too; either way it ends at x 336.
+				const float ValueX = R.Fraction.IsSet() ? X + 264.f : X + 140.f;
+				TextAt(FString::Printf(TEXT("helm.%s.value"), *Key), R.Value, ValueX, RY, 16.f, EWeight::Bold, StateColour(R.Level), X + 336.f - ValueX, 1, P, R.Longest);
 				if (!R.Owner.IsEmpty())
 				{
 					TextAt(FString::Printf(TEXT("helm.%s.owner"), *Key), R.Owner, X + 348.f, RY + 1.f, 14.f, EWeight::Medium, bAuto ? Cyan : Text2, 32.f, -1, P, TEXT("auto"));
@@ -858,6 +874,33 @@ FString GaspHudLayout::FormatCelsius(double Celsius)
 FString GaspHudLayout::FormatKg(double Kilograms)
 {
 	return FString::FormatAsNumber((int32)FMath::RoundToInt(FMath::Clamp(Kilograms, 0.0, 9999.0))) + TEXT(" kg");
+}
+
+FString GaspHudLayout::FormatRigKg(double Kilograms)
+{
+	return FString::FormatAsNumber((int32)FMath::RoundToInt(FMath::Clamp(Kilograms, 0.0, 99999.0))) + TEXT(" kg");
+}
+
+FString GaspHudLayout::FormatSpareKg(double Kilograms)
+{
+	const int32 Whole = (int32)FMath::RoundToInt(FMath::Clamp(Kilograms, -99999.0, 99999.0));
+	return FString::Printf(TEXT("%s%s kg"), Whole < 0 ? GaspHudLayoutImpl::Minus : Whole > 0 ? TEXT("+") : TEXT(""), *FString::FormatAsNumber(FMath::Abs(Whole)));
+}
+
+TArray<FGaspHudSystemRow> GaspHudLayout::WeightRows(double MassKg, double SpareLiftKg)
+{
+	TArray<FGaspHudSystemRow> Rows;
+	FGaspHudSystemRow& Weight = Rows.AddDefaulted_GetRef();
+	Weight.Label = TEXT("Weight");
+	Weight.Value = FormatRigKg(MassKg);
+	Weight.Longest = FormatRigKg(99999.0);
+	FGaspHudSystemRow& Spare = Rows.AddDefaulted_GetRef();
+	Spare.Label = TEXT("Spare lift");
+	Spare.Value = FormatSpareKg(SpareLiftKg);
+	Spare.Longest = FormatSpareKg(-99999.0);
+	// Short of lift: the rig is sinking unless something holds it up. Caution, not danger: the hold may be catching it.
+	Spare.Level = SpareLiftKg <= -GaspHudLayout::SpareLiftCautionKg ? EGaspHudLevel::Caution : EGaspHudLevel::Ok;
+	return Rows;
 }
 
 // --- Sentences ---------------------------------------------------------------------------------------------------------
@@ -1122,7 +1165,7 @@ FGaspHudFrame GaspHudLayout::Build(const FGaspHudView& View, const FVector2f& Sc
 	}
 	if (!bSeated && !bWheel && !View.Prompt.IsEmpty())
 	{
-		B.Prompt(View.Prompt, PromptBottom);
+		B.Prompt(View.Prompt, PromptBottom, View.bPromptUse);
 	}
 
 	B.Warnings(View, WarningsTop);

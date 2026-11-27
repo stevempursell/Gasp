@@ -15,11 +15,13 @@
 #include "Misc/AutomationTest.h"
 
 #include "Play/Build/GaspBuildPieces.h"
+#include "Play/Build/GaspPieceInfo.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
 #include "Play/Player/GaspInputDevice.h"
 #include "Play/Player/GaspPlayerCharacter.h"
 #include "Play/Rig/GaspRig.h"
+#include "Play/Rig/GaspRigSimComponent.h"
 #include "Play/Run/GaspRunSubsystem.h"
 #include "Play/UI/GaspEndScreen.h"
 #include "Play/UI/GaspHudLayout.h"
@@ -29,6 +31,7 @@
 #include "Play/Vitals/GaspSuitVitals.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspHull.h"
+#include "Sim/GaspRigSim.h"
 #include "Sim/GaspTow.h"
 #include "Tests/Play/GaspPlayTestWorld.h"
 
@@ -149,6 +152,8 @@ namespace GaspHudTest
 			R.Longest = R.Value;
 			R.Fraction = 1.0;
 		}
+		// F18: the rig's weight and spare lift come first, at their widest.
+		V.Systems.Append(GaspHudLayout::WeightRows(99999.0, -99999.0));
 		for (const TCHAR* Label : { TEXT("Reactor"), TEXT("Burner"), TEXT("Vent"), TEXT("Ballast"), TEXT("Burner oxygen"), TEXT("Tow line") })
 		{
 			FGaspHudSystemRow& R = V.Systems.AddDefaulted_GetRef();
@@ -310,14 +315,20 @@ namespace GaspHudTest
 			V.Warnings = { Shown(EGaspWarning::OxygenOut, Longest[0]), Shown(EGaspWarning::BatteryLow, Longest[1]), Shown(EGaspWarning::OxygenLow, Longest[2]) };
 			Views.Add({ FString::Printf(TEXT("three longest warnings, mode %d"), (int32)Mode), V });
 		}
-		// Each use prompt, walking and building.
-		for (const FString& Prompt : { GaspHudLayout::CanisterPrompt(0.25), GaspHudLayout::HelmPrompt(), GaspHudLayout::ValvePrompt(true), GaspHudLayout::ValvePrompt(false) })
+		// Each use prompt, walking and building; F18: every piece's sentence at its longest, with the button and without.
+		TArray<FString> Prompts = { GaspHudLayout::CanisterPrompt(0.25), GaspHudLayout::HelmPrompt() };
+		Prompts.Append(GaspPieceInfo::LongestSentences());
+		for (const FString& Prompt : Prompts)
 		{
 			for (const EGaspHudMode Mode : { EGaspHudMode::Walking, EGaspHudMode::Building })
 			{
-				FGaspHudView V = LongestView(Mode);
-				V.Prompt = Prompt;
-				Views.Add({ FString::Printf(TEXT("prompt '%s', mode %d"), *Prompt, (int32)Mode), V });
+				for (const bool bUse : { true, false })
+				{
+					FGaspHudView V = LongestView(Mode);
+					V.Prompt = Prompt;
+					V.bPromptUse = bUse;
+					Views.Add({ FString::Printf(TEXT("prompt '%s', mode %d, %s"), *Prompt, (int32)Mode, bUse ? TEXT("with the button") : TEXT("alone")), V });
+				}
 			}
 		}
 		// Every build status, and the wheel lit on each piece.
@@ -545,7 +556,7 @@ bool FGaspHudTextFitsTest::RunTest(const FString& Parameters)
 	}
 	if (const FGaspHudPlate* P = Helm.FindPlate(TEXT("helm.systems")))
 	{
-		TestTrue(TEXT("six systems rows at 868, 596, 396 x 194"), P->Rect == FBox2f(FVector2f(868.f, 596.f), FVector2f(1264.f, 790.f)));
+		TestTrue(TEXT("eight systems rows (F18: weight and spare lift added) at 868, 534, 396 x 256"), P->Rect == FBox2f(FVector2f(868.f, 534.f), FVector2f(1264.f, 790.f)));
 	}
 	return true;
 }
@@ -1082,6 +1093,53 @@ bool FGaspHudFootCardTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("no clearance problems in any frame with the on-foot card"), Problems, 0);
 	AddInfo(FString::Printf(TEXT("%d frames with the on-foot card checked at 1280 x 800, %d problems"), Frames, Problems));
+	return true;
+}
+
+// F18: the helm shows the rig's weight and its spare lift, read from the simulation. At the float the spare lift is
+// nothing; a 380 kg tank put aboard adds 380 kg of weight and takes 380 kg of spare lift at once (before the rig has
+// had time to sink); and the rows fit (Gasp.Play.Hud.TextFits draws them at their widest).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaspHudWeightRowsTest, "Gasp.Play.Hud.WeightRows", GaspPlayTest::PlayTestFlags)
+
+bool FGaspHudWeightRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace Gasp::Sim;
+	FRigSim Sim;
+	UGaspRigSimComponent::AddStartingLoad(Sim, GetDefault<AGaspRig>()->O2CanisterSpots);
+	Sim.StartFlightAtHeatedFloat();
+	Sim.SyncLoads();
+
+	const double Mass = Sim.GetTotalMass();
+	const double Spare = AGaspPlayHUD::SpareLiftKg(Sim);
+	AddInfo(FString::Printf(TEXT("starter rig at its float: weight %.1f kg, spare lift %+.3f kg"), Mass, Spare));
+	TestTrue(TEXT("the starter rig weighs what its loads add up to (about 9,925 kg)"), Mass > 9000.0 && Mass < 11000.0);
+	TestNearlyEqual(TEXT("at its float the spare lift is nothing"), Spare, 0.0, 1.0);
+	TArray<FGaspHudSystemRow> Rows = AGaspPlayHUD::WeightRowsFor(Sim);
+	if (TestEqual(TEXT("two rows"), Rows.Num(), 2))
+	{
+		TestEqual(TEXT("the first row is the weight"), Rows[0].Label, FString(TEXT("Weight")));
+		TestEqual(TEXT("in whole kilograms"), Rows[0].Value, GaspHudLayout::FormatRigKg(Mass));
+		TestEqual(TEXT("the second is the spare lift"), Rows[1].Label, FString(TEXT("Spare lift")));
+		TestTrue(TEXT("which is fine at the float"), Rows[1].Level == EGaspHudLevel::Ok);
+	}
+
+	const double TankKg = 380.0;
+	Sim.AddLoad(TankKg, FVector(0.0, 0.0, 1.0));
+	Sim.SyncLoads();
+	TestNearlyEqual(TEXT("a 380 kg tank adds 380 kg of weight"), Sim.GetTotalMass() - Mass, TankKg, 1e-6);
+	TestNearlyEqual(TEXT("and takes 380 kg of spare lift"), AGaspPlayHUD::SpareLiftKg(Sim) - Spare, -TankKg, 1.0);
+	Rows = AGaspPlayHUD::WeightRowsFor(Sim);
+	if (Rows.Num() == 2)
+	{
+		AddInfo(FString::Printf(TEXT("with the tank: '%s' and '%s'"), *Rows[0].Value, *Rows[1].Value));
+		TestTrue(TEXT("short of lift by more than 100 kg is a caution"), Rows[1].Level == EGaspHudLevel::Caution);
+	}
+
+	// The numbers as written: a true minus sign, a plus sign, thousands commas.
+	TestEqual(TEXT("weight"), GaspHudLayout::FormatRigKg(9925.4), FString(TEXT("9,925 kg")));
+	TestEqual(TEXT("spare lift above"), GaspHudLayout::FormatSpareKg(6.2), FString(TEXT("+6 kg")));
+	TestEqual(TEXT("no spare lift has no sign"), GaspHudLayout::FormatSpareKg(0.3), FString(TEXT("0 kg")));
+	TestEqual(TEXT("spare lift short"), GaspHudLayout::FormatSpareKg(-1234.0), FString(TEXT("−1,234 kg")));
 	return true;
 }
 
