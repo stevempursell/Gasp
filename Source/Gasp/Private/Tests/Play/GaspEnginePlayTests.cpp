@@ -10,6 +10,7 @@
 
 #include "Play/Build/GaspBuildPiece.h"
 #include "Play/Build/GaspBuildPieces.h"
+#include "Play/Build/GaspPieceInfo.h"
 #include "Play/Build/GaspRigBuildComponent.h"
 #include "Play/Helm/GaspHelm.h"
 #include "Play/Helm/GaspHelmComponent.h"
@@ -168,6 +169,12 @@ bool FGaspEngineHelmTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Pushing to starboard"), View.Push, FString(TEXT("The engine is pushing 90° to starboard.")));
 	TestTrue(FString::Printf(TEXT("With the methane's time left: '%s'"), *View.Supply), View.Supply.StartsWith(TEXT("There’s methane for ")) && View.Supply.EndsWith(TEXT(" minutes at this setting.")));
 	TestFalse(TEXT("The helm's readout has an engine line"), Helm->GetEngineReadoutLine().IsEmpty());
+	// And the engine itself says what it is doing when aimed at (F18's sentences).
+	TestEqual(TEXT("The engine's sentence"), GaspPieceInfo::Describe(*Scene.Rig->GetBuild(), Actor).Sentence,
+		FString(TEXT("The engine is at 100%, pushing 90° to starboard. You set it from the helm.")));
+	const FGaspPlacedPiece* SeparatorPiece = Scene.Only(EGaspPieceKind::Separator);
+	TestEqual(TEXT("The separator's sentence"), GaspPieceInfo::Describe(*Scene.Rig->GetBuild(), SeparatorPiece ? SeparatorPiece->Actor.Get() : nullptr).Sentence,
+		FString(TEXT("The methane separator is stopped. Start it.")));
 
 	// Standing up leaves the engine running.
 	Helm->Stand();

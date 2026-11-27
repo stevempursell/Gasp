@@ -52,6 +52,9 @@ const TArray<FGaspCaptureState>& GaspCapture::GetStates()
 		// so the engine panel shows thrust, speed and methane. Without the card; then with it, on each device.
 		{ TEXT("engine"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 0; gasp.Input.Device gamepad"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
 		{ TEXT("hud-helm-engine"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 100000; gasp.Input.Device gamepad"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
+		// F19: on the deck at the player start, looking up at the engine (aft on the starboard side) as it runs, its head
+		// swung 30 degrees to starboard and its propeller turning; the crosshair on it shows what the engine says.
+		{ TEXT("engine-deck"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(24.f, 79.f, 0.f), 90.f, true, TEXT("gasp.Rig.EngineDemo 1; gasp.Input.Device gamepad"), TEXT("gasp.Rig.Engine 1 30"), 10.f },
 		{ TEXT("hud-helm-engine-keys"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-15.f, -45.f, 0.f), 90.f, true, TEXT("gasp.Helm.View -12,-45; gasp.Helm.Sit 2; gasp.Rig.EngineDemo 1; gasp.Hud.CardSeconds 100000; gasp.Input.Device keyboard"), TEXT("gasp.Rig.Engine 1 30"), 60.f },
 		// The build wheel (frame 03): as "build", the wheel held open on the tee.
 		{ TEXT("hud-wheel"), TEXT("/Game/Maps/L_Deck"), FVector::ZeroVector, FRotator(-30.f, 0.f, 0.f), 90.f, true, TEXT("gasp.Rig.HoldTime 5; gasp.Build.Demo 1; gasp.Input.Device gamepad") },
