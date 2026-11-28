@@ -169,6 +169,8 @@ namespace Gasp::Sim
 		double IntakeRate = 0.0;   // m^3 of ambient air per second
 		double MaxPressure = 0.0;  // Pa
 		bool bRunning = false;
+		/** F19: the one species it keeps (a separator), or -1 for the whole air. */
+		int32 KeepSpecies = -1;
 	};
 
 	/** The rig's plumbing: pieces, the networks they form, valves, scoops and vent sinks. */
@@ -221,6 +223,9 @@ namespace Gasp::Sim
 		int32 AddScoop(int32 PieceId, double IntakeRate, double MaxPressure);
 		int32 AddScoop(int32 PieceId);
 		bool SetScoopRunning(int32 ScoopId, bool bRunning);
+		/** F19: makes a scoop a separator that keeps only one species of the air it draws (the methane separator); the
+		 *  rest passes through and never enters the rig. False if the id is unknown. */
+		bool SetScoopKeepsOnly(int32 ScoopId, EGasSpecies Species);
 
 		/** The rig's altitude, game metres (as in F2). Scoops take in the air there. */
 		void SetRigAltitude(double GameAltitude);

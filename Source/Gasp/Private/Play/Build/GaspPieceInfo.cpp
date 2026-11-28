@@ -101,7 +101,8 @@ namespace GaspPieceInfoImpl
 		for (const FPieceInfoEnd* End : Ends)
 		{
 			const FGaspPieceDef* Def = DefOf(*End->Placed);
-			const FString Name = Def ? Def->Label.ToLower() : FString(TEXT("machine"));
+			// F19: the methane separator is "the separator" at a run's end: the run already says it carries methane.
+			const FString Name = !Def ? FString(TEXT("machine")) : Def->Kind == EGaspPieceKind::Separator ? FString(TEXT("separator")) : Def->Label.ToLower();
 			TPair<FString, int32>* Group = Groups.FindByPredicate([&Name](const TPair<FString, int32>& G) { return G.Key == Name; });
 			if (Group)
 			{
@@ -231,6 +232,30 @@ namespace GaspPieceInfoImpl
 			: FString::Printf(TEXT("The %s is %s. You set it from the helm."), Name, *Setting);
 	}
 
+	/** F19: the separator runs and stops with the scoops (the simulation runs every scoop at once). */
+	FString SeparatorSentence(int32 ScoopCount, bool bRunning)
+	{
+		if (ScoopCount <= 1)
+		{
+			return RunTogetherSentence(TEXT("methane separator"), 1, bRunning);
+		}
+		return FString::Printf(TEXT("The methane separator runs together with the rig’s scoops, and they’re %s. %s"),
+			bRunning ? TEXT("running") : TEXT("stopped"), bRunning ? TEXT("Stop them all.") : TEXT("Start them all."));
+	}
+
+	/** F19: the engine's setting and the way it pushes. */
+	FString EngineSentence(double Throttle, double Heading)
+	{
+		if (Throttle <= 0.0)
+		{
+			return TEXT("The engine is off. You run it from the helm.");
+		}
+		const int32 Degrees = (int32)FMath::RoundToInt(FMath::Abs(FMath::UnwindDegrees(Heading)));
+		const FString Way = Degrees == 0 ? FString(TEXT("straight ahead")) : Degrees == 180 ? FString(TEXT("straight astern"))
+			: FString::Printf(TEXT("%d° to %s"), Degrees, Heading > 0.0 ? TEXT("starboard") : TEXT("port"));
+		return FString::Printf(TEXT("The engine is at %d%%, pushing %s. You set it from the helm."), (int32)FMath::RoundToInt(100.0 * FMath::Clamp(Throttle, 0.0, 1.0)), *Way);
+	}
+
 	FString TankSentence(const FString& Gas)
 	{
 		return Gas.IsEmpty() ? FString(TEXT("This tank is empty.")) : FString::Printf(TEXT("This tank holds %s."), *Gas);
@@ -296,6 +321,7 @@ namespace GaspPieceInfoImpl
 			switch (KindOf(*End.Placed))
 			{
 			case EGaspPieceKind::Scoop:
+			case EGaspPieceKind::Separator:   // F19: runs with the scoops
 				if (Sim.AreScoopsRunning() && Pressure < PieceInfoScoopFull * FluidTuning::DefaultScoopMaxPressure)
 				{
 					Sources.Add(&End);
@@ -309,6 +335,12 @@ namespace GaspPieceInfoImpl
 				break;
 			case EGaspPieceKind::Burner:
 				if (Sim.GetHeat().GetBurnerThrottle() > 0.0)
+				{
+					Sinks.Add(&End);
+				}
+				break;
+			case EGaspPieceKind::Engine:   // F19
+				if (Sim.GetEngine().GetThrottle() > 0.0)
 				{
 					Sinks.Add(&End);
 				}
@@ -357,7 +389,7 @@ namespace GaspPieceInfoImpl
 
 FString GaspPieceInfo::GasName(int32 SpeciesIndex)
 {
-	static const TCHAR* Names[] = { TEXT("hydrogen"), TEXT("helium"), TEXT("methane"), TEXT("ammonia"), TEXT("water"), TEXT("oxygen") };
+	static const TCHAR* Names[] = { TEXT("hydrogen"), TEXT("helium"), TEXT("methane"), TEXT("ammonia"), TEXT("water"), TEXT("oxygen"), TEXT("carbon dioxide") };
 	static_assert(UE_ARRAY_COUNT(Names) == Gasp::Sim::GasSpeciesCount, "a name for every gas");
 	return SpeciesIndex >= 0 && SpeciesIndex < (int32)UE_ARRAY_COUNT(Names) ? FString(Names[SpeciesIndex]) : FString(TEXT("gas"));
 }
@@ -418,6 +450,13 @@ FGaspPieceInfo GaspPieceInfo::Describe(const UGaspRigBuildComponent& Build, cons
 	case EGaspPieceKind::Burner:
 		Info.Sentence = HelmMachineSentence(TEXT("burner"), Sim.GetHeat().GetBurnerThrottle(), Hold.IsEngaged() && !Hold.IsHeld(Gasp::Sim::EHoldControl::Burner));
 		break;
+	case EGaspPieceKind::Separator:
+		Info.Sentence = GaspPieceInfoImpl::SeparatorSentence(Sim.GetScoopCount(), Sim.AreScoopsRunning());
+		Info.Use = EGaspPieceUse::ToggleScoops;
+		break;
+	case EGaspPieceKind::Engine:
+		Info.Sentence = GaspPieceInfoImpl::EngineSentence(Sim.GetEngine().GetThrottle(), Sim.GetEngine().GetHeading());
+		break;
 	default:
 		// A piece added since F18 that has no sentence of its own yet: at least say what it is.
 		Info.Sentence = FString::Printf(TEXT("This is the %s."), *Def->Label.ToLower());
@@ -459,7 +498,7 @@ TArray<FString> GaspPieceInfo::LongestSentences()
 		}
 		for (const int32 Count : { 1, 3, 7, 12 })
 		{
-			const FString Name = GroupName(Def.Label.ToLower(), Count);
+			const FString Name = GroupName((Def.Kind == EGaspPieceKind::Separator ? FString(TEXT("separator")) : Def.Label.ToLower()), Count);
 			if (Name.Len() > LongName.Len())
 			{
 				LongName = Name;
@@ -468,11 +507,14 @@ TArray<FString> GaspPieceInfo::LongestSentences()
 	}
 	const FString LongList = LongName + TEXT(" and others");
 	FString LongGas;
+	// F19: carbon dioxide is only ever the engines' exhaust, vented at once: no pipe or tank holds it.
+	const int32 Exhaust = static_cast<int32>(Gasp::Sim::EGasSpecies::CO2);
 	for (int32 Top = 0; Top < Gasp::Sim::GasSpeciesCount; ++Top)
 	{
+		if (Top == Exhaust) { continue; }
 		for (int32 Second = 0; Second < Gasp::Sim::GasSpeciesCount; ++Second)
 		{
-			if (Top == Second)
+			if (Top == Second || Second == Exhaust)
 			{
 				continue;
 			}
@@ -516,6 +558,16 @@ TArray<FString> GaspPieceInfo::LongestSentences()
 			All.Add(HelmMachineSentence(Name, Throttle, false));
 		}
 	}
+	for (const bool bRunning : { false, true })
+	{
+		All.Add(SeparatorSentence(1, bRunning));
+		All.Add(SeparatorSentence(12, bRunning));
+	}
+	All.Add(EngineSentence(0.0, 0.0));
+	All.Add(EngineSentence(1.0, 0.0));
+	All.Add(EngineSentence(1.0, 180.0));
+	All.Add(EngineSentence(1.0, -179.0));
+	All.Add(EngineSentence(1.0, 135.0));
 	All.Add(TankSentence(LongGas + LongCondensed));
 	All.Add(TankSentence(FString()));
 	All.Add(PipeSentence(LongGas, LongList, LongList));

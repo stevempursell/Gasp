@@ -32,7 +32,7 @@ namespace Gasp::Sim
 		double PitchRate = 0.0;      // rad/s
 		double Roll = 0.0;           // rad, right side down positive
 		double RollRate = 0.0;       // rad/s
-		// F10: sideways drift through the air, from an external force (a tow line). Metres and m/s along the rig's
+		// F10: sideways drift through the air, from an external force (a tow line) or F19's engine. Metres and m/s along the rig's
 		// placed heading (X bow, Y starboard), from where the rig would be riding the wind. Zero without one.
 		double DriftX = 0.0;
 		double DriftY = 0.0;
@@ -122,6 +122,16 @@ namespace Gasp::Sim
 		const FVector& GetExternalForce() const { return ExternalForce; }
 		const FVector& GetExternalForcePoint() const { return ExternalPoint; }
 
+		/** F19: the engine's thrust, N, at a rig-frame point (m), in the same level frame as the external force and
+		 *  acting alongside it until changed. Zero clears it. */
+		void SetThrust(const FVector& ForceNewtons, const FVector& RigPoint);
+		const FVector& GetThrust() const { return Thrust; }
+
+		/** F19: sideways drag per (m/s)^2 in air of a density, N s^2/m^2: the envelope's (F2's coefficient on its
+		 *  sphere-equivalent cross-section) plus the hull's (BuoyancyTuning::HullSideDragArea). Drag is this times the
+		 *  speed squared, against the motion. */
+		static double SideDragFactor(double AirDensity, double EnvelopeVolume);
+
 		// --- State and stepping ----------------------------------------------------------------------------------
 
 		/** Sets the state and clears the frame accumulator (teleport, load, restart). */
@@ -191,6 +201,8 @@ namespace Gasp::Sim
 
 		FVector ExternalForce = FVector::ZeroVector;
 		FVector ExternalPoint = FVector::ZeroVector;
+		FVector Thrust = FVector::ZeroVector;
+		FVector ThrustPoint = FVector::ZeroVector;
 
 		FRigFlightState State;
 		FRigFlightState PreviousState;

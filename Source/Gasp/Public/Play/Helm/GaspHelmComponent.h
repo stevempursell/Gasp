@@ -18,6 +18,8 @@
 //   D-pad right        right click (held) reel the tow line in, while held (F10)
 //   D-pad left         X                  cut the tow line (F10)
 //   B                  E                  stand up
+//   L3                 T / G              F19: engine throttle up (from full back to off) / down, a quarter a press
+//   Left stick l/r     A / D              F19: swing the engine round, while held (60 degrees a second)
 // The controls work on the rig's simulation through the same calls as the gasp.Rig.* console commands. While a
 // control is held it is the player's: the altitude hold leaves it alone until it is let go (Sim/GaspAltitudeHold.h).
 // Letting go of the burner or the vent shuts it (the hold may open it again).
@@ -113,6 +115,17 @@ public:
 	/** D-pad left: cuts the tow line (F10). */
 	void CutTowLine();
 
+	// --- F19: the engine ---------------------------------------------------------------------------------------
+
+	/** L3 or T (+1): throttle up a quarter, and from full back to off; G (-1): down a quarter, stopping at off. The
+	 *  throttle stays where it is set (standing up leaves the engine running). */
+	void StepEngineThrottle(int32 Direction);
+	/** Left stick left/right (A, D), -1 to 1: swings the engine round while held (EngineTuning::SwingRate). */
+	void SetEngineTurnInput(float Value) { EngineTurnInput = Value; }
+	float GetEngineTurnInput() const { return EngineTurnInput; }
+	/** The engine's readout line while seated, or empty without an engine. */
+	FString GetEngineReadoutLine() const;
+
 	/** Applies the held controls for a frame. Ticking does this; tests may call it. */
 	void ApplyControls(float DeltaSeconds);
 
@@ -141,6 +154,7 @@ private:
 	float VentInput = 0.f;
 	bool bBallastInput = false;
 	float TargetInput = 0.f;
+	float EngineTurnInput = 0.f;
 	bool bBurnerWasHeld = false;
 	bool bVentWasHeld = false;
 	bool bBallastWasHeld = false;

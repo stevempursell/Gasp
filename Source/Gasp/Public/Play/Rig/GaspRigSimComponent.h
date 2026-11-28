@@ -90,6 +90,11 @@ public:
 	 *  hydrogen tank and an oxygen tank (both filled to 50 bar). Scoops and condensers run. Returns pieces placed. */
 	int32 BuildDemo();
 
+	/** F19: builds the gasp.Rig.EngineDemo plant on this rig, along the starboard side aft: a methane separator into a
+	 *  methane tank (filled to 10 bar, what a separator delivers), the engine, and an oxygen tank (50 bar). The separator
+	 *  runs with the scoops. Returns pieces placed. */
+	int32 BuildEngineDemo();
+
 	/** Debug readout lines (F6's readout shows them): altitude, climb, attitude, mass, envelope gas; then the reactor,
 	 *  burner, vent, condensers and scoops. */
 	TArray<FString> GetReadoutLines() const;
@@ -102,6 +107,8 @@ private:
 	void UpdateCrewAndCargo();
 	/** F13: logs the hull's sounds and reports the rig lost to the run. */
 	void UpdateHull();
+	/** F19: swings the engine's head to its heading and spins its propeller. */
+	void UpdateEngineLook(float DeltaSeconds);
 
 	Gasp::Sim::EHullStress LastHullStress = Gasp::Sim::EHullStress::Sound;
 	int32 LastCreakCount = 0;
@@ -112,4 +119,5 @@ private:
 	TArray<int32> CanisterLoads;
 	int32 PlayerLoad = 0;
 	bool bDemoDone = false;
+	bool bEngineDemoDone = false;
 };

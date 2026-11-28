@@ -44,6 +44,12 @@ public:
 	/** Shows a valve's state on its handwheel. */
 	void SetIndicatorOn(bool bOn);
 
+	/** F19: turns the engine's head to a yaw relative to the piece, degrees (nothing for other pieces). */
+	void SetSwivelYaw(float Degrees);
+	float GetSwivelYaw() const;
+	/** F19: turns the propeller on by an angle, degrees. */
+	void AddSpin(float Degrees);
+
 	UBoxComponent* GetCollision() const { return Collision; }
 
 	static const FLinearColor GhostValidColour;
@@ -55,6 +61,13 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Gasp")
 	TObjectPtr<UBoxComponent> Collision;
+
+	/** F19: the engine's swivelling head and its propeller, or null. */
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> Swivel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> Spinner;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;

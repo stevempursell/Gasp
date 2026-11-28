@@ -86,6 +86,10 @@ public:
 	/** F18: the helm's weight rows for a rig (GaspHudLayout::WeightRows), read from its simulation. */
 	static TArray<FGaspHudSystemRow> WeightRowsFor(const Gasp::Sim::FRigSim& Sim);
 
+	/** F19: the engine's panel for a rig (GaspHudLayout::EngineView), read from its simulation; not shown without an
+	 *  engine. Methane is what its tank holds; the time left is how long the scarcer feed lasts at this burn. */
+	static FGaspHudEngineView EngineViewFor(const Gasp::Sim::FRigSim& Sim);
+
 	/** True once the run has ended: the HUD is hidden and only the end screen draws. */
 	bool IsHiddenForRunEnd() const { return bRunEnded; }
 

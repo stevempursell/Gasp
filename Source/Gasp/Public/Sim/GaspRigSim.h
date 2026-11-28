@@ -20,6 +20,7 @@
 #include "CoreMinimal.h"
 #include "Sim/GaspAltitudeHold.h"
 #include "Sim/GaspBuoyancy.h"
+#include "Sim/GaspEngine.h"
 #include "Sim/GaspFluids.h"
 #include "Sim/GaspHeat.h"
 #include "Sim/GaspHull.h"
@@ -83,6 +84,12 @@ namespace Gasp::Sim
 		bool HasBurner() const { return BurnerFuelPiece != 0 || BurnerOxygenPiece != 0; }
 		/** The F3 piece the burner's oxygen comes from, or 0 (the HUD's burner oxygen row, F12). */
 		int32 GetBurnerOxygenPiece() const { return BurnerOxygenPiece; }
+
+		/** F19: the engine (Sim/GaspEngine.h). Install it with its methane and oxygen pieces and its hub's rig-frame
+		 *  position (m); its throttle and heading are set on it. It burns while flying, each step before the flight. */
+		FRigEngine& GetEngine() { return Engine; }
+		const FRigEngine& GetEngine() const { return Engine; }
+		bool HasEngine() const { return Engine.IsInstalled(); }
 
 		/** Adds a condenser on an F3 piece. Returns its id. */
 		int32 AddCondenser(int32 FluidPiece);
@@ -198,6 +205,7 @@ namespace Gasp::Sim
 		bool bReactorInstalled = true;
 		int32 BurnerFuelPiece = 0;
 		int32 BurnerOxygenPiece = 0;
+		FRigEngine Engine;
 
 		TArray<FCondenser> Condensers;
 		int32 NextCondenserId = 1;

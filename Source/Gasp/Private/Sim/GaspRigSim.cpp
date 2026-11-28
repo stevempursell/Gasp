@@ -2,6 +2,7 @@
 
 #include "Sim/GaspRigSim.h"
 
+#include "Sim/GaspAtmosphere.h"
 #include "Sim/GaspBuoyancyTuning.h"
 #include "Sim/GaspHeatTuning.h"
 #include "Sim/GaspMachineTuning.h"
@@ -264,6 +265,14 @@ namespace Gasp::Sim
 			// F10: a tow line sets its pull for this step (and may add a load when it secures a wreck).
 			StepHook->PreRigStep(*this, HeatTuning::FixedStep);
 		}
+		// F19: the engine burns and sets its thrust for this step's flight, from the air where the rig is now.
+		FVector Thrust = FVector::ZeroVector;
+		if (bFlying && !DebugDiveSpeed.IsSet() && Engine.IsInstalled())
+		{
+			const FAtmosphereSample Air = FAtmosphereModel::Get().Sample(FRigBuoyancy::ToModelAltitude(GetState().Altitude));
+			Thrust = Engine.Step(Fluids, GetState(), Air.Pressure, Air.Density, Air.Temperature, HeatTuning::FixedStep);
+		}
+		GetBuoyancy().SetThrust(Thrust, Engine.GetHubPosition());
 		if (bFlying && DebugDiveSpeed.IsSet())
 		{
 			// Debug dive: straight down at a fixed speed instead of by buoyancy, the plumbing at the new altitude.

@@ -40,6 +40,12 @@ namespace Gasp::Sim::BuoyancyTuning
 	 *  hardware, which is why big balloons feel sluggish. */
 	inline constexpr double EnvelopeAddedMassCoefficient = 0.5;
 
+	/** F19: drag area (drag coefficient times frontal area) of everything below the envelope as the rig moves
+	 *  sideways, m^2: the 20 x 12 m deck, the cabin, the machines and the rigging, about 50 m^2 of bluff shapes at a
+	 *  coefficient of about 1. It adds to the envelope's sideways drag (about 1,300 m^2 of drag area: 0.5 on 2,600 m^2) and is a twenty-sixth
+	 *  of it. Vertical motion keeps F2's envelope-only drag. */
+	inline constexpr double HullSideDragArea = 50.0;
+
 	// --- Damping --------------------------------------------------------------------------------------------------
 	// Quadratic drag alone fades to nothing near the float altitude, so a real balloon creeps up and down for a long
 	// time. The brief wants a rig that holds altitude without bouncing, so the model adds linear damping, stated as a

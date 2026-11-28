@@ -168,6 +168,8 @@ namespace GaspHudTest
 			}
 			R.Owner = bBallast || bKg ? FString() : FString(TEXT("auto"));
 		}
+		// F19: the engine panel at its widest readings (shown only seated).
+		V.Engine = GaspHudLayout::EngineView(1.0, -179.0, 99900.0, 99.9, 9999.0, 88.0, 6000.0, false);
 		V.Prompt = GaspHudLayout::CanisterPrompt(0.25);
 		V.BuildStatus = TEXT("Straight pipe, turned 270°. The railing, cabin or canisters are in the way.");
 		V.bBuildBlocked = true;
@@ -355,6 +357,20 @@ namespace GaspHudTest
 		FGaspHudView NoTow = LongestView(EGaspHudMode::Seated);
 		NoTow.Systems.Pop();
 		Views.Add({ TEXT("seated without a tow"), NoTow });
+		// F19: every engine sentence on both lines, with the card and its caution border; and no engine at all.
+		for (const FString& Sentence : GaspHudLayout::AllEngineSentences())
+		{
+			FGaspHudView V = LongestView(EGaspHudMode::Seated);
+			V.bShowControlsCard = true;
+			V.Engine.Push = Sentence;
+			V.Engine.Supply = Sentence;
+			V.Engine.Other = Sentence;
+			V.Engine.Level = EGaspHudLevel::Caution;
+			Views.Add({ FString::Printf(TEXT("engine '%s'"), *Sentence), V });
+		}
+		FGaspHudView NoEngine = LongestView(EGaspHudMode::Seated);
+		NoEngine.Engine = FGaspHudEngineView();
+		Views.Add({ TEXT("seated without an engine"), NoEngine });
 		// F16: every frame with the gamepad's glyphs and with the keyboard's.
 		TArray<TPair<FString, FGaspHudView>> Both;
 		for (const TPair<FString, FGaspHudView>& Item : Views)
@@ -725,8 +741,11 @@ bool FGaspHudDebugReadoutClearTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d placements shown and checked, %d hidden"), NumShown, NumHidden));
 
-	// At the helm with the card and three warnings, today's size of readout still shows, below them.
+	// At the helm with the card and three warnings, today's size of readout still shows, below them. F19: on a rig
+	// without an engine; with one, the engine panel takes the bottom centre and the readout shrinks or hides (never
+	// overlapping anything, checked above).
 	FGaspHudView Helm = LongestView(EGaspHudMode::Seated);
+	Helm.Engine = FGaspHudEngineView();
 	Helm.bShowControlsCard = true;
 	Helm.Warnings = { Shown(EGaspWarning::CrushClose, TEXT("Crush depth is 59 m below you. Climb now.")),
 		Shown(EGaspWarning::TowStrain, TEXT("The tow line is under heavy strain.")), Shown(EGaspWarning::BurnerOxygenLow, TEXT("The burner’s oxygen is running low.")) };
@@ -929,7 +948,7 @@ bool FGaspHudKeyLabelsTest::RunTest(const FString& Parameters)
 		const FGaspHudFrame F = GaspHudLayout::Build(V);
 		TestEqual(FString::Printf(TEXT("%s: the tow row"), GaspInputDevice::Name(Device)), FString::Join(Labels(F, TEXT("helm.card.row4.")), TEXT(", ")), FString(TEXT("Grapple, Reel in, Cut the line")));
 		const FString Keys = FString::Join(Letters(F, TEXT("helm.card.row")), TEXT(" "));
-		const FString Want = Device == D::Gamepad ? TEXT("RT LT LB Y X L R RB B A") : TEXT("R F Space V B H M W S E X");
+		const FString Want = Device == D::Gamepad ? TEXT("RT LT LB Y X L R RB L3 L B A") : TEXT("R F Space V B H M W S T G A D E X");
 		TestEqual(FString::Printf(TEXT("%s: the card's key letters"), GaspInputDevice::Name(Device)), Keys, Want);
 		const FGaspHudText* Title = F.FindText(TEXT("helm.card.title"));
 		TestTrue(FString::Printf(TEXT("%s: the title names the right key"), GaspInputDevice::Name(Device)),

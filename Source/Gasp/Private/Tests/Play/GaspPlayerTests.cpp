@@ -478,6 +478,8 @@ namespace GaspInputTest
 		case EGaspControl::Grapple: return { Input->HelmGrapple };
 		case EGaspControl::Reel: return { Input->HelmReel };
 		case EGaspControl::Cut: return { Input->HelmCut };
+		case EGaspControl::EngineThrottle: return { Input->HelmEngineThrottle };
+		case EGaspControl::EngineTurn: return { Input->HelmEngineTurn };
 		default: return {};
 		}
 	}
@@ -490,7 +492,7 @@ bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 	using namespace GaspInputTest;
 	UGaspPlayerInput* Input = UGaspPlayerInput::Create(GetTransientPackage());
 
-	// The gamepad, as it was before F16: context, action, key, and how many modifiers (a stick's dead zone, a negate).
+	// The gamepad, as it was before F16 (plus F19's engine): context, action, key, and how many modifiers (a stick's dead zone, a negate).
 	const TArray<FString> ExpectedGamepad = {
 		TEXT("IMC_OnFoot IA_Move Gamepad_Left2D 1"), TEXT("IMC_OnFoot IA_Look Gamepad_Right2D 1"), TEXT("IMC_OnFoot IA_Jump Gamepad_FaceButton_Bottom 0"),
 		TEXT("IMC_OnFoot IA_Crouch Gamepad_FaceButton_Right 0"), TEXT("IMC_OnFoot IA_Use Gamepad_FaceButton_Left 0"), TEXT("IMC_OnFoot IA_BuildWheel Gamepad_FaceButton_Top 0"),
@@ -501,6 +503,8 @@ bool FGaspPlayerInputTest::RunTest(const FString& Parameters)
 		TEXT("IMC_Helm IA_HelmReactor Gamepad_DPad_Down 1"), TEXT("IMC_Helm IA_HelmBurner Gamepad_RightTriggerAxis 0"), TEXT("IMC_Helm IA_HelmVent Gamepad_LeftTriggerAxis 0"),
 		TEXT("IMC_Helm IA_HelmBallast Gamepad_LeftShoulder 0"), TEXT("IMC_Helm IA_HelmTarget Gamepad_LeftY 1"), TEXT("IMC_Helm IA_HelmGrapple Gamepad_FaceButton_Bottom 0"),
 		TEXT("IMC_Helm IA_HelmReel Gamepad_DPad_Right 0"), TEXT("IMC_Helm IA_HelmCut Gamepad_DPad_Left 0"), TEXT("IMC_Helm IA_ShowControls Gamepad_Special_Left 0"),
+		// F19: the engine, L3 and the left stick's left and right.
+		TEXT("IMC_Helm IA_HelmEngineThrottle Gamepad_LeftThumbstick 0"), TEXT("IMC_Helm IA_HelmEngineTurn Gamepad_LeftX 1"),
 	};
 	TArray<FString> Gamepad;
 	int32 KeyboardMappings = 0;

@@ -14,6 +14,8 @@
 #include "Play/Vitals/GaspO2Canister.h"
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAtmosphere.h"
+#include "Sim/GaspEngineTuning.h"
+#include "Sim/GaspFluidTuning.h"
 #include "Sim/GaspMachineTuning.h"
 #include "Sim/GaspWorldAltitude.h"
 
@@ -27,6 +29,12 @@ namespace
 		TEXT("1 builds a small plant on every flying rig (scoop, condenser and tank; burner between a hydrogen and an oxygen tank) for the rig capture."),
 		ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarGaspRigEngineDemo(
+		TEXT("gasp.Rig.EngineDemo"),
+		0,
+		TEXT("1 builds an engine on every flying rig (F19): methane separator -> methane tank (filled to 10 bar) -> engine <- oxygen tank (50 bar), along the starboard side aft."),
+		ECVF_Default);
+
 	/** Half a canister's height, cm: its load sits at its middle. */
 	constexpr double RigSimCanisterHalfHeight = 30.0;
 
@@ -36,6 +44,7 @@ namespace
 		static const TPair<const TCHAR*, EGasSpecies> Names[] = {
 			{ TEXT("H2"), EGasSpecies::H2 }, { TEXT("He"), EGasSpecies::He }, { TEXT("CH4"), EGasSpecies::CH4 },
 			{ TEXT("NH3"), EGasSpecies::NH3 }, { TEXT("H2O"), EGasSpecies::H2O }, { TEXT("O2"), EGasSpecies::O2 },
+			{ TEXT("CO2"), EGasSpecies::CO2 },
 		};
 		for (const TPair<const TCHAR*, EGasSpecies>& Name : Names)
 		{
@@ -112,6 +121,25 @@ namespace
 			{
 				Sim.GetHeat().SetVentOpening(Opening);
 				return FString::Printf(TEXT("vent %.0f%% open"), 100.0 * Opening);
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GaspRigEngineCommand(
+		TEXT("gasp.Rig.Engine"),
+		TEXT("F19: engine throttle, 0 to 1 (no argument: 0), and optionally its heading, degrees from the bow (positive to starboard), on every rig."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const double Throttle = RigSimArgFraction(Args, 0.0);
+			RigSimForEachRig(World, [&Args, Throttle](AGaspRig&, Gasp::Sim::FRigSim& Sim)
+			{
+				Gasp::Sim::FRigEngine& Engine = Sim.GetEngine();
+				Engine.SetThrottle(Throttle);
+				if (Args.Num() > 1)
+				{
+					Engine.SetHeading(FCString::Atod(*Args[1]));
+				}
+				return FString::Printf(TEXT("engine throttle %.0f%%, heading %+.0f deg%s"), 100.0 * Engine.GetThrottle(), Engine.GetHeading(),
+					Engine.IsInstalled() ? TEXT("") : TEXT(" (no engine on this rig)"));
 			});
 		}));
 
@@ -422,6 +450,13 @@ void UGaspRigSimComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 		const int32 Placed = BuildDemo();
 		UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.Demo: %d pieces placed."), Placed);
 	}
+	if (!bEngineDemoDone && Sim->IsFlying() && CVarGaspRigEngineDemo.GetValueOnGameThread() != 0)
+	{
+		bEngineDemoDone = true;
+		const int32 Placed = BuildEngineDemo();
+		UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.EngineDemo: %d pieces placed."), Placed);
+	}
+	UpdateEngineLook(DeltaTime);
 	if (Sim->IsFlying() && PendingRigDive.IsSet())
 	{
 		const TPair<double, double> Dive = PendingRigDive.GetValue();
@@ -500,6 +535,69 @@ int32 UGaspRigSimComponent::BuildDemo()
 	return Count;
 }
 
+int32 UGaspRigSimComponent::BuildEngineDemo()
+{
+	AGaspRig* Rig = GetRig();
+	UGaspRigBuildComponent* Build = Rig ? Rig->GetBuild() : nullptr;
+	if (!Build)
+	{
+		return 0;
+	}
+	int32 Count = 0;
+	auto Put = [Build, &Count](const TCHAR* Id, double X, double Y, int32 Turns) -> const FGaspPlacedPiece*
+	{
+		FGaspPlacement Placement;
+		Placement.PieceId = Id;
+		Placement.Centre = FVector(X, Y, 0.0);
+		Placement.Turns = Turns;
+		EGaspBuildCheck Check = EGaspBuildCheck::Ok;
+		const AGaspBuildPiece* Actor = Build->Place(Placement, {}, &Check);
+		if (!Actor)
+		{
+			UE_LOG(LogGaspRigSim, Display, TEXT("gasp.Rig.EngineDemo: could not place the %s (%s)."), Id, LexToString(Check));
+		}
+		Count += Actor ? 1 : 0;
+		return Build->FindPlaced(Actor);
+	};
+	// Starboard side aft, stern to bow: separator (turned so its outlet faces forward) -> methane tank -> engine (methane
+	// in at its after end) <- oxygen tank. Ends meet on the 50 cm grid, so the run joins by itself.
+	Put(TEXT("Separator"), -625.0, 375.0, 2);
+	const FGaspPlacedPiece* Methane = Put(TEXT("Tank"), -475.0, 375.0, 0);
+	Put(TEXT("Engine"), -325.0, 375.0, 0);
+	const FGaspPlacedPiece* Oxygen = Put(TEXT("Tank"), -175.0, 375.0, 0);
+	if (Methane && !Methane->FluidPieces.IsEmpty())
+	{
+		Sim->FillPiece(Methane->FluidPieces[0], Gasp::Sim::EGasSpecies::CH4, Gasp::Sim::FluidTuning::DefaultScoopMaxPressure, 165.0);
+	}
+	if (Oxygen && !Oxygen->FluidPieces.IsEmpty())
+	{
+		Sim->FillPiece(Oxygen->FluidPieces[0], Gasp::Sim::EGasSpecies::O2, 50.0e5, 165.0);
+	}
+	return Count;
+}
+
+void UGaspRigSimComponent::UpdateEngineLook(float DeltaSeconds)
+{
+	const Gasp::Sim::FRigEngine& Engine = Sim->GetEngine();
+	const AGaspRig* Rig = GetRig();
+	const UGaspRigBuildComponent* Build = Rig ? Rig->GetBuild() : nullptr;
+	if (!Engine.IsInstalled() || !Build)
+	{
+		return;
+	}
+	for (const FGaspPlacedPiece* Piece : Build->GetPlacedOfKind(EGaspPieceKind::Engine))
+	{
+		if (AGaspBuildPiece* Actor = Piece->Actor.Get())
+		{
+			// The head points where the engine pushes; the piece itself may be turned.
+			Actor->SetSwivelYaw((float)FRotator::NormalizeAxis(Engine.GetHeading() - GaspBuild::TurnsToYaw(Piece->Placement.Turns)));
+			// Render only: the propeller turns at up to 6 turns a second (360 rpm), with the square root of the power.
+			const double Power = FMath::Clamp(Engine.GetReadout().ShaftPower / Gasp::Sim::EngineTuning::ShaftPower, 0.0, 1.0);
+			Actor->AddSpin((float)(360.0 * 6.0 * FMath::Sqrt(Power) * DeltaSeconds));
+		}
+	}
+}
+
 TArray<FString> UGaspRigSimComponent::GetReadoutLines() const
 {
 	using namespace Gasp::Sim;
@@ -534,5 +632,15 @@ TArray<FString> UGaspRigSimComponent::GetReadoutLines() const
 		*Reactor, *Burner, 100.0 * Heat.GetVentOpening(),
 		Sim->GetCondenserCount(), Sim->AreCondensersRunning() ? TEXT("on") : TEXT("off"), Sim->GetCondenserHeat() / 1000.0,
 		Sim->GetScoopCount(), Sim->AreScoopsRunning() ? TEXT("on") : TEXT("off")));
+	// F19: the engine.
+	if (Sim->HasEngine())
+	{
+		const FRigEngine& Engine = Sim->GetEngine();
+		const FRigEngineReadout& Out = Engine.GetReadout();
+		const FRigFlightState& State = Sim->GetState();
+		Lines.Add(FString::Printf(TEXT("ENGINE  %.0f%% heading %+.0f deg  thrust %.2f kN  shaft %.0f kW  CH4 %.2f kg/min  O2 %.2f kg/min%s  drift %+.1f, %+.1f m (%.2f m/s)"),
+			100.0 * Engine.GetThrottle(), Engine.GetHeading(), Out.Thrust / 1000.0, Out.ShaftPower / 1000.0, Out.MethaneKgPerMinute, Out.OxygenKgPerMinute,
+			Out.bStarved ? TEXT(" (starved)") : TEXT(""), State.DriftX, State.DriftY, FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY)));
+	}
 	return Lines;
 }
