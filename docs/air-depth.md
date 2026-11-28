@@ -317,7 +317,8 @@ more gas to warm and more air to move: 313 MJ/K and 54 t of total moving mass, a
    goes away.
 
 **Why not 4 bar:** the water from one scoop could give two resting people their oxygen, once the missing machines exist.
-Cold stops being dangerous at rest, the water dive is only 577 m, and the resized rig misses the altitude hold's current limits. Wings can fly, but can't hover. **Why not 7 bar:** it's already in the water clouds, at about 23 °C, with
+Cold stops being dangerous at rest, the water dive is only 577 m, and the resized rig misses the altitude hold's current limits. Wings can fly,
+but can't hover. **Why not 7 bar:** it's already in the water clouds, at about 23 °C, with
 only 53 game m down to their base.
 
 ### How big to make the envelope at 2 bar
