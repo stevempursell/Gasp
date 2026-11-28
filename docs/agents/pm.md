@@ -39,7 +39,7 @@ Game code and art on Devs' or Art's branches, except by merging.
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
   `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.
-- S1 to S6 and F1 to F13 are done and merged, F14 (Deck profile and benchmark; the Deck holds 40 fps), F16's keyboard and mouse controls and F17's and F18's playtest fixes are merged; 125 tests pass on `main`. The game starts in `L_Deck`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
+- S1 to S6 and F1 to F13 are done and merged, F14 (Deck profile and benchmark; the Deck holds 40 fps), F16's keyboard and mouse controls and F17's and F18's playtest fixes and F19's engines are merged; 137 tests pass on `main`. The game starts in `L_Deck`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
 - Nothing is pushed to GitHub yet.
 - No other agents running. Next: Steve plays the F17 build himself (`F:\Builds\gasp-f17\Windows\Gasp.exe`); his findings become backlog tasks. Decision waiting: Lumen on the PC (the game has never run it). UX follow-ups for the HUD are in the backlog. Design call waiting in the backlog: burner oxygen cost. Steve chose an altitude-hold autopilot for F9 (2026-11-25). Open design question logged in the backlog: expandable, steerable rig and building a bigger airship.
 - Open question for Steve: keep the MIT `LICENSE` or switch to all rights reserved (PM recommends the latter).

@@ -335,3 +335,18 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** the pattern misses on `\r\n` and Perl reports no error, so the edit silently doesn't happen.
 - **How to apply:** use the Edit tool, or convert the line endings first and check the diff afterwards.
 - **Source:** Dev A, 2026-11-27, F18.
+
+### Run the HUD fit tests before designing a new feature's HUD
+- **Why:** a new gas or part grows every longest-text list (wheel chips, pipe sentences, gas names), and the existing layouts break first.
+- **How to apply:** add the new names, run the text-fit tests, fix what breaks, then design the feature's own panel.
+- **Source:** Dev B, 2026-11-27, F19.
+
+### A capture's settle seconds aren't simulation seconds
+- **Why:** at a low capture frame rate the simulation's cap of eight steps a frame drops time, so less simulated time passes than the wait suggests.
+- **How to apply:** wait on a simulation-time condition (or read the sim clock) when a capture must show a state reached after N seconds.
+- **Source:** Dev B, 2026-11-27, F19.
+
+### Keep the controls card's row count, and leave the debug readout its room
+- **Why:** a new bottom-centre panel or an extra card row takes the room the debug readout uses.
+- **How to apply:** fold new controls into existing rows; when a panel must take bottom-centre, move or test the readout with it.
+- **Source:** Dev B, 2026-11-27, F19.

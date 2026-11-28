@@ -43,7 +43,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F16 | Keyboard and mouse controls, found by the F15 playtest (2026-11-26): WASD and mouse-look do nothing, so the PC is unplayable without a gamepad; prompts show gamepad buttons only ("(X) Take oxygen from the canister") | Play | done (2026-11-26, merged; not tried with a real mouse, gamepad or Deck) | Every float-test action works on keyboard and mouse as well as a gamepad; prompts show the key for the device in use |
 | F17 | Fixes from the F15 second run (2026-11-26): mouse look about 7 times too slow; no controls card on foot; the oxygen prompt shows when near a canister instead of when aimed at | Play | done (2026-11-27, merged) | A full turn takes about 16 cm of mouse at 800 dpi, proved through the real input path; Tab, F1 and View show an on-foot card; use prompts follow the crosshair. Then Steve plays the float test |
 | F18 | Fixes from Steve's own play (2026-11-27): gamepad controls feel inverted (camera and build wheel); no sense of motion; the rig's weight isn't shown; switches don't say what they switch; pipes don't say what flows where | Play | done (2026-11-27, merged) | Every gamepad axis checked against the usual convention (stick up looks up, stick right turns right, the wheel picks the slice the stick points at) with a test each, plus an invert-Y setting for the gamepad; altitude change visible in the world (clouds passing, layers moving by); the helm shows the rig's mass and its lift; every switch and valve names what it controls and its state; a pipe shows what's in it and which way it flows |
-| F19 | Engines: steer the rig sideways, burning methane with stored oxygen (Steve, 2026-11-27), for "go from A to B" challenges | Sim + Play | in progress (Dev B, 2026-11-27) | An engine part on the build wheel, fed by pipe with methane and oxygen, that pushes the rig sideways with an honest thrust and propellant use; the helm steers it; spent propellant lightens the rig |
+| F19 | Engines: steer the rig sideways, burning methane with stored oxygen (Steve, 2026-11-27), for "go from A to B" challenges | Sim + Play | done (2026-11-27, merged) | An engine part on the build wheel, fed by pipe with methane and oxygen, that pushes the rig sideways with an honest thrust and propellant use; the helm steers it; spent propellant lightens the rig |
 
 ## 2. Right after the float test
 
@@ -115,6 +115,22 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   - Worked: E refills oxygen (92% to 100%), WASD walking, 81–86 fps at 1600×900 on the GTX 1060.
   - Not tested: the tether, building, the helm and flying, the tow, warnings, crush depth. Playing through
     screenshots is slow and costly; Steve playing, or a scripted capture run, is cheaper.
+- F19 numbers and gaps (2026-11-27): 200 kW engine at 30%, 4 m propeller, 4,959 N static thrust, top speed 6.4 m/s;
+  0.80 kg/min methane and 3.19 kg/min oxygen at full. Methane can't be condensed where the rig flies (it needs over
+  5,000 bar), so a carbon-bed methane separator collects 0.32 kg/min (its blower power isn't modelled). Gaps: no real
+  gamepad, keyboard or Deck; the engine's waste heat goes to the sky, not the envelope; number keys reach only the
+  first 10 of 12 wheel pieces; the use prompt reaches 3 m, so the demo's player start is just out of reach of the engine.
+- **Open question for Steve (2026-11-27): thicker air.** The working layer at 1 bar holds 0.17 kg/m³ of air, a seventh
+  of Earth's, which weakens lift, propellers and wings. A giant's air can't be heavy, but deeper is denser (about 0.45
+  at 4 bar, 0.65 at the 7.4 bar water clouds). PM recommends a Dev test of the rig, engine and a simple skiff at 1, 2,
+  4 and 7 bar before choosing.
+- **F19 decisions (Steve, 2026-11-27):** keep methane and oxygen driving a propeller (an electric motor on the
+  reactor was offered and declined: methane gets a use, and travel costs air). The engine plant (about 2 t) leaves the
+  starter rig 1,975 kg short of lift; leave it: moving the platform like a ship is earned later. Before merge, the
+  engine panel shows oxygen time too and says which runs out first. Wind drift is about 20 lines (Dev B); not added.
+- **Design idea, the skiff (Steve, 2026-11-27):** early game, the player flies a small skiff from the platform to a wreck,
+  high risk and high reward, to hook it and bring it back. Moving the platform itself like a ship is earned later.
+  Open questions for Steve: what keeps the skiff up, what drives it, and what happens if it fails.
 - **Steve's own play of the F17 build (2026-11-27):**
   - P1: controls feel inverted: the camera directions and the radial (build) wheel. Which device and which views not
     yet known.

@@ -54,7 +54,9 @@ vertical dive is the core risk.
   burner and vent. The physics stays honest: an open-mouthed hot-hydrogen envelope is close to neutral and sinks away
   under added load, so holding altitude by hand is hard work. Manual trim stays available.
 - **Burners** burn hydrogen with stored oxygen for a fast climb, so oxygen is a choice between breathing and climbing.
-- **Engines** (Steve, 2026-11-27): the rig steers sideways under its own power, so the game has "go from A to B"
+- **Early game, the skiff** (Steve, 2026-11-27): the player flies a small skiff out to a wreck to hook it, high risk
+  and high reward; the platform itself can't travel at first. Details still to design.
+- **Engines** (Steve, 2026-11-27, earned later, not on the starter rig): the rig steers sideways under its own power, so the game has "go from A to B"
   challenges as well as the dive. Engines burn methane, skimmed from the air (about 0.45% of it), with stored oxygen, so every trip
   spends air you could breathe, as the burner does (Steve chose methane over ammonia and helium, 2026-11-27).
 - **Solar panels** give modest power, best above the clouds.
