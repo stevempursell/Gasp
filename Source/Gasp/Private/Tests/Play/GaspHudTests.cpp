@@ -169,7 +169,7 @@ namespace GaspHudTest
 			R.Owner = bBallast || bKg ? FString() : FString(TEXT("auto"));
 		}
 		// F19: the engine panel at its widest readings (shown only seated).
-		V.Engine = GaspHudLayout::EngineView(1.0, -179.0, 99900.0, 99.9, 9999.0, 88.0, true, false);
+		V.Engine = GaspHudLayout::EngineView(1.0, -179.0, 99900.0, 99.9, 9999.0, 88.0, 6000.0, false);
 		V.Prompt = GaspHudLayout::CanisterPrompt(0.25);
 		V.BuildStatus = TEXT("Straight pipe, turned 270°. The railing, cabin or canisters are in the way.");
 		V.bBuildBlocked = true;
@@ -364,6 +364,7 @@ namespace GaspHudTest
 			V.bShowControlsCard = true;
 			V.Engine.Push = Sentence;
 			V.Engine.Supply = Sentence;
+			V.Engine.Other = Sentence;
 			V.Engine.Level = EGaspHudLevel::Caution;
 			Views.Add({ FString::Printf(TEXT("engine '%s'"), *Sentence), V });
 		}

@@ -768,7 +768,8 @@ namespace GaspHudLayoutImpl
 			const float PW = Even(Inner + 2.f * PadSide);
 			const float CapY = 10.f, ValY = CapY + LineHeight(14.f) + 12.f, SenY = ValY + LineHeight(ValuePx) + 12.f;
 			const float Sen2Y = SenY + LineHeight(16.f) + 12.f;
-			const float PH = Sen2Y + LineHeight(16.f) + 10.f;
+			const float Sen3Y = Sen2Y + LineHeight(16.f) + 12.f;
+			const float PH = Sen3Y + LineHeight(16.f) + 10.f;
 			const float X = CX - PW * 0.5f, Y = H - PadTopBottom - PH;
 			const int32 P = Plate(TEXT("helm.engine"), X, Y, PW, PH, GaspHudStyle::Plate, true);
 			StateBorder(P, V.Level, 1.f);
@@ -783,6 +784,7 @@ namespace GaspHudLayoutImpl
 			TextAt(TEXT("helm.engine.push"), V.Push, X + PadSide, Y + SenY, 16.f, EWeight::Medium, Text, PW - 2.f * PadSide, -1, P);
 			TextAt(TEXT("helm.engine.supply"), V.Supply, X + PadSide, Y + Sen2Y, 16.f, EWeight::Medium, V.Level == EGaspHudLevel::Ok ? Text : Amber,
 				PW - 2.f * PadSide, -1, P);
+			TextAt(TEXT("helm.engine.other"), V.Other, X + PadSide, Y + Sen3Y, 16.f, EWeight::Medium, Text2, PW - 2.f * PadSide, -1, P);
 		}
 
 		/** Element 6: the build wheel round the screen's centre. */
@@ -982,27 +984,40 @@ FString GaspHudLayout::EnginePushSentence(double Throttle, double HeadingDegrees
 	return Throttle <= 0.0 ? FString::Printf(TEXT("The engine is off, pointing %s."), *Way) : FString::Printf(TEXT("The engine is pushing %s."), *Way);
 }
 
-FString GaspHudLayout::EngineSupplySentence(double Throttle, double MinutesLeft, bool bOxygenFirst, bool bStarved)
+FString GaspHudLayout::EngineDuration(double Minutes)
 {
-	const TCHAR* Feed = bOxygenFirst ? TEXT("oxygen") : TEXT("methane");
+	if (Minutes < 1.0)
+	{
+		return TEXT("under a minute");
+	}
+	if (Minutes >= 120.0)
+	{
+		return FString::Printf(TEXT("%d hours"), (int32)FMath::Min(FMath::FloorToDouble(Minutes / 60.0), 99.0));
+	}
+	const int32 Whole = (int32)FMath::FloorToDouble(Minutes);
+	return FString::Printf(TEXT("%d minute%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+}
+
+void GaspHudLayout::EngineSupplySentences(double Throttle, double MethaneMinutes, double OxygenMinutes, bool bStarved, FString& OutFirst, FString& OutSecond)
+{
+	// The feed that runs out first (oxygen on a tie: it burns at four times methane's mass).
+	const bool bOxygenFirst = OxygenMinutes <= MethaneMinutes;
+	const double First = bOxygenFirst ? OxygenMinutes : MethaneMinutes;
+	const double Second = bOxygenFirst ? MethaneMinutes : OxygenMinutes;
+	const TCHAR* FirstName = bOxygenFirst ? TEXT("oxygen") : TEXT("methane");
+	const TCHAR* FirstTitle = bOxygenFirst ? TEXT("Oxygen") : TEXT("Methane");
+	const TCHAR* SecondName = bOxygenFirst ? TEXT("methane") : TEXT("oxygen");
 	if (Throttle <= 0.0)
 	{
-		return TEXT("It burns methane with the rig’s oxygen.");
+		OutFirst = TEXT("It burns methane with the rig’s oxygen.");
+		OutSecond = First <= 0.0 ? FString::Printf(TEXT("At full, there’s no %s to burn."), FirstName)
+			: FString::Printf(TEXT("At full, %s runs out first, in %s."), FirstName, *EngineDuration(First));
+		return;
 	}
-	if (bStarved || MinutesLeft < 0.0)
-	{
-		return FString::Printf(TEXT("It’s short of %s, so it can’t run at this setting."), Feed);
-	}
-	if (MinutesLeft < 1.0)
-	{
-		return FString::Printf(TEXT("There’s under a minute of %s left."), Feed);
-	}
-	if (MinutesLeft >= 120.0)
-	{
-		return FString::Printf(TEXT("There’s %s for %d hours at this setting."), Feed, (int32)FMath::Min(FMath::FloorToDouble(MinutesLeft / 60.0), 99.0));
-	}
-	const int32 Minutes = (int32)FMath::FloorToDouble(MinutesLeft);
-	return FString::Printf(TEXT("There’s %s for %d minute%s at this setting."), Feed, Minutes, Minutes == 1 ? TEXT("") : TEXT("s"));
+	OutFirst = bStarved || First <= 0.0 ? FString::Printf(TEXT("It’s short of %s, so it can’t run at this setting."), FirstName)
+		: FString::Printf(TEXT("%s runs out first, in %s."), FirstTitle, *EngineDuration(First));
+	OutSecond = Second <= 0.0 ? FString::Printf(TEXT("The %s has run out too."), SecondName)
+		: FString::Printf(TEXT("The %s would last %s."), SecondName, *EngineDuration(Second));
 }
 
 TArray<FString> GaspHudLayout::AllEngineSentences()
@@ -1013,20 +1028,28 @@ TArray<FString> GaspHudLayout::AllEngineSentences()
 		All.Add(EnginePushSentence(0.0, Heading));
 		All.Add(EnginePushSentence(1.0, Heading));
 	}
-	for (const bool bOxygen : { false, true })
+	const double Times[] = { 0.0, 0.5, 1.0, 88.0, 119.0, 6000.0 };
+	for (const double Throttle : { 0.0, 1.0 })
 	{
-		All.Add(EngineSupplySentence(0.0, 10.0, bOxygen, false));
-		All.Add(EngineSupplySentence(1.0, 10.0, bOxygen, true));
-		for (const double Minutes : { -1.0, 0.5, 1.0, 88.0, 119.0, 6000.0 })
+		for (const bool bStarved : { false, true })
 		{
-			All.Add(EngineSupplySentence(1.0, Minutes, bOxygen, false));
+			for (const double Methane : Times)
+			{
+				for (const double Oxygen : Times)
+				{
+					FString First, Second;
+					EngineSupplySentences(Throttle, Methane, Oxygen, bStarved, First, Second);
+					All.AddUnique(First);
+					All.AddUnique(Second);
+				}
+			}
 		}
 	}
 	return All;
 }
 
 FGaspHudEngineView GaspHudLayout::EngineView(double Throttle, double HeadingDegrees, double ThrustNewtons, double SpeedMetresPerSecond,
-	double MethaneKg, double MinutesLeft, bool bOxygenFirst, bool bStarved)
+	double MethaneKg, double MethaneMinutes, double OxygenMinutes, bool bStarved)
 {
 	FGaspHudEngineView V;
 	V.bShown = true;
@@ -1036,8 +1059,8 @@ FGaspHudEngineView GaspHudLayout::EngineView(double Throttle, double HeadingDegr
 	const double Kg = FMath::Clamp(MethaneKg, 0.0, 9999.0);
 	V.Methane = Kg < 100.0 ? FString::Printf(TEXT("%.1f kg"), Kg) : FString::FormatAsNumber((int32)FMath::RoundToInt(Kg)) + TEXT(" kg");
 	V.Push = EnginePushSentence(Throttle, HeadingDegrees);
-	V.Supply = EngineSupplySentence(Throttle, MinutesLeft, bOxygenFirst, bStarved);
-	V.Level = Throttle > 0.0 && (bStarved || (MinutesLeft >= 0.0 && MinutesLeft < EngineLowMinutes)) ? EGaspHudLevel::Caution : EGaspHudLevel::Ok;
+	EngineSupplySentences(Throttle, MethaneMinutes, OxygenMinutes, bStarved, V.Supply, V.Other);
+	V.Level = Throttle > 0.0 && (bStarved || FMath::Min(MethaneMinutes, OxygenMinutes) < EngineLowMinutes) ? EGaspHudLevel::Caution : EGaspHudLevel::Ok;
 	return V;
 }
 

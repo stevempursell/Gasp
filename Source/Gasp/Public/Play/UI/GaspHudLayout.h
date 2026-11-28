@@ -66,11 +66,12 @@ struct FGaspHudEngineView
 	FString Thrust;
 	FString Speed;
 	FString Methane;
-	/** Two short sentences, one a line (the panel must fit between the vitals and the systems at 1280 x 800): which
-	 *  way the engine pushes, then how long its supply lasts. */
+	/** Three short sentences, one a line (the panel must fit between the vitals and the systems at 1280 x 800): which
+	 *  way the engine pushes, which feed runs out first and when, and how long the other would last. */
 	FString Push;
 	FString Supply;
-	/** Caution when the engine is short of methane or oxygen, or has under five minutes left. */
+	FString Other;
+	/** Caution when the engine is short of methane or oxygen, or either has under five minutes left. */
 	EGaspHudLevel Level = EGaspHudLevel::Ok;
 };
 
@@ -230,17 +231,21 @@ namespace GaspHudLayout
 	inline constexpr double EngineLowMinutes = 5.0;
 	/** Which way the engine pushes, said aloud: "straight ahead", "30° to starboard", "straight astern". */
 	GASP_API FString EngineHeadingWords(double HeadingDegrees);
+	/** A time said aloud: "under a minute", "1 minute", "29 minutes", "3 hours". */
+	GASP_API FString EngineDuration(double Minutes);
 	/** The engine panel's first line: which way it pushes, or points while off. */
 	GASP_API FString EnginePushSentence(double Throttle, double HeadingDegrees);
-	/** Its second line: how long the supply lasts. MinutesLeft is how long the scarcer feed lasts at this burn
-	 *  (negative: not burning); bOxygenFirst says the oxygen runs out first. */
-	GASP_API FString EngineSupplySentence(double Throttle, double MinutesLeft, bool bOxygenFirst, bool bStarved);
-	/** Every engine sentence (both lines) at its longest, for the fit checks. */
+	/** Its second and third lines (Steve, 2026-11-27): while it runs, which feed runs out first and when ("Oxygen runs
+	 *  out first, in 6 minutes."), then how long the other would last; while off, what it burns, then which runs out
+	 *  first at full. Minutes are how long each feed lasts at the throttle set (at full while off); zero or less is
+	 *  empty. */
+	GASP_API void EngineSupplySentences(double Throttle, double MethaneMinutes, double OxygenMinutes, bool bStarved, FString& OutFirst, FString& OutSecond);
+	/** Every engine sentence (every line) at its longest, for the fit checks. */
 	GASP_API TArray<FString> AllEngineSentences();
 	/** The engine panel for a reading of the engine: throttle 0-1, heading (degrees), thrust (N), the rig's speed
-	 *  through the air (m/s), methane in its tank (kg), and how long the burn lasts. */
+	 *  through the air (m/s), methane in its tank (kg), and how long each feed lasts (see EngineSupplySentences). */
 	GASP_API FGaspHudEngineView EngineView(double Throttle, double HeadingDegrees, double ThrustNewtons, double SpeedMetresPerSecond,
-		double MethaneKg, double MinutesLeft, bool bOxygenFirst, bool bStarved);
+		double MethaneKg, double MethaneMinutes, double OxygenMinutes, bool bStarved);
 
 	// --- Sentences ----------------------------------------------------------------------------------------------------
 

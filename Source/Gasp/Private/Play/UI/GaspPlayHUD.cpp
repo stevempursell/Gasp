@@ -28,6 +28,7 @@
 #include "Play/Vitals/GaspVitalsTuning.h"
 #include "Sim/GaspAltitudeHold.h"
 #include "Sim/GaspAtmosphereTuning.h"
+#include "Sim/GaspEngineTuning.h"
 #include "Sim/GaspHeat.h"
 #include "Sim/GaspRigSim.h"
 #include "Sim/GaspTow.h"
@@ -448,12 +449,14 @@ FGaspHudEngineView AGaspPlayHUD::EngineViewFor(const Gasp::Sim::FRigSim& Sim)
 	};
 	double MethaneKg = 0.0, OxygenKg = 0.0;
 	const double Methane = Feed(Engine.GetMethanePiece(), EGasSpecies::CH4, MethaneKg);
-	const double Burns = FMath::Min(Methane, 0.5 * Feed(Engine.GetOxygenPiece(), EGasSpecies::O2, OxygenKg));
-	const bool bOxygenFirst = Burns < Methane;
-	const double MinutesLeft = Out.MethaneBurnRate > 0.0 ? Burns / Out.MethaneBurnRate / 60.0 : -1.0;
+	const double Oxygen = Feed(Engine.GetOxygenPiece(), EGasSpecies::O2, OxygenKg);
+	// How long each lasts at the throttle set (at full while the engine is off): one methane to two oxygen.
+	const double MethanePerSecond = (Engine.GetThrottle() > 0.0 ? Engine.GetThrottle() : 1.0) * EngineTuning::MethanePerSecond;
+	const double MethaneMinutes = Methane / MethanePerSecond / 60.0;
+	const double OxygenMinutes = 0.5 * Oxygen / MethanePerSecond / 60.0;
 	const FRigFlightState& State = Sim.GetState();
 	const double Speed = FMath::Sqrt(State.DriftSpeedX * State.DriftSpeedX + State.DriftSpeedY * State.DriftSpeedY);
-	return GaspHudLayout::EngineView(Engine.GetThrottle(), Engine.GetHeading(), Out.Thrust, Speed, MethaneKg, MinutesLeft, bOxygenFirst, Out.bStarved);
+	return GaspHudLayout::EngineView(Engine.GetThrottle(), Engine.GetHeading(), Out.Thrust, Speed, MethaneKg, MethaneMinutes, OxygenMinutes, Out.bStarved);
 }
 
 // --- Drawing -------------------------------------------------------------------------------------------------------------
