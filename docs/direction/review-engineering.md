@@ -203,3 +203,39 @@ Times are **guesses** for one developer, excluding decisions and review. **Each 
 **Checks:** I checked these Godot 4.7 pages, the release archive and Steam's page on **2026-11-30**. I didn't check Godot's source or bug list, rotated parallax, add-ons, licences, art quality or performance. I didn't rerun F20 or any tests.
 
 **Independence:** until Part 1 was complete, I didn't open the pivot brief, PM assessment or Game Design review, or use project memory, transcripts, other sessions or shared notes. Listings showed names and file sizes, commit titles and the Game Design session's status. The project-memory index showed one line. The backlog mentioned the assessment. None revealed the restricted reviews' arguments. I treated PM opinions in the required backlog, including those on F20, as opinions.
+
+## Comparison with the PM's assessment
+
+*Part 1 is unchanged since `9d7cf4f`. I haven't read the Game Design review. The PM wrote most of the assessment **before** Steve made pipes, weight and imbalance core. Its opening answers already say balance, the single "lift" number and the still vessel need another look.*
+
+**We agree on:** Godot 4.7.2, typed GDScript, one vessel record, all-or-nothing changes, versioned saves, layered 2D, separate engine projects, throwaway tests, real Deck tests and no bulk port. Easy walking matters too.
+
+**We disagree on:**
+
+- **Balance:** Steve overruled leaving it out of the first version. Test it in T1, before choosing the production structure. One lift number can't show left/right balance.
+- **Swaying:** decoration isn't imbalance. Moving only the art could separate feet, ladders and doors from collision. Option C leans the **whole interior view** using calculated tilt. Edges and docking still need testing, with sloped floors as a fallback.
+- **Pipes:** one thing per line is a good start. But stored contents affect balance, so test gradual, limited transfers, not just connection.
+- **Tests:** test rules before tilt, so we know which caused a failure. "Holds 40 fps" also needs a slow-frame limit. My 10–16 developer days and the PM's two-week limit are guesses with different scopes.
+- **Bubble:** putting it at the heart of the game is a design idea for Steve to decide, not an engineering requirement.
+
+**Code claims:**
+
+- **Wrong:** players don't get back what a removed piece holds. Its contents go to a `RemovedSink` record and the piece is destroyed (`GaspRigBuildComponent.cpp:532-543`). A refund would be new.
+- **Wrong total:** gameplay `.cpp` files have **10,888** lines, not 10,864. The difference matches the 24-line `GaspPlayGameMode.cpp`.
+- **Wrong source:** the linked C++ page doesn't say C++ is more complicated than GDScript or C#. Godot's [FAQ](https://docs.godotengine.org/en/4.7/about/faq.html) supports that point.
+- **Correct:** 5,411 simulation lines, 137 tests and their group counts, three content files, 117 rulebook lessons and F20's limits. I didn't recheck GitHub, past sessions, Square One or Next Fest.
+- **Out of date:** the 58 physics tests mix old tuning with rules that are now core. Review balance, conservation and frame-rate tests first. Keep their rules, not their old numbers.
+
+**The PM missed:** sudden weight changes from pipes and salvage, unlimited top-heavy tilt, duplicate weight lists, disappearing player weight and unchecked pipe contents. The assessment says it wasn't a line-by-line code review.
+
+**I missed or said less about:** trapped players, moving the sky past a still vessel, stopping wrecks before boarding, comparing art styles and production time, camera jumps, saving failed layouts, and example saves for every shared format. Next Fest and the wider game loop were outside this review.
+
+**What I'd change now:**
+
+1. Use `godot/` if a real project is approved. Keep prototypes separate.
+2. Keep the vessel near the world centre and move the outside past it. Stop wrecks before boarding. **Show imbalance separately.** Check aiming and docking with this setup.
+3. Start with **one named resource per pipe line** and reject the wrong contents. Keep limited flow.
+4. Keep T1's 10,000 rule edits. Add the PM's 200 **live-scene** edits to T2, with a player, carried items, blocked exits and save/reload. Save every failed layout.
+5. Make T3 compare one scene in both art styles and record the time to make and change each.
+
+**My recommendation hasn't changed:** rewrite the useful rules, test gradual weight changes, then compare option C with sloped floors. None of this is approved.
