@@ -16,8 +16,11 @@ Facts come from the repo, the two images or a linked source. **Game ideas are un
 > - **Backup:** Steve approved committing these documents and images, and pushing `main` and the F20 branch to the
 >   private GitHub repo. F20 stays unmerged. Before the push, signed-out visitors couldn't see the repo, GitHub had
 >   nothing newer, and scans found no passwords or keys.
-> - **Separate reviews:** Steve will read this assessment first, then decide about Game Design and Engineering. No
->   reviews have started.
+> - **Separate reviews:** Steve approved independent Game Design and Engineering reviews later the same day.
+> - **Core mechanics:** [pipes, weight and imbalance stay](2026-11-30-core-mechanics.md). This overrules the suggestion
+>   in section 3 to leave out balancing the vessel. The single "lift" number there doesn't cover left-right balance.
+>   Section 4's idea of keeping the vessel still and only swaying the artwork **also needs another look**, because
+>   imbalance may need to affect play. The test plans in section 8 need to cover balance too.
 > - **Still open:** everything else. Steve hasn't approved any building or agreed to the other recommendations.
 > - **Images:** their hidden data has no location and says they were last saved by Picasa. That doesn't show who made
 >   them or what licence they have.

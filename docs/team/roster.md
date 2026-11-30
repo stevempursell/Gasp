@@ -28,6 +28,8 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
+| review-design | Game Design (one-off, approved by Steve) | Independent pivot review, no building | the PM | 2026-11-30 | own worktree; only adds `docs/direction/review-game-design.md` |
+| review-eng | Dev (Engineering review) | Independent pivot review, no building | the PM | 2026-11-30 | own worktree; only adds `docs/direction/review-engineering.md` |
 
 ## Queue
 
