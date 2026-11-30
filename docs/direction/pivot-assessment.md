@@ -21,6 +21,11 @@ Facts come from the repo, the two images or a linked source. **Game ideas are un
 >   in section 3 to leave out balancing the vessel. The single "lift" number there doesn't cover left-right balance.
 >   Section 4's idea of keeping the vessel still and only swaying the artwork **also needs another look**, because
 >   imbalance may need to affect play. The test plans in section 8 need to cover balance too.
+> - **Reviews:** both are finished. See [the PM's comparison and new plan](review-summary.md), which replaces this
+>   page's main game idea and suggested order. Three mistakes found by Engineering are corrected below: the gameplay
+>   line count, the C++ link, and the claim that removing a piece returns its contents.
+> - **Heat and lean:** [Steve's later answers](2026-11-30-heat-and-lean.md) add a heat loop and a ship that really
+>   leans, with sliding cargo. They replace anything on this page that says otherwise.
 > - **Still open:** everything else. Steve hasn't approved any building or agreed to the other recommendations.
 > - **Images:** their hidden data has no location and says they were last saved by Picasa. That doesn't show who made
 >   them or what licence they have.
@@ -83,7 +88,7 @@ Checked in the repo on 30 November:
 |---|---|
 | **Unreal game** | Everything up to F19 is on `main`. All 137 automated tests passed after F19 was merged. They weren't run again, because only documents have changed since |
 | **Physics rules** | 5,411 lines, including headers. They don't use Unreal's game objects, but do use its basic maths, list and text types. F20 ran most of them outside Unreal using small stand-ins for those types. The towing rules weren't part of that test |
-| **Gameplay code** | 10,864 lines of `.cpp` files for building, controls, the helm, sky, HUD and more. Headers aren't counted. Much of it is closely tied to Unreal's characters, 3D world, input or drawing |
+| **Gameplay code** | 10,888 lines of `.cpp` files for building, controls, the helm, sky, HUD and more. Headers aren't counted. Much of it is closely tied to Unreal's characters, 3D world, input or drawing |
 | **Art and sound** | One playable 3D map, one capture map and one sky material. There's no finished art, and no sound |
 | **Other work** | UX documents, 117 rulebook lessons, Deck results, the licence list and the backlog |
 | **Not in the game** | Saving, storms, a skiff, crafting, inventory, rooms or progression |
@@ -102,7 +107,8 @@ feel more alive, make a trip more exciting, or make the next choice more interes
 **Keep these ideas, but rebuild them:**
 - Placing pipes, with fewer rules.
 - Bringing back salvage, air that runs down, deeper areas with more danger and reward, and changing weather.
-- Removing a piece and getting back what it holds, a safety line and a clear way to restart.
+- Removing a piece, a safety line and a clear way to restart. Getting back what a removed piece holds would be new:
+  today it only goes into a record.
 
 **Judge these once the loop is chosen:** the skiff, towing, and needs such as warmth, water and food.
 
@@ -185,7 +191,7 @@ saved**. The difficult part is making the rooms, walls, doors, pipes, walkable a
 
 **The physics code could be moved, but that's no reason to do it.** Its core rules don't depend on Unreal's game
 objects, so a Godot C++ add-on (GDExtension) is possible. Square One has no C# to share, and Godot's docs say working
-this way is [more complicated than GDScript or C#](https://docs.godotengine.org/en/stable/tutorials/scripting/cpp/about_godot_cpp.html).
+this way is [less easy to use than GDScript or C#](https://docs.godotengine.org/en/4.7/about/faq.html).
 Use C++ only if a measured speed problem needs it, or if we decide a tested rule is worth moving.
 
 ### 3. Changes: suggested Godot approach

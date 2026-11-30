@@ -41,8 +41,11 @@ Game code and art on Devs' or Art's branches, except by merging.
   Unreal notes below, which are kept as a record. The PM's `docs/direction/pivot-assessment.md` is waiting for
   Steve's review. The original Godot concept was only an idea or a chat, so start from the new direction (Steve,
   2026-11-30). **Pipes, weight and imbalance stay core mechanics** (`docs/direction/2026-11-30-core-mechanics.md`). Steve
-  approved separate, independent Game Design and Engineering reviews. They only write reviews, with no building. Steve
-  also approved a backup push of `main` and the unmerged F20 branch that day. Later pushes need Steve to say
+  approved separate, independent Game Design and Engineering reviews. Both are finished, and
+  Steve approved merging them. The PM's comparison is `docs/direction/review-summary.md`. Steve's answers about heat,
+  real lean and sliding cargo (`docs/direction/2026-11-30-heat-and-lean.md`) come first where they differ. Steve
+  still needs to confirm how the PM understood the pipes answer. The PM is writing the rules and pass marks for Steve
+  to approve. Steve also approved a backup push of `main` and the unmerged F20 branch that day. Later pushes need Steve to say
   "push" again. **Don't build, merge, delete or archive anything until Steve approves the next phase.**
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable

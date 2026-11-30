@@ -127,7 +127,8 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   and 2 bar needs medium retuning plus a breathing and cabin-pressure decision. 4 bar breaks earning oxygen by diving;
   7 bar is in the water clouds. Wings fly at 4 and 7 bar but can't hover at a wreck.
 - **Core mechanics (Steve, 2026-11-30):** pipes, weight and imbalance stay. How detailed they are and how they work are
-  still open. See `docs/direction/2026-11-30-core-mechanics.md`.
+  still open. Steve's later answers add a heat loop and a ship that really leans, with sliding cargo
+  (`docs/direction/2026-11-30-heat-and-lean.md`). The reviews are compared in `docs/direction/review-summary.md`. See `docs/direction/2026-11-30-core-mechanics.md`.
 - **New direction (Steve, 2026-11-30):** Godot, with a 2D or 2.5D side view, about building a home in the sky. See
   `docs/direction/2026-11-30-godot-direction.md` and the PM's `docs/direction/pivot-assessment.md` (waiting for
   review). The tasks in this file are on hold. Don't close, delete or start any until Steve approves the new plan.
