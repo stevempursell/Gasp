@@ -266,3 +266,61 @@ the brief, the backlog and selected pipe, fluid, weight and balance headers were
 performance and art costs weren't checked. The example sums were checked, but not how they feel. PM opinions in the
 backlog weren't treated as Steve's decisions. Before Part 1 was committed, its author didn't read the PM's
 assessment, the earlier pivot brief or the Engineering review, or open the shared notes folder.
+
+# Comparison with the PM's assessment
+
+Written after Part 1 was committed as `a017aeb`. Part 1 hasn't changed. Most of the PM's assessment came before Steve
+made pipes, weight and imbalance core. Steve's answers already say its advice on balance, lift, swaying artwork and
+testing needs another look.
+
+## What we agree on
+
+Finds should improve home, one-contents pipes should show cause and effect, and the old simulation shouldn't return.
+We agree on limited trip air, one player, a safety line before a skiff, recoverable failures and tests with new
+players. We each suggested visible lift bags or cells independently.
+
+## Where we disagree
+
+- **Heart of the game:** the PM chose the breathable bubble. I'd use pipe-fed lift against weight, because it links
+  the three core mechanics. Safe rooms and carried air don't need a dome. Steve hasn't decided on the bubble.
+- **Systems and first lesson:** the PM starts with seal, power and lift, then a leak and an engine. I'd use warm gas
+  and one shared flow supply, with one pipe that levels the home.
+- **Travel:** the PM starts with slow travel. I'd earn drifting. The PM's two early destinations answer Steve's "go
+  from A to B" concern sooner, which is a real cost of my plan.
+- **Testing:** in the PM's plan, new players wouldn't try the main choices until after a first playable version of up
+  to six weeks. I'd test balance first, so room and art plans don't rely on an untested mechanic.
+- **Losing:** the PM takes the whole trip's haul. I'd keep small finds and leave heavy ones to recover. Test both.
+
+If **only the artwork sways**, players can't see real imbalance. Engineering should check tilting the rooms, pipes
+and character together on screen, while keeping walking collisions still.
+
+## What each review missed
+
+**The PM's review** didn't explain how salvage became a punishment, or mention the missing vertical pipe runs or
+image 2's red 100% seal. It also lacked left-right choices and recovery from imbalance, mainly because of when it was
+written.
+
+**My review** missed:
+
+- the Next Fest dates, the images' unknown source and licence, and a side-by-side painted and pixel art test;
+- safe room removal, and longer walks and repairs in larger homes;
+- options to reduce tilt, shake and lightning flashes;
+- one shared guide to room sizes, pipe points and cameras.
+
+I haven't checked the PM's Godot or Next Fest claims, code counts, backup or past-session search.
+
+## What I'd change now
+
+My main recommendation and Level 2 stay the same. I'd change five things:
+
+1. Add reduced tilt to the balance test, with markers and a level gauge that show the same information.
+2. Give the **later loop test** two visible destinations and one short drift. Leave both out of the first test. Steve
+   decides whether drifting counts as earned travel.
+3. Measure an unprompted second trip in that later test. My "build or fetch more" check can't show whether people
+   want to explore again.
+4. Add safe room removal and the time spent walking and repairing to that later test.
+5. Compare painted and pixel art, and check that pipes, bags and lean are readable in both. If Steve approves,
+   sketches can start alongside the grey box. Finished art should wait for its results.
+
+Don't let Next Fest shorten the test or lower its pass marks. Before work starts, the PM should combine Steve's
+choices into one plan, so teams don't follow two different first tests.
