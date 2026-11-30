@@ -12,7 +12,8 @@ merging both reviews. **Nothing has been built or played.**
 >   reading.**
 > - **Lean:** the ship really leans. That can affect walking and the winch. Loose things slide, and cargo can go
 >   overboard. This replaces the PM's picks below to keep floors level and only make cargo look like it's sliding.
-> - **Next:** the PM is writing the rules and pass marks. Steve hasn't approved any building.
+> - **Next:** the [rules and pass marks](rules-plan.md) are waiting for Steve, and replace this page's plan and time
+>   estimates. Steve hasn't approved any building.
 
 ## What the PM now recommends
 **Make pipes, lift and weight the heart of the game.** Building and salvage decide where the weight is. Pipes send
