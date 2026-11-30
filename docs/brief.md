@@ -1,5 +1,8 @@
 # GASP: design brief
 
+> **Out of date (Steve, 2026-11-30).** GASP is moving to Godot, with a 2D or 2.5D side view. Follow
+> [Steve's new direction](direction/2026-11-30-godot-direction.md). This page is kept as a record.
+
 Agreed with Steve on 2026-11-24 (draft 2). Steve owns the design. Change this file only when he decides something
 new, and note the date beside the change.
 

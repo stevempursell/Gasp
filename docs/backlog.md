@@ -44,7 +44,7 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 | F17 | Fixes from the F15 second run (2026-11-26): mouse look about 7 times too slow; no controls card on foot; the oxygen prompt shows when near a canister instead of when aimed at | Play | done (2026-11-27, merged) | A full turn takes about 16 cm of mouse at 800 dpi, proved through the real input path; Tab, F1 and View show an on-foot card; use prompts follow the crosshair. Then Steve plays the float test |
 | F18 | Fixes from Steve's own play (2026-11-27): gamepad controls feel inverted (camera and build wheel); no sense of motion; the rig's weight isn't shown; switches don't say what they switch; pipes don't say what flows where | Play | done (2026-11-27, merged) | Every gamepad axis checked against the usual convention (stick up looks up, stick right turns right, the wheel picks the slice the stick points at) with a test each, plus an invert-Y setting for the gamepad; altitude change visible in the world (clouds passing, layers moving by); the helm shows the rig's mass and its lift; every switch and valve names what it controls and its state; a pipe shows what's in it and which way it flows |
 | F19 | Engines: steer the rig sideways, burning methane with stored oxygen (Steve, 2026-11-27), for "go from A to B" challenges | Sim + Play | done (2026-11-27, merged) | An engine part on the build wheel, fed by pipe with methane and oxygen, that pushes the rig sideways with an honest thrust and propellant use; the helm steers it; spent propellant lightens the rig |
-| F20 | Thicker air test (Steve, 2026-11-28): measure the starter rig, the F19 engine and a simple skiff at 1, 2, 4 and 7 bar, so Steve can choose the working layer's depth. Nothing in the game changes | Sim | in progress (Dev A, 2026-11-28) | A report in `docs/air-depth.md`: for each depth, air density and temperature, the envelope size for the starter rig's weight, spare lift with and without the engine plant, the engine's thrust and top speed, a skiff's lift and wing needs, and what else would need retuning; a recommendation |
+| F20 | Thicker air test (Steve, 2026-11-28): measure the starter rig, the F19 engine and a simple skiff at 1, 2, 4 and 7 bar, so Steve can choose the working layer's depth. Nothing in the game changes | Sim | stopped (2026-11-28: report finished on `claude/f20-air-depth-e656b9`, not merged, by Steve's choice; the game stays at 1 bar) | A report in `docs/air-depth.md`: for each depth, air density and temperature, the envelope size for the starter rig's weight, spare lift with and without the engine plant, the engine's thrust and top speed, a skiff's lift and wing needs, and what else would need retuning; a recommendation |
 
 ## 2. Right after the float test
 
@@ -121,7 +121,19 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   5,000 bar), so a carbon-bed methane separator collects 0.32 kg/min (its blower power isn't modelled). Gaps: no real
   gamepad, keyboard or Deck; the engine's waste heat goes to the sky, not the envelope; number keys reach only the
   first 10 of 12 wheel pieces; the use prompt reaches 3 m, so the demo's player start is just out of reach of the engine.
-- **Open question for Steve (2026-11-27): thicker air.** The working layer at 1 bar holds 0.17 kg/m³ of air, a seventh
+- **F20 result (Dev A, 2026-11-28; report on branch `claude/f20-air-depth-e656b9`, not merged, by Steve's choice; Steve chose to stay at 1 bar):** Dev A
+  recommends 2 bar with a 66,700 m³ envelope, else 1 bar. The PM recommends staying at 1 bar: deeper air lifts more
+  (1.5 times at 2 bar, 2.2 at 4) but makes the rig slower, a balloon skiff is still 23 m across at 2 bar (28 m at 1),
+  and 2 bar needs medium retuning plus a breathing and cabin-pressure decision. 4 bar breaks earning oxygen by diving;
+  7 bar is in the water clouds. Wings fly at 4 and 7 bar but can't hover at a wreck.
+- **New direction (Steve, 2026-11-30):** Godot, with a 2D or 2.5D side view, about building a home in the sky. See
+  `docs/direction/2026-11-30-godot-direction.md` and the PM's `docs/direction/pivot-assessment.md` (waiting for
+  review). The tasks in this file are on hold. Don't close, delete or start any until Steve approves the new plan.
+- **Float test verdict (Steve, 2026-11-28): the hard-science approach is not fun, and the game needs a new loop.** All
+  Devs are recalled. Start no feature work until Steve picks a loop; the brief still describes the old one. From
+  Steve's play: pipe placement was great; the goal, the motion and what the systems were doing weren't clear. Steve
+  hasn't played F18 or F19, which tried to fix some of that.
+- **Answered (Steve, 2026-11-28: stay at 1 bar): thicker air.** The working layer at 1 bar holds 0.17 kg/m³ of air, a seventh
   of Earth's, which weakens lift, propellers and wings. A giant's air can't be heavy, but deeper is denser (about 0.45
   at 4 bar, 0.65 at the 7.4 bar water clouds). PM recommends a Dev test of the rig, engine and a simple skiff at 1, 2,
   4 and 7 bar before choosing.

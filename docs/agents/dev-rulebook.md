@@ -350,3 +350,28 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** a new bottom-centre panel or an extra card row takes the room the debug readout uses.
 - **How to apply:** fold new controls into existing rows; when a panel must take bottom-centre, move or test the readout with it.
 - **Source:** Dev B, 2026-11-27, F19.
+
+### Use the sim files without Unreal for design numbers, and check them first
+- **Why:** a small stand-in for Unreal's basic types lets the real sim code run in seconds, but a mistake in the stand-in gives believable wrong numbers.
+- **How to apply:** reproduce numbers the game already reports before trusting new ones. It doesn't replace the Unreal tests.
+- **Source:** Dev A, 2026-11-28, F20 (`tools/air-depth/`).
+
+### Check a change's side effects as well as its target
+- **Why:** thicker air raises the propeller's thrust but lowers top speed, because drag grows faster; deeper air also holds more water, which breaks the oxygen dive at 4 bar.
+- **How to apply:** for each number a change improves, work out what else depends on the same input.
+- **Source:** Dev A, 2026-11-28, F20.
+
+### Check what the model holds fixed before trusting a trend
+- **Why:** the heat loss per square metre doesn't change with depth in the game, so reactor heat looks better at depth than it would really be.
+- **How to apply:** list the fixed inputs next to the result, and label any estimate that fills the gap.
+- **Source:** Dev A, 2026-11-28, F20.
+
+### Say when and at what altitude a spare-lift number was read
+- **Why:** the engine plant's shortfall reads 2,032, 1,979 or 1,959 kg depending on the moment.
+- **How to apply:** give the time since the load went on, and whether the rig was held or drifting.
+- **Source:** Dev A, 2026-11-28, F20.
+
+### Use the Write tool for large files
+- **Why:** a Bash command that carries a large file can be too long for Windows.
+- **How to apply:** write the file with the Write tool, then run it.
+- **Source:** Dev A, 2026-11-28, F20.
