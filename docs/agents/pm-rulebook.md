@@ -26,11 +26,21 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   after the float test (backlog A1).
 - **Source:** Square One lessons, 2026-11-22.
 
-### Start sessions fresh, and hand the PM over now and then
-- **Why:** one Square One session ran a whole month, and every late turn carried that month's cost.
-- **How to apply:** start agents fresh with a brief, never forked. After each milestone, offer Steve a hand-over to a
-  fresh PM session with a State of the Union.
-- **Source:** Square One lessons, 2026-11.
+### One session per task: start fresh, then close it
+- **Why:** every turn carries the whole history of its session. One Square One session ran for a month. On 2026-12-01
+  the PM gave the second playable ship to the Dev session that had built the first, and Steve said: "Why are you keeping
+  zombie sessions around? We should start new sessions to save on tokens by keeping context targeted to each task."
+- **How to apply:**
+  - Start a fresh session for each new task, even for the same role, code or branch. **A new round of work after Steve
+    plays counts as a new task.** Don't fork sessions, and don't keep one open just because it knows the code. Put what
+    the next session needs in the brief, README and commits, and list only what it needs to read.
+  - Only go back to a session to finish or fix **the same task** before it's accepted.
+  - Once the PM accepts the work, check for unsaved files and copy anything Git ignores that we want to keep. Then
+    archive the session and tell Steve. Keep its branch. (The PM took this from Steve's message. Steve didn't say it in
+    those words, and can change it.) Still ask before starting an agent on work Steve hasn't approved.
+  - This goes for the PM too. After each milestone, offer Steve a hand-over to a fresh PM session with a State of the
+    Union.
+- **Source:** Square One lessons, 2026-11; Steve, 2026-12-01.
 
 ### Use cheaper models where the work allows
 - **Why:** token cost.
