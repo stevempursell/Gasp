@@ -18,7 +18,8 @@ const Fx := preload("res://fx.gd")
 const Hud := preload("res://hud.gd")
 const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
-const SKY := preload("res://sky.gdshader")
+const PaintedSky := preload("res://sky/sky.gd")
+const FRONT := preload("res://sky/front.gdshader")
 
 ## The cargo at the start: what it is, then where its bottom edge sits.
 const START: Array[Array] = [
@@ -75,7 +76,7 @@ var _view: StormView
 var _weather: Weather
 var _dark: CanvasModulate
 var _camera: Camera2D
-var _sky: ColorRect
+var _sky: PaintedSky
 var _front: ColorRect
 var _drift: float = 0.0
 var _look: Vector2 = Vector2(50, -110)
@@ -114,8 +115,12 @@ var _first_break: bool = false
 
 func _ready() -> void:
 	_add_controls()
-	_sky = _cloud_layer(-10, 0.0)
-	_front = _cloud_layer(4, 1.0)
+	var behind: CanvasLayer = CanvasLayer.new()
+	behind.layer = -10
+	add_child(behind)
+	_sky = PaintedSky.new()
+	behind.add_child(_sky)
+	_front = _near_clouds()
 	_weather = Weather.new()
 	_front.get_parent().add_child(_weather)
 	_dark = CanvasModulate.new()
@@ -156,9 +161,10 @@ func _ready() -> void:
 			add_child(robot)
 
 
-func _cloud_layer(order: int, front: float) -> ColorRect:
+## Thin clouds that pass in front of the ship.
+func _near_clouds() -> ColorRect:
 	var layer: CanvasLayer = CanvasLayer.new()
-	layer.layer = order
+	layer.layer = 4
 	add_child(layer)
 	var holder: Node2D = Node2D.new()
 	holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -168,8 +174,7 @@ func _cloud_layer(order: int, front: float) -> ColorRect:
 	rect.position = -rect.size * 0.5
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = SKY
-	mat.set_shader_parameter("front", front)
+	mat.shader = FRONT
 	rect.material = mat
 	holder.add_child(rect)
 	return rect
@@ -761,19 +766,16 @@ func _process(dt: float) -> void:
 	_weather.storm = storm * 0.8
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
-	var middle: Vector2 = get_viewport_rect().size * 0.5
-	for rect: ColorRect in [_sky, _front]:
-		var holder: Node2D = rect.get_parent()
-		holder.position = middle
-		holder.rotation = shown - lean_now
-		holder.scale = Vector2.ONE * sqrt(_zoom / T.ZOOM_HOME)
-		var mat: ShaderMaterial = rect.material
-		mat.set_shader_parameter("drift", Vector2(_drift + flight.x * T.UNIT * 0.7, 0) + _look)
-		mat.set_shader_parameter("lift", (flight.height - T.START_HEIGHT) * 8.0)
-		mat.set_shader_parameter("storm", storm)
-		mat.set_shader_parameter("high_up", clampf((flight.height - 58.0) / 45.0, 0.0, 1.0))
-		mat.set_shader_parameter("flash", flash)
-		mat.set_shader_parameter("cover", _cover)
+	_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
+	var holder: Node2D = _front.get_parent()
+	holder.position = get_viewport_rect().size * 0.5
+	holder.rotation = shown - lean_now
+	holder.scale = Vector2.ONE * sqrt(_zoom / T.ZOOM_HOME)
+	var mat: ShaderMaterial = _front.material
+	mat.set_shader_parameter("drift", Vector2(_drift + flight.x * T.UNIT * 0.7, 0) + _look)
+	mat.set_shader_parameter("lift", (flight.height - T.START_HEIGHT) * 8.0)
+	mat.set_shader_parameter("storm", storm)
+	mat.set_shader_parameter("cover", _cover)
 	_update_hud()
 	_update_prompts()
 

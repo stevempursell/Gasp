@@ -81,7 +81,7 @@ func _draw_floor() -> void:
 			pts.append(Vector2(px, y + sin(world * 0.0021 + _t * 0.4 + float(k)) * 40.0))
 		pts.append(Vector2(3200, y + 2600.0))
 		pts.append(Vector2(-3200, y + 2600.0))
-		draw_colored_polygon(pts, Color(1.0, 0.45 + 0.1 * float(k), 0.16, 0.16))
+		draw_colored_polygon(pts, Color(1.0, 0.45 + 0.1 * float(k), 0.16, 0.10))
 
 
 func _draw_current(c: Storm.Current) -> void:

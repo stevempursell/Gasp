@@ -1811,6 +1811,73 @@ func _demo_salvage() -> void:
 	await _salvage_check()
 
 
+## Pictures of the sky, everywhere it should look different.
+func _demo_sky() -> void:
+	await wait(2.0)
+	var f: Flight = game.flight
+	await take_wheel()
+	for place: Array in [["safe", 51.0, 60.0], ["high", 98.0, 190.0], ["storm", 0.0, 30.0], ["deep", -66.0, 70.0]]:
+		await _hover(place[1], place[2])
+		await shot(place[0])
+	await _hover(51.0, 0.0)
+	await put_down()
+	await wait(3.0)
+	await shot("safe-close")
+	await take_wheel()
+	await _hover(60.0, 140.0)
+	game.wheel_zoom = T.ZOOM_OUT
+	await wait(2.0)
+	await shot("zoomed-out")
+	game.wheel_zoom = T.ZOOM_IN
+	await wait(2.0)
+	await shot("zoomed-in")
+	game.wheel_zoom = 1.0
+	for calm: bool in [false, true]:
+		game.set_steady(calm)
+		f.set_left = 40.0
+		f.left = 40.0
+		f.set_right = 14.0
+		f.right = 14.0
+		f.lean = deg_to_rad(17.0)
+		await wait(1.5)
+		await shot("tipped-steady-view" if calm else "tipped")
+		await _hover(60.0, 140.0)
+	game.set_steady(false)
+	await _hover(51.0, 60.0)
+	await until(func() -> bool: return game._sky._bolt > 0.95, 15.0)
+	await wait(0.35)
+	await shot("distant-lightning")
+
+
+## Holds the ship still at a height.
+func _hover(height: float, x: float) -> void:
+	var f: Flight = game.flight
+	f.height = height
+	f.x = x
+	f.speed = 0.0
+	f.set_speed = 0.0
+	f.climb_speed = 0.0
+	f.lean = 0.0
+	f.lean_v = 0.0
+	f.tank = 70.0
+	f.storm.patches = f.storm.patches.filter(func(p: Storm.Patch) -> bool: return absf(Storm.gap(p.x, x)) > 28.0 or absf(p.h - height) > 26.0)
+	var each: float = (height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 0.8
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(2.2)
+	game.hud._message_left = 0.0
+	await wait(0.1)
+
+
+func _demo_look() -> void:
+	await wait(2.0)
+	await take_wheel()
+	await _hover(51.0, 60.0)
+	await shot("a")
+	await _hover(-66.0, 70.0)
+	await shot("b")
+
+
 func _demo_level() -> void:
 	await _level_check()
 
