@@ -4,7 +4,8 @@
 whether you'd finish one trip and want to start another.
 
 **This is what we're building now.** Steve [played the first version](2026-12-01-first-play.md), then
-[approved this one](2026-12-01-build-steering-repairs-and-tank.md). The dive felt risky and fun, and tipping worked well,
+[approved this one](2026-12-01-build-steering-repairs-and-tank.md) and
+[changed how broken parts work](2026-12-01-broken-parts.md). The dive felt risky and fun, and tipping worked well,
 so **keep both.** The first version's brief is in Git, in commit `d1efab2`.
 
 **The whole loop is the game:** spot something, dive for heat, choose how to use it, climb and find what you spotted,
@@ -17,8 +18,8 @@ there, so you take the wheel and steer down into the storm. You line up with a g
 run to lower the scoop. Hot gas rushes along the pipe and swirls into your tank.
 
 Then you see a rough patch ahead. Do you reel in the scoop first, or run back and try to steer around it with the scoop
-still out? You clip the edge. The ship lurches, and **a pipe bursts and sprays hot gas.** Do you patch it now, or get out
-first?
+still out? You clip the edge. The ship lurches, and **a pipe bursts and sprays hot gas.** Less heat gets through now. Do you
+fix it, or limp out of the storm first?
 
 You climb into the light, follow the beacon and slow down beside the wreck. You winch the boiler aboard, and the ship
 tips. **You crank up the burner on the heavy side to level out.** In the workshop, you use heat to make pipe, then lay it
@@ -56,17 +57,25 @@ appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive 
 - **Getting through it takes skill.** Players spot rough patches coming and steer around them or through gaps. Going
   deeper, going faster or leaving the scoop out makes this harder, but gets more heat or saves time.
 - **Rough patches shove and tip the ship.** Cargo can slide or fall off, and the scoop can get knocked shut.
-- **Bad hits can also break things:** a pipe, a burner, the propeller or the scoop. A broken pipe cuts off whatever's
-  past the break and leaks heat. **Damage only comes from weather players could see coming.** Nothing breaks at random
+- **Bad hits can also break things:** a pipe, a burner, the propeller or the scoop. **Broken parts still work,
+  but dramatically worse** (see below). **Damage only comes from weather players could see coming.** Nothing breaks at random
   or in calm air. Show and say what broke, where it is and what it's doing to the ship.
 - **Don't bury players in repairs.** Leave time to react between hits, and limit how many things can be broken at once.
   Flying and choosing when to leave should still be the main part of a dive.
 
 ## Repairs and laying pipe
-- **A quick patch is always free.** Players go to the broken part and hold a button. This stops any leak and gets the
-  part working again, but not as well. **It never needs heat, parts or the workshop,** so nobody gets stuck.
-- **A proper repair needs a part from the workshop.** It uses heat to make one, then the player carries it over and
-  fits it. For a broken pipe, that means laying a new piece. Players choose whether the repair is worth the heat.
+- **Broken parts keep working, but dramatically worse.** [Steve chose this](2026-12-01-broken-parts.md) instead of free
+  patches. **Players should notice straight away,** and want to fix the part:
+  - **Pipe:** only a little of the heat sent through it arrives. The rest sprays out, and players can see it. It only
+    leaks while heat is moving through it, so it doesn't drain the tank by itself.
+  - **Burner:** it uses far more heat for the same lift. Its crank still works, so players can still balance the ship,
+    but it costs a lot more heat.
+  - **Propeller:** it uses far more heat and moves the ship slowly.
+  - **Scoop:** it gathers heat very slowly.
+- **The only way to fix a part is to replace it.** The workshop uses heat to make a new one, then the player carries it
+  over and fits it. For a broken pipe, that means laying a new piece. Players choose whether to spend heat on the repair
+  now, or keep losing it and fix the part later. Parts don't get worse over time, and more hits don't make a broken part
+  worse.
 - **The boiler needs pipe too.** After choosing where to put it, players make pipe in the workshop and lay it, piece by
   piece, from the tank to the boiler. **Connecting it finishes the repair.** This replaces the old wait while the
   workshop fixed it. Pieces snap into place, show where they can go, and can be picked up again without losing anything.
@@ -88,7 +97,8 @@ appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive 
 - **The cosy home,** boiler, winch, cargo players can tie down, safety line, steady view, menu, sound and quick restart.
   There are still no scores, crate counters or rescue goals.
 - **Players can always recover.** The lowest clouds always have some heat and a safe way out. Even if the ship is empty,
-  tipped, stopped, or has every breakable part broken, players can patch it, gather heat and rise.
+  tipped, stopped, or has every breakable part broken, players can slowly gather more heat than they lose, and rise.
+  They can also make the parts they need to fix it. **Recovering should be slow, but always possible.**
 - **No timer.** Players can do everything with a gamepad, or with a keyboard and mouse. Nothing relies on colour or sound
   alone. Use pictures and short messages, not numbers. The pipe counts for each route are fine.
 
@@ -100,7 +110,7 @@ later.
 ## How we make it
 1. **Make the dive fun first,** even if it looks rough: the wheel, cranks, real tank, scoop, hot currents and rough
    patches. Play it, and fix what feels bad.
-2. **Add damage, quick patches, workshop parts and laying pipe.** Make sure they don't take over the flying.
+2. **Add damage, much weaker broken parts, workshop parts and laying pipe.** Make sure they don't take over the flying.
 3. **Finish the whole trip:** the beacon, the wreck, the boiler and the next choice. Play it all, then improve the
    dullest or most confusing part.
 4. **Let Steve play it** before adding anything else. Change it based on what Steve says.
@@ -120,7 +130,8 @@ case: no heat and everything broken. Replace the old Dive and Rise checks, and d
 - Was flying fun, even when nothing was going wrong?
 - Did you feel in control of the balance?
 - In the storm, did you have to choose between more heat and getting out?
-- Did damage make the dive more exciting, or get in the way? Was patching or properly repairing things a real choice?
+- Did damage make the dive more exciting, or get in the way? Was it a real choice to fix
+  things now or limp along?
 - Was laying pipe satisfying, and did you care which route you picked?
 - Was looking for the wreck interesting, or just a long trip?
 - Was running between jobs exciting or annoying?
