@@ -28,7 +28,6 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| dev-a-ship-v2 | Dev A | Playable ship, second version: steering, cranks, storms, repairs, laying pipe and a real tank (Steve, 2026-12-01) | the PM, approved by Steve | 2026-12-01 | own worktree, from `claude/playable-ship-629f46`; only changes `prototypes/playable-ship/` |
 
 ## Queue
 
