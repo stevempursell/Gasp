@@ -273,7 +273,7 @@ func _step_grab() -> void:
 		for c: Vector2 in held.corners():
 			half = maxf(half, absf(c.x - held.position.x))
 		var beside: bool = absf(away.y) < HALF + held.size.y * 0.5 - 6.0
-		_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away
+		_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away.limit_length(held.size.length() * 0.5 + RADIUS + 8.0)
 		grabbed.emit(held)
 	if held.lost or held.tied:
 		_let_go()

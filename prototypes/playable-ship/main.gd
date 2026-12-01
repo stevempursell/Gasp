@@ -525,9 +525,9 @@ func _process(dt: float) -> void:
 	var want: Vector2 = Vector2(at.x * T.LOOK_AHEAD, -75.0)
 	if player.overboard or player.hauling:
 		# Follow them down.
-		want.x += signf(at.x) * maxf(0.0, absf(at.x) - 480.0) * 0.8
-		want.y += clampf(at.y, 0.0, 900.0) * 0.75
-	_look = _look.lerp(want, 1.0 - exp(-(6.0 if player.overboard else 3.2) * real))
+		want.x += signf(at.x) * maxf(0.0, absf(at.x) - 420.0) * 0.9
+		want.y = lerpf(-75.0, at.y + 90.0, clampf(at.y / 260.0, 0.0, 1.0))
+	_look = _look.lerp(want, 1.0 - exp(-(11.0 if player.overboard else 3.2) * real))
 	var view: Vector2 = _look
 	if not steady:
 		view.y += sin(_t * 0.9) * 5.0
