@@ -1,5 +1,8 @@
 # Rules and pass marks for the first tests
 
+> **On the shelf (Steve, 2026-11-30).** We're building [a small playable ship](playable.md) to find out if it's fun. Don't
+> use this page to build or judge it. It's kept as a record.
+
 **This page is for building and testing. To understand the game, read [How it plays](how-it-plays.md).** Keep the
 numbers here out of the game's text and out of messages to Steve, unless Steve needs one to decide something.
 
@@ -8,7 +11,10 @@ By the PM, 2026-11-30. **Steve has approved this version,** including the PM det
 into rules we can test, using the [Game Design](review-game-design.md) and [Engineering](review-engineering.md)
 reviews.
 
-**Only test 1 can be built, after Dev A checks this version again.** If either the Dev or the PM finds a problem that changes the rules, pass marks or size of the test, they stop
+**On hold (Dev A's second check, `82b3e69`): don't build test 1 yet.** On the longest allowed ships, a crate can keep
+sliding past the time limit. Steve also needs to decide about gaps in pipes, undo and racks, and approve a small
+correction to example A. See the second check in `prototypes/godot-rules-test/PLAN-CHECK.md`, on the unmerged branch
+`claude/godot-rules-test-0e6484`. **Only test 1 was approved.** If either the Dev or the PM finds a problem that changes the rules, pass marks or size of the test, they stop
 and ask Steve. **Test 2 needs a separate yes.** Nothing here has been built or played. **Every number is a starting guess that
 testing can change.** Section 5 says which results were worked out on paper.
 

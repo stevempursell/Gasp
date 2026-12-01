@@ -126,11 +126,14 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
   (1.5 times at 2 bar, 2.2 at 4) but makes the rig slower, a balloon skiff is still 23 m across at 2 bar (28 m at 1),
   and 2 bar needs medium retuning plus a breathing and cabin-pressure decision. 4 bar breaks earning oxygen by diving;
   7 bar is in the water clouds. Wings fly at 4 and 7 bar but can't hover at a wreck.
+- **Safe clouds, dangerous depths (Steve, 2026-11-30):** see `docs/direction/2026-11-30-safe-clouds.md`. If players sink too deep, they can
+  always save the ship for now. **Still to design:** what each danger does, special gases, and how players save a ship
+  that's too heavy or has broken pipes. **Later:** a harder mode where they can lose the ship. None of this is in test 1.
 - **Core mechanics (Steve, 2026-11-30):** pipes, weight and imbalance stay. How detailed they are and how they work are
   still open. Steve's later answers add a heat loop and a ship that really leans, with sliding cargo
   (`docs/direction/2026-11-30-heat-and-lean.md`). The reviews are compared in `docs/direction/review-summary.md`, and the
-  approved rules and pass marks are in `docs/direction/rules-plan.md`. **Steve has approved the updated plan for
-  test 1.** Dev A checks it again before building (`docs/direction/2026-11-30-test1-decisions.md`). For how the game
+  approved rules and pass marks are in `docs/direction/rules-plan.md`. **The rules test is on the shelf.** On 2026-11-30 Steve approved a small playable ship instead
+  (`docs/direction/playable.md`). Notes from the rules test (`docs/direction/2026-11-30-test1-decisions.md`). For how the game
   plays, start with `docs/direction/how-it-plays.md`. Before test 2, decide how extra bags and scoops work. Wrecks and trade
   are reasons to go high, and trade still needs designing
   (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). See `docs/direction/2026-11-30-core-mechanics.md`.

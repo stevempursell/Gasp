@@ -390,3 +390,18 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** diving and refilling the bags each made sense alone, but together they cancelled out.
 - **How to apply:** for each flow, run anything that can move the same thing back at the same time.
 - **Source:** Dev A, 2026-11-30, test 1 plan check.
+
+### Search for the worst case before trusting a time limit
+- **Why:** random homes and a narrow search both made the sliding limit look safe. A wider search found homes that went over it.
+- **How to apply:** look for the slowest allowed case, check it a second way, and say what the search left out. Then decide whether that case matters to players.
+- **Source:** Dev A, 2026-11-30, second plan check.
+
+### Check that a failing example can happen in play
+- **Why:** the first setup that failed couldn't have started that way in play. A realistic one using the winch still failed.
+- **How to apply:** start from something that can happen in the game, then show the player action that causes the problem.
+- **Source:** Dev A, 2026-11-30, second plan check.
+
+### Ask what "try again later" does if it can never work
+- **Why:** undo would get stuck forever on cargo that had gone overboard.
+- **How to apply:** for each "try again later" rule, say what happens if it can never work.
+- **Source:** Dev A, 2026-11-30, second plan check.

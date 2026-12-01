@@ -45,12 +45,14 @@ Game code and art on Devs' or Art's branches, except by merging.
   Steve approved merging them. The PM's comparison is `docs/direction/review-summary.md`. Steve's answers about heat,
   real lean and sliding cargo (`docs/direction/2026-11-30-heat-and-lean.md`) come first where they differ. Steve
   still needs to confirm how the PM understood the pipes answer. Steve has approved the rules and pass marks in
-  `docs/direction/rules-plan.md`, but **only test 1 can be built, after Dev A checks it again.** Dev A's first check
+  `docs/direction/rules-plan.md`, but **that plan is on the shelf.** On 2026-11-30 Steve
+  approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). Only build what's
+  on that page. Don't use the old rules or pass marks. Dev A's first check
   (branch `claude/godot-rules-test-0e6484`) found eight decisions. Steve has made them
   (`docs/direction/2026-11-30-test1-decisions.md`). Steve has approved the updated plan. **Start with `docs/direction/how-it-plays.md`,
   and explain the game to Steve the same way.** Test 2 needs a
   separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. Later pushes need Steve to say
-  "push" again. **Apart from test 1, don't build, merge, delete or archive anything until Steve approves the next phase.**
+  "push" again. **Apart from the playable ship, don't build, merge, delete or archive anything until Steve approves the next phase.**
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
   `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.

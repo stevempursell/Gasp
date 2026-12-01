@@ -1,8 +1,8 @@
 # How it plays
 
-**Start here.** This page explains the game the way a player would experience it. It's all still a plan: nobody has
-built or played it yet. [The technical plan](rules-plan.md) is for building and testing the rules, **not for explaining
-the game.**
+**This page explains the bigger idea. [The playable ship](playable.md) is what we're building now.**
+
+**Start here.** This page explains the game the way a player would experience it. It's all still an idea: nobody has played it yet. [The old technical plan](rules-plan.md) is on the shelf.
 
 On 2026-11-30, after approving the technical plan, Steve wrote:
 
@@ -10,22 +10,25 @@ On 2026-11-30, after approving the technical plan, Steve wrote:
 > on numbers.
 
 ## The idea
-**Your home is a ship held up by hot gas. Go down where it's hot to gather heat, then use it to rise.** Use too much on
-other things, and you'll start to sink.
+**Your home is a ship held up by hot gas, and you're trying to keep it in the safe clouds.** Below you, it's hotter and
+stormier, and the pressure is higher. But that's where you'll find heat and other things you need. **Dive in, get what
+you came for, and climb out before it goes wrong.** If you're too heavy or can't stay hot, you could sink back into
+danger. ([Steve's words](2026-11-30-safe-clouds.md))
 
 ## One trip
 There's a wreck high above you, but your balloons are sagging. You open the valves on the pipes from your heat tank
-to the balloons, then press **Dive**. Heat drains from the balloons into the tank. The ship sinks into the warm orange
-clouds, where the scoop gathers more.
+to the balloons, then press **Dive**. Heat drains from the balloons into the tank. The ship sinks out of
+the safe clouds and into the hot, stormy ones below, where the scoop gathers more. **The longer you stay, the more heat
+you gather, but you're still in the storm.**
 
 When the tank is full, you press **Rise**. Heat rushes through the pipes, the balloons swell, and the ship climbs out of
-the clouds. The wreck comes into reach.
+the storm. The sky gets brighter, and the wreck comes into reach.
 
 You bring a heavy old boiler aboard on the right side, and the ship sinks a little and tips to the right. A loose crate
 trembles, then slides across the deck towards a gap in the railing. Do you run to tie it down, or let it go?
 
-Your balloons are cooling, and the workshop needs heat too. **You can't keep everything running for long. What matters
-most?**
+Your balloons are cooling, and the workshop needs heat too. **You can't keep everything running for long. What
+matters most?** Get it wrong, and you could sink back towards the storm.
 
 ## What players learn
 - **Heat does the work.** The same heat lifts the ship and runs the workshop. Later, it can run tools and engines too.
@@ -41,13 +44,18 @@ most?**
   and some can fall overboard. **If you need something to make progress, you can always get it back.**
 - **Removing a balloon can cost you.** Its heat goes into the tank, and anything that won't fit is lost. The game warns
   you first. Losing lift on one side can also tip the ship.
-- **Running out of heat isn't the end.** You sink into warmer air, where the scoop gathers heat for free. You can rise
-  again, as long as the ship isn't too heavy and the pipes still work.
+- **Running out of heat puts you in danger, but there's still a way back.** You sink into hotter, rougher air, where
+  the scoop can gather enough heat to rise again. Heat alone won't help
+  if the ship is too heavy or the pipes are broken. **But you can always save the ship.** It could be badly damaged,
+  and you might lose cargo, but you can limp home and rebuild.
 
 ## Why go up or down?
-- **Down:** gather heat and reach deeper finds. It's darker and more dangerous.
-- **Up:** reach other wrecks and, later, trade. The views should make the climb worth it. Solar power also works better
-  up there.
+- **The depths:** there's more heat, deeper finds and maybe special gases for fuel. But the deeper you go, the higher
+  the pressure, the hotter it gets and the worse the storms are. There may be lightning too. **You go down for a
+  reason, and you don't want to stay.**
+- **The safe clouds:** this is where you want to live. You can repair, build and plan your next trip.
+- **Higher up:** it's calmer and brighter, with more sun, other wrecks and, later, trade. **Reaching it should feel
+  like a reward. Staying up there means keeping the ship light and hot enough.**
 
 ## How players know what's happening
 **Show it on the ship first:** balloons swell and sag, heat moves through the pipes, lamps swing, the deck tilts and
@@ -62,9 +70,19 @@ clouds pass by. Then add a short message if it helps players decide what to do:
 show the ship moving up or down, which way it'll tip and what could fall. For example, show an outline of where the ship
 will end up. Simple gauges are fine. Use symbols and words too, so nothing depends on colour or the tilt alone.
 
+**Danger should be easy to see, too.** As you sink, the light fades, the clouds darken, the wind picks up and the hull
+creaks. If there's lightning, start with flashes far away. Players should have time to turn back before it gets serious.
+
 ## Ideas that need a better design
-**These haven't been approved. They're here because the numbers worked, but the ideas were hard to explain.** Design
+**These designs haven't been approved.** Some are hard to explain, and others aren't worked out yet. Design
 each one around what players can see before adding it to the game:
+- **Danger in the depths:** decide what pressure, heat, storms and lightning actually do. **Players need a way to save the
+  ship even if it's too heavy or its pipes are broken,** and that still needs designing. Later, a harder mode could let
+  them lose the ship for good. Each
+  one should give players something different to notice and respond to. They shouldn't all just drain a health bar.
+  They aren't in test 1.
+- **Special gases:** only add one if it gives players a new reason to go somewhere or a new choice to make. Don't bring
+  back the complicated gas system.
 - **Solar power:** make the **cloud tops** the turning point. Below them, there isn't enough sun to keep you up, so you
   still need to gather heat. Above them, sunlight can keep you up by itself. Sink back into the clouds, and you'll need
   heat again. Players could **see** when they've made it. We'd need to design and test how much equipment this takes,

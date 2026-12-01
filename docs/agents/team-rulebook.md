@@ -103,10 +103,13 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
   which version is where (test build, Steam branches, GitHub, local).
 - **Source:** PM brief, 2026-11-24.
 
-### Design and explain the game as the player would live it
+### Make it fun first, and explain it as the player would live it
 - **Why:** Steve said the PM must "communicate and design in terms that are legible and not get so hung up on numbers",
   and that the lift paragraphs "make no sense to a human".
-- **How to apply:** start with what the player sees, does and chooses, and why they'd care. Work out the numbers after
+  Steve also asked, "Why aren't we just focusing on fun?"
+- **How to apply:** build something small to play early, and change it based on how it feels. Don't try to prove a
+  rulebook before anyone has played. Keep tests small, and only fix rare problems if they could ruin someone's play in
+  the current version. Start with what the player sees, does and chooses, and why they'd care. Work out the numbers after
   that, and keep them in the technical plan and test reports. If a rule can't be explained as a moment in the game,
   look at the design again before adding more explanation. Describe Steve's choices by how they'd play, without option
   codes or formulas. Only use a number if Steve needs it to decide, and never hide a choice that changes how the game
