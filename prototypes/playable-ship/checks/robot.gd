@@ -1042,6 +1042,7 @@ func _demo_burst() -> void:
 
 func _demo_worst() -> void:
 	await _worst_check()
+	print("text: ", _text_problems.keys().slice(0, 8))
 
 
 func _demo_small() -> void:

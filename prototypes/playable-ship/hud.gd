@@ -424,7 +424,8 @@ func _draw_speed() -> void:
 
 func _draw_cards() -> void:
 	var y: float = 8.0
-	for c: Array in cards:
+	# Two is the most the storm can break at once. If there are ever more, the spanners still show where they are.
+	for c: Array in cards.slice(0, 2):
 		var go: String = "Fix it here: " + String(c[2]).left(1).to_lower() + String(c[2]).substr(1)
 		var rows: Array[String] = [c[0], c[1], go]
 		var sizes: Array[int] = [19, 16, 16]
@@ -445,6 +446,13 @@ func _draw_cards() -> void:
 			_text(rows[i], Vector2(box.position.x + SIDE + 44.0, ty), sizes[i], Color("ffd98a") if i == 0 else PAPER, box)
 			ty += _text_size(rows[i], sizes[i]).y + APART
 		y = box.end.y + 8.0
+	if cards.size() > 2:
+		var more: String = "And %d more to fix" % (cards.size() - 2)
+		var ms: Vector2 = _text_size(more, 16)
+		var mbox: Rect2 = Rect2(size.x - ms.x - SIDE * 2.0 - 8.0, y, ms.x + SIDE * 2.0, ms.y + TOP * 2.0)
+		boxes.append(mbox)
+		_round_box(mbox, Color("4a1f24", 0.93), 12)
+		_text(more, mbox.position + Vector2(SIDE, TOP), 16, PAPER, mbox)
 
 
 # --- The beacon and warnings ---
