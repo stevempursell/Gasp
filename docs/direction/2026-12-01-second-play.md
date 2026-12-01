@@ -18,7 +18,5 @@ Steve played version 2 (`dfdac04` on `claude/playable-ship-v2-f7ab61`), then wro
 
 Steve didn't mention repairs, laying pipe, finding the wreck or the bigger tank, so we don't know how those felt.
 
-**The concept art:** Steve now says they drew it up. We don't know which images Steve means or how they were made, so
-the saved references are still only for mood until Steve says more.
-
-**Steve hasn't approved the next version yet.** The PM is proposing one. Don't build it without Steve's yes.
+**Later that day,** Steve explained how the concept art was made, said how they want the sky to look, and
+[approved version 3](2026-12-01-sky-and-pixel-art.md).

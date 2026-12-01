@@ -47,11 +47,14 @@ Game code and art on Devs' or Art's branches, except by merging.
   still needs to confirm how the PM understood the pipes answer. Steve has approved the rules and pass marks in
   `docs/direction/rules-plan.md`, but **that plan is on the shelf.** On 2026-11-30 Steve
   approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). On 2026-12-01 Steve
-  played it and approved the second version, which that page now covers. **Steve played version 2 and found it a lot more fun**
-  (`docs/direction/2026-12-01-second-play.md`). **Steve hasn't approved version 3 yet, so don't build it.** Version 2 is `dfdac04` on
+  played it and approved the second version. **Steve played version 2 and found it a lot more fun**
+  (`docs/direction/2026-12-01-second-play.md`). **Steve approved version 3:** one grab button, zoom, a small hold with
+  optional salvage, and the sky from Steve's art (`docs/direction/2026-12-01-sky-and-pixel-art.md`). The brief is
+  `docs/direction/playable.md`. A fresh Dev session builds it from version 2. Steve wants to consider a pixel-art tool,
+  but hasn't approved one. GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
-  version 1 is in `captures/first-play/`. Git ignores both. No agents are running. Start the next round in a fresh
-  session from that branch. Only build what's
+  version 1 is in `captures/first-play/`. Git ignores both. See the roster for who's running. Start each round in a fresh
+  session. Only build what's
   on that page. Don't use the old rules or pass marks. Dev A's first check
   (branch `claude/godot-rules-test-0e6484`) found eight decisions. Steve has made them
   (`docs/direction/2026-11-30-test1-decisions.md`). Steve has approved the updated plan. **Start with `docs/direction/how-it-plays.md`,
