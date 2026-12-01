@@ -1,8 +1,10 @@
 # How it plays
 
 **This page explains the bigger idea. [The playable ship](playable.md) is what we're building now.**
+[Steve has played the first version](2026-12-01-first-play.md). The next one adds steering, repairs and a real tank, and
+it comes first where the two pages differ.
 
-**Start here.** This page explains the game the way a player would experience it. It's all still an idea: nobody has played it yet. [The old technical plan](rules-plan.md) is on the shelf.
+**Start here.** This page explains the game the way a player would experience it. Steve has only played a first rough trip, so much of this is still just an idea. [The old technical plan](rules-plan.md) is on the shelf.
 
 On 2026-11-30, after approving the technical plan, Steve wrote:
 

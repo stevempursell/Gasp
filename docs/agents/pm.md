@@ -46,7 +46,8 @@ Game code and art on Devs' or Art's branches, except by merging.
   real lean and sliding cargo (`docs/direction/2026-11-30-heat-and-lean.md`) come first where they differ. Steve
   still needs to confirm how the PM understood the pipes answer. Steve has approved the rules and pass marks in
   `docs/direction/rules-plan.md`, but **that plan is on the shelf.** On 2026-11-30 Steve
-  approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). Only build what's
+  approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). On 2026-12-01 Steve
+  played it and approved the second version, which that page now covers. Only build what's
   on that page. Don't use the old rules or pass marks. Dev A's first check
   (branch `claude/godot-rules-test-0e6484`) found eight decisions. Steve has made them
   (`docs/direction/2026-11-30-test1-decisions.md`). Steve has approved the updated plan. **Start with `docs/direction/how-it-plays.md`,
