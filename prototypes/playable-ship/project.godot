@@ -2,7 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Tipping Deck"
+config/name="Playable Ship"
+run/max_fps=120
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
@@ -12,6 +13,7 @@ boot_splash/bg_color=Color(0.16, 0.24, 0.38, 1)
 
 window/size/viewport_width=1280
 window/size/viewport_height=800
+window/vsync/vsync_mode=0
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
