@@ -129,7 +129,9 @@ Order below is the build order. Sim and Play run side by side after S4–S5.
 - **Core mechanics (Steve, 2026-11-30):** pipes, weight and imbalance stay. How detailed they are and how they work are
   still open. Steve's later answers add a heat loop and a ship that really leans, with sliding cargo
   (`docs/direction/2026-11-30-heat-and-lean.md`). The reviews are compared in `docs/direction/review-summary.md`, and the
-  approved rules and pass marks are in `docs/direction/rules-plan.md`. **Only test 1 can be built.** Wrecks and trade
+  approved rules and pass marks are in `docs/direction/rules-plan.md`. **Steve has approved the updated plan for
+  test 1.** Dev A checks it again before building (`docs/direction/2026-11-30-test1-decisions.md`). For how the game
+  plays, start with `docs/direction/how-it-plays.md`. Before test 2, decide how extra bags and scoops work. Wrecks and trade
   are reasons to go high, and trade still needs designing
   (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). See `docs/direction/2026-11-30-core-mechanics.md`.
 - **New direction (Steve, 2026-11-30):** Godot, with a 2D or 2.5D side view, about building a home in the sky. See

@@ -375,3 +375,18 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** a Bash command that carries a large file can be too long for Windows.
 - **How to apply:** write the file with the Write tool, then run it.
 - **Source:** Dev A, 2026-11-28, F20.
+
+### Try starting points between the ends, too
+- **Why:** solar sums that only started at the top and bottom seemed to show two steady heights. Starting in between showed that the home stayed wherever it was.
+- **How to apply:** try several starting points in between, including just above and below any point where the result might change. Then check that it goes back to the same place after a small nudge.
+- **Source:** Dev A, 2026-11-30, test 1 plan check (the PM's sums were wrong).
+
+### Try a pass mark on the biggest and smallest allowed cases before approving it
+- **Why:** the recovery mark worked for the starter home, but some other allowed homes could never pass it.
+- **How to apply:** before approving a mark, test the smallest, biggest, heaviest and lightest cases it says it covers.
+- **Source:** Dev A, 2026-11-30, test 1 plan check (the PM's mark was wrong).
+
+### Test opposite flows together
+- **Why:** diving and refilling the bags each made sense alone, but together they cancelled out.
+- **How to apply:** for each flow, run anything that can move the same thing back at the same time.
+- **Source:** Dev A, 2026-11-30, test 1 plan check.
