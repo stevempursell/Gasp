@@ -1,85 +1,127 @@
-# The playable ship
+# The playable ship: fly it yourself
 
-**Keep your home flying, take risks to make it better, and go further.** We want to find out whether you'd finish one
-trip and want to start another.
+**Keep your home flying, take risks to make it better, and go further.** We want to find out whether flying is fun, and
+whether you'd finish one trip and want to start another.
 
-Steve asked for fun first on 2026-11-30. After seeing the tipping deck, Steve asked:
+**This is what we're building now.** Steve [played the first version](2026-12-01-first-play.md), then
+[approved this one](2026-12-01-build-steering-repairs-and-tank.md). The dive felt risky and fun, and tipping worked well,
+so **keep both.** The first version's brief is in Git, in commit `d1efab2`.
 
-> Why are we laser focusing as if the saving of crates is the main loop?
+**The whole loop is the game:** spot something, dive for heat, choose how to use it, climb and find what you spotted,
+bring it home, improve your home, then choose the next trip. Tipping, sliding crates, repairs and laying pipe make that
+trip more interesting. **None of them should take over.**
 
-**It isn't.** Steve then approved building this whole loop. Crates sliding is what can happen when you load the ship
-badly or push your luck. The tipping deck is a starting point, not the game.
+## The trip
+A beacon flickers at the edge of the screen: **"Wreck detected", up and to the right.** You don't have enough heat to get
+there, so you take the wheel and steer down into the storm. You line up with a glowing current, let go of the wheel, and
+run to lower the scoop. Hot gas rushes along the pipe and swirls into your tank.
 
-## The loop
-1. **Spot** something you want from the safe clouds.
-2. **Dive** into danger for heat. Stay for more, or get out?
-3. **Use the heat.** Your pipes decide whether it goes to the balloons or the workshop.
-4. **Climb, explore and bring something home.** Its weight, and where you put it, change how the ship flies.
-5. **Use it to improve your home,** so you can do something new. **Then choose your next trip.**
+Then you see a rough patch ahead. Do you reel in the scoop first, or run back and try to steer around it with the scoop
+still out? You clip the edge. The ship lurches, and **a pipe bursts and sprays hot gas.** Do you patch it now, or get out
+first?
 
-## The first trip
-Your small, patched-up home is drifting in the safe clouds. High above, you spot a wreck with a broken boiler aboard.
-You don't have enough heat to reach it.
+You climb into the light, follow the beacon and slow down beside the wreck. You winch the boiler aboard, and the ship
+tips. **You crank up the burner on the heavy side to level out.** In the workshop, you use heat to make pipe, then lay it
+from the tank to the boiler. **Once it's connected, home is warmer and brighter, and flying is easier.** A new beacon
+appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive for more heat first?
 
-You **Dive**. The light fades, the wind howls and your tank fills. Do you leave now, or stay for more heat and a better
-chance of reaching the wreck? You press **Rise**, and the ship climbs out of the storm into the light.
+## Flying
+- **The wheel replaces Dive and Rise.** Take it to fly, and let go to walk around.
+  - **W and S** send the ship up or down by changing the heat in both balloons, while keeping the balance the player set.
+    W sends heat from the tank to the balloons. S sends it back. If the tank is full, the extra is lost, and players can
+    see it venting. The ship takes a moment to respond.
+  - **A and D** change its speed. To turn around, it slows to a stop, then picks up speed the other way. **It keeps that
+    speed when the player lets go of the wheel.** They can see how fast it's going and which way.
+  - **The propeller uses a little heat from the tank.** If the tank runs out, the ship coasts to a stop.
+- **The ship starts out slow and a bit clumsy,** but it should still be fun to fly. Players should feel it's heavy,
+  not that it's ignoring them.
+- **Each balloon has a burner with a crank.** Turn it up for more lift on that side, or down for less. It stays where
+  it's set. The balloon swells or sags to match. Changing one balloon can tip the ship and make the whole ship rise or
+  sink. **Players should be able to level a ship with a heavy side.** Cranks replace the balloon on/off valves.
 
-At the wreck, you winch the boiler aboard and choose where to put it. **The ship drops a little and tips to match.**
-Loose cargo may slide if you put the boiler somewhere awkward. Your balloons are cooling, and the workshop needs heat
-to fix the boiler. Your valves decide what gets it. **Can you fix the boiler before you sink, or do you need to dive
-again?**
+## Heat: the tank, pipes and scoop
+- **The tank is an object on the ship.** The inside of the ship no longer fills with gas. Players can see how full the
+  tank is, walk up to it, and see the pipes going in and out. Its weight counts towards balance. In this version, it
+  can't be moved, broken or lost. **Build it so a different tank could replace it later.**
+- **Keep the look of hot gas moving around the ship. Steve really liked it.** Show it coming into the scoop, moving
+  along the pipes, swirling in the tank, and going out to the balloons, propeller and workshop. Leaks and venting should
+  look like part of the same system.
+- **Pipes share the tank's heat** between the burners, propeller and workshop. When there isn't enough, they compete for
+  it. Keep the workshop's on/off valve.
+- **Players lower the scoop and reel it back in.** It gathers heat only while it's lowered into hot air. It slows the
+  ship and makes steering harder. **Hot currents glow and drift, so players fly the scoop through them.** The best
+  ones are deeper, near the worst weather.
 
-**The repaired boiler makes life aboard better.** The ship gets warmer and brighter, and can stay higher up. From there,
-you spot a new wreck. Do you spend your heat going there now, or dive for more first? **This version ends once you
-choose.** Show what you chose, and let players start again.
+## The storm
+- **Getting through it takes skill.** Players spot rough patches coming and steer around them or through gaps. Going
+  deeper, going faster or leaving the scoop out makes this harder, but gets more heat or saves time.
+- **Rough patches shove and tip the ship.** Cargo can slide or fall off, and the scoop can get knocked shut.
+- **Bad hits can also break things:** a pipe, a burner, the propeller or the scoop. A broken pipe cuts off whatever's
+  past the break and leaks heat. **Damage only comes from weather players could see coming.** Nothing breaks at random
+  or in calm air. Show and say what broke, where it is and what it's doing to the ship.
+- **Don't bury players in repairs.** Leave time to react between hits, and limit how many things can be broken at once.
+  Flying and choosing when to leave should still be the main part of a dive.
 
-## What it should feel like
-- **Home is cosy, and worth improving.** The player can see and use what they bring back.
-- **Diving is tense, and climbing out is a relief.** There's always a reason to go down and a reason to leave.
-- **Heat, pipes, weight and balance all work together.** Each one changes what the player can do on the trip.
-- **The player makes the decisions.** They choose when to leave, what gets heat and where to put the boiler. Different
-  choices should lead to different trips. No single choice should always be best.
-- **Things go wrong because of those choices,** not because someone pulls a lever to make crates slide. The player can
-  recover and keep going.
-- **The player can tell what happened,** and what to try next, without numbers.
-- **At the end, the player wants to take the next trip.**
+## Repairs and laying pipe
+- **A quick patch is always free.** Players go to the broken part and hold a button. This stops any leak and gets the
+  part working again, but not as well. **It never needs heat, parts or the workshop,** so nobody gets stuck.
+- **A proper repair needs a part from the workshop.** It uses heat to make one, then the player carries it over and
+  fits it. For a broken pipe, that means laying a new piece. Players choose whether the repair is worth the heat.
+- **The boiler needs pipe too.** After choosing where to put it, players make pipe in the workshop and lay it, piece by
+  piece, from the tank to the boiler. **Connecting it finishes the repair.** This replaces the old wait while the
+  workshop fixed it. Pieces snap into place, show where they can go, and can be picked up again without losing anything.
+  **Players can choose at least two routes:** a short one outside, where storms can break it, or a longer one inside,
+  where it's protected but needs more pipe. Show how much pipe each route needs.
+- **Each boiler spot still has an advantage and a downside.** The workshop roof needs the least pipe but tips the ship
+  left. The middle keeps it level but needs the most. By the scoop, the boiler gathers more heat once it's connected, but
+  tips the ship towards the gap.
 
-## What's in it
-- **Ship:** one short ship with rooms, a ladder, two balloons, a heat tank, a scoop, a workshop, and pipes with valves.
-  It really tips, and the player walks around and works its controls. If a balloon's valve is closed, it keeps its heat
-  during a dive, so the ship may tip. Balloons only refill after the player presses Rise.
-- **Places:** safe clouds, a storm below and a wreck above. Later, the player can see a second wreck, but can't go there
-  yet. The storm only changes the mood for now. Its wind, darkness and creaks make players want to leave, **but there's
-  no timer and it doesn't damage the ship.**
-- **Boiler:** the player winches it aboard, chooses from a few places to put it, then uses heat to fix it in place. Each
-  place needs a clear advantage and downside. Once it's fixed, the player can **see and feel** that the ship flies
-  better.
-- **Cargo:** there are a few everyday things aboard. If they're loose, they can slide or fall overboard, and the player
-  can tie them down. **There are no scores, rope limits, crate counters or rescue goals.** If something falls, the trip
-  carries on. Keep the safety line for the player. Crates don't need rescuing.
-- **Comfort and controls:** keep steady view, quick restart, gamepad, and keyboard and mouse. Everyone should be able to
-  tell what's happening without relying on colour or sound alone.
+## Finding the wreck
+- **The "Wreck detected" beacon** sits at the edge of the screen and points left or right and up or down. It gets
+  stronger as players get closer. It doesn't show the route or steer for them. Finding the wreck never depends on luck.
+- **The wreck is up high and well off to the side,** so going straight up won't reach it. Players find it, slow down
+  beside it, then use the winch. **There's no automatic docking.** If they drift away, they can come back and try again.
+- **The trip ends when players choose what's next** by taking the wheel and either heading for the new beacon or diving.
+  Show what they chose, and let them start again. They can see the bigger tank on the next wreck, but can't get it yet.
 
-**Not yet:** building with separate parts, removing parts, undo, working solar, trade, special gases, storm damage, crew,
-saving, finished art or playing the second trip. This isn't the full game. It's the smallest version that takes the
-player through the whole loop.
+## What stays the same
+- **The cosy home,** boiler, winch, cargo players can tie down, safety line, steady view, menu, sound and quick restart.
+  There are still no scores, crate counters or rescue goals.
+- **Players can always recover.** The lowest clouds always have some heat and a safe way out. Even if the ship is empty,
+  tipped, stopped, or has every breakable part broken, players can patch it, gather heat and rise.
+- **No timer.** Players can do everything with a gamepad, or with a keyboard and mouse. Nothing relies on colour or sound
+  alone. Use pictures and short messages, not numbers. The pipe counts for each route are fine.
+
+**Not yet:** finding, building or swapping tanks; changing the rest of the pipes or building other parts; a large map or
+random trips; working solar; trade; special gases; crew; skiffs; unlocking or upgrading steering; losing the ship;
+saving; finished art; or playing the second trip. Better tanks and better steering are good things for players to earn
+later.
 
 ## How we make it
-1. **Make the whole trip playable from start to finish, even if it's rough.** Don't polish one part first.
-2. **Play through it and improve the dullest or most confusing part.** Make sure it's a trip with choices, not a list of
-   chores.
-3. **Let Steve play it** before adding more features or much polish. Change it based on what Steve says.
+1. **Make the dive fun first,** even if it looks rough: the wheel, cranks, real tank, scoop, hot currents and rough
+   patches. Play it, and fix what feels bad.
+2. **Add damage, quick patches, workshop parts and laying pipe.** Make sure they don't take over the flying.
+3. **Finish the whole trip:** the beacon, the wreck, the boiler and the next choice. Play it all, then improve the
+   dullest or most confusing part.
+4. **Let Steve play it** before adding anything else. Change it based on what Steve says.
 
-**There are no numbers to match.** Change speeds, weights and timing so the choices matter and the trip keeps moving. Ask
-Steve before changing the loop, or what players do or choose. **If a fun part starts taking over, make it support the
-loop again.**
+**There are no numbers to match.** Change speeds, weights, amounts and timing so flying feels good, the choices matter
+and the trip keeps moving. Ask Steve before changing the loop, or what players do or choose. **If one part starts taking
+over, make it support the loop again.**
 
-**Keep tests small.** Make sure players can finish the trip, the controls and restart work, heat doesn't disappear by
-mistake, nobody gets stuck, and players can always recover. Don't chase rare problems that can't happen in this version.
+**Keep tests small.** Make sure players can finish the trip with each kind of control, the cranks can level a heavy
+ship, the controls and restart work, heat only leaves in ways players can see, and nobody gets stuck. Include the worst
+case: no heat and everything broken. Replace the old Dive and Rise checks, and don't chase rare problems.
+
+**Keep the version Steve played (`61ba6cd`)** so Steve can compare them. There's a separate copy on this PC in
+`captures/first-play/`, which Git ignores. Don't change it.
 
 ## After playing, ask Steve
-- Did it feel like **your home**, and did you want to make it better?
-- Which choice made you stop and think? Was there a part with no real choice?
-- Did the dive, the climb, and the ship's weight and balance work together?
-- When were you bored, confused or annoyed?
-- **When you saw the next wreck, did you want to go?**
+- Was flying fun, even when nothing was going wrong?
+- Did you feel in control of the balance?
+- In the storm, did you have to choose between more heat and getting out?
+- Did damage make the dive more exciting, or get in the way? Was patching or properly repairing things a real choice?
+- Was laying pipe satisfying, and did you care which route you picked?
+- Was looking for the wreck interesting, or just a long trip?
+- Was running between jobs exciting or annoying?
+- **When you saw the bigger tank, did you want to go and get it?**
