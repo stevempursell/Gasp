@@ -2,56 +2,118 @@ extends RefCounted
 ## Everything you would change to make the game feel different lives here.
 ## Distances are in pixels (the player is about 56 tall), times in seconds, angles in degrees.
 
-# --- Places. Heights have no real unit: 50 is the middle of the safe clouds. ---
+# --- Places. Distances across and up use the same unit. 50 is the middle of the safe clouds. ---
+const UNIT := 30.0              # Pixels in one unit.
 const STORM_TOP := 32.0
-const STORM_DEPTH := 80.0       # How far below its top the storm is at full strength.
+const STORM_DEPTH := 105.0      # How far below its top the storm is at full strength.
 const START_HEIGHT := 51.0
-const WRECK_HEIGHT := 80.0
-const WRECK_REACH := 8.0        # How close you need to be to use the winch.
-const SEE_NEXT_HEIGHT := 92.0   # Higher than the ship can go until the boiler's fixed.
-const NEXT_WRECK_HEIGHT := 104.0
+const WRECK := Vector2(300.0, 84.0)        # How far across, then how high.
+const NEXT_WRECK := Vector2(780.0, 108.0)
+const BEACON_FAR := 330.0       # The beacon is at its weakest this far away.
 
 # --- Heat ---
-const TANK_FULL := 135.0
-const BALLOON_FULL := 30.0
-const START_TANK := 0.0
+const BALLOON_FULL := 50.0
+const START_TANK := 12.0
 const START_BALLOON := 23.0
-const SCOOP_SPEED := 15.0        # How fast the scoop gathers deep in the storm, with a level ship.
-const SHALLOW_FILL := 0.45      # How full the tank can get at the top of the storm.
-const SCOOP_RISING := 0.15      # How much of that it still catches while the ship climbs.
-const SCOOP_STOPS_AT := 20.0    # Degrees. The more the ship tips towards this, the less the scoop catches.
-const DRAIN_SPEED := 7.0        # Dive: from each open balloon to the tank.
-const PIPE_SPEED := 8.0         # Rise: all the open pipes share this.
-const WORKSHOP_SPEED := 2.6
+const BURNER_SPEED := 6.5       # The fastest each burner can heat or drain its balloon.
+const PIPE_SPEED := 12.0        # The burners, propeller and workshop share this.
+const PROPELLER_USE := 0.42     # At full speed.
 const COOL_LOW := 0.0025        # How fast the balloons cool down low, and how much faster up high.
-const COOL_HIGH := 0.008
-const CLIMB_COST := 0.10        # Heat used to climb, and how much more it takes deeper in the storm.
-const DEEP_CLIMB_COST := 0.0125
+const COOL_HIGH := 0.006
+const LEAK := 1.3               # What a burst pipe loses from the tank.
+
+# --- The tank. To try a different one, add it here and change START_TANK_KIND. ---
+# The second one is the tank players can see on the next wreck, but can't get yet.
+# The ship is already balanced for the weight of its first tank when that's at its starting heat.
+const START_TANK_KIND := 0
+const TANKS: Array[Dictionary] = [
+	{"holds": 100.0, "size": Vector2(84, 116), "weight": 4.0, "gas_weight": 0.03},
+	{"holds": 220.0, "size": Vector2(132, 150), "weight": 7.0, "gas_weight": 0.03},
+]
+
+# --- At the wheel ---
+const LIFT_CHANGE := 3.2        # How fast W and S change each balloon.
+const SPEED_CHANGE := 0.5       # How fast A and D change the speed. 1 is full speed in a second.
+const FULL_SPEED := 8.5
+const PUSH := 0.62              # Bigger = it picks up speed and stops sooner.
+const COAST := 0.22             # The same, when the propeller isn't turning.
+const CRANK_SPEED := 5.0
 
 # --- Height ---
-const EMPTY_HEIGHT := -62.0     # Where the ship ends up with no heat in its balloons.
-const HEIGHT_PER_LIFT := 2.46
-const DRIFT := 0.11             # Bigger = it gets there sooner.
-const TOP_SPEED := 6.5
-const HEAVE := 1.1              # Smaller = it feels heavier.
+const EMPTY_HEIGHT := -90.0     # Where the ship ends up with no heat in its balloons.
+const HEIGHT_PER_LIFT := 3.06
+const DRIFT := 0.27             # Bigger = it gets there sooner.
+const TOP_SPEED := 8.0
+const HEAVE := 1.25             # Smaller = it feels heavier.
+
+# --- The scoop ---
+const SCOOP_LENGTH := 430.0
+const SCOOP_DROP_TIME := 1.3
+const SCOOP_REEL_TIME := 2.6
+const SCOOP_SLOWS := 0.35       # How much it slows the ship when it's all the way out...
+const SCOOP_DULLS := 0.35       # ...and how much slower the ship answers the wheel.
+const SCOOP_BOOST := 1.6        # With the boiler connected beside it.
+
+# --- The storm. It repeats every STORM_WIDTH, far out of sight. ---
+const STORM_WIDTH := 420.0
+const FLOOR_TOP := -84.0        # The scoop always finds some heat below this, and there's no bad weather.
+const FLOOR_HEAT := 1.6
+# Hot currents: across, height, half its length, half its thickness, heat each second, drift.
+const CURRENTS: Array[Array] = [
+	[70.0, 8.0, 34.0, 5.5, 2.0, 0.9], [215.0, 5.0, 30.0, 5.5, 2.0, 0.9], [350.0, 9.0, 34.0, 5.5, 2.0, 0.9],
+	[35.0, -24.0, 38.0, 6.5, 3.8, 1.5], [175.0, -20.0, 36.0, 6.5, 3.8, 1.5], [305.0, -26.0, 38.0, 6.5, 3.8, 1.5],
+	[95.0, -57.0, 40.0, 7.5, 5.8, -1.2], [235.0, -61.0, 42.0, 7.5, 5.8, -1.2], [375.0, -56.0, 38.0, 7.5, 5.8, -1.2],
+]
+const CURRENT_WAVE := 62.0      # How long each bend is, and how far it swings up and down.
+const CURRENT_SWAY := 5.0
+# Rough patches: across, height, how big, drift. There are more of them deeper down.
+const PATCHES: Array[Array] = [
+	[130.0, 10.0, 7.5, -0.6], [280.0, 4.0, 8.0, -0.6],
+	[90.0, -12.0, 8.5, -1.5], [165.0, -32.0, 9.0, -1.5], [250.0, -10.0, 8.5, -1.5], [400.0, -30.0, 9.0, -1.5],
+	[60.0, -50.0, 10.0, 0.9], [120.0, -22.0, 9.5, 0.9], [185.0, -56.0, 10.0, 0.9], [260.0, -38.0, 10.0, 0.9],
+	[330.0, -60.0, 10.0, 0.9], [390.0, -44.0, 10.0, 0.9],
+]
+const SHOVE := 11.0
+const TIP := 1.5
+const WARN_FAR := 120.0         # Rough patches show at the edge of the screen from this far away.
+
+# --- Damage and repairs ---
+const BREAKS_AT := 0.85         # How much of a beating it takes to break something.
+const CALMS_DOWN := 0.3         # How fast that wears off outside rough patches.
+const SAFE_TIME := 10.0         # Nothing else can break for this long.
+const MOST_BROKEN := 0          # Patched things don't count.
+const PATCH_WORKS := 0.55       # How well something works once it's patched.
+const PATCH_TIME := 1.5
+const FIT_TIME := 1.0
+const PIPE_COST := 2.0
+const PART_COST := 8.0
+const WORKSHOP_SPEED := 2.2
+const MOST_QUEUED := 4
+const MOST_CARRIED := 4
+# Pieces of pipe for each boiler spot (roof, middle, by the scoop): outside, then inside.
+const ROUTE_PIECES: Array[Array] = [[4, 6], [8, 10], [6, 9]]
 
 # --- The boiler ---
-const BOILER_WEIGHT := 11.5
-const REPAIR_COST: Array[float] = [10.0, 18.0, 15.0]   # Workshop roof, middle, by the scoop.
-const FIXED_LIFT := 1.45         # Each bit of heat lifts more once the boiler's fixed...
-const FIXED_LOSS := 0.4         # ...and the balloons lose less.
-const FIXED_CLIMB := 0.85      # Climbing costs a little less too.
-const SCOOP_BOOST := 2.6        # Once it's fixed beside the scoop.
-const HAUL_IN_TIME := 4.0
+const BOILER_WEIGHT := 9.0
+const WARM_LIFT := 0.12         # Once it's connected, heat lifts this much more...
+const WARM_COOLING := 0.4       # ...the balloons only lose this much of what they did...
+const WARM_SPEED := 0.25        # ...and the ship is this much faster and quicker to answer.
+const WARM_UP := 5.0            # Seconds to warm up.
+const HAUL_IN_TIME := 3.6
+const HAUL_SPEED := 2.2         # The ship has to be slower than this to start winching.
 const TROLLEY_SPEED := 190.0
 
 # --- How the ship tips ---
-const MAX_LEAN := 26.0          # It never leans further than this.
+const MAX_LEAN := 26.0          # Weight and lift alone never tip it further than this.
+const GUST_LEAN := 31.0         # Rough weather never tips it further than this.
 const BALLOON_X := 262.0
-const LEAN_WEIGHT := 9400.0     # Bigger = the same weight tips the ship less.
+const LEAN_WEIGHT := 8200.0     # Bigger = the same weight tips the ship less.
 const CARGO_WEIGHT := 0.4       # How much cargo and the player count, compared with the boiler.
 const LEAN_SPEED := 1.35        # Bigger = it answers sooner and feels lighter.
 const LEAN_SETTLE := 0.42       # Smaller = it rocks past its resting place more.
+
+# --- Choosing what's next ---
+const CHOOSE_TIME := 3.5        # How long you fly that way before it counts as your choice.
 
 # --- Crates ---
 const GRAVITY := 1400.0
@@ -95,7 +157,10 @@ const LINE_LENGTH := 420.0
 const HAUL_TIME := 1.25
 const LOST_DEPTH := 980.0
 
-# --- Camera and timing ---
-const ZOOM := 0.87
+# --- Camera ---
+const ZOOM_HOME := 0.82         # Walking around in calm air.
+const ZOOM_WATCH := 0.58        # Walking around in the storm, or with the scoop out.
+const ZOOM_WHEEL := 0.36        # At the wheel, so you can see the weather coming.
+const ZOOM_SPEED := 2.6
 const LOOK_AHEAD := 0.06
 const SHAKE := 1.0

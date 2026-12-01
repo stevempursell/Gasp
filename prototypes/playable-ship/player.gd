@@ -29,8 +29,13 @@ var climbing: bool = false
 var hauling: bool = false
 var grounded: bool = false
 var overboard: bool = false
-## At the winch, so walking moves the boiler instead.
+## At the winch or the wheel, so the move keys do something else.
 var busy: bool = false
+## Pieces of pipe and new parts, carried on your back so your hands are free.
+var pipes: int = 0
+var spares: int = 0
+## Patching, fitting or laying something.
+var fixing: bool = false
 var crates: Array[Crate] = []
 var gravity_dir: Vector2 = Vector2.DOWN
 
@@ -501,7 +506,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D(_tilt, Vector2(0, HALF)) * flip)
 	var run: float = (linear_velocity.x - _floor_v.x) * facing
 	var stride: float = clampf(absf(run) / 260.0, 0.0, 1.0) if grounded else 0.0
-	var working: bool = held != null or tying != null
+	var working: bool = held != null or tying != null or fixing
 	var flailing: bool = _bonk > 0.0 or overboard or hauling
 	var hip: Vector2 = Vector2(0, -22.0 - absf(sin(_phase)) * 2.5 * stride)
 	if working:
@@ -525,7 +530,7 @@ func _draw() -> void:
 				f.x += sin(_art_t * 17.0 + float(i) * 3.0) * 8.0
 		foot.append(f)
 		var h: Vector2 = shoulder + Vector2(3.0 - cos(ph) * 12.0 * stride, 15.0 - absf(cos(ph)) * 3.0 * stride)
-		if tying != null:
+		if tying != null or fixing:
 			var w: float = _art_t * 26.0 + PI * float(i)
 			h = shoulder + Vector2(16.0 + sin(w) * 5.0, 9.0 + cos(w) * 6.0)
 		elif held != null:
@@ -541,6 +546,10 @@ func _draw() -> void:
 			var out: Vector2 = Vector2(13.0 if first else -13.0, 3.0 + sin(_art_t * 6.0 + float(i)) * 3.0)
 			h = h.lerp(shoulder + out, 1.0 - stride)
 		hand.append(h)
+	for i: int in pipes:
+		Ship.draw_item(self, 0, shoulder + Vector2(-14.0 - 2.0 * float(i % 2), 12.0 - 8.0 * float(i)), 0.85)
+	if spares > 0:
+		Ship.draw_item(self, 1, shoulder + Vector2(-16.0, 24.0), 0.75)
 	_limb(shoulder, (shoulder + hand[1]) * 0.5 + Vector2(-2, 3), hand[1], 6.0, coat_dark)
 	for i: int in [1, 0]:
 		var knee: Vector2 = (hip + foot[i]) * 0.5 + Vector2(4.0, 0)

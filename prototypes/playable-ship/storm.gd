@@ -1,0 +1,88 @@
+extends RefCounted
+## The weather you steer through: hot currents to scoop up, and rough patches to avoid.
+##
+## Every piece of weather has a place and drifts steadily, so players can always see it coming.
+## Nothing here is random. The storm repeats far out of sight, so it never runs out.
+
+const T := preload("res://tuning.gd")
+
+class Current:
+	var x: float
+	var h: float
+	var half: float
+	var thick: float
+	var heat: float
+	var drift: float
+	var phase: float
+
+class Patch:
+	var x: float
+	var h: float
+	var r: float
+	var drift: float
+	var home: float
+	var phase: float
+
+var currents: Array[Current] = []
+var patches: Array[Patch] = []
+var time: float = 0.0
+
+
+func _init() -> void:
+	for i: int in T.CURRENTS.size():
+		var row: Array = T.CURRENTS[i]
+		var c: Current = Current.new()
+		c.x = row[0]
+		c.h = row[1]
+		c.half = row[2]
+		c.thick = row[3]
+		c.heat = row[4]
+		c.drift = row[5]
+		c.phase = float(i) * 1.9
+		currents.append(c)
+	for i: int in T.PATCHES.size():
+		var row: Array = T.PATCHES[i]
+		var p: Patch = Patch.new()
+		p.x = row[0]
+		p.home = row[1]
+		p.h = p.home
+		p.r = row[2]
+		p.drift = row[3]
+		p.phase = float(i) * 2.3
+		patches.append(p)
+
+
+func step(dt: float) -> void:
+	time += dt
+	for c: Current in currents:
+		c.x += c.drift * dt
+	for p: Patch in patches:
+		p.x += p.drift * dt
+		p.h = p.home + sin(time * 0.3 + p.phase) * 2.5
+
+
+## How far it is from one place across to another, the short way around.
+static func gap(from: float, to: float) -> float:
+	return wrapf(to - from, -T.STORM_WIDTH * 0.5, T.STORM_WIDTH * 0.5)
+
+
+## How high the middle of a current is. "along" is how far you are from its centre.
+func current_height(c: Current, along: float) -> float:
+	return c.h + sin(along * TAU / T.CURRENT_WAVE + c.phase + time * 0.2) * T.CURRENT_SWAY
+
+
+func current_thickness(c: Current, along: float) -> float:
+	var k: float = along / c.half
+	return c.thick * sqrt(maxf(0.0, 1.0 - k * k))
+
+
+## How much heat a scoop would gather here each second.
+func heat_at(x: float, h: float) -> float:
+	var best: float = T.FLOOR_HEAT * clampf((T.FLOOR_TOP - h) / 5.0, 0.0, 1.0)
+	for c: Current in currents:
+		var along: float = gap(c.x, x)
+		if absf(along) >= c.half:
+			continue
+		var off: float = absf(h - current_height(c, along)) / maxf(0.01, current_thickness(c, along))
+		best = maxf(best, c.heat * clampf((1.0 - off) * 2.5, 0.0, 1.0))
+	return best

@@ -9,6 +9,8 @@ uniform float lift = 0.0;
 uniform float storm = 0.0;
 uniform float high_up = 0.0;
 uniform float flash = 0.0;
+// How much of the near cloud to show. It goes away when you need to see the weather.
+uniform float cover = 1.0;
 
 varying vec2 pos;
 
@@ -62,7 +64,7 @@ void fragment() {
 		vec2 q = (p + vec2(drift.x * 2.6, 0.0)) * vec2(0.0016, 0.0060);
 		float wisp = smoothstep(0.62, 0.95, puffs(q)) * (0.16 + 0.22 * storm);
 		low.rgb = mix(low.rgb, vec3(0.10, 0.10, 0.18), storm);
-		COLOR = vec4(mix(mix(vec3(1.0, 0.93, 0.90), vec3(0.30, 0.30, 0.45), storm), low.rgb, low.a), max(low.a * 0.93, wisp));
+		COLOR = vec4(mix(mix(vec3(1.0, 0.93, 0.90), vec3(0.30, 0.30, 0.45), storm), low.rgb, low.a), max(low.a * 0.93 * cover, wisp));
 	} else {
 		float h = clamp((p.y + 520.0) / 900.0, 0.0, 1.0);
 		vec3 col = mix(vec3(0.17, 0.36, 0.60), vec3(0.47, 0.68, 0.80), smoothstep(0.0, 0.55, h));

@@ -1,5 +1,5 @@
 extends Control
-## Prompts, the height chart, short messages, the menu and the end of the trip.
+## Prompts, the height chart, the speed, the beacon, warnings, damage, the menu and the end of the trip.
 
 const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
@@ -20,6 +20,9 @@ enum Device { KEYS, XBOX, PLAYSTATION }
 const LABELS: Dictionary[String, Array] = {
 	"move": ["A D", "Stick", "Stick"],
 	"climb": ["W", "Up", "Up"],
+	"steer_up": ["W S", "Stick", "Stick"],
+	"fix": ["F", "LB", "L1"],
+	"take": ["G", "LT", "L2"],
 	"jump": ["Space", "A", "Cross"],
 	"grab": ["LMB", "RT", "R2"],
 	"tie": ["RMB", "X", "Square"],
@@ -31,18 +34,42 @@ const LABELS: Dictionary[String, Array] = {
 const INK := Color("1d1824")
 const PAPER := Color("fff4dc")
 
+## Every piece of text has at least this much room around it, and this much between it and the next one.
+const SIDE := 16.0
+const TOP := 10.0
+const APART := 12.0
+
 var device: Device = Device.KEYS
 var prompts: Array[Prompt] = []
 var flight: Flight
+var at_wheel: bool = false
+var moving_boiler: bool = false
 var next_seen: bool = false
+var goal: Vector2 = T.WRECK
+var going: float = 0.0
+var diving: float = 0.0
+var pipes: int = 0
+var spares: int = 0
+## What's broken: what it is, what it's doing and where to go.
+var cards: Array[Array] = []
+## Rough patches off the screen: {"at": where on the screen, "seconds": how soon}.
+var warnings: Array[Dictionary] = []
+var show_beacon: bool = true
+var beacon_at: Vector2 = Vector2.ZERO
+var beacon_strength: float = 0.0
 var steady: bool = false
 var sound_on: bool = true
+
+## The boxes and text drawn this frame. Boxes move out of each other's way, and the checks measure them.
+var boxes: Array[Rect2] = []
+var texts: Array[Rect2] = []
+var box_of_text: Array[Rect2] = []
 
 var _font: Font
 var _message: String = ""
 var _message_left: float = 0.0
+var _alert_left: float = 0.0
 var _message_age: float = 0.0
-var _help_left: float = 24.0
 var _end_title: String = ""
 var _end_lines: Array[String] = []
 var _end_age: float = 0.0
@@ -64,6 +91,16 @@ func _ready() -> void:
 	_build_menu()
 
 
+## For something that needs a reaction now. Tips wait until it's gone.
+func alert(text: String, seconds: float = 5.0) -> void:
+	say(text, seconds)
+	_alert_left = seconds - 1.0
+
+
+func has_alert() -> bool:
+	return _alert_left > 0.0
+
+
 func say(text: String, seconds: float = 4.0) -> void:
 	_message = text
 	_message_left = seconds
@@ -72,6 +109,7 @@ func say(text: String, seconds: float = 4.0) -> void:
 
 func new_run() -> void:
 	_flash = 1.0
+	_alert_left = 0.0
 	_end_title = ""
 
 
@@ -131,7 +169,7 @@ func _build_menu() -> void:
 	_menu.add_theme_stylebox_override("panel", style)
 	add_child(_menu)
 	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 10)
+	list.add_theme_constant_override("separation", 12)
 	_menu.add_child(list)
 	_first_button = _button(list, "Keep playing", toggle_menu)
 	_button(list, "Start again", func() -> void:
@@ -172,8 +210,9 @@ func refresh_menu(new_steady: bool, new_sound: bool) -> void:
 func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "%s  Use      %s  Other choice      %s  Jump\n%s  Grab cargo (hold)      %s  Tie it down (hold)\n%s  Move      Up and down  Climb" % [
-		word_for("use"), word_for("other"), word_for("jump"), word_for("grab"), word_for("tie"), word_for("move")]
+	_menu_help.text = "Walking:\n%s  Use      %s  Second choice      %s  Jump\n%s  Patch, fit or lay pipe (hold)      %s  Take back pipe (hold)\n%s  Grab cargo (hold)      %s  Tie it down (hold)\n\nAt the wheel:\n%s  Up and down      %s  Speed left and right      %s  Let go" % [
+		word_for("use"), word_for("other"), word_for("jump"), word_for("fix"), word_for("take"),
+		word_for("grab"), word_for("tie"), word_for("steer_up"), word_for("move"), word_for("use")]
 
 
 func word_for(action: String) -> String:
@@ -188,7 +227,7 @@ func _process(dt: float) -> void:
 	_t += real
 	if not get_tree().paused:
 		_message_left = maxf(0.0, _message_left - real)
-		_help_left = maxf(0.0, _help_left - real)
+		_alert_left = maxf(0.0, _alert_left - real)
 	_message_age += real
 	_end_age += real
 	_flash = maxf(0.0, _flash - real * 3.5)
@@ -196,14 +235,24 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	_draw_height()
+	boxes.clear()
+	texts.clear()
+	box_of_text.clear()
 	if _end_title != "":
 		_draw_end()
-	elif not _menu.visible:
-		for p: Prompt in prompts:
-			_draw_prompt(p)
-		_draw_message()
-		_draw_help()
+	else:
+		_draw_height()
+		if not _menu.visible:
+			_draw_speed()
+			_draw_cards()
+			_draw_help()
+			_draw_message()
+			_draw_choice()
+			_draw_beacon()
+			for w: Dictionary in warnings:
+				_draw_warning(w)
+			for p: Prompt in prompts:
+				_draw_prompt(p)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
@@ -218,11 +267,60 @@ func _round_box(r: Rect2, color: Color, radius: int = 8) -> void:
 	draw_style_box(s, r)
 
 
-# --- The height chart: where you are, and where Rise would take you ---
+# --- Text and boxes ---
 
-const CHART := Rect2(18, 34, 58, 600)
-const CHART_TOP := 116.0
-const CHART_BOTTOM := -66.0
+func _text_size(text: String, font_size: int) -> Vector2:
+	return Vector2(_text_width(text, font_size), _font.get_ascent(font_size) + _font.get_descent(font_size))
+
+
+## Draws text with its top left corner at p, and remembers where it went.
+func _text(text: String, p: Vector2, font_size: int, color: Color, box: Rect2) -> void:
+	draw_string(_font, p + Vector2(0, _font.get_ascent(font_size)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	texts.append(Rect2(p, _text_size(text, font_size)))
+	box_of_text.append(box)
+
+
+## Splits long text so it's never wider than this.
+func _lines(text: String, font_size: int, widest: float) -> Array[String]:
+	var out: Array[String] = []
+	var line: String = ""
+	for word: String in text.split(" "):
+		var longer: String = word if line == "" else line + " " + word
+		if _text_width(longer, font_size) > widest and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = longer
+	out.append(line)
+	return out
+
+
+## Keeps a box on the screen and moves it up or down until it isn't on top of another one. Then saves its place.
+func _make_room(want: Rect2) -> Rect2:
+	var r: Rect2 = want
+	r.position = r.position.clamp(Vector2(8, 8), size - r.size - Vector2(8, 8))
+	for way: float in [-1.0, 1.0]:
+		var moved: Rect2 = r
+		for i: int in 24:
+			var hit: bool = false
+			for other: Rect2 in boxes:
+				if moved.grow(3.0).intersects(other):
+					moved.position.y = other.position.y - moved.size.y - 4.0 if way < 0.0 else other.end.y + 4.0
+					hit = true
+			if not hit:
+				break
+		if moved.position.y >= 8.0 and moved.end.y <= size.y - 8.0:
+			boxes.append(moved)
+			return moved
+	boxes.append(r)
+	return r
+
+
+# --- The height chart: where you are, and how high your heat could take you ---
+
+const CHART := Rect2(18, 34, 58, 560)
+const CHART_TOP := 122.0
+const CHART_BOTTOM := -96.0
 
 
 func _chart_y(height: float) -> float:
@@ -231,41 +329,40 @@ func _chart_y(height: float) -> float:
 
 func _draw_height() -> void:
 	_round_box(CHART.grow(6.0), Color(INK, 0.8), 14)
+	boxes.append(Rect2(CHART.grow(6.0).position, Vector2(110, CHART.size.y + 12.0)))
 	var bands: Array[Array] = [
 		[CHART_TOP, 66.0, Color("4f86c6")], [66.0, T.STORM_TOP, Color("e7b7a6")],
-		[T.STORM_TOP, -15.0, Color("5b4b78")], [-15.0, CHART_BOTTOM, Color("2e2746")]]
+		[T.STORM_TOP, -28.0, Color("5b4b78")], [-28.0, -66.0, Color("2e2746")], [-66.0, CHART_BOTTOM, Color("a8542c")]]
 	for b: Array in bands:
 		draw_rect(Rect2(CHART.position.x, _chart_y(b[0]), CHART.size.x, _chart_y(b[1]) - _chart_y(b[0])), b[2])
 	var x: float = CHART.get_center().x
 	Ship.draw_mark(self, "cloud", Vector2(x - 12.0, _chart_y(42.0)), 13.0, Color(1, 0.95, 0.9, 0.75))
 	Ship.draw_mark(self, "cloud", Vector2(x + 12.0, _chart_y(58.0)), 11.0, Color(1, 0.95, 0.9, 0.75))
 	Ship.draw_mark(self, "storm", Vector2(x, _chart_y(6.0)), 15.0, Color("ffe08a"))
-	Ship.draw_mark(self, "storm", Vector2(x - 13.0, _chart_y(-34.0)), 14.0, Color("ffb05a"))
-	Ship.draw_mark(self, "storm", Vector2(x + 13.0, _chart_y(-46.0)), 14.0, Color("ffb05a"))
-	_chart_goal("wreck", T.WRECK_HEIGHT, flight.boiler == Flight.Boiler.ON_WRECK)
-	if next_seen:
-		_chart_goal("next", T.NEXT_WRECK_HEIGHT, true)
-	# An outline of the ship shows how high Rise would take you.
+	Ship.draw_mark(self, "storm", Vector2(x - 13.0, _chart_y(-40.0)), 14.0, Color("ffb05a"))
+	Ship.draw_mark(self, "storm", Vector2(x + 13.0, _chart_y(-54.0)), 14.0, Color("ffb05a"))
+	if show_beacon:
+		_chart_goal("next" if next_seen else "wreck", goal.y)
 	var right: float = CHART.end.x + 6.0
 	var now_y: float = _chart_y(flight.height)
-	if not flight.diving and absf(flight.reach - flight.height) < 2.5:
-		pass
-	else:
-		var ghost_y: float = _chart_y(flight.reach)
-		var ends: float = ghost_y + (16.0 if ghost_y < now_y else -16.0)
-		draw_dashed_line(Vector2(right + 24.0, now_y), Vector2(right + 24.0, ends), Color(PAPER, 0.8), 2.5, 7.0)
+	# An outline of the ship shows how high your heat could take you. You need it level with the wreck.
+	if show_beacon:
+		var best: float = flight.reach(goal.x)
+		var ghost_y: float = _chart_y(best)
+		if absf(ghost_y - now_y) > 34.0:
+			draw_dashed_line(Vector2(right + 24.0, now_y), Vector2(right + 24.0, ghost_y + (16.0 if ghost_y < now_y else -16.0)), Color(PAPER, 0.8), 2.5, 7.0)
 		var p: Vector2 = Vector2(right + 24.0, ghost_y)
 		draw_arc(p, 18.0, 0.0, TAU, 14, Color(INK, 0.8), 6.0)
 		for k: int in 8:
 			draw_arc(p, 18.0, TAU * float(k) / 8.0 + _t * 0.4, TAU * (float(k) + 0.55) / 8.0 + _t * 0.4, 4, PAPER, 2.5)
 		Ship.draw_mark(self, "ship", p, 10.0, Color(PAPER, 0.7))
-		var words: String = "If you rise now" if flight.diving else "Where you're heading"
-		if flight.open_left != flight.open_right:
-			words += ", with one balloon shut off"
-		elif not flight.open_left:
-			words += ", with both balloons shut off"
-		_round_box(Rect2(p.x + 25.0, p.y - 14.0, _text_width(words, 16) + 16.0, 28.0), Color(INK, 0.72), 8)
-		draw_string(_font, Vector2(p.x + 33.0, p.y + 6.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPER)
+		if at_wheel:
+			var enough: bool = best > goal.y
+			var words: String = "Enough heat to reach the wreck" if enough else "Not enough heat to reach the wreck"
+			var s: Vector2 = _text_size(words, 16)
+			var box: Rect2 = _make_room(Rect2(Vector2(p.x + 34.0, p.y - s.y * 0.5 - TOP), s + Vector2(SIDE, TOP) * 2.0))
+			_round_box(box, Color(INK, 0.72), 8)
+			_text(words, box.position + Vector2(SIDE, TOP), 16, PAPER, box)
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(right - 4.0, now_y), Vector2(right + 8.0, now_y - 9.0), Vector2(right + 8.0, now_y + 9.0)]), Color("f2c230"))
 	draw_circle(Vector2(right + 24.0, now_y), 18.0, INK)
@@ -273,34 +370,195 @@ func _draw_height() -> void:
 	Ship.draw_mark(self, "ship", Vector2(right + 24.0, now_y), 10.5, INK)
 
 
-func _chart_goal(mark: String, height: float, bright: bool) -> void:
+func _chart_goal(mark: String, height: float) -> void:
 	var p: Vector2 = Vector2(CHART.get_center().x, _chart_y(height))
-	var a: float = 1.0 if bright else 0.35
-	draw_circle(p, 16.0, Color(INK, a))
-	draw_circle(p, 13.5, Color(PAPER, a))
-	Ship.draw_mark(self, mark, p, 9.0, Color(INK, a))
+	draw_circle(p, 16.0, INK)
+	draw_circle(p, 13.5, PAPER)
+	Ship.draw_mark(self, mark, p, 9.0, INK)
+
+
+# --- Speed: the bar is how fast you're going, and the pointer is the speed you've set ---
+
+func _draw_speed() -> void:
+	var words: String = "Stopped"
+	if absf(flight.speed) > 0.25:
+		words = "Going right" if flight.speed > 0.0 else "Going left"
+		if absf(flight.set_speed) < 0.01:
+			words = "Slowing to a stop"
+		elif flight.propeller_power < 0.3 or flight.works(Flight.Part.PROPELLER) == 0.0:
+			words = "Coasting"
+	var s: Vector2 = _text_size(words, 18)
+	var box: Rect2 = Rect2(size.x * 0.5 - 126.0, 8, 252, TOP + s.y + APART + 18.0 + TOP)
+	boxes.append(box)
+	_round_box(box, Color(INK, 0.82), 12)
+	_text(words, Vector2(size.x * 0.5 - s.x * 0.5, box.position.y + TOP), 18, PAPER, box)
+	var mid: Vector2 = Vector2(size.x * 0.5, box.end.y - TOP - 9.0)
+	var half: float = 98.0
+	_round_box(Rect2(mid - Vector2(half, 7), Vector2(half * 2.0, 14)), Color("4a4258"), 7)
+	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED)), -1.0, 1.0)
+	if absf(end) > 2.0:
+		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -7), Vector2(absf(end), 14)), Color("f2c230"))
+		var way: float = signf(end)
+		draw_colored_polygon(PackedVector2Array([
+			mid + Vector2(end + way * 14.0, 0), mid + Vector2(end, -11), mid + Vector2(end, 11)]), Color("f2c230"))
+	draw_line(mid + Vector2(0, -10), mid + Vector2(0, 10), PAPER, 3.0)
+	var set_at: Vector2 = mid + Vector2(half * flight.set_speed, -8.0)
+	draw_colored_polygon(PackedVector2Array([set_at, set_at + Vector2(-8, -12), set_at + Vector2(8, -12)]), PAPER)
+
+
+# --- What's broken ---
+
+func _draw_cards() -> void:
+	var y: float = 8.0
+	for c: Array in cards:
+		var go: String = "Fix it here: " + String(c[2]).left(1).to_lower() + String(c[2]).substr(1)
+		var rows: Array[String] = [c[0], c[1], go]
+		var sizes: Array[int] = [19, 16, 16]
+		var w: float = 0.0
+		var h: float = TOP * 2.0 + APART * 2.0
+		for i: int in 3:
+			w = maxf(w, _text_width(rows[i], sizes[i]))
+			h += _text_size(rows[i], sizes[i]).y
+		var box: Rect2 = Rect2(0, y, w + SIDE * 2.0 + 44.0, h)
+		box.position.x = size.x - box.size.x - 8.0
+		boxes.append(box)
+		_round_box(box, Color("4a1f24", 0.93), 12)
+		var mark: Vector2 = Vector2(box.position.x + 32.0, box.get_center().y)
+		draw_circle(mark, 18.0, Color("f2c230"))
+		Ship.draw_mark(self, "fix", mark, 11.0, INK)
+		var ty: float = box.position.y + TOP
+		for i: int in 3:
+			_text(rows[i], Vector2(box.position.x + SIDE + 44.0, ty), sizes[i], Color("ffd98a") if i == 0 else PAPER, box)
+			ty += _text_size(rows[i], sizes[i]).y + APART
+		y = box.end.y + 8.0
+
+
+# --- The beacon and warnings ---
+
+## Where something is on the screen, or the closest point on the edge if it's off the screen. Leaves room for a label.
+func _edge_point(at: Vector2, room: Vector2) -> Vector2:
+	var mid: Vector2 = size * 0.5
+	var limit: Vector2 = mid - room
+	var off: Vector2 = at - mid
+	var k: float = maxf(absf(off.x) / limit.x, absf(off.y) / limit.y)
+	return at if k <= 1.0 else mid + off / k
+
+
+func _arrow(tip: Vector2, way: Vector2, s: float, color: Color) -> void:
+	var side: Vector2 = way.orthogonal()
+	draw_colored_polygon(PackedVector2Array([tip + way * s, tip - way * s * 0.5 + side * s * 0.8, tip - way * s * 0.5 - side * s * 0.8]), color)
+
+
+func _draw_beacon() -> void:
+	if not show_beacon:
+		return
+	var words: String = "Wreck detected"
+	var s: Vector2 = _text_size(words, 18)
+	# An arrow, the words, then bars that fill up as you get closer. The next one shows its bigger tank too.
+	var extra: float = 46.0 if next_seen else 0.0
+	var box_size: Vector2 = Vector2(SIDE * 2.0 + 42.0 + s.x + APART + 52.0 + extra, maxf(s.y + TOP * 2.0, 64.0 if next_seen else 46.0))
+	var on_screen: bool = Rect2(Vector2.ZERO, size).has_point(beacon_at)
+	var want: Vector2 = _edge_point(beacon_at, box_size * 0.5 + Vector2(12, 84))
+	if on_screen:
+		want = beacon_at + Vector2(0, -150.0)
+	var box: Rect2 = _make_room(Rect2(want - box_size * 0.5, box_size))
+	var pulse: float = fmod(_t * lerpf(0.5, 1.6, beacon_strength), 1.0)
+	_round_box(box.grow(2.0 + 8.0 * pulse), Color(PAPER, (1.0 - pulse) * 0.5), 18)
+	_round_box(box, Color(INK, 0.92), 14)
+	var middle: Vector2 = box.get_center()
+	var way: Vector2 = (beacon_at - middle).normalized()
+	_arrow(Vector2(box.position.x + SIDE + 15.0, middle.y), way, 17.0, Color("f2c230"))
+	_text(words, Vector2(box.position.x + SIDE + 42.0, middle.y - s.y * 0.5), 18, PAPER, box)
+	var bars: float = box.position.x + SIDE + 42.0 + s.x + APART
+	for k: int in 4:
+		var tall: float = 8.0 + 6.0 * float(k)
+		var on: bool = beacon_strength > 0.04 + 0.24 * float(k)
+		var bar: Rect2 = Rect2(bars + 13.0 * float(k), middle.y + 13.0 - tall, 9, tall)
+		if on:
+			draw_rect(bar, Color("f2c230"))
+		else:
+			draw_rect(bar, Color(PAPER, 0.45), false, 2.0)
+	if next_seen:
+		Ship.draw_tank(self, Vector2(box.end.x - SIDE - 17.0, middle.y + 27.0), Vector2(38, 52), 0.6, _t)
+
+
+func _draw_warning(w: Dictionary) -> void:
+	var words: String = "Rough patch"
+	var s: Vector2 = _text_size(words, 18)
+	var box_size: Vector2 = Vector2(SIDE * 2.0 + 88.0 + s.x, 50.0)
+	var at: Vector2 = w["at"]
+	var box: Rect2 = _make_room(Rect2(_edge_point(at, box_size * 0.5 + Vector2(12, 90)) - box_size * 0.5, box_size))
+	var soon: bool = float(w["seconds"]) < 5.0
+	var blink: float = 0.5 + 0.5 * sin(_t * (14.0 if soon else 6.0))
+	_round_box(box.grow(4.0), Color("cfc6ff", 0.4 + 0.6 * blink), 16)
+	_round_box(box, Color("1b1730"), 13)
+	var middle: Vector2 = box.get_center()
+	_arrow(Vector2(box.position.x + SIDE + 15.0, middle.y), (at - middle).normalized(), 17.0, PAPER)
+	# The same spinning shape as the patch itself.
+	var swirl: Vector2 = Vector2(box.position.x + SIDE + 58.0, middle.y)
+	for arm: int in 3:
+		var pts: PackedVector2Array = PackedVector2Array()
+		for k: int in 10:
+			var q: float = float(k) / 9.0
+			pts.append(swirl + Vector2.from_angle(TAU * float(arm) / 3.0 + _t * 3.0 + q * 3.2) * 18.0 * q)
+		draw_polyline(pts, Color("cfc6ff"), 3.5)
+	_text(words, Vector2(box.position.x + SIDE + 88.0, middle.y - s.y * 0.5), 18, PAPER, box)
+
+
+## Once there's somewhere new to go, this shows both choices. Whichever way you fly fills up.
+func _draw_choice() -> void:
+	if not next_seen or not at_wheel or _end_title != "":
+		return
+	var rows: Array[Array] = [["Head for the new wreck", going, "next"], ["Dive for more heat", diving, "storm"]]
+	var x: float = size.x * 0.5 - 8.0
+	var top: float = size.y - 250.0
+	for i: int in 2:
+		var s: Vector2 = _text_size(rows[i][0], 20)
+		var box_size: Vector2 = Vector2(s.x + SIDE * 2.0 + 40.0, TOP + s.y + APART + 10.0 + TOP)
+		var left: float = x - box_size.x if i == 0 else x + 16.0
+		var box: Rect2 = Rect2(left, top, box_size.x, box_size.y)
+		boxes.append(box)
+		_round_box(box, Color(INK, 0.92), 13)
+		Ship.draw_mark(self, rows[i][2], Vector2(box.position.x + SIDE + 13.0, box.position.y + TOP + s.y * 0.5), 12.0, Color("f2c230"))
+		_text(rows[i][0], Vector2(box.position.x + SIDE + 40.0, box.position.y + TOP), 20, PAPER, box)
+		var bar: Rect2 = Rect2(box.position.x + SIDE, box.end.y - TOP - 10.0, box.size.x - SIDE * 2.0, 10)
+		_round_box(bar, Color("4a4258"), 5)
+		var full: float = rows[i][1]
+		if full > 0.02:
+			_round_box(Rect2(bar.position, Vector2(bar.size.x * full, 10)), Color("f2c230"), 5)
 
 
 func _draw_end() -> void:
 	var fade: float = minf(1.0, _end_age * 1.6)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.35 * fade))
-	var w: float = _text_width(_end_title, 32)
+	var title: Vector2 = _text_size(_end_title, 32)
+	var line_size: Vector2 = _text_size("A", 20)
+	var w: float = title.x
 	for line: String in _end_lines:
 		w = maxf(w, _text_width(line, 20))
-	var h: float = 150.0 + 34.0 * float(_end_lines.size())
+	# Your tank beside the bigger one on the next wreck.
+	var pictures: float = 130.0
+	var h: float = 30.0 + title.y + 18.0 + pictures + 22.0 + float(_end_lines.size()) * (line_size.y + APART) + 14.0 + 32.0 + 28.0
 	var box: Rect2 = Rect2((size - Vector2(w + 80.0, h)) * 0.5, Vector2(w + 80.0, h))
-	_round_box(box, Color(INK, 0.93 * fade), 18)
-	var y: float = box.position.y + 46.0
-	_centered(_end_title, Vector2(size.x * 0.5, y), 32, Color("ffd98a", fade))
-	y += 54.0
+	_round_box(box, Color(INK, 0.95 * fade), 18)
+	var x: float = size.x * 0.5
+	var y: float = box.position.y + 30.0
+	_text(_end_title, Vector2(x - title.x * 0.5, y), 32, Color("ffd98a", fade), box)
+	y += title.y + 18.0 + pictures
+	var mine: Vector2 = T.TANKS[flight.tank_kind]["size"]
+	var theirs: Vector2 = T.TANKS[1]["size"]
+	Ship.draw_tank(self, Vector2(x - 100.0, y), mine * 0.8, clampf(flight.tank / flight.tank_holds(), 0.0, 1.0), _t, fade)
+	_arrow(Vector2(x - 8.0, y - 50.0), Vector2.RIGHT, 20.0, Color("f2c230", fade))
+	Ship.draw_tank(self, Vector2(x + 100.0, y), theirs * 0.85, 0.6, _t, fade)
+	y += 22.0
 	for line: String in _end_lines:
-		_centered(line, Vector2(size.x * 0.5, y), 20, Color(PAPER, fade))
-		y += 34.0
+		_text(line, Vector2(x - _text_width(line, 20) * 0.5, y), 20, Color(PAPER, fade), box)
+		y += line_size.y + APART
 	var words: String = "Start again"
 	var total: float = _icon_width("restart") + 10.0 + _text_width(words, 20)
-	var at: Vector2 = Vector2((size.x - total) * 0.5, y + 12.0)
+	var at: Vector2 = Vector2(x - total * 0.5, y + 14.0 + 16.0)
 	_draw_icon("restart", at)
-	draw_string(_font, at + Vector2(_icon_width("restart") + 10.0, 7.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPER)
+	_text(words, at + Vector2(_icon_width("restart") + 10.0, -line_size.y * 0.5), 20, PAPER, box)
 
 
 func _text_width(text: String, font_size: int) -> float:
@@ -357,15 +615,18 @@ func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void
 
 func _draw_prompt(p: Prompt) -> void:
 	var iw: float = _icon_width(p.action)
-	var tw: float = _text_width(p.text, 18)
-	var w: float = iw + tw + 26.0
-	var mid: Vector2 = p.at.clamp(Vector2(w * 0.5 + 135.0, 60.0), size - Vector2(w * 0.5 + 10.0, 110.0))
-	var r: Rect2 = Rect2(mid - Vector2(w * 0.5, 20), Vector2(w, 40))
-	_round_box(r, Color(INK, 0.85), 12)
+	var s: Vector2 = _text_size(p.text, 18)
+	var box_size: Vector2 = Vector2(SIDE + iw + APART + s.x + SIDE, maxf(s.y + TOP * 2.0, 48.0) + (8.0 if p.progress >= 0.0 else 0.0))
+	var want: Rect2 = Rect2(p.at - box_size * 0.5, box_size)
+	want.position.x = clampf(want.position.x, 140.0, maxf(140.0, size.x - box_size.x - 10.0))
+	var box: Rect2 = _make_room(want)
+	_round_box(box, Color(INK, 0.87), 12)
+	var y: float = box.get_center().y
 	if p.progress >= 0.0:
-		_round_box(Rect2(r.position + Vector2(4, 33), Vector2((w - 8.0) * clampf(p.progress, 0.0, 1.0), 6)), Color("f2c230"), 3)
-	_draw_icon(p.action, Vector2(r.position.x + 8.0, mid.y))
-	draw_string(_font, Vector2(r.position.x + iw + 16.0, mid.y + 6.5), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER)
+		y -= 4.0
+		_round_box(Rect2(box.position.x + 6.0, box.end.y - 9.0, (box.size.x - 12.0) * clampf(p.progress, 0.0, 1.0), 6), Color("f2c230"), 3)
+	_draw_icon(p.action, Vector2(box.position.x + SIDE, y))
+	_text(p.text, Vector2(box.position.x + SIDE + iw + APART, y - s.y * 0.5), 18, PAPER, box)
 
 
 func _draw_message() -> void:
@@ -373,26 +634,52 @@ func _draw_message() -> void:
 		return
 	var fade: float = minf(1.0, _message_left * 3.0)
 	var pop: float = 1.0 - exp(-_message_age * 12.0)
-	var w: float = _text_width(_message, 25) + 44.0
-	var mid: Vector2 = Vector2(size.x * 0.5, size.y - 104.0 + (1.0 - pop) * 26.0)
-	_round_box(Rect2(mid - Vector2(w * 0.5, 25), Vector2(w, 50)), Color(INK, 0.85 * fade), 14)
-	_centered(_message, mid, 25, Color(PAPER, fade))
+	var rows: Array[String] = _lines(_message, 24, minf(860.0, size.x - 340.0))
+	var w: float = 0.0
+	for row: String in rows:
+		w = maxf(w, _text_width(row, 24))
+	var line_h: float = _text_size("A", 24).y
+	var h: float = line_h * float(rows.size()) + APART * float(rows.size() - 1) + TOP * 2.0
+	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - SIDE - 4.0, size.y - 70.0 - h + (1.0 - pop) * 20.0, w + SIDE * 2.0 + 8.0, h)
+	boxes.append(box)
+	_round_box(box, Color(INK, 0.88 * fade), 14)
+	var y: float = box.position.y + TOP
+	for row: String in rows:
+		_text(row, Vector2(size.x * 0.5 - _text_width(row, 24) * 0.5, y), 24, Color(PAPER, fade), box)
+		y += line_h + APART
 
 
+## The controls for what you're doing now. They're always here, and they change at the wheel and the winch.
 func _draw_help() -> void:
-	var items: Array[String] = ["restart", "menu"]
-	if _help_left > 0.0:
-		items = ["move", "climb", "jump", "use", "grab", "tie", "restart", "menu"]
-	var words: Dictionary[String, String] = {
-		"move": "Move", "climb": "Climb", "jump": "Jump", "grab": "Grab (hold)", "tie": "Tie (hold)",
-		"use": "Use", "restart": "Start again", "menu": "Menu"}
-	var total: float = 0.0
-	for a: String in items:
-		total += _icon_width(a) + _text_width(words[a], 16) + 28.0
-	var x: float = size.x - total - 12.0
-	_round_box(Rect2(x - 12.0, size.y - 54.0, total + 8.0, 42.0), Color(INK, 0.6), 12)
-	for a: String in items:
-		_draw_icon(a, Vector2(x, size.y - 33.0))
-		x += _icon_width(a) + 7.0
-		draw_string(_font, Vector2(x, size.y - 27.0), words[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PAPER)
-		x += _text_width(words[a], 16) + 21.0
+	var items: Array[Array] = [["move", "Move"], ["jump", "Jump"], ["use", "Use"], ["fix", "Fix"], ["grab", "Grab"], ["tie", "Tie"]]
+	var title: String = "Walking"
+	if at_wheel:
+		title = "At the wheel"
+		items = [["steer_up", "Up and down"], ["move", "Speed left and right"], ["use", "Let go"]]
+	elif moving_boiler:
+		title = "At the winch"
+		items = [["move", "Move the boiler"], ["use", "Put it down"], ["other", "Let go"]]
+	items.append_array([["restart", "Start again"], ["menu", "Menu"]])
+	var total: float = SIDE * 2.0 + _text_width(title, 16)
+	for item: Array in items:
+		total += 20.0 + _icon_width(item[0]) + APART + _text_width(item[1], 16)
+	var text_h: float = _text_size("A", 16).y
+	var box: Rect2 = Rect2(size.x - total - 8.0, size.y - 56.0, total, maxf(48.0, text_h + TOP * 2.0))
+	boxes.append(box)
+	_round_box(box, Color(INK, 0.78), 12)
+	var y: float = box.get_center().y
+	var x: float = box.position.x + SIDE
+	_text(title, Vector2(x, y - text_h * 0.5), 16, Color("ffd98a"), box)
+	x += _text_width(title, 16) + 20.0
+	for item: Array in items:
+		_draw_icon(item[0], Vector2(x, y))
+		x += _icon_width(item[0]) + APART
+		_text(item[1], Vector2(x, y - text_h * 0.5), 16, PAPER, box)
+		x += _text_width(item[1], 16) + 20.0
+	# What you're carrying.
+	if pipes + spares > 0:
+		var bag: Rect2 = Rect2(8, size.y - 56.0, 20.0 + 44.0 * float(pipes + spares), 48)
+		boxes.append(bag)
+		_round_box(bag, Color(INK, 0.78), 12)
+		for i: int in pipes + spares:
+			Ship.draw_item(self, 0 if i < pipes else 1, Vector2(bag.position.x + 32.0 + 44.0 * float(i), bag.get_center().y), 0.9)
