@@ -5,6 +5,7 @@ extends Node2D
 const T := preload("res://tuning.gd")
 const Flight := preload("res://flight.gd")
 const Crate := preload("res://crate.gd")
+const Winch := preload("res://winch.gd")
 
 const DECK_LEFT := -520.0
 const DECK_RIGHT := 520.0
@@ -14,6 +15,8 @@ const UPPER_THICK := 14.0
 const HATCH_LEFT := -236.0
 const HATCH_RIGHT := -166.0
 const LADDER_X := -201.0
+## Each ladder: where it is, its top and its bottom.
+const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0)]
 const RAIL_H := 46.0
 const BENCH := Rect2(-520, -60, 74, 60)
 const DECK_AREA := Rect2(-536, -900, 1070, 930)
@@ -78,11 +81,24 @@ var lean: float = 0.0
 ## Where the boiler's bottom edge is, in the ship's frame.
 var boiler_at: Vector2 = Vector2.ZERO
 var boiler_turn: float = 0.0
+## The trolley and the hook, part way between two physics steps.
+var hook_from: Vector2 = Vector2.ZERO
+var hook_at: Vector2 = Vector2.ZERO
 var home_glow: float = 0.0
 var choosing_spot: int = -1
-## Which route to show: -1 for none, 0 for outside, 1 for inside and 2 for both.
-var show_routes: int = -1
+## The route that's highlighted while the player's choosing one, or -1.
+var picking_route: int = -1
+## How far the player has guided the next piece of pipe, in pixels, and what's holding it.
+var pipe_pulled: float = 0.0
+var pipe_held_by: Vector2 = Vector2.INF
+## What's highlighted on the workbench while the player's using it, or -1.
+var making: int = -1
 var at_wheel: bool = false
+var winch: Winch
+## What the player would grab, or is holding: {"at", "size", "turn"}. Then what the hook would pick up.
+var lit: Dictionary = {}
+var is_held: bool = false
+var hook_lit: Dictionary = {}
 
 var _t: float = 0.0
 var _swing: float = 0.0
@@ -94,6 +110,7 @@ var _prop_turn: float = 0.0
 var _wheel_turn: float = 0.0
 var _glow: GradientTexture2D
 var _lights: Node2D
+var _marks: Node2D
 var _boiler_shape: CollisionShape2D
 
 
@@ -124,6 +141,11 @@ func _ready() -> void:
 	_lights.material = mat
 	_lights.draw.connect(_draw_lights)
 	add_child(_lights)
+	# In front of everything on the ship, so it's never hidden.
+	_marks = Node2D.new()
+	_marks.z_index = 9
+	_marks.draw.connect(_draw_marks)
+	add_child(_marks)
 
 
 func _solid(r: Rect2, layer: int) -> CollisionShape2D:
@@ -191,11 +213,45 @@ static func middle_of(pts: PackedVector2Array) -> Vector2:
 	return half[half.size() - 1]
 
 
-## Where you stand to lay a piece. Pieces above the cabin roof are laid from the roof, and the rest from the deck.
-static func piece_stand(spot: int, route: int, piece: int) -> Vector2:
-	var mid: Vector2 = middle_of(route_piece(spot, route, piece))
-	var from_roof: bool = mid.y < UPPER_Y and mid.x < HATCH_LEFT
-	return Vector2(clampf(mid.x, -430.0, 500.0), UPPER_Y if from_roof else 0.0)
+## A place this far along a route.
+static func route_point(spot: int, route: int, along: float) -> Vector2:
+	var left: float = along
+	var pts: Array = ROUTES[spot][route]
+	for i: int in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		if left <= a.distance_to(b):
+			return a.lerp(b, maxf(0.0, left) / a.distance_to(b))
+		left -= a.distance_to(b)
+	return pts[pts.size() - 1]
+
+
+## Which way a route goes at a place this far along it.
+static func route_way(spot: int, route: int, along: float) -> Vector2:
+	var left: float = along
+	var pts: Array = ROUTES[spot][route]
+	for i: int in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		if left <= a.distance_to(b) or i == pts.size() - 2:
+			return a.direction_to(b)
+		left -= a.distance_to(b)
+	return Vector2.RIGHT
+
+
+## Where you stand to reach a place on a route. You reach anything above the cabin roof from the roof, and the
+## rest from the deck.
+static func stand_for(at: Vector2) -> Vector2:
+	var from_roof: bool = at.y < UPPER_Y and at.x < HATCH_LEFT
+	return Vector2(clampf(at.x, -430.0, 490.0), UPPER_Y if from_roof else 0.0)
+
+
+## Where you stand to grab the open end of the pipe, once this many pieces are laid.
+static func end_stand(spot: int, route: int, pieces: int) -> Vector2:
+	if pieces <= 0:
+		return TANK_AT
+	var each: float = line_length(ROUTES[spot][route]) / float(T.ROUTE_PIECES[spot][route])
+	return stand_for(route_point(spot, route, each * float(pieces)))
 
 
 func boiler_break_piece() -> int:
@@ -211,7 +267,7 @@ func part_point(part: int) -> Vector2:
 
 func part_stand(part: int) -> Vector2:
 	if part == Flight.Part.PIPE_BOILER:
-		return piece_stand(maxi(0, flight.spot), maxi(0, flight.route), boiler_break_piece())
+		return stand_for(part_point(part))
 	return PART_STAND[part]
 
 
@@ -235,10 +291,7 @@ func _process(dt: float) -> void:
 	_wheel_turn = lerpf(_wheel_turn, flight.set_speed * 2.6, 1.0 - exp(-12.0 * dt))
 	queue_redraw()
 	_lights.queue_redraw()
-
-
-func swing() -> float:
-	return _swing
+	_marks.queue_redraw()
 
 
 func tank_size() -> Vector2:
@@ -332,6 +385,7 @@ func _draw() -> void:
 	_draw_engine()
 	if flight.boiler != Flight.Boiler.ON_WRECK:
 		_draw_hung_boiler()
+	_draw_hook()
 	_draw_solid_wood()
 	_draw_route()
 	_draw_gap()
@@ -735,9 +789,11 @@ func _draw_route() -> void:
 	var spot: int = flight.spot
 	for r: int in 2:
 		var chosen: bool = flight.route == r
-		if not chosen and show_routes != 2 and show_routes != r:
+		if not chosen and flight.route != Flight.Route.NONE:
 			continue
-		var bright: bool = chosen or show_routes == r or show_routes == 2
+		# While you're choosing, the one you'd pick is bright and moves.
+		var picked: bool = picking_route == r
+		var bright: bool = chosen or picked or picking_route < 0
 		for i: int in flight.pieces_for(r):
 			var pts: PackedVector2Array = route_piece(spot, r, i)
 			if chosen and i < flight.laid:
@@ -752,16 +808,33 @@ func _draw_route() -> void:
 			var short: PackedVector2Array = cut_line(Array(pts), 5.0, whole - 5.0)
 			var next: bool = chosen and i == flight.laid
 			var a: float = (0.65 + 0.3 * sin(_t * 6.0)) if next else (0.5 if bright else 0.25)
+			if picked:
+				a = 0.75 + 0.2 * sin(_t * 8.0 - float(i) * 0.9)
 			draw_polyline(short, Color(DARK, a * 0.7), 13.0)
-			draw_polyline(short, Color(PAPER, a), 9.0 if next else 6.0)
+			draw_polyline(short, Color("f2c230", a) if picked else Color(PAPER, a), 9.0 if next or picked else 6.0)
+			if next and pipe_pulled > 1.0:
+				_draw_pipe(cut_line(Array(pts), 0.0, pipe_pulled), 0.0, 0.0, true)
 			if r == Flight.Route.INSIDE:
 				var mid: Vector2 = middle_of(pts)
 				draw_circle(mid, 8.0, Color(DARK, a))
 				draw_circle(mid, 5.0, Color(PAPER, a))
-	if flight.route >= 0 and flight.laid > 0 and not flight.connected():
-		# Warm gas waits at the open end.
-		var last: PackedVector2Array = route_piece(spot, flight.route, flight.laid - 1)
-		draw_circle(last[last.size() - 1], 7.0 + 2.0 * sin(_t * 5.0), Color(HOT, 0.6))
+	if flight.route >= 0 and not flight.connected():
+		var along: float = line_length(ROUTES[spot][flight.route]) / float(flight.pieces_for(flight.route)) * float(flight.laid) + pipe_pulled
+		var end: Vector2 = route_point(spot, flight.route, along)
+		if pipe_held_by != Vector2.INF:
+			# A pole for anything out of reach, and an arrow for the way the pipe goes next.
+			if pipe_held_by.distance_to(end) > 40.0:
+				_beam(pipe_held_by, end, Color("c9d1d6"), 3.0)
+			var way: Vector2 = route_way(spot, flight.route, along + 0.5)
+			var tip: Vector2 = end + way * (34.0 + 5.0 * sin(_t * 9.0))
+			for grow: float in [5.0, 0.0]:
+				var side: Vector2 = way.orthogonal() * (13.0 + grow)
+				draw_colored_polygon(PackedVector2Array([tip + way * (17.0 + grow), tip + side - way * grow, tip - side - way * grow]),
+					DARK if grow > 0.0 else Color("f2c230"))
+		if flight.laid > 0 or pipe_pulled > 0.0:
+			# Warm gas waits at the open end.
+			draw_circle(end, 10.0, DARK)
+			draw_circle(end, 7.0 + 1.5 * sin(_t * 5.0), HOT)
 
 
 ## A crank with a dial. The needle is where it's set, and the filled part is how hot the balloon is now.
@@ -969,8 +1042,20 @@ func _draw_bench() -> void:
 		draw_item(self, Flight.Make.PIPE, Vector2(-486 + 2 * (i % 2), -84.0 - 9.0 * float(i)), 0.8)
 	for i: int in flight.rack_parts:
 		draw_item(self, Flight.Make.PART, Vector2(-510, -82.0 - 24.0 * float(i)), 0.8)
+	if making >= 0:
+		# What you could make, and how much heat each one takes. The one you'd make has the frame and the arrow.
+		for i: int in 2:
+			var r: Rect2 = Rect2(-510.0 + 82.0 * float(i), -156.0, 70, 62)
+			_box(r, Color("5b4a3a") if i == making else Color("3b3440"), 4.0)
+			draw_item(self, i, r.get_center() + Vector2(0, -9), 1.15 if i == making else 0.85)
+			for k: int in (1 if i == 0 else 4):
+				draw_circle(Vector2(r.get_center().x + (float(k) - (0.0 if i == 0 else 1.5)) * 13.0, r.end.y - 12.0), 5.0, HOT)
+			if i == making:
+				draw_rect(r.grow(5.0), Color("f2c230"), false, 5.0)
+				var tip: Vector2 = Vector2(r.get_center().x, r.end.y + 8.0)
+				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-9, 11), tip + Vector2(9, 11)]), Color("f2c230"))
 	for i: int in flight.queue.size():
-		var at: Vector2 = Vector2(-430 + 36.0 * float(i), -132.0)
+		var at: Vector2 = Vector2(-330 + 36.0 * float(i), -140.0)
 		draw_circle(at, 17.0, DARK)
 		draw_circle(at, 14.5, Color("5b6472"))
 		if i == 0:
@@ -1009,7 +1094,7 @@ func _draw_helm() -> void:
 
 
 func _draw_winch() -> void:
-	var turn: float = boiler_at.x / 22.0 + boiler_at.y / 22.0
+	var turn: float = hook_from.x / 22.0 + hook_from.distance_to(hook_at) / 22.0
 	_box(Rect2(WINCH.x - 20, -16, 40, 16), Color("8d97a3"))
 	var c: Vector2 = WINCH + Vector2(0, -30)
 	draw_circle(c, 20.0, DARK)
@@ -1035,14 +1120,72 @@ func _draw_spots() -> void:
 
 
 func _draw_hung_boiler() -> void:
-	var placed: bool = flight.boiler == Flight.Boiler.PLACED and boiler_at.distance_to(SPOTS[flight.spot]) < 1.0
-	if not placed:
-		var hook: Vector2 = Vector2(clampf(boiler_at.x, BEAM_LEFT, BEAM_END), BEAM_Y)
-		var lug: Vector2 = boiler_at + Vector2(0, -BOILER_SIZE.y).rotated(boiler_turn)
-		_beam(hook, lug, Color("f0d9a0"), 3.0)
-		_box(Rect2(hook.x - 15, BEAM_Y - 10, 30, 20), Color("c9a25a"))
 	draw_boiler(self, boiler_at, boiler_turn, flight.warmth > 0.05, flight.warmth, _t)
 
+
+## The trolley, the boom it rides out on, and the hook on its rope.
+func _draw_hook() -> void:
+	var trolley: Vector2 = hook_from
+	if trolley.x > BEAM_END:
+		# The boom slides out of the end of the beam, and tips up to reach higher.
+		var base: Vector2 = Vector2(BEAM_END - 70.0, BEAM_Y)
+		_beam(base, trolley, Color("c9a25a"), 8.0)
+		var steps: int = int(base.distance_to(trolley) / 46.0)
+		for k: int in steps:
+			var a: Vector2 = base.lerp(trolley, float(k) / float(steps))
+			draw_line(a + Vector2(0, -4), a.lerp(trolley, 0.5 / float(steps)) + Vector2(0, 4), DARK, 2.0)
+		draw_line(Vector2(BEAM_END - 120.0, BEAM_Y - 70.0), trolley, DARK, 2.5)
+		_beam(Vector2(BEAM_END - 120.0, BEAM_Y), Vector2(BEAM_END - 120.0, BEAM_Y - 72.0), WOOD, 6.0)
+	# The rope goes from the winch up to the beam, along to the trolley, and down to the hook.
+	draw_line(WINCH + Vector2(-12, -38), Vector2(WINCH.x - 12.0, BEAM_Y), Color("8a6f4c"), 2.0)
+	_beam(trolley, hook_at, Color("f0d9a0"), 3.0)
+	_box(Rect2(trolley - Vector2(15, 10), Vector2(30, 20)), Color("c9a25a"))
+	draw_circle(hook_at, 8.0, DARK)
+	draw_circle(hook_at, 5.5, Color("c9d1d6"))
+	if not winch.is_loaded():
+		for wide: float in [9.0, 4.5]:
+			var col: Color = DARK if wide > 5.0 else Color("f2c230")
+			draw_line(hook_at, hook_at + Vector2(0, 14), col, wide)
+			draw_arc(hook_at + Vector2(-9, 15), 9.0, -0.3, PI * 0.95, 12, col, wide)
+
+
+# --- What you'd grab. The shape shows it, as well as the colour. ---
+
+func _draw_marks() -> void:
+	if not lit.is_empty():
+		if is_held:
+			_draw_held(lit)
+		else:
+			_draw_lit(lit)
+	if not hook_lit.is_empty():
+		_draw_lit(hook_lit)
+
+
+## Thick corners that breathe in and out, around a soft glow. Only one thing ever has them.
+func _draw_lit(what: Dictionary) -> void:
+	var half: Vector2 = (what["size"] as Vector2) * 0.5 + Vector2.ONE * (7.0 + 3.0 * sin(_t * 7.0))
+	_marks.draw_set_transform(what["at"], what["turn"], Vector2.ONE)
+	var r: Rect2 = Rect2(-half, half * 2.0)
+	for k: int in 3:
+		_marks.draw_rect(r.grow(-2.0 - 3.0 * float(k)), Color(1.0, 0.93, 0.62, 0.1))
+	var arm: Vector2 = Vector2(minf(20.0, half.x * 0.6), minf(20.0, half.y * 0.6))
+	for pass_number: int in 2:
+		var col: Color = DARK if pass_number == 0 else Color("fff4cf")
+		var wide: float = 10.0 if pass_number == 0 else 5.0
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var p: Vector2 = Vector2(sx, sy) * half
+				_marks.draw_polyline(PackedVector2Array([p - Vector2(sx * arm.x, 0), p, p - Vector2(0, sy * arm.y)]), col, wide, true)
+	_marks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## What you're holding has a thin, steady line all the way round it.
+func _draw_held(what: Dictionary) -> void:
+	var half: Vector2 = (what["size"] as Vector2) * 0.5 + Vector2.ONE * 4.0
+	_marks.draw_set_transform(what["at"], what["turn"], Vector2.ONE)
+	_marks.draw_rect(Rect2(-half, half * 2.0), Color(DARK, 0.7), false, 5.0)
+	_marks.draw_rect(Rect2(-half, half * 2.0), Color("f2c230"), false, 2.5)
+	_marks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 static func draw_boiler(ci: CanvasItem, at: Vector2, turn: float, is_fixed: bool, mended: float, t: float) -> void:
 	ci.draw_set_transform(at, turn, Vector2.ONE)

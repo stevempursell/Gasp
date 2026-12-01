@@ -571,6 +571,4 @@ func reach_if_fixed(goal_x: float) -> float:
 # --- The winch ---
 
 ## Where the boiler has to be, in pixels from the middle of the ship with the sky the right way up.
-const WINCH_REACH := Rect2(430, -480, 780, 720)
-## Once the rope's on, the ship can drift a lot further before it slips.
-const ROPE_REACH := Rect2(150, -1500, 1500, 2200)
+const WINCH_REACH := Rect2(500, -480, 780, 720)

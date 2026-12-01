@@ -12,11 +12,10 @@ const Storm := preload("res://storm.gd")
 const StormView := preload("res://storm_view.gd")
 
 const KEYS: Dictionary[String, Key] = {
-	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "fix": KEY_F, "take": KEY_G,
-	"use": KEY_E, "other": KEY_Q, "restart": KEY_R, "menu": KEY_ESCAPE}
+	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
+	"restart": KEY_R, "menu": KEY_ESCAPE}
 const PADS: Dictionary[String, JoyButton] = {
-	"jump": JOY_BUTTON_A, "use": JOY_BUTTON_Y, "other": JOY_BUTTON_B, "tie": JOY_BUTTON_X,
-	"fix": JOY_BUTTON_LEFT_SHOULDER, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START}
+	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START}
 
 var game: Node
 var mode: String = ""
@@ -90,20 +89,7 @@ func let_go() -> void:
 
 
 func press(what: String, down: bool) -> void:
-	if what == "grab" or what == "tie":
-		if use_pad:
-			if what == "grab":
-				_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0 if down else 0.0)
-			else:
-				_button(PADS["tie"], down)
-		else:
-			var m: InputEventMouseButton = InputEventMouseButton.new()
-			m.button_index = MOUSE_BUTTON_LEFT if what == "grab" else MOUSE_BUTTON_RIGHT
-			m.pressed = down
-			Input.parse_input_event(m)
-	elif use_pad and what == "take":
-		_axis(JOY_AXIS_TRIGGER_LEFT, 1.0 if down else 0.0)
-	elif use_pad and what in ["left", "right"]:
+	if use_pad and what in ["left", "right"]:
 		_axis(JOY_AXIS_LEFT_X, (-1.0 if what == "left" else 1.0) if down else 0.0)
 	elif use_pad and what in ["up", "down"]:
 		_axis(JOY_AXIS_LEFT_Y, (-1.0 if what == "up" else 1.0) if down else 0.0)
@@ -143,12 +129,30 @@ func tap(what: String) -> void:
 ## Runs to a spot like a person would, jumping when something's in the way.
 var _stop_at: String = ""
 
+## Leans on a crate until it lights up.
+func lean_on(c: Crate) -> bool:
+	var way: String = "right" if c.position.x > float(game.player.position.x) else "left"
+	var lit_up: Callable = func() -> bool: return game.hands.target != null and game.hands.target.crate == c
+	if not lit_up.call():
+		press(way, true)
+		await until(lit_up, 1.5)
+		press(way, false)
+		await wait(0.1)
+	return lit_up.call()
+
+
+## Moves away from a crate it's leaned on by mistake, so the ship's controls light up.
+func lean_off() -> void:
+	if game.player.leaned != null:
+		await _face(2.0 * float(game.player.position.x) - float(game.player.leaned.position.x))
+
+
 func run_to(x: float, limit: float = 7.0) -> bool:
 	var t: float = 0.0
 	var stuck: float = 0.0
 	var going: String = ""
 	while t < limit:
-		if _stop_at != "" and game.here() == _stop_at and game.player.grounded:
+		if _stop_at != "" and lit() == _stop_at and game.player.grounded:
 			break
 		var gap: float = x - float(game.player.position.x)
 		if absf(gap) < 12.0:
@@ -187,46 +191,92 @@ func on_roof() -> bool:
 	return float(game.player.feet().y) < -100.0
 
 
-## Which place this is, so it knows when it's close enough to use it.
-func _name_of(place: Vector2) -> String:
-	# See what each place is called when you stand at it.
-	return {Ship.WORKBENCH: "bench", Ship.SCOOP_HANDLE: "scoop", Ship.HELM: "wheel", Ship.WINCH: "winch", Ship.TANK_AT: "tank",
-		Ship.CRANK_LEFT: "crank_left", Ship.CRANK_RIGHT: "crank_right", Ship.VALVE_WORKSHOP: "valve"}.get(place, "")
+## What's lit up, or "".
+func lit() -> String:
+	return game.hands.target.key if game.hands.target != null else ""
 
 
-func go_to(place: Vector2) -> bool:
+func holding(key: String) -> bool:
+	return game.hands.is_holding(key)
+
+
+const PLACES: Dictionary[String, Vector2] = {
+	"bench": Ship.WORKBENCH, "scoop": Ship.SCOOP_HANDLE, "wheel": Ship.HELM, "winch": Ship.WINCH,
+	"crank_left": Ship.CRANK_LEFT, "crank_right": Ship.CRANK_RIGHT, "valve": Ship.VALVE_WORKSHOP}
+
+
+func put_down() -> void:
 	let_go()
-	if game.at_wheel:
-		await tap("use")
-		await wait(0.1)
+	if game.hands.held != null:
+		await tap("grab")
+
+
+## Grabs a ladder and climbs it.
+func climb(which: int, up: bool) -> bool:
+	var l: Vector3 = Ship.LADDERS[which]
+	for attempt: int in 4:
+		await run_to(l.x)
+		if lit() != "ladder":
+			await _face(l.x)
+		if lit() == "ladder":
+			await tap("grab")
+			press("up" if up else "down", true)
+			await until(func() -> bool: return game.hands.held == null, 2.5)
+			press("up" if up else "down", false)
+			await wait(0.2)
+		if absf(float(game.player.feet().y) - (l.y if up else l.z)) < 12.0 and game.hands.held == null:
+			return true
+		await put_down()
+	return false
+
+
+## Taps towards something, so it's what lights up.
+func _face(x: float) -> void:
+	var way: String = "right" if x > float(game.player.position.x) else "left"
+	press(way, true)
+	await wait(0.03)
+	press(way, false)
+	await wait(0.15)
+
+
+func get_to(place: Vector2) -> bool:
+	await put_down()
 	await until(func() -> bool: return not game.player.hauling and game.player.grounded, 4.0)
 	var want_roof: bool = place.y < -100.0
-	for attempt: int in 4:
-		if want_roof == on_roof():
+	if want_roof != on_roof():
+		await climb(0, want_roof)
+	for attempt: int in 3:
+		if await run_to(place.x):
 			break
-		await run_to(Ship.LADDER_X)
-		var way: String = "up" if want_roof else "down"
-		press(way, true)
-		await wait(1.5)
-		press(way, false)
-		await wait(0.3)
-	for attempt: int in 4:
-		_stop_at = _name_of(place) if place in [Ship.WORKBENCH, Ship.SCOOP_HANDLE] or attempt > 0 else ""
-		var there: bool = await run_to(place.x)
+	return game.hands.near(place)
+
+
+## Goes to something, makes sure it's what's lit up, and grabs it.
+func grab(key: String, place: Vector2, part: int = -1) -> bool:
+	if holding(key) and key != "part":
+		return true
+	for attempt: int in 5:
+		await put_down()
+		_stop_at = key if attempt > 0 or key in ["scoop", "bench"] else ""
+		await get_to(place)
 		_stop_at = ""
-		await wait(0.2)
-		if _name_of(place) != "" and game.here() == _name_of(place) and game.player.grounded:
-			return true
-		if there and game.near(place) and absf(place.x - float(game.player.position.x)) < (24.0 if attempt < 3 else 54.0):
-			return true
-	var made_it: bool = game.near(place) or (_name_of(place) != "" and game.here() == _name_of(place))
-	if not made_it and _loud:
-		var s: String = "  stuck going to %s, at %s, lean %.1f: " % [place, game.player.position.round(), rad_to_deg(game.flight.lean)]
-		s += "[busy %s climbing %s tying %s held %s hauling %s bonk %.1f v %s here %s keys %s] " % [game.player.busy, game.player.climbing, game.player.tying != null, game.player.held != null, game.player.hauling, game.player._bonk, game.player.linear_velocity.round(), game.here(), _held]
+		await lean_off()
+		if lit() != key:
+			await _face(place.x)
+		if lit() == key and (part < 0 or game.hands.target.part == part):
+			await tap("grab")
+			if holding(key) or key == "part":
+				return true
+	if _loud:
+		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
 		for c: Crate in game.crates:
-			s += "%s %s  " % [Crate.NAMES[c.kind], c.position.round()]
+			s += "%s %s%s  " % [Crate.NAMES[c.kind], c.position.round(), " tied" if c.tied else ""]
 		print(s)
-	return made_it
+	return false
+
+
+func take(key: String) -> bool:
+	return await grab(key, PLACES[key])
 
 
 func shot(label: String) -> void:
@@ -291,18 +341,7 @@ func _measure_text() -> void:
 # --- Flying ---
 
 func take_wheel() -> bool:
-	if game.at_wheel:
-		return true
-	for attempt: int in 3:
-		if await go_to(Ship.HELM):
-			if game.here() != "wheel":
-				await run_to(Ship.HELM.x + 10.0)
-			if game.here() == "wheel":
-				await tap("use")
-		if game.at_wheel:
-			return true
-	return false
-
+	return await take("wheel")
 
 ## Steers like a person: pushes up or down until the ship will settle near that height, and sets the speed.
 func steer_to(height: float, set_speed: float) -> void:
@@ -346,23 +385,26 @@ func repair(p: int, limit: float = 60.0) -> bool:
 	note("replacing %s" % Flight.Part.keys()[p])
 	while f.broken(p) and _time - started < limit:
 		if (game.player.pipes if pipe else game.player.spares) == 0:
-			await go_to(Ship.WORKBENCH)
-			if game.here() != "bench":
-				continue
-			if not f.queue.has(0 if pipe else 1):
-				await tap("use" if pipe else "other")
+			if not f.queue.has(0 if pipe else 1) and await take("bench"):
+				await choose("left" if pipe else "right")
+				await tap("jump")
+			await get_to(Ship.WORKBENCH)
 			await until(func() -> bool: return (game.player.pipes if pipe else game.player.spares) > 0, 25.0)
 			continue
-		await go_to(game.ship.part_stand(p))
-		hold("fix", true)
-		await wait(0.5)
 		if pipe and f.leaks[p] > 0.15:
 			await shot_once("burst-pipe")
-		await until(func() -> bool: return not f.broken(p), 1.5)
-		hold("fix", false)
-	let_go()
+		if await grab("part", game.ship.part_stand(p), p):
+			await until(func() -> bool: return not f.broken(p), 1.5)
+	await put_down()
 	return not f.broken(p)
 
+
+## Taps left or right to choose something.
+func choose(way: String) -> void:
+	press(way, true)
+	await wait(0.12)
+	press(way, false)
+	await wait(0.1)
 
 ## Replaces what's broken, as long as there's some heat to spare for it.
 func repair_what_it_can(spare: float) -> void:
@@ -378,9 +420,10 @@ func lower_scoop() -> void:
 	if f.scoop_out >= 1.0 and not f.scoop_shut:
 		return
 	await reel_scoop()
-	if await go_to(Ship.SCOOP_HANDLE):
-		await tap("use")
+	if await take("scoop"):
+		await tap("down")
 		await wait(T.SCOOP_DROP_TIME + 0.2)
+		await put_down()
 
 
 func reel_scoop() -> void:
@@ -388,11 +431,10 @@ func reel_scoop() -> void:
 	for attempt: int in 3:
 		if f.scoop_out <= 0.0:
 			return
-		if await go_to(Ship.SCOOP_HANDLE):
-			hold("use", true)
+		if await take("scoop"):
+			hold("up", true)
 			await until(func() -> bool: return f.scoop_out <= 0.0, 5.0)
-			hold("use", false)
-			await wait(0.1)
+			await put_down()
 
 
 ## Dives into the closest current of this kind (0 shallow, 1 in the middle, 2 deep), and follows it until
@@ -404,7 +446,7 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 120.0)
 	var at_bottom: bool = false
 	var deep: float = T.CURRENTS[kind * 3][1]
 	if not await take_wheel():
-		say(false, "couldn't get to the wheel (player at %s, here %s, near %s, busy %s, boiler %d, crates %s)" % [game.player.position, game.here(), game.near(Ship.HELM), game.player.busy, f.boiler, game.crates.map(func(c: Crate) -> int: return int(c.position.x))])
+		say(false, "couldn't grab the wheel (player at %s, lit %s, boiler %d, crates %s)" % [game.player.position, lit(), f.boiler, game.crates.map(func(c: Crate) -> int: return int(c.position.x))])
 		return
 	# Get into the storm first, then lower the scoop.
 	while f.height > deep + 27.0 and _time - started < 40.0:
@@ -474,7 +516,7 @@ func fly_to_wreck(limit: float = 160.0) -> bool:
 		steer_to(height, clampf(across * 0.035, -1.0, 1.0) if absf(across) > 3.0 else 0.0)
 		if off.length() < 900.0:
 			await shot_once("wreck")
-		good_for = good_for + 0.1 if game.wreck_in_reach() and absf(f.speed) < 0.5 else 0.0
+		good_for = good_for + 0.1 if game.hands.wreck_in_reach() and absf(f.speed) < 0.5 and absf(f.set_speed) < 0.08 else 0.0
 		if good_for > 1.0:
 			let_go()
 			return true
@@ -486,37 +528,61 @@ func fly_to_wreck(limit: float = 160.0) -> bool:
 	return false
 
 
+## Pushes the hook towards a place, like a person watching it swing. Returns whether it gets there.
+func hook_to(where: Callable, done: Callable, limit: float = 14.0) -> bool:
+	var t: float = 0.0
+	while t < limit and holding("winch"):
+		if done.call():
+			let_go()
+			return true
+		var gap: Vector2 = where.call() - game.winch.hook()
+		hold("left", gap.x < -12.0)
+		hold("right", gap.x > 12.0)
+		hold("up", gap.y < -12.0)
+		hold("down", gap.y > 12.0 and absf(gap.x) < 90.0)
+		await wait(0.0)
+		t += 1.0 / 120.0
+	let_go()
+	return done.call()
+
+
 func winch_aboard() -> bool:
+	for attempt: int in 3:
+		if await _hook_boiler():
+			return true
+		note("that didn't work: %s" % game.hud._message)
+	return false
+
+
+func _hook_boiler() -> bool:
 	var f: Flight = game.flight
-	if not await go_to(Ship.WINCH):
+	if not await take("winch") or not await until(func() -> bool: return game.hands.wreck_in_reach(), 4.0):
 		return false
-	await until(func() -> bool: return game.wreck_in_reach(), 8.0)
-	hold("use", true)
-	await until(func() -> bool: return f.boiler_share > 0.5 or not game.wreck_in_reach(), 6.0)
+	var lug: Vector2 = Vector2(0, -Ship.BOILER_SIZE.y)
+	var on_it: Callable = func() -> bool: return game.winch.can_hook != null and game.winch.can_hook.crate == null
+	if not await hook_to(func() -> Vector2: return (StormView.boiler_spot(f) + lug).rotated(-f.lean), on_it):
+		note("the hook couldn't reach the boiler")
+		return false
+	await wait(0.1)
+	await shot_once("hook-on-boiler")
+	await tap("jump")
+	await until(func() -> bool: return f.boiler == Flight.Boiler.HANGING, 3.0)
 	await shot_once("winching")
-	await until(func() -> bool: return f.boiler == Flight.Boiler.HANGING or not game.wreck_in_reach(), 8.0)
-	hold("use", false)
-	await wait(0.3)
 	return f.boiler == Flight.Boiler.HANGING
 
 
 func place_boiler(spot: int) -> void:
 	var f: Flight = game.flight
-	if not game.player.busy:
-		await go_to(Ship.WINCH)
-		await tap("use")
+	await take("winch")
 	var goal_x: float = Ship.SPOTS[spot].x
-	await wait(0.6)
-	hold("left", f.boiler_x > goal_x)
-	hold("right", f.boiler_x < goal_x)
-	await until(func() -> bool: return absf(f.boiler_x - goal_x) < 22.0, 12.0)
-	let_go()
-	await wait(0.1)
+	await hook_to(func() -> Vector2: return Vector2(goal_x, game.winch.hook().y),
+		func() -> bool: return game.winch.spot_below() == spot and absf(game.winch.hook().x - goal_x) < 14.0, 16.0)
+	await wait(0.2)
 	await shot_once("choosing-spot")
-	await tap("use")
+	await tap("jump")
 	await wait(1.5)
 	say(f.spot == spot, "put the boiler at place %d" % spot)
-
+	await put_down()
 
 ## Uses the cranks to level the ship, like a person would: a bit at a time, then wait and see.
 func level_ship(limit: float = 70.0) -> void:
@@ -526,46 +592,41 @@ func level_ship(limit: float = 70.0) -> void:
 	while _time - started < limit:
 		if absf(rad_to_deg(f.lean)) < 2.5 and absf(f.lean_v) < 0.02:
 			break
-		if not await go_to(Ship.CRANK_RIGHT):
-			continue
 		# With no heat to send, let some out of the high side instead.
-		if f.tank < 3.0 and rad_to_deg(f.lean) > 0.0:
-			if await go_to(Ship.CRANK_LEFT):
-				hold("other", true)
-				await wait(1.0)
-				hold("other", false)
-				await wait(2.2)
+		var lean: float = rad_to_deg(f.lean)
+		var key: String = "crank_left" if f.tank < 3.0 and lean > 0.0 else "crank_right"
+		if not await take(key):
 			continue
 		# Right side down needs more lift on the right.
-		var lean: float = rad_to_deg(f.lean)
-		var button: String = "use" if lean > 0.0 else "other"
+		var button: String = "up" if lean > 0.0 and key == "crank_right" else "down"
 		hold(button, true)
 		await wait(clampf(absf(lean) * 0.12, 0.1, 1.4))
 		hold(button, false)
 		await wait(2.2)
+	await put_down()
 	note("levelled")
 
 
 ## Makes pipe and lays it along the route. Gathers more heat if it runs out.
 func lay_route(route: int) -> void:
 	var f: Flight = game.flight
-	if not await go_to(Ship.TANK_AT):
-		say(false, "couldn't get to the tank")
-	await wait(0.2)
+	say(await grab("pipe", Ship.TANK_AT), "grabbed the start of the pipe")
+	await choose("left" if route == 0 else "right")
 	await shot_once("choosing-route")
-	if f.route != route:
-		await tap("use" if route == 0 else "other")
+	await tap("jump")
 	say(f.route == route, "chose route %d" % route)
+	await put_down()
 	var started: float = _time
 	while not f.connected() and _time - started < 420.0:
 		if game.player.pipes == 0:
-			await go_to(Ship.WORKBENCH)
 			var need: int = mini(T.MOST_CARRIED, f.pieces_for(f.route) - f.laid)
-			if game.here() != "bench":
+			if not await take("bench"):
 				await wait(0.1)
 				continue
+			await choose("left")
 			while f.queue.size() + f.rack_pipes + game.player.pipes < need and f.queue.size() < T.MOST_QUEUED:
-				await tap("use")
+				await tap("jump")
+			await shot_once("at-the-workbench")
 			if not await until(func() -> bool: return game.player.pipes >= need, 14.0) and f.tank < 1.0:
 				note("out of heat for pipe, so getting more")
 				await gather(1, f.stored() + 35.0, true)
@@ -578,18 +639,49 @@ func lay_route(route: int) -> void:
 					t += 0.1
 				let_go()
 				continue
-		if f.laid >= f.pieces_for(f.route):
-			break
-		await go_to(Ship.piece_stand(f.spot, f.route, f.laid))
-		hold("fix", true)
-		var was: int = f.laid
-		await until(func() -> bool: return f.laid > was, 2.0)
-		hold("fix", false)
+		var left: int = f.pieces_for(f.route) - f.laid
 		@warning_ignore("integer_division")
-		if f.laid == f.pieces_for(f.route) / 2 + 1:
-			await shot_once("laying-pipe")
+		await guide(mini(left, game.player.pipes), f.pieces_for(f.route) / 2)
 	say(f.connected(), "laid all the pipe and connected the boiler")
+	await put_down()
 
+
+## Grabs the open end and guides it along the route, until this many pieces are laid.
+func guide(pieces: int, picture_at: int = -1) -> bool:
+	var f: Flight = game.flight
+	var want: int = f.laid + pieces
+	if not await grab("pipe", Ship.end_stand(f.spot, f.route, f.laid)):
+		return false
+	var t: float = 0.0
+	while f.laid < want and holding("pipe") and t < 12.0:
+		_push(Ship.route_way(f.spot, f.route, float(f.laid) * game.hands._piece_length() + game.hands.pulled + 0.5))
+		if f.laid == picture_at and game.hands.pulled > 30.0:
+			await shot_once("guiding-pipe")
+		await wait(0.0)
+		t += 1.0 / 120.0
+	let_go()
+	return f.laid >= want
+
+
+## Pulls the pipe back until this many pieces are laid.
+func pull_back(pieces: int) -> bool:
+	var f: Flight = game.flight
+	if not await grab("pipe", Ship.end_stand(f.spot, f.route, f.laid)):
+		return false
+	var t: float = 0.0
+	while (f.laid > pieces or game.hands.pulled > 2.0) and holding("pipe") and t < 12.0:
+		_push(-Ship.route_way(f.spot, f.route, float(f.laid) * game.hands._piece_length() + game.hands.pulled - 0.5))
+		await wait(0.0)
+		t += 1.0 / 120.0
+	let_go()
+	return f.laid == pieces
+
+
+func _push(way: Vector2) -> void:
+	hold("left", way.x < -0.5)
+	hold("right", way.x > 0.5)
+	hold("up", way.y < -0.5)
+	hold("down", way.y > 0.5)
 
 ## A whole trip. Options: kind of current, heat to gather, careful, spot, route, level and then ("go", "dive").
 func trip(title: String, o: Dictionary) -> void:
@@ -655,7 +747,7 @@ func trip(title: String, o: Dictionary) -> void:
 	say(game.hud.is_ended() and game.choice == o["then"], "the trip ended with the choice (%s, wanted %s)" % [game.choice, o["then"]])
 	await shot_once("end")
 	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
-	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, cargo lost: %s" % [title, seconds, dives, game.breaks, game.proper_repairs, game.lost])
+	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, cargo lost: %s" % [title, seconds, dives, game.breaks, game.hands.replaced, game.lost])
 	if _loud:
 		print("  ENDING  %s | %s" % [game.hud._end_title, " | ".join(PackedStringArray(game.hud._end_lines))])
 
@@ -698,6 +790,7 @@ func _check() -> void:
 	await _calm_check()
 	await _worst_check()
 	await _line_check()
+	await _crowded_check()
 	say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
 	say(_late.is_empty(), "every rough patch could be seen at least %.0f seconds before it hit: %s" % [SEEN_FOR, _late])
 	say(_odd_breaks == 0, "nothing broke outside rough weather")
@@ -718,12 +811,43 @@ func _menu_check() -> void:
 		for i: int in 3:
 			await get_tree().process_frame
 	say(get_tree().paused and game.steady, "controller: opens the menu and turns on the steady view")
-	press("other", true)
+	_button(JOY_BUTTON_B, true)
 	for i: int in 3:
 		await get_tree().process_frame
-	press("other", false)
+	_button(JOY_BUTTON_B, false)
+	for i: int in 3:
+		await get_tree().process_frame
 	say(not get_tree().paused, "controller: B closes the menu")
 	game.set_steady(false)
+
+
+## Puts a crate up against each control. Standing at the control lights the control. Leaning on the crate
+## lights the crate, and turning away lights the control again. So you can always get either one.
+func _crowded_check() -> void:
+	for key: String in PLACES:
+		await again()
+		for other: Crate in game.crates:
+			if other.kind != Crate.Kind.BOOKS:
+				other.position = Vector2(-520.0 + 40.0, -900.0)
+				other.lost = true
+				other.freeze = true
+		var c: Crate = game.crates[1]
+		var place: Vector2 = PLACES[key]
+		var way: float = -1.0 if key in ["scoop", "crank_left"] else 1.0
+		c.position = place + Vector2(way * 42.0, -c.size.y * 0.5)
+		game.player.position = place + Vector2(way * 4.0, -29.0)
+		if key == "bench":
+			c.position.x = place.x + 45.0
+		await wait(0.5)
+		await _face(c.position.x)
+		var first: String = lit()
+		var got_crate: bool = await lean_on(c)
+		await lean_off()
+		await run_to(place.x)
+		say(first == key and got_crate and lit() == key, "with a crate beside the %s, you can choose either one (%s, %s, %s)" % [key, first, got_crate, lit()])
+		await tap("grab")
+		say(holding(key), "and grab the %s" % key)
+		await put_down()
 
 
 ## Every control, one at a time.
@@ -740,7 +864,7 @@ func _controls_check() -> void:
 	await wait(3.0)
 	var was: float = f.speed
 	say(was > 1.5, with + "steering right speeds up to the right (%.1f)" % was)
-	await go_to(Ship.CRANK_RIGHT)
+	await take("crank_right")
 	say(not game.at_wheel and f.speed > was * 0.9 and f.set_speed > 0.3, with + "the ship keeps its speed when you let go (%.1f)" % f.speed)
 	await take_wheel()
 	hold("left", true)
@@ -766,72 +890,107 @@ func _controls_check() -> void:
 	hold("down", false)
 	await wait(1.0)
 	say(absf(f.set_left - f.set_right - 7.0) < 0.01 and f.tank > tank_was, with + "down sends heat back to the tank and keeps the balance")
-	await go_to(Ship.CRANK_RIGHT)
+	await take("crank_right")
 	var set_was: float = f.set_right
 	var left_was: float = f.set_left
-	hold("use", true)
+	hold("up", true)
 	await wait(0.8)
-	hold("use", false)
+	hold("up", false)
 	say(f.set_right > set_was + 2.0 and f.set_left == left_was, with + "the right crank only turns up the right burner")
-	await wait(0.1)
+	await wait(0.2)
+	press("left", true)
+	await wait(0.15)
+	say(game.hands.held == null, with + "walking away lets go of a crank")
+	press("left", false)
 	set_was = f.set_right
-	await go_to(Ship.CRANK_LEFT)
-	hold("other", true)
+	await take("crank_left")
+	hold("down", true)
 	await wait(0.8)
-	hold("other", false)
-	say(f.set_left < left_was - 2.0 and f.set_right == set_was, with + "the left crank only turns down the left burner (%.1f from %.1f, right %.1f from %.1f, %s at %s)" % [f.set_left, left_was, f.set_right, set_was, game.here(), game.player.position])
-	await go_to(Ship.VALVE_WORKSHOP)
-	await tap("use")
-	say(not f.open_workshop, with + "shuts the workshop's valve")
-	await go_to(Ship.SCOOP_HANDLE)
-	if not game.near(Ship.SCOOP_HANDLE):
-		var s: String = "  stuck at %s, lean %.1f, speed %.1f: " % [game.player.position, rad_to_deg(f.lean), f.speed]
-		for c: Crate in game.crates:
-			s += "%s %s%s  " % [Crate.NAMES[c.kind], c.position.round(), " tied" if c.tied else ""]
-		print(s, " target ", game.player.target, " busy ", game.player.busy, " wheel ", game.at_wheel, " held ", _held)
+	await put_down()
+	await wait(0.3)
+	say(f.set_left < left_was - 2.0 and f.set_right == set_was, with + "the left crank only turns down the left burner, and stays there (%.1f from %.1f, right %.1f from %.1f)" % [f.set_left, left_was, f.set_right, set_was])
+	await take("valve")
+	var valve_was: bool = f.open_workshop
+	await tap("down")
+	var shut: bool = not f.open_workshop
+	await tap("up")
+	say(valve_was and shut and f.open_workshop, with + "down shuts the workshop's valve and up opens it")
+	await take("scoop")
 	f.height = 60.0
-	await tap("use")
+	await tap("down")
+	await put_down()
 	await until(func() -> bool: return f.scoop_out >= 1.0, 4.0)
-	say(f.scoop_out >= 1.0 and f.flow_scoop == 0.0, with + "lowers the scoop, and it gathers nothing in calm air (out %.1f, flow %.1f, height %.0f, %s)" % [f.scoop_out, f.flow_scoop, f.height, game.here()])
+	say(f.scoop_out >= 1.0 and f.flow_scoop == 0.0, with + "lowers the scoop, and it gathers nothing in calm air (out %.1f, flow %.1f, height %.0f)" % [f.scoop_out, f.flow_scoop, f.height])
 	await reel_scoop()
 	say(f.scoop_out == 0.0, with + "reels the scoop back in")
-	# Cargo: the books are in the cabin.
-	var books: Crate = game.crates[1]
-	await run_to(books.position.x + 50.0)
-	press("grab", true)
-	await wait(0.4)
-	say(game.player.held != null, with + "grabs cargo")
-	press("grab", false)
-	await wait(0.2)
-	press("tie", true)
-	await wait(1.2)
-	press("tie", false)
-	await wait(0.1)
-	say(books.tied, with + "ties cargo down")
-	# Put pipe down, take it back and switch routes. None of it should go missing.
-	f.boiler = Flight.Boiler.PLACED
-	f.spot = Flight.Spot.ROOF
-	f.boiler_x = 0.0
-	game.player.pipes = 3
-	await go_to(Ship.TANK_AT)
-	await tap("use")
-	say(f.route == Flight.Route.OUTSIDE, with + "chooses the outside route")
-	await go_to(Ship.piece_stand(f.spot, f.route, 0))
-	hold("fix", true)
-	await until(func() -> bool: return f.laid == 1, 2.0)
-	hold("fix", false)
-	var after_laying: int = game.player.pipes
-	hold("take", true)
-	await wait(0.8)
-	hold("take", false)
-	say(after_laying == 2 and f.laid == 0 and game.player.pipes == 3, with + "lays a piece of pipe and takes it back")
-	hold("fix", true)
-	await until(func() -> bool: return f.laid == 1, 2.0)
-	hold("fix", false)
-	await go_to(Ship.TANK_AT)
-	await tap("other")
-	say(f.route == Flight.Route.INSIDE and f.laid == 0 and f.rack_pipes + game.player.pipes == 3, with + "switches routes without losing any pipe")
+	# Nothing you hold makes you jump, and letting go doesn't either.
+	await take("bench")
+	var queued: int = f.queue.size()
+	var feet: float = game.player.feet().y
+	await tap("jump")
+	say(f.queue.size() == queued + 1 and absf(feet - float(game.player.feet().y)) < 2.0, with + "confirming makes something without jumping")
+	await tap("grab")
+	await tap("jump")
+	say(game.player.feet().y < feet - 8.0, with + "jump works again once your hands are free")
+	await wait(1.0)
+	await _crate_controls(with)
+	await _pipe_controls(with)
 
+
+func _crate_controls(with: String) -> void:
+	# The books are in the cabin.
+	var books: Crate = game.crates[1]
+	await get_to(Vector2(books.position.x + 50.0, 0))
+	await lean_on(books)
+	await tap("grab")
+	say(game.player.held == books, with + "grabs a crate")
+	var was: float = books.position.x
+	press("right", true)
+	await wait(0.5)
+	press("right", false)
+	say(books.position.x > was + 20.0 and game.player.held == books, with + "pulls it along (%.0f)" % (books.position.x - was))
+	await wait(0.4)
+	press("down", true)
+	await wait(1.3)
+	press("down", false)
+	say(books.tied and game.hands.held == null, with + "holding down ties it, and you let go")
+	await lean_on(books)
+	await tap("grab")
+	press("down", true)
+	await wait(0.6)
+	press("down", false)
+	say(not books.tied and game.player.held == books, with + "holding down again unties it, and you keep hold of it")
+	await tap("grab")
+	say(game.player.held == null and not books.held, with + "letting go of a crate")
+
+
+## Lays pipe, pulls it back and switches routes. None of it should go missing.
+func _pipe_controls(with: String) -> void:
+	var f: Flight = game.flight
+	f.boiler = Flight.Boiler.PLACED
+	f.spot = Flight.Spot.MIDDLE
+	f.boiler_x = 0.0
+	game.player.pipes = 4
+	f.queue.clear()
+	f.rack_pipes = 0
+	await grab("pipe", Ship.TANK_AT)
+	await choose("left")
+	await tap("jump")
+	say(f.route == Flight.Route.OUTSIDE, with + "chooses the outside route")
+	say(await guide(3) and game.player.pipes == 1, with + "guides three pieces of pipe around a corner")
+	await put_down()
+	say(await pull_back(1) and game.player.pipes == 3, with + "pulls two of them back (%d laid, %d carried)" % [f.laid, game.player.pipes])
+	# Keep pulling at the start, and you can choose again.
+	await pull_back(0)
+	if holding("pipe"):
+		hold("down", true)
+		await until(func() -> bool: return f.route == Flight.Route.NONE, 2.0)
+		hold("down", false)
+	say(game.hands.is_picking_route(), with + "pulling back past the start lets you choose again")
+	await choose("right")
+	await tap("jump")
+	say(f.route == Flight.Route.INSIDE and f.laid == 0 and f.rack_pipes + game.player.pipes == 4, with + "switches routes without losing any pipe")
+	await put_down()
 
 ## How bad each broken part is, and how it's replaced. Then the ways damage isn't allowed to work.
 func _repair_check() -> void:
@@ -874,7 +1033,7 @@ func _repair_check() -> void:
 	f.break_part(Flight.Part.BURNER_RIGHT)
 	await wait(0.2)
 	_forced = false
-	say(await _no_free_fix(), with + "holding Fix with nothing to fit doesn't fix anything")
+	say(await _no_free_fix(), with + "grabbing something broken with nothing to fit doesn't fix it")
 	var before: float = f.outs[Flight.Out.WORKSHOP]
 	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
 		say(await repair(p), with + "makes and fits a new %s" % Flight.Part.keys()[p])
@@ -885,10 +1044,11 @@ func _repair_check() -> void:
 func _no_free_fix() -> bool:
 	var f: Flight = game.flight
 	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
-		await go_to(game.ship.part_stand(p))
-		hold("fix", true)
-		await wait(2.5)
-		hold("fix", false)
+		await get_to(game.ship.part_stand(p))
+		await tap("grab")
+		await wait(1.5)
+		await tap("jump")
+		await put_down()
 	return f.how_many_broken() == 2
 
 
@@ -963,10 +1123,13 @@ func _boiler_pipe_check() -> void:
 	f.break_part(Flight.Part.PIPE_BOILER)
 	await wait(0.2)
 	_forced = false
-	await go_to(Ship.piece_stand(f.spot, f.route, f.laid - 1))
-	hold("take", true)
-	await wait(1.2)
-	hold("take", false)
+	game.player.pipes = 0
+	await get_to(Ship.end_stand(f.spot, f.route, f.laid))
+	say(lit() != "pipe" and not game.hands.things().any(func(t: Object) -> bool: return t.get("key") == "pipe"), "you can't grab the boiler's pipe while it's broken")
+	await tap("grab")
+	hold("right", true)
+	await wait(1.0)
+	await put_down()
 	say(f.connected() and f.broken(Flight.Part.PIPE_BOILER), "you can't fix the boiler's pipe for free by taking it apart")
 	await until(func() -> bool: return f.warmth < 0.6, 8.0)
 	say(f.warmth > 0.05 and f.warmth < 0.6, "with its pipe broken, the boiler only helps a little (%.2f)" % f.warmth)
@@ -1091,8 +1254,8 @@ func _worst_check() -> void:
 	f = game.flight
 	began = f.stored() - f.total_in + f.total_out()
 	t = _time
-	await go_to(Ship.VALVE_WORKSHOP)
-	await tap("use")
+	await take("valve")
+	await tap("up")
 	for p: int in [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]:
 		say(await repair(p, 90.0), "with everything broken, made and fitted a new %s" % Flight.Part.keys()[p])
 	print("  worst case, replacing parts: %.0f seconds until the scoop works properly" % (_time - t))
@@ -1262,6 +1425,75 @@ func _demo_speed() -> void:
 	await take_wheel()
 	await wait(3.0)
 	print("at the wheel, deep in the storm: %d frames a second" % Engine.get_frames_per_second())
-	await go_to(Ship.CRANK_RIGHT)
+	await take("crank_right")
 	await wait(3.0)
 	print("walking, deep in the storm: %d frames a second" % Engine.get_frames_per_second())
+
+
+func _demo_crate() -> void:
+	await again()
+	await _crate_controls("")
+
+
+func _demo_crowded() -> void:
+	await _crowded_check()
+
+
+func _demo_controls() -> void:
+	await _controls_check()
+
+
+## Puts the ship beside the wreck, balanced at its height.
+func _beside_wreck() -> void:
+	var f: Flight = game.flight
+	f.x = T.WRECK.x - 32.0
+	f.height = T.WRECK.y + 3.0
+	f.tank = 70.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, (f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
+	await wait(1.0)
+
+
+func _demo_winch() -> void:
+	await _beside_wreck()
+	note("beside the wreck")
+	await winch_aboard()
+	note("winched: boiler %d, hook %s at %s said %s" % [game.flight.boiler, game.winch.hook(), game.winch.at, game.hud._message])
+	await shot("after")
+	await place_boiler(1)
+	await shot("placed")
+
+
+## Times some jobs, to compare with other versions. It plays like someone in a hurry: it presses grab
+## while it's still running, and walks off instead of letting go first.
+func _demo_jobs() -> void:
+	for c: Crate in game.crates:
+		c.lost = true
+		c.collision_layer = 0
+	await wait(1.0)
+	await run_to(PLACES["wheel"].x)
+	await tap("grab")
+	for key: String in ["scoop", "crank_right"]:
+		var t: float = _time
+		press("grab", true)
+		press("right", true)
+		await wait(0.06)
+		press("grab", false)
+		await _catch(key, "right")
+		press("down" if key == "scoop" else "up", true)
+		await wait(0.06 if key == "scoop" else 1.0)
+		press("down" if key == "scoop" else "up", false)
+		press("left", true)
+		await _catch("wheel", "left")
+		print("wheel to %s and back: %.2f seconds, back at the wheel: %s, scoop %.2f, set %.1f" % [key, _time - t, game.at_wheel, game.flight.scoop_out, game.flight.set_right])
+
+
+## Presses grab as soon as something lights up, while still running.
+func _catch(key: String, way: String) -> void:
+	while lit() != key:
+		await wait(0.0)
+	press("grab", true)
+	await wait(0.06)
+	press("grab", false)
+	await wait(0.02)
+	press(way, false)

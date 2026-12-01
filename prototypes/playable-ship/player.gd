@@ -10,7 +10,6 @@ signal jumped
 signal landed(speed: float)
 signal bonked
 signal grabbed(crate: Crate)
-signal slipped(crate: Crate)
 signal tie_started
 signal tied_down(crate: Crate)
 signal untied(crate: Crate)
@@ -21,20 +20,28 @@ const HALF := 28.0
 const RADIUS := 13.0
 
 var facing: float = 1.0
-var target: Crate = null
+## The crate you've grabbed. hands.gd decides what you grab, and this body does the pushing and pulling.
 var held: Crate = null
-var tying: Crate = null
 var tie_progress: float = 0.0
-var climbing: bool = false
+## The ladder you've grabbed, or -1.
+var ladder: int = -1
 var hauling: bool = false
 var grounded: bool = false
 var overboard: bool = false
-## At the winch or the wheel, so the move keys do something else.
+## Holding something that uses the movement controls, so they don't make you walk.
 var busy: bool = false
+## Where to wander to while you're busy, such as when you're guiding pipe. NAN to stay put.
+var follow_x: float = NAN
+## What you're hanging on to. It stops you quickly, even in mid-air, and keeps you there. NAN for nothing.
+var anchor_x: float = NAN
+## Where your hands are when you're holding part of the ship, or Vector2.INF.
+var hold_at: Vector2 = Vector2.INF
+## You were holding something when this step started, so jump confirmed something instead.
+var no_jump: bool = false
 ## Pieces of pipe and new parts, carried on your back so your hands are free.
 var pipes: int = 0
 var spares: int = 0
-## Fitting or laying something.
+## Fitting something.
 var fixing: bool = false
 var crates: Array[Crate] = []
 var gravity_dir: Vector2 = Vector2.DOWN
@@ -46,13 +53,16 @@ var _climb: float = 0.0
 var _coyote: float = 0.0
 var _jump_wait: float = 0.0
 var _bonk: float = 0.0
+## The crate you've just leaned on, until you turn or step away from it.
+var leaned: Crate = null
+
+var _lean_time: float = 0.0
 var _pushing: Crate = null
 var _push_time: float = 0.0
 var _floor_v: Vector2 = Vector2.ZERO
 var _arm_force: Vector2 = Vector2.ZERO
 var _hold_offset: Vector2 = Vector2.ZERO
 var _tie_latch: bool = false
-var _grab_latch: bool = false
 var _fall_speed: float = 0.0
 var _haul_t: float = 0.0
 var _haul_from: Vector2 = Vector2.ZERO
@@ -101,7 +111,7 @@ func feet() -> Vector2:
 
 
 ## Measured from the whole body, not its middle, so things near a hand or foot are in reach.
-func _distance_to(c: Crate) -> float:
+func distance_to(c: Crate) -> float:
 	var p: Vector2 = c.closest(position)
 	var spine: Vector2 = Vector2(position.x, clampf(p.y, position.y - HALF + RADIUS, position.y + HALF - RADIUS))
 	return spine.distance_to(c.closest(spine)) - RADIUS
@@ -122,18 +132,16 @@ func step(dt: float) -> void:
 	if busy:
 		_move = 0.0
 		_climb = 0.0
-		_stop_tying()
-		_let_go()
-	elif Input.is_action_just_pressed("jump"):
+		if not is_nan(follow_x) and absf(follow_x - position.x) > 12.0:
+			_move = clampf((follow_x - position.x) / 60.0, -0.8, 0.8)
+	elif not no_jump and held == null and ladder < 0 and Input.is_action_just_pressed("jump"):
 		_jump_wait = T.JUMP_BUFFER
-	if absf(_move) > 0.15 and held == null and tying == null:
+	if absf(_move) > 0.15 and held == null:
 		facing = signf(_move)
-	if not busy:
-		_step_ladder()
-		_pick_target()
-		_step_tie(dt)
-		_step_grab()
-		_step_push(dt)
+	_step_ladder()
+	_step_tie(dt)
+	_step_carry()
+	_step_push(dt)
 	if not Ship.DECK_AREA.has_point(position):
 		overboard = true
 	elif grounded:
@@ -142,156 +150,123 @@ func step(dt: float) -> void:
 		_start_haul()
 
 
+func stunned() -> bool:
+	return _bonk > 0.0 or hauling
+
+
+# --- Ladders ---
+
+func take_ladder(which: int) -> void:
+	ladder = which
+	_jump_wait = 0.0
+
+
+func leave_ladder() -> void:
+	ladder = -1
+
+
 func _step_ladder() -> void:
-	var near: bool = absf(position.x - Ship.LADDER_X) < 22.0
 	var f: float = feet().y
 	# Landing can push you a few pixels into the grating, and that shouldn't drop you back through it.
-	var in_hatch_y: bool = f > Ship.UPPER_Y + 5.0 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
-	if not climbing:
-		var can_up: bool = f > Ship.UPPER_Y + 6.0 and f <= 6.0 and _climb < -0.5
-		var can_down: bool = absf(f - Ship.UPPER_Y) < 6.0 and grounded and _climb > 0.5
-		if near and held == null and _bonk <= 0.0 and (can_up or can_down):
-			climbing = true
-			_stop_tying()
-	elif not near or _bonk > 0.0:
-		climbing = false
-	elif f <= Ship.UPPER_Y - 1.0 and _climb <= 0.5:
-		climbing = false
-		linear_velocity = Vector2.ZERO
-	elif f >= -1.0 and _climb > 0.0:
-		climbing = false
-	elif _jump_wait > 0.0 and not in_hatch_y:
-		climbing = false
-		_jump_wait = 0.0
-		linear_velocity = Vector2(_move * 250.0, -260.0)
-	elif f > -8.0 and absf(_move) > 0.5 and absf(_climb) < 0.5:
-		climbing = false
-	var in_hatch: bool = (in_hatch_y
+	var in_hatch: bool = (f > Ship.UPPER_Y + 5.0 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
 		and position.x + RADIUS > Ship.HATCH_LEFT and position.x - RADIUS < Ship.HATCH_RIGHT)
-	var want: int = (1 | 4) if climbing or in_hatch else (1 | 2 | 4)
+	if ladder >= 0:
+		var l: Vector3 = Ship.LADDERS[ladder]
+		if absf(position.x - l.x) > 70.0 or _bonk > 0.0:
+			leave_ladder()
+		elif f <= l.y - 1.5 and _climb < -0.1:
+			leave_ladder()
+			linear_velocity = Vector2.ZERO
+		elif f >= l.z - 1.0 and _climb > 0.1:
+			leave_ladder()
+	var want: int = (1 | 4) if ladder >= 0 or in_hatch else (1 | 2 | 4)
 	if collision_mask != want:
 		collision_mask = want
 
 
-func _pick_target() -> void:
-	var best: Crate = null
-	var best_score: float = INF
-	if tying != null:
-		best = tying
-	elif held != null:
-		best = held
-	else:
-		for c: Crate in crates:
-			if c.lost:
-				continue
-			var d: float = _distance_to(c)
-			if d > T.REACH:
-				continue
-			var ahead: bool = signf(c.position.x - position.x) == facing
-			var score: float = d - (14.0 if ahead else 0.0) + (10.0 if c.tied else 0.0)
-			if c == target:
-				score -= 8.0
-			if score < best_score:
-				best_score = score
-				best = c
-	if target != best:
-		if target != null:
-			target.targeted = false
-		target = best
-		if target != null:
-			target.targeted = true
-
+# --- Crates ---
 
 func can_tie(c: Crate) -> bool:
 	return c != null and not c.tied and c.on_deck and not Ship.over_hatch(c.position.x, c.size.x * 0.5, c.floor_y)
 
 
-func _stop_tying() -> void:
-	tying = null
-	tie_progress = 0.0
+func tying() -> bool:
+	return tie_progress > 0.0
 
 
+## Hold down to tie or untie the crate you've grabbed.
 func _step_tie(dt: float) -> void:
-	if not Input.is_action_pressed("tie"):
+	if _climb < 0.5:
 		_tie_latch = false
-		_stop_tying()
+	if held == null or _climb < 0.5 or _tie_latch or _bonk > 0.0:
+		tie_progress = 0.0
 		return
-	if _tie_latch or climbing or _bonk > 0.0 or target == null:
-		_stop_tying()
-		return
-	var c: Crate = target
-	if _distance_to(c) > T.REACH + 12.0:
-		_stop_tying()
-		return
+	var c: Crate = held
 	if c.tied:
-		tying = c
 		tie_progress += dt / T.UNTIE_TIME
 		if tie_progress >= 1.0:
 			c.untie()
+			c.held = true
+			tie_progress = 0.0
 			_tie_latch = true
-			_stop_tying()
 			untied.emit(c)
 		return
 	if not can_tie(c):
-		_stop_tying()
+		tie_progress = 0.0
 		return
-	if tying == null:
+	if tie_progress <= 0.0:
 		tie_started.emit()
-	tying = c
 	tie_progress += dt / T.TIE_TIME
 	# Put your weight on it: it slows down while you work.
 	c.linear_velocity.x *= exp(-T.TIE_BRAKE * dt)
 	if tie_progress >= 1.0:
+		# It's done, so you're free to go.
 		c.tie()
-		_let_go()
-		_grab_latch = true
-		_tie_latch = true
-		_stop_tying()
+		let_go()
 		tied_down.emit(c)
 
 
-func _let_go() -> void:
+func let_go() -> void:
 	if held != null:
 		held.held = false
 	held = null
+	tie_progress = 0.0
 
 
-func _step_grab() -> void:
-	if not Input.is_action_pressed("grab"):
-		_grab_latch = false
-		_let_go()
-		return
-	if held == null:
-		if _grab_latch or _bonk > 0.0 or climbing or target == null or target.tied:
-			return
-		held = target
-		held.held = true
+func take_crate(c: Crate) -> void:
+	held = c
+	held.held = true
+	_tie_latch = Input.get_axis("climb_up", "climb_down") > 0.5
+	if not c.tied:
 		held.break_free()
-		var away: Vector2 = held.position - position
-		if absf(away.x) > 4.0:
-			facing = signf(away.x)
-		# Keep it an arm's length away, however it's turned.
-		var half: float = 0.0
-		for c: Vector2 in held.corners():
-			half = maxf(half, absf(c.x - held.position.x))
-		var beside: bool = absf(away.y) < HALF + held.size.y * 0.5 - 6.0
-		_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away.limit_length(held.size.length() * 0.5 + RADIUS + 8.0)
-		grabbed.emit(held)
-	if held.lost or held.tied:
-		_let_go()
+	var away: Vector2 = held.position - position
+	if absf(away.x) > 4.0:
+		facing = signf(away.x)
+	# Keep it an arm's length away, however it's turned.
+	var half: float = 0.0
+	for p: Vector2 in held.corners():
+		half = maxf(half, absf(p.x - held.position.x))
+	var beside: bool = absf(away.y) < HALF + held.size.y * 0.5 - 6.0
+	_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away.limit_length(held.size.length() * 0.5 + RADIUS + 8.0)
+	grabbed.emit(held)
+
+
+## Pulls the crate along with you, or you along with the crate.
+func _step_carry() -> void:
+	if held == null:
 		return
-	if held.over_edge or overboard:
-		var gone: Crate = held
-		_let_go()
-		_grab_latch = true
-		slipped.emit(gone)
+	if held.lost or held.over_edge or overboard:
+		let_go()
+		return
+	if held.tied:
+		if distance_to(held) > T.REACH + 12.0:
+			let_go()
 		return
 	var gap: Vector2 = position + _hold_offset - held.position
 	if gap.length() > T.ARM_SLIPS_AT:
-		var dropped: Crate = held
-		_let_go()
-		_grab_latch = true
-		slipped.emit(dropped)
+		let_go()
+		return
+	if tying():
 		return
 	var shared: float = mass * held.mass / (mass + held.mass)
 	var rel_v: Vector2 = linear_velocity - held.linear_velocity
@@ -302,9 +277,19 @@ func _step_grab() -> void:
 	_arm_force = -f
 	apply_central_force(_arm_force)
 
-
 ## Walking into a crate does nothing much at first. Keep going and it starts to move, slowly.
 func _step_push(dt: float) -> void:
+	if leaned != null and (leaned.lost or distance_to(leaned) > 26.0 or signf(leaned.position.x - position.x) != facing):
+		leaned = null
+	# Contacts come and go as it moves, so go by distance instead.
+	var on: Crate = null
+	for c: Crate in crates:
+		if (absf(_move) > 0.3 and not c.lost and distance_to(c) < 5.0 and signf(c.position.x - position.x) == signf(_move)
+				and absf(c.position.y - position.y) < HALF + c.size.y * 0.5 - 4.0):
+			on = c
+	_lean_time = _lean_time + dt if on != null else 0.0
+	if _lean_time > T.PUSH_DELAY:
+		leaned = on
 	if _pushing == null or _pushing.lost or _pushing.tied or held != null:
 		_push_time = 0.0
 		return
@@ -330,10 +315,9 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 			var c: Crate = state.get_contact_collider_object(i) as Crate
 			if c != null and absf(n.x) > 0.6 and absf(_move) > 0.3 and signf(_move) != signf(n.x):
 				_pushing = c
-			if _bonk <= 0.0 and c != null and c != held and c != tying and n.dot(c.before_hit) > T.BONK_SPEED:
+			if _bonk <= 0.0 and c != null and c != held and n.dot(c.before_hit) > T.BONK_SPEED:
 				_bonk = T.BONK_TIME
-				_let_go()
-				_grab_latch = true
+				let_go()
 				bonked.emit()
 	if grounded and not was_grounded and _fall_speed > 180.0:
 		_squash = clampf(_fall_speed / 900.0, 0.15, 0.5)
@@ -342,15 +326,15 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 
 	var v: Vector2 = state.linear_velocity
 	var pull: Vector2 = gravity_dir * T.GRAVITY
-	if climbing:
-		var to_middle: float = (Ship.LADDER_X - position.x) * 14.0
+	if ladder >= 0:
+		var to_middle: float = (Ship.LADDERS[ladder].x - position.x) * 14.0
 		state.linear_velocity = Vector2(to_middle, _climb * T.CLIMB_SPEED) - pull * dt
 		return
 	if _bonk > 0.0:
 		return
 	var want: float = 0.0
-	if tying != null:
-		want = tying.linear_velocity.x
+	if held != null and (tying() or held.tied):
+		want = held.linear_velocity.x
 	else:
 		var top: float = T.DRAG_SPEED if held != null else T.RUN_SPEED
 		want = _move * top * (1.0 + gravity_dir.x * signf(_move) * T.UPHILL_COST)
@@ -359,7 +343,10 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		if _pushing != null and held == null:
 			var slow: float = T.PUSH_SPEED / sqrt(_pushing.mass * 0.5) if _pushing.loose else 0.0
 			want = clampf(want, -slow, slow)
-	if grounded:
+	if not is_nan(anchor_x):
+		var arms: float = T.HANG_ON * dt
+		v.x += clampf((anchor_x - position.x) * 9.0 - v.x, -arms, arms)
+	elif grounded:
 		var legs: float = T.LEG_PUSH * dt
 		var need: float = want - v.x - (pull.x + _arm_force.x / mass) * dt
 		v.x += clampf(need, -legs, legs)
@@ -367,8 +354,8 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		# Steering never slows you down if you're already flying that way.
 		var air: float = T.AIR_PUSH * dt
 		v.x += clampf(want - v.x, -air, air)
-	if _jump_wait > 0.0 and _coyote > 0.0 and tying == null:
-		v.y = minf(v.y, _floor_v.y) - T.JUMP_SPEED * (0.8 if held != null else 1.0)
+	if _jump_wait > 0.0 and _coyote > 0.0:
+		v.y = minf(v.y, _floor_v.y) - T.JUMP_SPEED
 		_jump_wait = 0.0
 		_coyote = 0.0
 		grounded = false
@@ -383,11 +370,10 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 
 func _start_haul() -> void:
 	hauling = true
-	climbing = false
-	_stop_tying()
+	ladder = -1
 	_haul_t = 0.0
 	_haul_from = position
-	_let_go()
+	let_go()
 	collision_layer = 0
 	collision_mask = 0
 	linear_velocity = Vector2.ZERO
@@ -432,8 +418,7 @@ func _end_haul() -> void:
 	linear_velocity = Vector2.ZERO
 	collision_layer = 8
 	collision_mask = 1 | 2 | 4
-	_let_go()
-	_grab_latch = true
+	let_go()
 	hauled_in.emit()
 
 
@@ -449,6 +434,7 @@ func _process(dt: float) -> void:
 	_art_t += dt
 	var g: Vector2 = shown_position()
 	var run: float = linear_velocity.x - _floor_v.x
+	var climbing: bool = ladder >= 0
 	if climbing:
 		_phase += absf(linear_velocity.y) * dt * 0.05
 	elif grounded:
@@ -459,7 +445,7 @@ func _process(dt: float) -> void:
 	_squash = lerpf(_squash, 0.0, 1.0 - exp(-12.0 * dt))
 	# Sailors stand up straight, whatever the deck is doing.
 	var want_tilt: float = -atan2(gravity_dir.x, gravity_dir.y) * 0.85
-	if held != null or tying != null:
+	if held != null:
 		want_tilt -= facing * 0.22
 	elif grounded:
 		want_tilt += clampf(run / 1500.0, -0.22, 0.22)
@@ -508,7 +494,8 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D(_tilt, Vector2(0, HALF)) * flip)
 	var run: float = (linear_velocity.x - _floor_v.x) * facing
 	var stride: float = clampf(absf(run) / 260.0, 0.0, 1.0) if grounded else 0.0
-	var working: bool = held != null or tying != null or fixing
+	var working: bool = held != null or fixing
+	var climbing: bool = ladder >= 0
 	var flailing: bool = _bonk > 0.0 or overboard or hauling
 	var hip: Vector2 = Vector2(0, -22.0 - absf(sin(_phase)) * 2.5 * stride)
 	if working:
@@ -532,7 +519,7 @@ func _draw() -> void:
 				f.x += sin(_art_t * 17.0 + float(i) * 3.0) * 8.0
 		foot.append(f)
 		var h: Vector2 = shoulder + Vector2(3.0 - cos(ph) * 12.0 * stride, 15.0 - absf(cos(ph)) * 3.0 * stride)
-		if tying != null or fixing:
+		if tying() or fixing:
 			var w: float = _art_t * 26.0 + PI * float(i)
 			h = shoulder + Vector2(16.0 + sin(w) * 5.0, 9.0 + cos(w) * 6.0)
 		elif held != null:
@@ -547,6 +534,10 @@ func _draw() -> void:
 			# Arms out for balance.
 			var out: Vector2 = Vector2(13.0 if first else -13.0, 3.0 + sin(_art_t * 6.0 + float(i)) * 3.0)
 			h = h.lerp(shoulder + out, 1.0 - stride)
+		if hold_at != Vector2.INF and not fixing:
+			# Reach for what you're holding.
+			var to: Vector2 = (hold_at - g - Vector2(0, HALF)).rotated(-_tilt) * Vector2(facing, 1.0)
+			h = shoulder + (to - shoulder).limit_length(24.0) + Vector2(0, 5.0 * float(i) - 2.0)
 		hand.append(h)
 	for i: int in pipes:
 		Ship.draw_item(self, 0, shoulder + Vector2(-14.0 - 2.0 * float(i % 2), 12.0 - 8.0 * float(i)), 0.85)

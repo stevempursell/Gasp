@@ -27,7 +27,8 @@ var tied: bool = false
 var lost: bool = false
 var over_edge: bool = false
 var held: bool = false
-var targeted: bool = false
+## On the winch's hook.
+var hung: bool = false
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -95,6 +96,15 @@ func step(dt: float, gravity: Vector2) -> void:
 		_last_v = Vector2.ZERO
 		before_hit = Vector2.ZERO
 		return
+	if hung:
+		# The rope holds it up, so knocks and slopes don't count.
+		strain = 0.0
+		before_hit = _last_v
+		if (linear_velocity - _last_v).length() > 90.0 and _thump_wait <= 0.0:
+			_thump_wait = 0.2
+			thumped.emit(self, 0.2)
+		_last_v = linear_velocity
+		return
 	var speed: float = linear_velocity.length()
 	var extra: float = lean_abs - T.SLIP_ANGLE
 	if not loose:
@@ -119,6 +129,23 @@ func step(dt: float, gravity: Vector2) -> void:
 	if knock > 70.0 and _thump_wait <= 0.0:
 		_thump_wait = 0.11
 		thumped.emit(self, clampf(knock * sqrt(mass) / 650.0, 0.08, 1.0))
+
+
+func set_hung(on: bool) -> void:
+	hung = on
+	angular_damp = 4.0 if on else 0.0
+	loose = true
+	_still = 0.0
+	_mat.friction = T.GRIP_SLIDING if on else T.GRIP_HOLDING
+	if not on:
+		# It settles where you put it, instead of sliding straight off.
+		loose = false
+		strain = 0.0
+
+
+## Where the hook goes.
+func top() -> Vector2:
+	return position + Vector2(0, -size.y * 0.5).rotated(rotation)
 
 
 func break_free() -> void:
@@ -212,20 +239,9 @@ func _draw() -> void:
 		draw_line(Vector2(x + (9.0 if sx < 0.0 else 0.0), -h.y), Vector2(x + (9.0 if sx < 0.0 else 0.0), h.y), dark, 1.5)
 		for sy: float in [-1.0, 1.0]:
 			draw_circle(Vector2(sx * (h.x - 4.5), sy * (h.y - 5.0)), 1.7, dark)
-	if targeted and not tied:
-		_draw_brackets(h + Vector2.ONE * 5.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if tied and rings.size() == 2:
 		_draw_ropes()
-
-
-func _draw_brackets(h: Vector2) -> void:
-	var c: Color = Color("fff4cf")
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var p: Vector2 = Vector2(sx * h.x, sy * h.y)
-			draw_line(p, p - Vector2(sx * 11.0, 0), c, 3.0)
-			draw_line(p, p - Vector2(0, sy * 11.0), c, 3.0)
 
 
 func _draw_ropes() -> void:

@@ -18,18 +18,19 @@ class Prompt:
 enum Device { KEYS, XBOX, PLAYSTATION }
 
 const LABELS: Dictionary[String, Array] = {
-	"move": ["A D", "Stick", "Stick"],
-	"climb": ["W", "Up", "Up"],
-	"steer_up": ["W S", "Stick", "Stick"],
-	"fix": ["F", "LB", "L1"],
-	"take": ["G", "LT", "L2"],
+	"left_right": ["A D", "Stick", "Stick"],
+	"up_down": ["W S", "Stick", "Stick"],
+	"down": ["S", "Stick", "Stick"],
+	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
-	"grab": ["LMB", "RT", "R2"],
-	"tie": ["RMB", "X", "Square"],
-	"use": ["E", "Y", "Triangle"],
-	"other": ["Q", "B", "Circle"],
+	"grab": ["E", "Y", "Triangle"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
+}
+## Which way to push the stick. Its picture has an arrow for each one.
+const STICK_WAYS: Dictionary[String, Array] = {
+	"left_right": [Vector2.LEFT, Vector2.RIGHT], "up_down": [Vector2.UP, Vector2.DOWN], "down": [Vector2.DOWN],
+	"move_all": [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN],
 }
 const INK := Color("1d1824")
 const PAPER := Color("fff4dc")
@@ -43,7 +44,9 @@ var device: Device = Device.KEYS
 var prompts: Array[Prompt] = []
 var flight: Flight
 var at_wheel: bool = false
-var moving_boiler: bool = false
+var holding: bool = false
+## Where to show the grab button, above what's lit up. Vector2.INF if there's nothing to grab.
+var grab_at: Vector2 = Vector2.INF
 var next_seen: bool = false
 var goal: Vector2 = T.WRECK
 var going: float = 0.0
@@ -210,16 +213,12 @@ func refresh_menu(new_steady: bool, new_sound: bool) -> void:
 func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "Walking:\n%s  Use      %s  Second choice      %s  Jump\n%s  Fit a part or lay pipe (hold)      %s  Take back pipe (hold)\n%s  Grab cargo (hold)      %s  Tie it down (hold)\n\nAt the wheel:\n%s  Up and down      %s  Speed left and right      %s  Let go" % [
-		word_for("use"), word_for("other"), word_for("jump"), word_for("fix"), word_for("take"),
-		word_for("grab"), word_for("tie"), word_for("steer_up"), word_for("move"), word_for("use")]
+	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something" % [
+		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump")]
 
 
 func word_for(action: String) -> String:
-	var w: String = LABELS[action][device]
-	if w == "LMB":
-		return "Left mouse"
-	return "Right mouse" if w == "RMB" else w
+	return LABELS[action][device]
 
 
 func _process(dt: float) -> void:
@@ -253,6 +252,8 @@ func _draw() -> void:
 				_draw_warning(w)
 			for p: Prompt in prompts:
 				_draw_prompt(p)
+			if grab_at != Vector2.INF:
+				_draw_grab()
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
@@ -590,9 +591,11 @@ func _text_width(text: String, font_size: int) -> float:
 
 
 func _icon_width(action: String) -> float:
+	if action == "":
+		return 0.0
 	var label: String = LABELS[action][device]
-	if label in ["LMB", "RMB"]:
-		return 24.0
+	if label == "Stick":
+		return 42.0
 	if label.length() == 1 or label in ["Cross", "Square", "Triangle", "Circle"]:
 		return 30.0
 	return _text_width(label, 16) + 16.0
@@ -600,16 +603,17 @@ func _icon_width(action: String) -> float:
 
 func _draw_icon(action: String, p: Vector2) -> void:
 	# p is the middle of the left edge.
+	if action == "":
+		return
 	var label: String = LABELS[action][device]
 	var w: float = _icon_width(action)
 	var mid: Vector2 = p + Vector2(w * 0.5, 0)
-	if label in ["LMB", "RMB"]:
-		_round_box(Rect2(p.x, p.y - 16, 24, 32), PAPER, 11)
-		var left: bool = label == "LMB"
-		var half: Rect2 = Rect2(p.x + (2.0 if left else 13.0), p.y - 14.0, 9.0, 14.0)
-		_round_box(half, Color("d4453c"), 4)
-		draw_line(Vector2(mid.x, p.y - 15), Vector2(mid.x, p.y + 1), INK, 1.5)
-		draw_line(Vector2(p.x + 1, p.y + 1), Vector2(p.x + 23, p.y + 1), INK, 1.5)
+	if label == "Stick":
+		draw_circle(mid, 11.0, PAPER)
+		draw_circle(mid, 8.5, INK)
+		draw_circle(mid, 5.5, PAPER)
+		for way: Vector2 in STICK_WAYS[action]:
+			draw_colored_polygon(PackedVector2Array([mid + way * 21.0, mid + way * 14.0 + way.orthogonal() * 6.0, mid + way * 14.0 - way.orthogonal() * 6.0]), Color("f2c230"))
 	elif device != Device.KEYS and w == 30.0:
 		draw_circle(mid, 15.0, PAPER)
 		draw_circle(mid, 13.0, INK)
@@ -637,8 +641,19 @@ func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void
 	draw_string(_font, mid + Vector2(-w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
+## Just the button, above the thing that's lit up. There's nothing to read.
+func _draw_grab() -> void:
+	var iw: float = _icon_width("grab")
+	var box_size: Vector2 = Vector2(iw + 16.0, 46.0)
+	var bob: Vector2 = Vector2(0, -3.0 * absf(sin(_t * 5.0)))
+	var box: Rect2 = _make_room(Rect2(grab_at - box_size * 0.5 + bob, box_size))
+	_round_box(box.grow(2.0), Color("f2c230"), 14)
+	_round_box(box, Color(INK, 0.95), 12)
+	_draw_icon("grab", Vector2(box.position.x + 8.0, box.get_center().y))
+
+
 func _draw_prompt(p: Prompt) -> void:
-	var iw: float = _icon_width(p.action)
+	var iw: float = _icon_width(p.action) - (APART if p.action == "" else 0.0)
 	var s: Vector2 = _text_size(p.text, 18)
 	var box_size: Vector2 = Vector2(SIDE + iw + APART + s.x + SIDE, maxf(s.y + TOP * 2.0, 48.0) + (8.0 if p.progress >= 0.0 else 0.0))
 	var want: Rect2 = Rect2(p.at - box_size * 0.5, box_size)
@@ -673,18 +688,15 @@ func _draw_message() -> void:
 		y += line_h + APART
 
 
-## The controls for what you're doing now. They're always here, and they change at the wheel and the winch.
+## How to walk, or how to fly while you're at the wheel. Everything else shows its controls once you grab it.
 func _draw_help() -> void:
-	var items: Array[Array] = [["move", "Move"], ["jump", "Jump"], ["use", "Use"], ["fix", "Fix"], ["grab", "Grab"], ["tie", "Tie"]]
-	var title: String = "Walking"
+	var items: Array[Array] = [["left_right", "Walk"], ["jump", "Jump"], ["grab", "Grab"]]
 	if at_wheel:
-		title = "At the wheel"
-		items = [["steer_up", "Up and down"], ["move", "Speed left and right"], ["use", "Let go"]]
-	elif moving_boiler:
-		title = "At the winch"
-		items = [["move", "Move the boiler"], ["use", "Put it down"], ["other", "Let go"]]
+		items = [["up_down", "Up and down"], ["left_right", "Speed"], ["grab", "Let go"]]
+	elif holding:
+		items = [["grab", "Let go"]]
 	items.append_array([["restart", "Start again"], ["menu", "Menu"]])
-	var total: float = SIDE * 2.0 + _text_width(title, 16)
+	var total: float = SIDE * 2.0 - 20.0
 	for item: Array in items:
 		total += 20.0 + _icon_width(item[0]) + APART + _text_width(item[1], 16)
 	var text_h: float = _text_size("A", 16).y
@@ -693,8 +705,6 @@ func _draw_help() -> void:
 	_round_box(box, Color(INK, 0.78), 12)
 	var y: float = box.get_center().y
 	var x: float = box.position.x + SIDE
-	_text(title, Vector2(x, y - text_h * 0.5), 16, Color("ffd98a"), box)
-	x += _text_width(title, 16) + 20.0
 	for item: Array in items:
 		_draw_icon(item[0], Vector2(x, y))
 		x += _icon_width(item[0]) + APART

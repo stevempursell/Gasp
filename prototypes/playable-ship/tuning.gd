@@ -95,7 +95,8 @@ const PROPELLER_WASTE := 3.0    # ...and how many times more heat it uses.
 # With a broken pipe and a broken part at the end of it, the weaker one matters most. The other only makes it
 # this much worse. If both counted in full, a badly damaged ship could never recover.
 const BOTH_BROKEN := 0.95
-const FIT_TIME := 1.0
+const FIT_TIME := 0.7
+const PIPE_PULL := 250.0        # How fast you can guide the pipe.
 const PIPE_COST := 1.6
 const PART_COST := 6.0
 const WORKSHOP_SPEED := 2.2
@@ -110,9 +111,19 @@ const WARM_LIFT := 0.12         # Once it's connected, heat lifts this much more
 const WARM_COOLING := 0.4       # ...the balloons only lose this much of what they did...
 const WARM_SPEED := 0.25        # ...and the ship is this much faster and quicker to answer.
 const WARM_UP := 5.0            # Seconds to warm up.
-const HAUL_IN_TIME := 3.6
-const HAUL_SPEED := 2.2         # The ship has to be slower than this to start winching.
-const TROLLEY_SPEED := 190.0
+
+# --- The winch ---
+const HAUL_SPEED := 2.2         # The ship has to be slower than this to hook something on a wreck.
+const HOIST_TIME := 1.3         # How long the ship takes to feel the boiler's whole weight.
+const HOOK_SPEED := 460.0       # The empty hook, then the hook with a crate, then with the boiler.
+const CRATE_SPEED := 250.0
+const TROLLEY_SPEED := 230.0
+const HOOK_PUSH := 900.0        # How quickly it gets going. Bigger = loads swing more.
+const HOOK_SETTLE := 0.9        # Bigger = loads stop swinging sooner.
+const EMPTY_SWING := 0.3         # How much the empty hook swings, compared with a load.
+const HOOK_REACH := 60.0        # How close the hook has to be to something.
+const ROPE_STIFFNESS := 20.0
+const ROPE_STRENGTH := 9000.0
 
 # --- How the ship tips ---
 const MAX_LEAN := 26.0          # Weight and lift alone never tip it further than this.
@@ -140,12 +151,12 @@ const CRATE_BOUNCE := 0.12
 
 # --- Player ---
 const PLAYER_WEIGHT := 1.6
-const RUN_SPEED := 335.0
+const RUN_SPEED := 365.0
 const UPHILL_COST := 0.95       # How much a slope slows you going up (and helps you going down).
 const DRAG_SPEED := 190.0       # Top speed while holding a crate.
 const PUSH_SPEED := 70.0       # Walking into a crate. Slow, so running past one doesn't send it overboard.
 const PUSH_DELAY := 0.22        # How long you lean on a crate before it starts to move.
-const LEG_PUSH := 2500.0        # How hard you can push. 
+const LEG_PUSH := 2900.0        # How hard you can push. 
 const AIR_PUSH := 1300.0
 const JUMP_SPEED := 500.0
 const CLIMB_SPEED := 215.0
@@ -155,7 +166,10 @@ const BONK_SPEED := 230.0
 const BONK_TIME := 0.28
 
 # --- Hands and ropes ---
-const REACH := 34.0
+const GRAB_REACH := 78.0        # How far to either side you can reach the ship's controls. You lunge the last bit.
+const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbed.
+const REACH := 34.0             # How close you need to be to a crate.
+const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
 const ARM_STIFFNESS := 24.0
 const ARM_STRENGTH := 4300.0
 const ARM_SLIPS_AT := 120.0
