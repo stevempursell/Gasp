@@ -347,7 +347,7 @@ func _draw_height() -> void:
 	var now_y: float = _chart_y(flight.height)
 	# Where the ship will settle. It takes a moment to get there, so this shows what W and S are doing.
 	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.stored()))
-	if absf(settle - flight.height) > 4.0:
+	if absf(settle - flight.height) > 7.0:
 		var to_y: float = _chart_y(settle)
 		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), INK, 6.0, 8.0)
 		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), Color("f2c230"), 3.0, 8.0)

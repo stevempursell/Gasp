@@ -994,27 +994,6 @@ func _demo_steady() -> void:
 	await trip("steady", PLAN_SCOOP)
 
 
-## Starts with the boiler already placed, to try laying pipe.
-func _demo_pipe() -> void:
-	var f: Flight = game.flight
-	f.tank = 60.0
-	f.boiler = Flight.Boiler.PLACED
-	f.boiler_share = 1.0
-	f.spot = Flight.Spot.ROOF
-	f.boiler_x = Ship.SPOTS[0].x
-	await wait(1.0)
-	await go_to(Ship.TANK_AT)
-	await tap("use")
-	print("route ", f.route)
-	for i: int in 3:
-		print("bench ", await go_to(Ship.WORKBENCH), " at ", game.player.position, " here ", game.here(), " books ", game.crates[1].position)
-		await tap("use")
-		print("queue ", f.queue, " rack ", f.rack_pipes, " pipes ", game.player.pipes)
-	await lay_route(0)
-	note("done")
-
-
-## Compares diving to each depth, with and without steering around the weather.
 func _demo_depths() -> void:
 	_loud = false
 	for kind: int in 3:
@@ -1077,3 +1056,20 @@ func _demo_small() -> void:
 	print("text: ", _text_problems.keys().slice(0, 10))
 
 
+
+
+## Prints the frame rate in the busiest part of the storm. Run it without --fixed-fps.
+func _demo_speed() -> void:
+	var f: Flight = game.flight
+	f.x = 90.0
+	f.height = -35.0
+	f.tank = 80.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 10.0)
+	f.lower_scoop()
+	await take_wheel()
+	await wait(3.0)
+	print("at the wheel, deep in the storm: %d frames a second" % Engine.get_frames_per_second())
+	await go_to(Ship.CRANK_RIGHT)
+	await wait(3.0)
+	print("walking, deep in the storm: %d frames a second" % Engine.get_frames_per_second())

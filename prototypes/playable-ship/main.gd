@@ -76,6 +76,8 @@ var _front: ColorRect
 var _drift: float = 0.0
 var _look: Vector2 = Vector2(50, -110)
 var _zoom: float = T.ZOOM_HOME
+## Counts down while the camera pulls back to show the new wreck.
+var _reveal: float = 0.0
 ## How much near cloud to show below the ship.
 var _cover: float = 1.0
 var _shake: float = 0.0
@@ -252,6 +254,7 @@ func restart() -> void:
 	_choice_time = 0.0
 	_lean_was = 0.0
 	_shake = 0.0
+	_reveal = 0.0
 	_flash = 0.0
 	_fix_time = 0.0
 	_fix_what = ""
@@ -936,6 +939,7 @@ func _step_story(dt: float) -> void:
 	_was_connected = on
 	if on and not next_seen and flight.warmth > 0.5 and flight.warmth >= flight.works(Flight.Part.PIPE_BOILER) - 0.05:
 		next_seen = true
+		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
 		hud.say("A new wreck, with a bigger tank! Take the wheel and head there, or dive for more heat.", 8.0)
 
@@ -1051,6 +1055,9 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	elif (storm > 0.02 or flight.scoop_out > 0.05 or _view.show_winch_reach > 0.0 or not hud.warnings.is_empty()
 			or player.overboard or player.hauling):
 		want_zoom = T.ZOOM_WATCH
+	_reveal = maxf(0.0, _reveal - dt)
+	if _reveal > 0.0 and not at_wheel and choice == "":
+		want_zoom = T.ZOOM_WATCH * 0.8
 	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-T.ZOOM_SPEED * dt))
 	_camera.zoom = Vector2(_zoom, _zoom)
 	var at: Vector2 = player.shown_position().rotated(shown)
@@ -1061,6 +1068,8 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 		want = Vector2(120.0 + at.x * 0.2, -10.0)
 	elif _view.show_winch_reach > 0.0:
 		want.x += 220.0
+	if _reveal > 0.0 and not at_wheel and choice == "":
+		want = Vector2(160.0, -330.0)
 	if player.overboard or player.hauling:
 		want.x += signf(at.x) * maxf(0.0, absf(at.x) - 480.0) * 0.8
 		want.y += clampf(at.y, 0.0, 600.0) * 0.5

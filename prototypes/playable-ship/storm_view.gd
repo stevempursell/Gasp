@@ -158,14 +158,14 @@ func _draw_patch(p: Storm.Patch) -> void:
 ## Shows where the wreck needs to be. The marks turn solid when you're close enough and slow enough.
 func _draw_winch_reach() -> void:
 	var r: Rect2 = Flight.WINCH_REACH
-	var a: float = show_winch_reach * (1.0 if wreck_ready else 0.65)
+	var a: float = show_winch_reach * (1.0 if wreck_ready else 0.8)
 	var col: Color = Color(PAPER, a)
 	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 		var in_x: float = signf(r.get_center().x - corner.x)
 		var in_y: float = signf(r.get_center().y - corner.y)
 		for d: Vector2 in [Vector2(in_x, 0), Vector2(0, in_y)]:
-			draw_line(corner, corner + d * 90.0, Color(DARK, a * 0.7), 16.0)
-			draw_line(corner, corner + d * 90.0, col, 9.0)
+			draw_line(corner, corner + d * 120.0, Color(DARK, a * 0.8), 26.0)
+			draw_line(corner, corner + d * 120.0, col, 15.0)
 	if wreck_ready:
 		var ring: Vector2 = boiler_spot(flight) + Vector2(0, -39)
 		draw_arc(ring, 84.0, 0.0, TAU, 32, col, 9.0)
