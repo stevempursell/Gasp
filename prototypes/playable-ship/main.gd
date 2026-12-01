@@ -918,7 +918,8 @@ func _step_story(dt: float) -> void:
 		_tell("wreck", "There's the wreck! Slow down with it between the corner marks, then use the winch.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1 and flight.works(Flight.Part.PROPELLER) > 0.0:
 		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
-	if at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5 and flight.parts.has(Flight.State.PATCHED):
+	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
+			and flight.parts.has(Flight.State.PATCHED) and absf(beacon_place().x - flight.x) > 110.0):
 		_tell("time", "The ship will keep going without you. You've got time to make new parts on the way.", 5.5)
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
 		_tell("floor", "The tank's empty. The glowing clouds at the very bottom always have heat for the scoop.", 6.0)
