@@ -47,7 +47,8 @@ Game code and art on Devs' or Art's branches, except by merging.
   still needs to confirm how the PM understood the pipes answer. Steve has approved the rules and pass marks in
   `docs/direction/rules-plan.md`, but **that plan is on the shelf.** On 2026-11-30 Steve
   approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). On 2026-12-01 Steve
-  played it and approved the second version, which that page now covers. **Version 2 is built and ready for Steve to play:** `dfdac04` on
+  played it and approved the second version, which that page now covers. **Steve played version 2 and found it a lot more fun**
+  (`docs/direction/2026-12-01-second-play.md`). **Steve hasn't approved version 3 yet, so don't build it.** Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
   version 1 is in `captures/first-play/`. Git ignores both. No agents are running. Start the next round in a fresh
   session from that branch. Only build what's
