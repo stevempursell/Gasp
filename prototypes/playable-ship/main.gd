@@ -290,7 +290,7 @@ func _bump(amount: float) -> void:
 func near(place: Vector2) -> bool:
 	# You can still reach it when you're standing on a crate.
 	var above: float = place.y - player.feet().y
-	return (absf(player.position.x - place.x) < 44.0 and above > -14.0 and above < 110.0
+	return (absf(player.position.x - place.x) < 54.0 and above > -14.0 and above < 110.0
 		and not player.climbing and not player.hauling)
 
 
@@ -759,7 +759,7 @@ func _update_prompts() -> void:
 				_prompt(above, "use", SPOT_WORDS[here])
 			else:
 				_prompt(above, "move", "Move the boiler")
-			_prompt(_screen(Ship.WINCH + Vector2(0, -80)), "other", "Let go of the winch")
+				_prompt(_screen(Ship.WINCH + Vector2(0, -80)), "other", "Let go of the winch")
 		return
 	if near(Ship.WINCH):
 		var at: Vector2 = _screen(Ship.WINCH + Vector2(0, -85))

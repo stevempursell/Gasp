@@ -46,8 +46,9 @@ func _draw() -> void:
 			draw_arc(Vector2(-75, -52), 48.0 + 50.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, (1.0 - pulse) * fade), 4.0)
 	if next_seen > 0.0:
 		var up: float = T.NEXT_WRECK_HEIGHT - flight.height
-		var s2: float = clampf(1.0 - absf(up) / 34.0, 0.45, 1.15)
-		draw_set_transform(Vector2(-610.0 + absf(up) * 2.0, -150.0 - up * 15.0 + sin(_t * 0.6) * 5.0), -0.04, Vector2(s2, s2))
+		# It sits in the gap between the balloons, where it's easy to see.
+		var s2: float = clampf(0.82 - absf(up) / 50.0, 0.4, 0.82)
+		draw_set_transform(Vector2(0.0, -375.0 - clampf(up, -6.0, 14.0) * 6.0 + sin(_t * 0.6) * 5.0), -0.04, Vector2(s2, s2))
 		_draw_next(next_seen * haze)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if flight.boiler == Flight.Boiler.ON_WRECK and haze > 0.0:

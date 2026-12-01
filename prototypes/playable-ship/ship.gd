@@ -161,7 +161,7 @@ func _draw_lights() -> void:
 	var dark_boost: float = 1.0 + flight.in_storm() * 0.9
 	for i: int in LAMPS.size():
 		var r: float = (150.0 if i == 0 else 110.0) * (1.0 + 0.8 * home_glow) * (1.0 + sin(_t * 9.0 + float(i) * 4.0) * 0.02)
-		_light(_lamp_end(i), r, Color(1, 1, 1, (0.4 + 0.45 * home_glow) * dark_boost))
+		_light(_lamp_end(i), r, Color(1, 1, 1, (0.35 + 0.2 * home_glow) * dark_boost))
 	var full: float = flight.tank / T.TANK_FULL
 	if full > 0.02:
 		var mid: Vector2 = Vector2(TANK.position.x + TANK.size.x * full * 0.5, TANK.get_center().y)

@@ -152,7 +152,9 @@ func go_to(place: Vector2) -> bool:
 		press(way, false)
 		await wait(0.3)
 	for attempt: int in 3:
-		if await run_to(place.x) and game.near(place):
+		var there: bool = await run_to(place.x)
+		await wait(0.35)
+		if there and game.near(place):
 			return true
 	return game.near(place)
 
@@ -315,6 +317,7 @@ func trip(name: String, o: Dictionary) -> Dictionary:
 	say(game.next_seen, "spotted the next wreck")
 	await go_to(Ship.HELM)
 	await wait(1.5)
+	say(game.near(Ship.HELM), "at the Dive control to choose")
 	note("choosing")
 	await shot("next-wreck")
 	var spare: float = f.spare
