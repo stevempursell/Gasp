@@ -19,8 +19,13 @@ class Load:
 	var at: Vector2
 	var box: Vector2
 	var turn: float = 0.0
-	var crate: Crate = null   # Otherwise, it's the boiler.
+	var crate: Crate = null
+	## Which salvage crate on the wreck. If it's -1 and there's no crate, it's the boiler.
+	var salvage: int = -1
 	var on_wreck: bool = false
+
+	func is_boiler() -> bool:
+		return crate == null and salvage < 0
 
 var flight: Flight
 var crates: Array[Crate] = []
@@ -32,6 +37,10 @@ var swing: float = 0.0
 var swing_v: float = 0.0
 ## The crate on the hook. flight.boiler says whether the boiler's on it.
 var crate: Crate = null
+## Which salvage crates are still on the wreck.
+var salvage_left: Array[int] = []
+## The game makes a real crate out of one on the wreck: make_crate(salvage, its top, how it's turned).
+var make_crate: Callable
 ## What the hook would pick up now.
 var can_hook: Load = null
 ## The boiler can't be moved again once its pipe is started.
@@ -65,7 +74,7 @@ func boiler_at() -> Vector2:
 
 ## Whether a crate can be let go here. It has to be resting on something, so it never drops by accident.
 func is_resting() -> bool:
-	return crate != null and _since_rest < 0.4
+	return crate != null and _since_rest >= 0.0 and _since_rest < 0.4
 
 
 ## The place under the boiler, or -1.
@@ -84,6 +93,8 @@ static func floor_at(x: float) -> float:
 		return 900.0
 	if x < Ship.HATCH_RIGHT:
 		return Ship.UPPER_Y
+	if x > Ship.HOLD_HATCH_LEFT + 8.0 and x < Ship.HOLD_HATCH_RIGHT - 8.0:
+		return Ship.HOLD_FLOOR
 	return 0.0
 
 
@@ -100,7 +111,7 @@ func step(dt: float, move: Vector2, down: Vector2) -> void:
 	if move.length() < 0.15:
 		move = Vector2.ZERO
 	var was: Vector2 = _v
-	_v = _v.move_toward(move.limit_length(1.0) * top, T.HOOK_PUSH * dt)
+	_v = _v.move_toward(move.limit_length(1.0) * top, (T.LOAD_PUSH if is_loaded() else T.HOOK_PUSH) * dt)
 	_move_trolley(dt)
 	_move_rope(dt)
 	moving = _v.length() > 20.0
@@ -184,7 +195,10 @@ func _move_rope(dt: float) -> void:
 
 ## Pulls the crate towards the trolley when the rope's tight. The rope's tied to its top, so it hangs level.
 func _pull(dt: float) -> void:
-	_since_rest = 0.0 if crate.supported else _since_rest + dt
+	if _since_rest < 0.0:
+		_since_rest = 9.0 if _since_rest + dt >= 0.0 else _since_rest + dt
+	else:
+		_since_rest = 0.0 if crate.supported else _since_rest + dt
 	var top: Vector2 = crate.top()
 	var line: Vector2 = top - at
 	var gap: float = line.length()
@@ -196,6 +210,12 @@ func _pull(dt: float) -> void:
 	if gap > length:
 		var pull: float = crate.mass * ((gap - length) * T.ROPE_STIFFNESS * T.ROPE_STIFFNESS + (v.dot(along) - _v.y) * 1.6 * T.ROPE_STIFFNESS)
 		crate.apply_force(-along * clampf(pull, 0.0, T.ROPE_STRENGTH * crate.mass), arm)
+	# The hatch's rim helps guide it in, so a little swing doesn't catch on the edge.
+	var half: float = absf(crate.size.x * 0.5 * cos(crate.rotation)) + absf(crate.size.y * 0.5 * sin(crate.rotation))
+	var edge: Vector2 = Vector2(Ship.HOLD_HATCH_LEFT + half + 5.0, Ship.HOLD_HATCH_RIGHT - half - 5.0)
+	if crate.position.y > -100.0 and crate.position.x > edge.x - 34.0 and crate.position.x < edge.y + 34.0:
+		var off: float = clampf(crate.position.x, edge.x, edge.y) - crate.position.x
+		crate.apply_central_force(Vector2(off * 90.0 - (crate.linear_velocity.x * 6.0 if off != 0.0 else 0.0), 0.0) * crate.mass)
 	var across: Vector2 = along.orthogonal()
 	crate.apply_central_force(-across * (v.dot(across) - _v.x * across.x) * crate.mass * T.HOOK_SETTLE)
 
@@ -223,6 +243,15 @@ func loads() -> Array[Load]:
 			l.turn = c.rotation
 			l.crate = c
 			out.append(l)
+	for i: int in salvage_left:
+		var s: Load = Load.new()
+		var size: Vector2 = Crate.SIZES[Crate.Kind.PIPE + T.SALVAGE[i][0]]
+		s.at = (StormView.salvage_spot(flight, i) - Vector2(0, size.y)).rotated(-flight.lean)
+		s.turn = -flight.lean
+		s.box = size
+		s.salvage = i
+		s.on_wreck = true
+		out.append(s)
 	var lug: Vector2 = Vector2(0, -Ship.BOILER_SIZE.y)
 	if flight.boiler == Flight.Boiler.ON_WRECK or flight.boiler == Flight.Boiler.PLACED and not boiler_stays:
 		var b: Load = Load.new()
@@ -241,12 +270,16 @@ func loads() -> Array[Load]:
 func hook_it() -> void:
 	if can_hook == null:
 		return
-	if can_hook.crate != null:
+	if not can_hook.is_boiler():
 		crate = can_hook.crate
+		if crate == null:
+			salvage_left.erase(can_hook.salvage)
+			crate = make_crate.call(can_hook.salvage, can_hook.at, can_hook.turn)
 		crate.set_hung(true)
 		# Start with the rope just tight.
 		length = maxf(SHORTEST, at.distance_to(crate.top()))
-		_since_rest = 0.0
+		# So pressing twice by mistake doesn't drop it.
+		_since_rest = -1.0
 	else:
 		_snap = can_hook.at - hook()
 		flight.boiler = Flight.Boiler.HANGING if flight.boiler == Flight.Boiler.PLACED else Flight.Boiler.HAULING

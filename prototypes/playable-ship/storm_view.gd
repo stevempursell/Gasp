@@ -6,6 +6,7 @@ const T := preload("res://tuning.gd")
 const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
+const Crate := preload("res://crate.gd")
 
 const DARK := Color("231a26")
 const HOT := Color("ffb347")
@@ -17,6 +18,7 @@ var next_seen: float = 0.0
 ## Shows how close the wreck needs to be for the winch.
 var show_winch_reach: float = 0.0
 var wreck_ready: bool = false
+var salvage_left: Array[int] = []
 
 var _t: float = 0.0
 
@@ -36,6 +38,11 @@ static func boiler_spot(flight_now: Flight) -> Vector2:
 	return offset_to(flight_now, T.WRECK) + Vector2(-75, -14)
 
 
+## Where a salvage crate sits on the wreck (its bottom edge).
+static func salvage_spot(flight_now: Flight, i: int) -> Vector2:
+	return offset_to(flight_now, T.WRECK) + Vector2(T.SALVAGE[i][1], -14)
+
+
 func _draw() -> void:
 	_draw_floor()
 	for c: Storm.Current in flight.storm.currents:
@@ -53,6 +60,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if flight.boiler == Flight.Boiler.ON_WRECK:
 			Ship.draw_boiler(self, boiler_spot(flight), 0.0, false, 0.0, _t)
+		for i: int in salvage_left:
+			_draw_salvage(i)
 	if show_winch_reach > 0.0:
 		_draw_winch_reach()
 
@@ -169,6 +178,13 @@ func _draw_winch_reach() -> void:
 	if wreck_ready:
 		var ring: Vector2 = boiler_spot(flight) + Vector2(0, -39)
 		draw_arc(ring, 84.0, 0.0, TAU, 32, col, 9.0)
+
+
+## The same crates you bring aboard.
+func _draw_salvage(i: int) -> void:
+	var kind: int = Crate.Kind.PIPE + T.SALVAGE[i][0]
+	var size: Vector2 = Crate.SIZES[kind]
+	Crate.draw_box(self, kind, T.SALVAGE[i][2], salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0)
 
 
 func _tint(c: Color, m: Color) -> Color:

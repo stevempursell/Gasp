@@ -151,8 +151,11 @@ func _score(t: Thing) -> float:
 	var gap: float = 0.0
 	if t.crate != null:
 		gap = player.distance_to(t.crate)
-		if gap > T.REACH:
+		if gap > T.REACH or Ship.in_hold(t.crate.position) != player.in_hold:
 			return INF
+		if player.in_hold:
+			# You can be right in front of one down there.
+			gap = minf(gap, 0.0) * 0.5
 		# You can stand on a crate to get at what's behind it.
 		if t.crate.position.y > player.position.y + 24.0:
 			gap += 40.0
@@ -167,7 +170,10 @@ func _score(t: Thing) -> float:
 	if absf(across) < 16.0 or signf(across) == player.facing:
 		score -= 14.0
 	if t.crate != null:
-		score += -60.0 if t.crate == player.leaned else 10.0
+		score += -60.0 if t.crate == player.leaned else (0.0 if player.in_hold else 10.0)
+	elif t.ladder >= 0 and player.in_hold:
+		# A crate can be right at the ladder too. Stand in the middle of the ladder to choose it.
+		score += -40.0 if absf(across) < 9.0 else 6.0
 	match t.key:
 		"part":
 			score -= 16.0
@@ -297,6 +303,8 @@ func _use(dt: float) -> void:
 			let_go()
 		elif held.crate.tied and _walked_off(dt, move):
 			let_go()
+		elif confirm and can_open(held.crate):
+			_open(held.crate)
 		return
 	if held.ladder >= 0:
 		var l: Vector3 = Ship.LADDERS[held.ladder]
@@ -396,6 +404,31 @@ func _collect() -> void:
 		took = true
 	if took:
 		sounds.play("clink", 0.4, 0.6)
+
+
+## Whether there's something in this crate that you've got room to carry.
+func can_open(c: Crate) -> bool:
+	if not c.is_salvage() or c.inside <= 0:
+		return false
+	return not c.opened or (player.pipes < T.MOST_CARRIED if c.kind == Crate.Kind.PIPE else player.spares < 1)
+
+
+## Opens salvage, and takes as much as you can carry. The rest stays inside for later.
+func _open(c: Crate) -> void:
+	var room: int = T.MOST_CARRIED - player.pipes if c.kind == Crate.Kind.PIPE else 1 - player.spares
+	var took: int = mini(c.inside, room)
+	if not c.opened:
+		sounds.play("knock", 0.6, 0.8)
+		fx.splinters(c.top(), 8, Crate.WOOD[c.kind].lightened(0.2))
+	c.take_out(took)
+	if c.kind == Crate.Kind.PIPE:
+		player.pipes += took
+	else:
+		player.spares += took
+	if took > 0:
+		sounds.play("clink", 0.4, 0.6)
+	if c.inside > 0:
+		hud.say("You can't carry any more. The rest is still inside.", 3.0)
 
 
 func _fit(part: int) -> void:
@@ -521,6 +554,15 @@ func slow_enough() -> bool:
 	return Vector2(flight.speed, flight.climb_speed).length() < T.HAUL_SPEED
 
 
+## Loose crates get nudged out of the boiler's way, but ones that are tied down don't move.
+func _tied_at(spot: int) -> bool:
+	var room: Rect2 = Ship.boiler_room(spot)
+	for c: Crate in crates:
+		if c.tied and not c.lost and room.grow(c.size.x * 0.5 - 2.0).has_point(c.position):
+			return true
+	return false
+
+
 func _use_winch(confirm: bool) -> void:
 	player.hold_at = Ship.WINCH + Vector2(0, -30)
 	if winch.moving:
@@ -529,12 +571,13 @@ func _use_winch(confirm: bool) -> void:
 		return
 	if winch.has_boiler():
 		var spot: int = winch.spot_below()
-		if spot >= 0:
+		if spot >= 0 and _tied_at(spot):
+			hud.say("There's a crate tied down there. Untie it first.", 3.5)
+		elif spot >= 0:
 			flight.boiler = Flight.Boiler.PLACED
 			flight.spot = spot as Flight.Spot
 			flight.boiler_x = Ship.SPOTS[spot].x
 			winch.boiler_put_down()
-			ship.set_boiler_solid(spot)
 			sounds.play("clunk", 0.8, 0.8)
 			tip.emit("placed", "Now it needs pipe. Grab the tank and choose a route.", 6.0)
 		else:
@@ -551,10 +594,10 @@ func _use_winch(confirm: bool) -> void:
 	elif winch.can_hook.on_wreck and not slow_enough():
 		hud.say("You're going too fast to hook anything on the wreck.", 3.5)
 	else:
-		if winch.can_hook.crate == null and flight.boiler == Flight.Boiler.PLACED:
+		var boiler: bool = winch.can_hook.is_boiler()
+		if boiler and flight.boiler == Flight.Boiler.PLACED:
 			flight.rack_pipes += flight.choose_route(Flight.Route.NONE)
 			ship.set_boiler_solid(-1)
-		var boiler: bool = winch.can_hook.crate == null
 		winch.hook_it()
 		sounds.play("clang", 0.5, 0.7 if boiler else 1.1)
 		bumped.emit(0.3 if boiler else 0.08)

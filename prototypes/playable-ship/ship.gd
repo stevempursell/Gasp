@@ -15,20 +15,37 @@ const UPPER_THICK := 14.0
 const HATCH_LEFT := -236.0
 const HATCH_RIGHT := -166.0
 const LADDER_X := -201.0
-## Each ladder: where it is, its top and its bottom.
-const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0)]
+## The hold: a small room under the deck, to the right of the iron keel. Its hatch is open to the sky, so the
+## winch can reach in. A raised rim keeps crates on deck from sliding in, and a plank lets you walk across.
+const HOLD := Rect2(192, 24, 200, 92)
+const HOLD_FLOOR := 116.0
+const HOLD_HATCH_LEFT := 204.0
+const HOLD_HATCH_RIGHT := 304.0
+const RIM_H := 15.0
+## Each ladder: where it is, its top and its bottom. The first goes to the cabin roof, and the second to the hold.
+const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(222, 0, HOLD_FLOOR)]
+const HOLD_LADDER := 1
+## What bumps into what. Crates stop at the hatch's rim, but players walk over it on the plank.
+const L_WALL := 1
+const L_GRATING := 2
+const L_CRATE := 4
+const L_PLAYER := 8
+const L_BOILER := 16
+const L_PLANK := 32
+const L_RIM := 64
+const L_IN_HOLD := 128   # A player in the hold. Nothing bumps into them there, so they can't get stuck.
 const RAIL_H := 46.0
 const BENCH := Rect2(-520, -60, 74, 60)
 const DECK_AREA := Rect2(-536, -900, 1070, 930)
-const LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(20, -104), Vector2(440, -104)]
+const LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(20, -104), Vector2(440, -104), Vector2(350, 24)]
 
 # Things you can use, by where you stand.
 const CRANK_LEFT := Vector2(-296, UPPER_Y)
-const CRANK_RIGHT := Vector2(300, 0)
+const CRANK_RIGHT := Vector2(340, 0)
 const WORKBENCH := Vector2(-424, 0)
 const VALVE_WORKSHOP := Vector2(-162, 0)
 const HELM := Vector2(-16, 0)
-const WINCH := Vector2(178, 0)
+const WINCH := Vector2(160, 0)
 const SCOOP_HANDLE := Vector2(454, 0)
 const TANK_AT := Vector2(-112, 0)
 const ENGINE := Vector2(-288, 0)
@@ -48,20 +65,20 @@ const ROUTES: Array[Array] = [
 	[[Vector2(-112, -118), Vector2(-112, -212), Vector2(-374, -212)],
 		[Vector2(-154, -30), Vector2(-420, -30), Vector2(-420, -146), Vector2(-400, -146), Vector2(-400, -176)]],
 	[[Vector2(-96, -118), Vector2(-96, -296), Vector2(70, -296), Vector2(70, -90)],
-		[Vector2(-126, 4), Vector2(-126, 150), Vector2(230, 150), Vector2(230, -24), Vector2(108, -24)]],
-	[[Vector2(-100, 4), Vector2(-100, 16), Vector2(400, 16), Vector2(400, -8)],
-		[Vector2(-126, 4), Vector2(-126, 150), Vector2(380, 150), Vector2(380, -8)]],
+		[Vector2(-126, 4), Vector2(-126, 150), Vector2(181, 150), Vector2(181, -24), Vector2(108, -24)]],
+	[[Vector2(-70, -40), Vector2(364, -40)],
+		[Vector2(-126, 4), Vector2(-126, 150), Vector2(411, 150), Vector2(411, -8)]],
 ]
 ## Where each pipe bursts, and where you stand to mend each part. The boiler's pipe depends on its route.
 const PART_POINT: Dictionary[int, Vector2] = {
-	Flight.Part.PIPE_LEFT: Vector2(-262, -96), Flight.Part.PIPE_RIGHT: Vector2(246, -92),
-	Flight.Part.PIPE_SCOOP: Vector2(350, 108), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
-	Flight.Part.BURNER_LEFT: Vector2(-296, -184), Flight.Part.BURNER_RIGHT: Vector2(300, -14),
+	Flight.Part.PIPE_LEFT: Vector2(-262, -96), Flight.Part.PIPE_RIGHT: Vector2(118, -92),
+	Flight.Part.PIPE_SCOOP: Vector2(398, 136), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
+	Flight.Part.BURNER_LEFT: Vector2(-296, -184), Flight.Part.BURNER_RIGHT: Vector2(340, -14),
 	Flight.Part.PROPELLER: Vector2(-288, -58), Flight.Part.SCOOP: Vector2(454, -74),
 }
 const PART_STAND: Dictionary[int, Vector2] = {
-	Flight.Part.PIPE_LEFT: Vector2(-262, 0), Flight.Part.PIPE_RIGHT: Vector2(246, 0),
-	Flight.Part.PIPE_SCOOP: Vector2(350, 0), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 0),
+	Flight.Part.PIPE_LEFT: Vector2(-262, 0), Flight.Part.PIPE_RIGHT: Vector2(118, 0),
+	Flight.Part.PIPE_SCOOP: Vector2(398, 0), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 0),
 	Flight.Part.BURNER_LEFT: CRANK_LEFT, Flight.Part.BURNER_RIGHT: CRANK_RIGHT,
 	Flight.Part.PROPELLER: ENGINE, Flight.Part.SCOOP: SCOOP_HANDLE,
 }
@@ -115,7 +132,14 @@ var _boiler_shape: CollisionShape2D
 
 
 func _ready() -> void:
-	_solid(Rect2(DECK_LEFT - 14, 0, DECK_RIGHT - DECK_LEFT + 14, DECK_THICK), 1)
+	_solid(Rect2(DECK_LEFT - 14, 0, HOLD_HATCH_LEFT - DECK_LEFT + 14, DECK_THICK), L_WALL)
+	_solid(Rect2(HOLD_HATCH_RIGHT, 0, DECK_RIGHT - HOLD_HATCH_RIGHT, DECK_THICK), L_WALL)
+	_solid(Rect2(HOLD.position.x - 12, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
+	_solid(Rect2(HOLD.end.x, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
+	_solid(Rect2(HOLD.position.x - 12, HOLD_FLOOR, HOLD.size.x + 24, 14), L_WALL)
+	_solid(Rect2(HOLD_HATCH_LEFT - 2, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT + 4, 8), L_PLANK)
+	_rim(HOLD_HATCH_LEFT, -1.0)
+	_rim(HOLD_HATCH_RIGHT, 1.0)
 	_solid(Rect2(DECK_LEFT - 14, UPPER_Y, 14, -UPPER_Y), 1)
 	_solid(Rect2(DECK_LEFT, UPPER_Y, HATCH_LEFT - DECK_LEFT, UPPER_THICK), 1)
 	_solid(Rect2(HATCH_LEFT, UPPER_Y, HATCH_RIGHT - HATCH_LEFT, UPPER_THICK), 2)
@@ -148,6 +172,20 @@ func _ready() -> void:
 	add_child(_marks)
 
 
+## The outside's straight, so it stops a sliding crate. The inside slopes, so one that's lowered onto it slides in.
+func _rim(x: float, way: float) -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_layer = L_RIM
+	body.collision_mask = 0
+	var shape: CollisionPolygon2D = CollisionPolygon2D.new()
+	shape.polygon = PackedVector2Array([Vector2(x, 0), Vector2(x + way * 9.0, 0), Vector2(x + way * 9.0, -RIM_H - 3.0)])
+	var mat: PhysicsMaterial = PhysicsMaterial.new()
+	mat.friction = 0.0
+	body.physics_material_override = mat
+	body.add_child(shape)
+	add_child(body)
+
+
 func _solid(r: Rect2, layer: int) -> CollisionShape2D:
 	var body: StaticBody2D = StaticBody2D.new()
 	body.collision_layer = layer
@@ -170,6 +208,20 @@ func set_boiler_solid(spot: int) -> void:
 	_boiler_shape.set_deferred("disabled", spot < 0)
 	if spot >= 0:
 		(_boiler_shape.get_parent() as Node2D).position = SPOTS[spot] - Vector2(0, BOILER_SIZE.y * 0.5)
+
+
+## The space the boiler takes up in one of its places.
+static func boiler_room(spot: int) -> Rect2:
+	return Rect2(SPOTS[spot] - Vector2(BOILER_SIZE.x * 0.5, BOILER_SIZE.y), BOILER_SIZE)
+
+
+## On the ship, above it, or in the hold.
+static func aboard(p: Vector2) -> bool:
+	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p)
+
+
+static func in_hold(p: Vector2) -> bool:
+	return p.y > 14.0 and HOLD.grow(14.0).has_point(p)
 
 
 ## You can't tie a crate over the top of the ladder, so the way up can't be blocked for good.
@@ -372,7 +424,7 @@ func _draw() -> void:
 	_draw_propeller()
 	_draw_hull()
 	_draw_cabin()
-	_draw_ladder()
+	_draw_rungs(LADDERS[0])
 	_box(Rect2(-171, UPPER_Y, 6, -UPPER_Y), WOOD)
 	_draw_back_rail()
 	_draw_crane()
@@ -385,8 +437,9 @@ func _draw() -> void:
 	_draw_engine()
 	if flight.boiler != Flight.Boiler.ON_WRECK:
 		_draw_hung_boiler()
-	_draw_hook()
 	_draw_solid_wood()
+	_draw_hold_hatch()
+	_draw_hook()
 	_draw_route()
 	_draw_gap()
 	_draw_scoop()
@@ -545,12 +598,62 @@ func _draw_hull() -> void:
 	var edge: PackedVector2Array = hull.duplicate()
 	edge.append(hull[0])
 	draw_polyline(edge, DARK, 4.0)
+	_draw_hold()
 	# The iron keel under the middle of the deck. Pipe has to go around it.
 	_box(KEEL, Color("4d5563"), 3.0)
 	for k: int in 6:
 		for y: float in [KEEL.position.y + 9.0, KEEL.end.y - 9.0]:
 			draw_circle(Vector2(KEEL.position.x + 18.0 + 33.0 * float(k), y), 2.6, DARK)
 	draw_line(KEEL.position + Vector2(6, 4), Vector2(KEEL.end.x - 6, KEEL.position.y + 4), Color("6d7686"), 3.0)
+
+
+func _draw_hold() -> void:
+	var wall: Color = Color("3a2f3c").lerp(Color("5a3c36"), home_glow)
+	_box(HOLD.grow(6.0), WOOD.darkened(0.15), 3.0)
+	_planks(HOLD, wall, 25.0, wall.darkened(0.3))
+	# Daylight comes down through the hatch.
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(HOLD_HATCH_LEFT, HOLD.position.y), Vector2(HOLD_HATCH_RIGHT, HOLD.position.y),
+		Vector2(HOLD_HATCH_RIGHT + 24, HOLD.end.y), Vector2(HOLD_HATCH_LEFT - 8, HOLD.end.y)]), Color(1, 0.94, 0.8, 0.13))
+	# A net on the wall, and a floor you can see.
+	for k: int in 5:
+		var x: float = 318.0 + 14.0 * float(k)
+		draw_line(Vector2(x, 34), Vector2(x - 14.0, 66), Color("a3814d", 0.5), 1.5)
+		draw_line(Vector2(x - 14.0, 34), Vector2(x, 66), Color("a3814d", 0.5), 1.5)
+	draw_line(Vector2(HOLD.position.x, HOLD_FLOOR), Vector2(HOLD.end.x, HOLD_FLOOR), WOOD_HI, 4.0)
+	_draw_rungs(LADDERS[HOLD_LADDER])
+
+
+## The hatch, with a rim that stops crates and a thin plank to walk on. You can see down past the plank.
+func _draw_hold_hatch() -> void:
+	draw_rect(Rect2(HOLD_HATCH_LEFT, -2, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT, DECK_THICK + 4), Color("241b28"))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(HOLD_HATCH_LEFT, 0), Vector2(HOLD_HATCH_RIGHT, 0), Vector2(HOLD_HATCH_RIGHT, DECK_THICK + 2),
+		Vector2(HOLD_HATCH_LEFT, DECK_THICK + 2)]), Color(1, 0.94, 0.8, 0.13))
+	for x: float in [LADDERS[HOLD_LADDER].x - 13.0, LADDERS[HOLD_LADDER].x + 13.0]:
+		_beam(Vector2(x, DECK_THICK + 4), Vector2(x, -30), WOOD_HI, 4.0)
+	_beam(Vector2(LADDERS[HOLD_LADDER].x - 13, -14), Vector2(LADDERS[HOLD_LADDER].x + 13, -14), WOOD_HI.lightened(0.15), 3.0)
+	var x: float = HOLD_HATCH_LEFT + 3.0
+	while x < HOLD_HATCH_RIGHT - 8.0:
+		draw_rect(Rect2(x, 0, 12, 5), DARK)
+		draw_rect(Rect2(x + 1, 1, 10, 3), WOOD_HI)
+		x += 16.0
+	for way: float in [-1.0, 1.0]:
+		var at: float = HOLD_HATCH_LEFT if way < 0.0 else HOLD_HATCH_RIGHT
+		var rim: PackedVector2Array = PackedVector2Array([
+			Vector2(at, 10), Vector2(at + way * 9.0, 10), Vector2(at + way * 9.0, -RIM_H - 3.0), Vector2(at + way * 4.0, -RIM_H)])
+		draw_colored_polygon(rim, Color("c9a25a"))
+		rim.append(rim[0])
+		draw_polyline(rim, DARK, 2.5)
+
+
+func _draw_rungs(l: Vector3) -> void:
+	for x: float in [l.x - 13.0, l.x + 13.0]:
+		_beam(Vector2(x, l.z), Vector2(x, l.y - 34), WOOD_HI, 4.0)
+	var y: float = l.z - 12.0
+	while y > l.y - 30.0:
+		_beam(Vector2(l.x - 13, y), Vector2(l.x + 13, y), WOOD_HI.lightened(0.15), 3.0)
+		y -= 18.0
 
 
 func _draw_propeller() -> void:
@@ -773,11 +876,11 @@ func _draw_pipes() -> void:
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 60), DARK, 18.0)
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 58), COPPER, 13.0)
 	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(-262, 34), Vector2(-262, BEAM_Y)]), _flow[0], flight.flow_left, _whole(Flight.Part.PIPE_LEFT))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(262, 34), Vector2(262, BEAM_Y)]), _flow[1], flight.flow_right, _whole(Flight.Part.PIPE_RIGHT))
+	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(118, 34), Vector2(118, BEAM_Y + 22.0), Vector2(262, BEAM_Y + 22.0), Vector2(262, BEAM_Y)]), _flow[1], flight.flow_right, _whole(Flight.Part.PIPE_RIGHT))
 	_draw_pipe(PackedVector2Array([Vector2(-112, 48), Vector2(-394, 48), Vector2(-394, -34), Vector2(-446, -34)]), _flow[2], flight.flow_workshop, flight.open_workshop and _whole(Flight.Part.PIPE_WORKSHOP))
 	_draw_pipe(PackedVector2Array([Vector2(-112, 58), Vector2(-304, 58), Vector2(-304, -10)]), _flow[4], flight.flow_propeller * 3.0, true)
-	_draw_pipe(PackedVector2Array([Flight.SCOOP_ANCHOR, Vector2(350, 110), Vector2(-70, 126), Vector2(-70, -14)]), _flow[3], flight.flow_scoop_pipe, _whole(Flight.Part.PIPE_SCOOP))
-	for p: Vector2 in [Vector2(-112, 34), Vector2(-262, 34), Vector2(262, 34), Vector2(-394, 48), Vector2(-304, 58), Flight.SCOOP_ANCHOR]:
+	_draw_pipe(PackedVector2Array([Flight.SCOOP_ANCHOR, Vector2(432, 137), Vector2(-70, 137), Vector2(-70, -14)]), _flow[3], flight.flow_scoop_pipe, _whole(Flight.Part.PIPE_SCOOP))
+	for p: Vector2 in [Vector2(-112, 34), Vector2(-262, 34), Vector2(118, 34), Vector2(-394, 48), Vector2(-304, 58), Flight.SCOOP_ANCHOR]:
 		draw_circle(p, 9.0, DARK)
 		draw_circle(p, 6.5, COPPER.lightened(0.2))
 
@@ -939,14 +1042,6 @@ func _draw_cabin() -> void:
 	draw_polyline(pts.slice(2, 13), Color("b5543c"), 3.0)
 
 
-func _draw_ladder() -> void:
-	for x: float in [LADDER_X - 13.0, LADDER_X + 13.0]:
-		_beam(Vector2(x, 0), Vector2(x, UPPER_Y - 34), WOOD_HI, 4.0)
-	var y: float = -12.0
-	while y > UPPER_Y - 30.0:
-		_beam(Vector2(LADDER_X - 13, y), Vector2(LADDER_X + 13, y), WOOD_HI.lightened(0.15), 3.0)
-		y -= 18.0
-
 
 func _draw_back_rail() -> void:
 	# This runs along the back of the open deck, behind everything, so nothing hits it.
@@ -963,9 +1058,9 @@ func _draw_back_rail() -> void:
 
 
 func _draw_crane() -> void:
-	for x: float in [-230.0, 130.0, 300.0]:
+	for x: float in [-230.0, 138.0, 316.0]:
 		_beam(Vector2(x, UPPER_Y if x < 0.0 else 0.0), Vector2(x, BEAM_Y), WOOD.darkened(0.1), 7.0)
-	_beam(Vector2(300, -230), Vector2(470, BEAM_Y), WOOD.darkened(0.1), 6.0)
+	_beam(Vector2(316, -230), Vector2(480, BEAM_Y), WOOD.darkened(0.1), 6.0)
 	_beam(Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END + 25.0, BEAM_Y), Color("8c97a6"), 9.0)
 	for i: int in 2:
 		var pts: PackedVector2Array = PackedVector2Array()

@@ -118,12 +118,19 @@ const HOIST_TIME := 1.3         # How long the ship takes to feel the boiler's w
 const HOOK_SPEED := 460.0       # The empty hook, then the hook with a crate, then with the boiler.
 const CRATE_SPEED := 250.0
 const TROLLEY_SPEED := 230.0
-const HOOK_PUSH := 900.0        # How quickly it gets going. Bigger = loads swing more.
-const HOOK_SETTLE := 0.9        # Bigger = loads stop swinging sooner.
+const HOOK_PUSH := 1400.0       # How quickly the empty hook gets going...
+const LOAD_PUSH := 650.0        # ...and how quickly a load does. Bigger = loads swing more.
+const HOOK_SETTLE := 2.4        # Bigger = loads stop swinging sooner.
 const EMPTY_SWING := 0.3         # How much the empty hook swings, compared with a load.
 const HOOK_REACH := 60.0        # How close the hook has to be to something.
 const ROPE_STIFFNESS := 20.0
 const ROPE_STRENGTH := 9000.0
+
+# --- Salvage on the wreck. Nobody needs it, but it saves heat at the workshop. ---
+# What's inside (0 is pipe, 1 is a spare part), where it is on the wreck, and how many there are.
+const SALVAGE: Array[Array] = [[0, -146.0, 3], [0, -4.0, 3], [1, 92.0, 1]]
+const SALVAGE_WEIGHT := 6.0     # Each crate. The boiler is BOILER_WEIGHT / CARGO_WEIGHT on the same scale.
+const EMPTY_CRATE := 1.2
 
 # --- How the ship tips ---
 const MAX_LEAN := 26.0          # Weight and lift alone never tip it further than this.
@@ -131,6 +138,7 @@ const GUST_LEAN := 31.0         # Rough weather never tips it further than this.
 const BALLOON_X := 262.0
 const LEAN_WEIGHT := 8200.0     # Bigger = the same weight tips the ship less.
 const CARGO_WEIGHT := 0.4       # How much cargo and the player count, compared with the boiler.
+const HOOK_WEIGHT := 1.6        # A crate on the hook counts for this much more, so swinging it rocks the ship.
 const LEAN_SPEED := 1.35        # Bigger = it answers sooner and feels lighter.
 const LEAN_SETTLE := 0.42       # Smaller = it rocks past its resting place more.
 

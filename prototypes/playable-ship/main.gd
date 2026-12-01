@@ -24,9 +24,9 @@ const SKY := preload("res://sky.gdshader")
 const START: Array[Array] = [
 	[Crate.Kind.PUMPKIN, Vector2(-490, Ship.UPPER_Y)],
 	[Crate.Kind.BOOKS, Vector2(-244, 0)],
-	[Crate.Kind.FISH, Vector2(134, 0)],
-	[Crate.Kind.BOTTLES, Vector2(232, 0)],
-	[Crate.Kind.APPLES, Vector2(346, 0)],
+	[Crate.Kind.FISH, Vector2(358, Ship.HOLD_FLOOR)],
+	[Crate.Kind.BOTTLES, Vector2(116, 0)],
+	[Crate.Kind.APPLES, Vector2(392, 0)],
 ]
 const SPOT_WORDS: Array[String] = [
 	"Put it here: least pipe, but tips you left",
@@ -36,7 +36,7 @@ const SPOT_WORDS: Array[String] = [
 ## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
 	["The left balloon's pipe burst", "Most of its heat sprays out on the way.", "inside the cabin"],
-	["The right balloon's pipe burst", "Most of its heat sprays out on the way.", "beside the right crank"],
+	["The right balloon's pipe burst", "Most of its heat sprays out on the way.", "beside the winch"],
 	["The scoop's pipe burst", "Most of the scoop's heat sprays out on the way.", "on deck, near the gap"],
 	["The workshop's pipe burst", "Most of its heat sprays out on the way.", "beside the workbench"],
 	["The boiler's pipe burst", "The boiler can't help much, and heat sprays out.", "along the boiler's pipe"],
@@ -100,6 +100,7 @@ var _creak_wait: float = 1.0
 var _hen_wait: float = 2.0
 var _flash: float = 0.0
 var _flash_wait: float = 3.0
+var _nudging: float = 0.0
 var _steam_wait: float = 0.0
 var _ping_wait: float = 1.0
 var _hook_was: Vector2 = Vector2.ZERO
@@ -269,15 +270,11 @@ func restart() -> void:
 	_flash = 0.0
 	_fx.clear()
 	_set_gravity(Vector2.DOWN)
+	_nudging = 0.0
 	_level_moment = 0.0
 	for item: Array in START:
-		var c: Crate = Crate.new()
-		c.setup(item[0], item[1])
-		c.thumped.connect(_on_thump)
-		c.broke_loose.connect(_on_broke_loose)
-		add_child(c)
-		crates.append(c)
-		_level_moment += c.mass * c.position.x
+		var c: Crate = _add_crate(item[0], item[1])
+		_level_moment += c.mass * c.trim_x
 	player = Player.new()
 	player.setup(Vector2(-60, 0))
 	player.crates = crates
@@ -286,6 +283,9 @@ func restart() -> void:
 	winch = Winch.new()
 	winch.flight = flight
 	winch.crates = crates
+	winch.make_crate = _bring_salvage
+	winch.salvage_left.assign(range(T.SALVAGE.size()))
+	_view.salvage_left = winch.salvage_left
 	ship.winch = winch
 	_hook_was = winch.hook()
 	_trolley_was = winch.at
@@ -304,6 +304,28 @@ func restart() -> void:
 	_boiler_was = _boiler_at
 	hud.new_run()
 	hud.say("Wreck detected! There isn't enough heat to reach it, but there's plenty down in the storm.", 8.0)
+
+
+func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
+	var c: Crate = Crate.new()
+	c.setup(kind, feet)
+	c.thumped.connect(_on_thump)
+	c.broke_loose.connect(_on_broke_loose)
+	add_child(c)
+	crates.append(c)
+	return c
+
+
+## Makes a real crate out of one on the wreck, where the hook caught it.
+func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
+	var kind: Crate.Kind = (Crate.Kind.PIPE + T.SALVAGE[i][0]) as Crate.Kind
+	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.SIZES[kind].y))
+	c.rotation = turn
+	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
+	c.pack(T.SALVAGE[i][2])
+	c.reset_physics_interpolation()
+	_tell("salvage", "It's heavy, but you can open it and use what's inside. The hold will keep it aboard.", 6.0)
+	return c
 
 
 func set_steady(on: bool) -> void:
@@ -496,12 +518,18 @@ func _physics_process(dt: float) -> void:
 func _weigh_cargo() -> void:
 	var moment: float = -_level_moment
 	var gone: float = 0.0
-	for i: int in crates.size():
-		var c: Crate = crates[i]
+	for c: Crate in crates:
 		# The ship is trimmed for its starting cargo. Once a crate goes, it's lighter and the trim is reset.
+		# Salvage is all extra weight, wherever it is. A swinging crate rocks the ship more.
 		var off: bool = c.lost or c.over_edge
-		moment += c.mass * ((START[i][1] as Vector2).x if off else c.position.x)
-		gone += c.mass if off else 0.0
+		if not off:
+			moment += c.mass * c.position.x * (T.HOOK_WEIGHT if c.hung else 1.0)
+		elif not c.is_salvage():
+			moment += c.mass * c.trim_x
+		if c.is_salvage():
+			gone -= 0.0 if off else c.mass
+		else:
+			gone += c.mass if off else 0.0
 	if not player.overboard:
 		moment += player.position.x * T.PLAYER_WEIGHT
 	flight.cargo_moment = moment
@@ -520,21 +548,51 @@ func _place_boiler(dt: float) -> void:
 		Flight.Boiler.PLACED:
 			var to: Vector2 = Ship.SPOTS[flight.spot]
 			var was: float = _boiler_at.y
-			_boiler_at = Vector2(move_toward(_boiler_at.x, to.x, dt * 60.0), move_toward(_boiler_at.y, to.y, dt * 190.0))
+			# It waits just above any crates while they're nudged out of the way.
+			var lowest: float = to.y
+			if was < to.y and _nudge_crates(flight.spot) and _nudging < 3.0:
+				_nudging += dt
+				lowest = maxf(was, to.y - 62.0)
+			_boiler_at = Vector2(move_toward(_boiler_at.x, to.x, dt * 60.0), move_toward(_boiler_at.y, lowest, dt * 190.0))
 			if was < to.y and _boiler_at.y >= to.y:
+				_nudging = 0.0
+				ship.set_boiler_solid(flight.spot)
 				_sounds.play("boom", 0.9)
 				_bump(0.4)
 				_fx.dust(to, 14, 1.1)
 
 
+## Pushes loose crates out from under the boiler. Returns whether any are still there.
+func _nudge_crates(spot: int) -> bool:
+	var room: Rect2 = Ship.boiler_room(spot)
+	var any: bool = false
+	for c: Crate in crates:
+		var half: float = c.size.x * 0.5 + 3.0
+		if (not c.lost and not c.tied and not c.hung and absf(c.position.y - room.get_center().y) < room.size.y * 0.5 + c.size.y * 0.5 - 3.0
+				and c.position.x + half > room.position.x and c.position.x - half < room.end.x):
+			any = true
+			c.break_free()
+			c.bumped = 0.4
+			# Always inwards at either end of the ship, so it never pushes one overboard.
+			var way: float = 1.0 if c.position.x > room.get_center().x else -1.0
+			if spot != Flight.Spot.MIDDLE:
+				way = -signf(room.get_center().x)
+			c.linear_velocity.x = 110.0 * way
+	return any
+
+
 func _check_overboard(c: Crate, down: Vector2) -> void:
-	var outside: bool = not Ship.DECK_AREA.has_point(c.position)
+	# On the hook, it's safe wherever it is.
+	var outside: bool = not Ship.aboard(c.position) and not c.hung
+	if c.hung:
+		c.over_edge = false
+		return
 	if outside and not c.over_edge:
 		c.over_edge = true
 		_sounds.play("whoosh", 0.5, 0.8)
 	elif not outside and c.over_edge and c.supported:
 		c.over_edge = false
-	if c.position.dot(down) > T.LOST_DEPTH:
+	if outside and c.position.dot(down) > T.LOST_DEPTH:
 		c.lost = true
 		c.visible = false
 		c.collision_layer = 0
@@ -898,7 +956,7 @@ func _update_prompts() -> void:
 		"winch":
 			_prompt_winch(above)
 		"crate":
-			_prompt_crate(h.crate)
+			_prompt_crate(h.crate, below)
 
 
 func _prompt_pipe(below: Vector2) -> void:
@@ -930,12 +988,14 @@ func _prompt_winch(above: Vector2) -> void:
 	elif not ship.hook_lit.is_empty():
 		_prompt(_screen((ship.hook_lit["at"] as Vector2) + Vector2(0, 50)) + Vector2(0, 34), "jump", "Hook it")
 
-func _prompt_crate(c: Crate) -> void:
-	var at: Vector2 = _screen(c.position) + Vector2(0, -c.size.y * 0.5 - 84.0)
+func _prompt_crate(c: Crate, below: Vector2) -> void:
+	var at: Vector2 = below if player.in_hold else _screen(c.position) + Vector2(0, -c.size.y * 0.5 - 84.0)
 	if c.tied:
 		_prompt(at, "down", "Untie it (hold)", player.tie_progress if player.tying() else -1.0)
 		return
 	if not player.tying():
+		if hands.can_open(c):
+			_prompt(at, "jump", "Take what's inside" if c.opened else "Open it")
 		_prompt(at, "left_right", "Push or pull")
 	if player.can_tie(c):
 		_prompt(at, "down", "Tie it down (hold)", player.tie_progress if player.tying() else -1.0)

@@ -28,6 +28,8 @@ var ladder: int = -1
 var hauling: bool = false
 var grounded: bool = false
 var overboard: bool = false
+## In the hold, or on its ladder. You walk in front of crates down there, so they can't trap you.
+var in_hold: bool = false
 ## Holding something that uses the movement controls, so they don't make you walk.
 var busy: bool = false
 ## Where to wander to while you're busy, such as when you're guiding pipe. NAN to stay put.
@@ -85,8 +87,8 @@ func setup(feet_at: Vector2) -> void:
 	can_sleep = false
 	contact_monitor = true
 	max_contacts_reported = 10
-	collision_layer = 8
-	collision_mask = 1 | 2 | 4
+	collision_layer = Ship.L_PLAYER
+	collision_mask = Ship.L_WALL | Ship.L_GRATING | Ship.L_CRATE | Ship.L_PLANK
 	var mat: PhysicsMaterial = PhysicsMaterial.new()
 	mat.friction = 0.0
 	physics_material_override = mat
@@ -142,7 +144,7 @@ func step(dt: float) -> void:
 	_step_tie(dt)
 	_step_carry()
 	_step_push(dt)
-	if not Ship.DECK_AREA.has_point(position):
+	if not Ship.aboard(position):
 		overboard = true
 	elif grounded:
 		overboard = false
@@ -179,9 +181,21 @@ func _step_ladder() -> void:
 			linear_velocity = Vector2.ZERO
 		elif f >= l.z - 1.0 and _climb > 0.1:
 			leave_ladder()
-	var want: int = (1 | 4) if ladder >= 0 or in_hatch else (1 | 2 | 4)
+	# You only leave the hold by its ladder, so a hard landing on the plank can't drop you through it.
+	if ladder == Ship.HOLD_LADDER:
+		in_hold = f > 2.0
+	elif in_hold and f < -4.0 and grounded:
+		in_hold = false
+	var want: int = Ship.L_WALL | Ship.L_CRATE | Ship.L_PLANK
+	if in_hold or ladder == Ship.HOLD_LADDER:
+		want = Ship.L_WALL
+	elif ladder < 0 and not in_hatch:
+		want |= Ship.L_GRATING
 	if collision_mask != want:
 		collision_mask = want
+	var layer: int = Ship.L_IN_HOLD if in_hold else Ship.L_PLAYER
+	if collision_layer != layer:
+		collision_layer = layer
 
 
 # --- Crates ---
@@ -247,6 +261,11 @@ func take_crate(c: Crate) -> void:
 	for p: Vector2 in held.corners():
 		half = maxf(half, absf(p.x - held.position.x))
 	var beside: bool = absf(away.y) < HALF + held.size.y * 0.5 - 6.0
+	if in_hold:
+		# There's no room to step back down there, so hold it where it is.
+		_hold_offset = away
+		grabbed.emit(held)
+		return
 	_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away.limit_length(held.size.length() * 0.5 + RADIUS + 8.0)
 	grabbed.emit(held)
 
@@ -284,7 +303,7 @@ func _step_push(dt: float) -> void:
 	# Contacts come and go as it moves, so go by distance instead.
 	var on: Crate = null
 	for c: Crate in crates:
-		if (absf(_move) > 0.3 and not c.lost and distance_to(c) < 5.0 and signf(c.position.x - position.x) == signf(_move)
+		if (absf(_move) > 0.3 and not in_hold and not c.lost and distance_to(c) < 5.0 and signf(c.position.x - position.x) == signf(_move)
 				and absf(c.position.y - position.y) < HALF + c.size.y * 0.5 - 4.0):
 			on = c
 	_lean_time = _lean_time + dt if on != null else 0.0
@@ -416,8 +435,7 @@ func _end_haul() -> void:
 	overboard = false
 	freeze = false
 	linear_velocity = Vector2.ZERO
-	collision_layer = 8
-	collision_mask = 1 | 2 | 4
+	in_hold = false
 	let_go()
 	hauled_in.emit()
 
