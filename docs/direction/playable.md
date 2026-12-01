@@ -3,7 +3,7 @@
 **Keep your home flying, take risks to make it better, and go further.** We want to find out whether flying is fun, and
 whether you'd finish one trip and want to start another.
 
-**This is version 3, and it's what we're building now.** Steve played [version 1](2026-12-01-first-play.md), then
+**This is version 3. It's built and ready for Steve to play** (`f44efa3` on `claude/playable-ship-v3-613256`). Steve played [version 1](2026-12-01-first-play.md), then
 [version 2](2026-12-01-second-play.md), which was "a LOT more fun." **The loop seems to work, so keep it.** Steve
 [approved version 3 and said how the sky should look](2026-12-01-sky-and-pixel-art.md). **"New in version 3" comes first
 where it differs from the rest of this page,** which describes what version 2 already does. The earlier briefs are in
@@ -189,8 +189,9 @@ case: no heat and everything broken. Update the version 2 checks for the new con
 and without salvage, and that nobody gets stuck in the hold. Check the frame rate with the new sky, and keep it near
 version 2's. Don't chase rare problems.
 
-**Keep the versions Steve played** (`61ba6cd` and `dfdac04`) so Steve can compare them. There are separate copies on this
-PC in `captures/first-play/` and `captures/second-play/`, which Git ignores. Don't change them.
+**Keep all three versions** (`61ba6cd`, `dfdac04` and `f44efa3`) so Steve can compare them. There are separate copies on
+this PC in `captures/first-play/`, `captures/second-play/` and `captures/third-play/`, which Git ignores. Don't change
+them.
 
 ## After playing, ask Steve
 - Could you tell what you'd grab, and did using it feel natural without reading first?

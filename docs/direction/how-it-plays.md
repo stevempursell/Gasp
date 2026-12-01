@@ -4,7 +4,7 @@
 [Steve has played version 2](2026-12-01-second-play.md), and the loop seems to work. [The playable ship](playable.md) now covers version 3,
 and it comes first where the two pages differ.
 
-**Start here.** This page explains the game the way a player would experience it. Steve has only played a first rough trip, so much of this is still just an idea. [The old technical plan](rules-plan.md) is on the shelf.
+**Start here.** This page explains the game the way a player would experience it. Steve has only played rough versions of one trip, so much of this is still just an idea. [The old technical plan](rules-plan.md) is on the shelf.
 
 On 2026-11-30, after approving the technical plan, Steve wrote:
 

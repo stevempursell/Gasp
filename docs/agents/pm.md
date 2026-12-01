@@ -50,7 +50,11 @@ Game code and art on Devs' or Art's branches, except by merging.
   played it and approved the second version. **Steve played version 2 and found it a lot more fun**
   (`docs/direction/2026-12-01-second-play.md`). **Steve approved version 3:** one grab button, zoom, a small hold with
   optional salvage, and the sky from Steve's art (`docs/direction/2026-12-01-sky-and-pixel-art.md`). The brief is
-  `docs/direction/playable.md`. A fresh Dev session builds it from version 2. Steve approved a small
+  `docs/direction/playable.md`. **Version 3 is built and waiting for Steve to play it:** `f44efa3` on
+  `claude/playable-ship-v3-613256`, not merged or pushed. All 237 checks passed in the Dev's run. The PM compared the
+  screenshots with the art and opened Steve's copy, but nobody has played it by hand. Steve's copy is in
+  `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done.
+  Steve approved a small
   PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`).
   GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
