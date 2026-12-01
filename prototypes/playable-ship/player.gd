@@ -1,0 +1,588 @@
+extends RigidBody2D
+## The sailor. A real body with limited leg strength, so crates can shove back.
+
+const T := preload("res://tuning.gd")
+const Crate := preload("res://crate.gd")
+const Ship := preload("res://ship.gd")
+
+signal stepped
+signal jumped
+signal landed(speed: float)
+signal bonked
+signal grabbed(crate: Crate)
+signal slipped(crate: Crate)
+signal tie_started
+signal tied_down(crate: Crate)
+signal untied(crate: Crate)
+signal out_of_ropes
+signal line_caught
+signal hauled_in(crate: Crate)
+
+const HALF := 28.0
+const RADIUS := 13.0
+
+var facing: float = 1.0
+var target: Crate = null
+var held: Crate = null
+var tying: Crate = null
+var tie_progress: float = 0.0
+var climbing: bool = false
+var hauling: bool = false
+var grounded: bool = false
+var overboard: bool = false
+var ropes_left: int = T.ROPES
+var crates: Array[Crate] = []
+var gravity_dir: Vector2 = Vector2.DOWN
+
+var _was_at: Vector2 = Vector2.ZERO
+var _now_at: Vector2 = Vector2.ZERO
+var _move: float = 0.0
+var _climb: float = 0.0
+var _coyote: float = 0.0
+var _jump_wait: float = 0.0
+var _bonk: float = 0.0
+var _floor_v: Vector2 = Vector2.ZERO
+var _arm_force: Vector2 = Vector2.ZERO
+var _hold_offset: Vector2 = Vector2.ZERO
+var _dragged_over: bool = false
+var _tie_latch: bool = false
+var _grab_latch: bool = false
+var _fall_speed: float = 0.0
+var _haul_t: float = 0.0
+var _haul_from: Vector2 = Vector2.ZERO
+var _haul_to: Vector2 = Vector2.ZERO
+var _haul_crate: Crate = null
+
+# Only for drawing.
+var _phase: float = 0.0
+var _art_t: float = 0.0
+var _tilt: float = 0.0
+var _squash: float = 0.0
+var _scarf: PackedVector2Array = PackedVector2Array()
+
+
+func setup(feet_at: Vector2) -> void:
+	position = feet_at - Vector2(0, HALF)
+	_was_at = position
+	_now_at = position
+	mass = T.PLAYER_WEIGHT
+	lock_rotation = true
+	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 10
+	collision_layer = 8
+	collision_mask = 1 | 2 | 4
+	var mat: PhysicsMaterial = PhysicsMaterial.new()
+	mat.friction = 0.0
+	physics_material_override = mat
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	var cap: CapsuleShape2D = CapsuleShape2D.new()
+	cap.radius = RADIUS
+	cap.height = HALF * 2.0
+	shape.shape = cap
+	add_child(shape)
+	z_index = 6
+	for i: int in 8:
+		_scarf.append(position)
+
+
+## Where the player is drawn, part way between two physics steps.
+func shown_position() -> Vector2:
+	return _was_at.lerp(_now_at, Engine.get_physics_interpolation_fraction())
+
+
+func feet() -> Vector2:
+	return position + Vector2(0, HALF)
+
+
+## Measured from the whole body, not its middle, so things near a hand or foot are in reach.
+func _distance_to(c: Crate) -> float:
+	var p: Vector2 = c.closest(position)
+	var spine: Vector2 = Vector2(position.x, clampf(p.y, position.y - HALF + RADIUS, position.y + HALF - RADIUS))
+	return spine.distance_to(c.closest(spine)) - RADIUS
+
+
+func step(dt: float) -> void:
+	_was_at = _now_at
+	_now_at = position
+	_jump_wait = maxf(0.0, _jump_wait - dt)
+	_bonk = maxf(0.0, _bonk - dt)
+	_coyote = T.COYOTE if grounded else maxf(0.0, _coyote - dt)
+	_arm_force = Vector2.ZERO
+	if hauling:
+		_step_haul(dt)
+		return
+	_move = Input.get_axis("move_left", "move_right")
+	_climb = Input.get_axis("climb_up", "climb_down")
+	if Input.is_action_just_pressed("jump"):
+		_jump_wait = T.JUMP_BUFFER
+	if absf(_move) > 0.15 and held == null and tying == null:
+		facing = signf(_move)
+	_step_ladder()
+	_pick_target()
+	_step_tie(dt)
+	_step_grab()
+	if not Ship.DECK_AREA.has_point(position):
+		overboard = true
+	elif grounded:
+		overboard = false
+	if position.dot(gravity_dir) > T.LINE_LENGTH:
+		_start_haul()
+
+
+func _step_ladder() -> void:
+	var near: bool = absf(position.x - Ship.LADDER_X) < 22.0
+	var f: float = feet().y
+	var in_hatch_y: bool = f > Ship.UPPER_Y + 0.5 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
+	if not climbing:
+		var can_up: bool = f > Ship.UPPER_Y + 6.0 and f <= 6.0 and _climb < -0.5
+		var can_down: bool = absf(f - Ship.UPPER_Y) < 6.0 and grounded and _climb > 0.5
+		if near and held == null and _bonk <= 0.0 and (can_up or can_down):
+			climbing = true
+			_stop_tying()
+	elif not near or _bonk > 0.0:
+		climbing = false
+	elif f <= Ship.UPPER_Y - 1.0 and _climb <= 0.5:
+		climbing = false
+	elif f >= -1.0 and _climb > 0.0:
+		climbing = false
+	elif _jump_wait > 0.0 and not in_hatch_y:
+		climbing = false
+		_jump_wait = 0.0
+		linear_velocity = Vector2(_move * 250.0, -260.0)
+	elif f > -8.0 and absf(_move) > 0.5 and absf(_climb) < 0.5:
+		climbing = false
+	var in_hatch: bool = (in_hatch_y
+		and position.x + RADIUS > Ship.HATCH_LEFT and position.x - RADIUS < Ship.HATCH_RIGHT)
+	var want: int = (1 | 4) if climbing or in_hatch else (1 | 2 | 4)
+	if collision_mask != want:
+		collision_mask = want
+
+
+func _pick_target() -> void:
+	var best: Crate = null
+	var best_score: float = INF
+	if tying != null:
+		best = tying
+	elif held != null:
+		best = held
+	else:
+		var reach: float = T.REACH if grounded or climbing else T.REACH_IN_AIR
+		for c: Crate in crates:
+			if c.lost:
+				continue
+			var d: float = _distance_to(c)
+			if d > reach:
+				continue
+			var ahead: bool = signf(c.position.x - position.x) == facing
+			var score: float = d - (14.0 if ahead else 0.0) + (10.0 if c.tied else 0.0)
+			if c == target:
+				score -= 8.0
+			if score < best_score:
+				best_score = score
+				best = c
+	if target != best:
+		if target != null:
+			target.targeted = false
+		target = best
+		if target != null:
+			target.targeted = true
+
+
+func can_tie(c: Crate) -> bool:
+	return c != null and not c.tied and c.on_deck and not Ship.over_hatch(c.position.x, c.size.x * 0.5, c.floor_y)
+
+
+func _stop_tying() -> void:
+	tying = null
+	tie_progress = 0.0
+
+
+func _step_tie(dt: float) -> void:
+	if not Input.is_action_pressed("tie"):
+		_tie_latch = false
+		_stop_tying()
+		return
+	if _tie_latch or climbing or _bonk > 0.0 or target == null:
+		_stop_tying()
+		return
+	var c: Crate = target
+	if _distance_to(c) > T.REACH + 12.0:
+		_stop_tying()
+		return
+	if c.tied:
+		tying = c
+		tie_progress += dt / T.UNTIE_TIME
+		if tie_progress >= 1.0:
+			c.untie()
+			ropes_left += 1
+			_tie_latch = true
+			_stop_tying()
+			untied.emit(c)
+		return
+	if ropes_left <= 0:
+		_tie_latch = true
+		_stop_tying()
+		out_of_ropes.emit()
+		return
+	if not can_tie(c):
+		_stop_tying()
+		return
+	if tying == null:
+		tie_started.emit()
+	tying = c
+	tie_progress += dt / T.TIE_TIME
+	# Put your weight on it: it slows down while you work.
+	c.linear_velocity.x *= exp(-T.TIE_BRAKE * dt)
+	if tie_progress >= 1.0:
+		c.tie()
+		_let_go()
+		_grab_latch = true
+		ropes_left -= 1
+		_tie_latch = true
+		_stop_tying()
+		tied_down.emit(c)
+
+
+func _let_go() -> void:
+	if held != null:
+		held.held = false
+	held = null
+	_dragged_over = false
+
+
+func _step_grab() -> void:
+	if not Input.is_action_pressed("grab"):
+		_grab_latch = false
+		_let_go()
+		return
+	if held == null:
+		if _grab_latch or _bonk > 0.0 or climbing or target == null or target.tied:
+			return
+		held = target
+		held.held = true
+		held.break_free()
+		var away: Vector2 = held.position - position
+		if absf(away.x) > 4.0:
+			facing = signf(away.x)
+		# Keep it an arm's length away, however it's turned.
+		var half: float = 0.0
+		for c: Vector2 in held.corners():
+			half = maxf(half, absf(c.x - held.position.x))
+		var beside: bool = absf(away.y) < HALF + held.size.y * 0.5 - 6.0
+		_hold_offset = Vector2(facing * (half + RADIUS + 4.0), away.y) if beside else away
+		grabbed.emit(held)
+	if held.lost or held.tied:
+		_let_go()
+		return
+	var gap: Vector2 = position + _hold_offset - held.position
+	if gap.length() > T.ARM_SLIPS_AT:
+		var dropped: Crate = held
+		_let_go()
+		_grab_latch = true
+		slipped.emit(dropped)
+		return
+	var shared: float = mass * held.mass / (mass + held.mass)
+	var rel_v: Vector2 = linear_velocity - held.linear_velocity
+	var f: Vector2 = shared * (gap * T.ARM_STIFFNESS * T.ARM_STIFFNESS + rel_v * 2.0 * T.ARM_STIFFNESS)
+	f.x = clampf(f.x, -T.ARM_STRENGTH, T.ARM_STRENGTH)
+	_dragged_over = false
+	if held.supported:
+		f.y = 0.0
+	elif grounded:
+		# It's hanging off the edge. Small ones you can hold. Big ones take you with them.
+		f.y = clampf(f.y, -T.ARM_LIFT, T.ARM_LIFT)
+		_dragged_over = gap.length() > 30.0
+		if _dragged_over:
+			f = gap.normalized() * T.ARM_STRENGTH * 0.8
+	else:
+		f = f.limit_length(T.ARM_STRENGTH)
+	held.apply_central_force(f)
+	_arm_force = -f
+	apply_central_force(_arm_force)
+
+
+func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
+	if hauling:
+		return
+	var dt: float = state.step
+	var was_grounded: bool = grounded
+	grounded = false
+	_floor_v = Vector2.ZERO
+	for i: int in state.get_contact_count():
+		var n: Vector2 = state.get_contact_local_normal(i)
+		if n.y < -0.55:
+			grounded = true
+			_floor_v = state.get_contact_collider_velocity_at_position(i)
+		elif _bonk <= 0.0:
+			var c: Crate = state.get_contact_collider_object(i) as Crate
+			if c != null and c != held and c != tying and n.dot(c.before_hit) > T.BONK_SPEED:
+				_bonk = T.BONK_TIME
+				_let_go()
+				_grab_latch = true
+				bonked.emit()
+	if grounded and not was_grounded and _fall_speed > 180.0:
+		_squash = clampf(_fall_speed / 900.0, 0.15, 0.5)
+		landed.emit(_fall_speed)
+	_fall_speed = 0.0 if grounded else maxf(0.0, state.linear_velocity.y)
+
+	var v: Vector2 = state.linear_velocity
+	var pull: Vector2 = gravity_dir * T.GRAVITY
+	if climbing:
+		var to_middle: float = (Ship.LADDER_X - position.x) * 14.0
+		state.linear_velocity = Vector2(to_middle, _climb * T.CLIMB_SPEED) - pull * dt
+		return
+	if _bonk > 0.0:
+		return
+	var want: float = 0.0
+	if tying != null:
+		want = tying.linear_velocity.x
+	else:
+		var top: float = T.DRAG_SPEED if held != null else T.RUN_SPEED
+		want = _move * top * (1.0 + gravity_dir.x * signf(_move) * T.UPHILL_COST)
+		if grounded:
+			want += _floor_v.x
+	if grounded:
+		var legs: float = T.LEG_PUSH * (0.25 if _dragged_over else 1.0) * dt
+		var need: float = want - v.x - (pull.x + _arm_force.x / mass) * dt
+		v.x += clampf(need, -legs, legs)
+	elif absf(_move) > 0.1 and v.x * signf(_move) < absf(want):
+		# Steering never slows you down if you're already flying that way.
+		var air: float = T.AIR_PUSH * dt
+		v.x += clampf(want - v.x, -air, air)
+	if _jump_wait > 0.0 and _coyote > 0.0 and tying == null:
+		v.y = minf(v.y, _floor_v.y) - T.JUMP_SPEED * (0.8 if held != null else 1.0)
+		_jump_wait = 0.0
+		_coyote = 0.0
+		grounded = false
+		_squash = -0.3
+		jumped.emit()
+	if v.y < 0.0 and not grounded and not overboard and not Input.is_action_pressed("jump"):
+		v.y += T.GRAVITY * 0.9 * dt
+	state.linear_velocity = v
+
+
+# --- The safety line. You can't lose the sailor, and whatever they're holding comes back too. ---
+
+func _start_haul() -> void:
+	hauling = true
+	climbing = false
+	_stop_tying()
+	_haul_t = 0.0
+	_haul_from = position
+	_haul_crate = held
+	collision_layer = 0
+	collision_mask = 0
+	linear_velocity = Vector2.ZERO
+	freeze = true
+	if _haul_crate != null:
+		_haul_crate.begin_haul()
+	_haul_to = _clear_landing(signf(position.x))
+	line_caught.emit()
+
+
+func _clear_landing(side: float) -> Vector2:
+	var y: float = -150.0 if side > 0.0 else Ship.UPPER_Y - 130.0
+	for i: int in 6:
+		var x: float = side * (430.0 - 60.0 * float(i))
+		if side < 0.0 and x > Ship.HATCH_LEFT - 60.0:
+			break
+		var clear: bool = true
+		for c: Crate in crates:
+			if c != _haul_crate and not c.lost and absf(c.position.x - x) < 75.0 and absf(c.position.y - y) < 80.0:
+				clear = false
+		if clear:
+			return Vector2(x, y)
+	return Vector2(side * 400.0, y - 80.0)
+
+
+func _step_haul(dt: float) -> void:
+	var extra: float = 0.12 * _haul_crate.mass if _haul_crate != null else 0.0
+	_haul_t = minf(1.0, _haul_t + dt / (T.HAUL_TIME * (1.0 + extra)))
+	var side: float = signf(_haul_from.x)
+	var outside: Vector2 = Vector2(side * 625.0, _haul_to.y - 30.0)
+	if _haul_t < 0.22:
+		# The line stretches, then springs back.
+		position = _haul_from + gravity_dir * sin(_haul_t / 0.22 * PI) * 46.0
+	else:
+		var k: float = smoothstep(0.0, 1.0, (_haul_t - 0.22) / 0.78)
+		position = _haul_from.bezier_interpolate(_haul_from.lerp(outside, 0.6), outside, _haul_to, k)
+	if _haul_crate != null:
+		_haul_crate.position = position + Vector2(-side * (RADIUS + _haul_crate.size.x * 0.5 + 5.0), 6.0)
+		_haul_crate.rotation = lerp_angle(_haul_crate.rotation, 0.0, 1.0 - exp(-6.0 * dt))
+	if _haul_t >= 1.0:
+		_end_haul()
+
+
+func _end_haul() -> void:
+	hauling = false
+	overboard = false
+	freeze = false
+	linear_velocity = Vector2.ZERO
+	collision_layer = 8
+	collision_mask = 1 | 2 | 4
+	var c: Crate = _haul_crate
+	if c != null:
+		c.end_haul()
+	_haul_crate = null
+	_let_go()
+	_grab_latch = true
+	hauled_in.emit(c)
+
+
+func line_anchor() -> Vector2:
+	if position.x > 0.0:
+		return Vector2(392, -108)
+	return Vector2(-500, Ship.UPPER_Y - 50.0)
+
+
+# --- Drawing ---
+
+func _process(dt: float) -> void:
+	_art_t += dt
+	var g: Vector2 = shown_position()
+	var run: float = linear_velocity.x - _floor_v.x
+	if climbing:
+		_phase += absf(linear_velocity.y) * dt * 0.05
+	elif grounded:
+		var old: float = _phase
+		_phase += absf(run) * dt * 0.052
+		if absf(run) > 40.0 and int(old / PI) != int(_phase / PI):
+			stepped.emit()
+	_squash = lerpf(_squash, 0.0, 1.0 - exp(-12.0 * dt))
+	# Sailors stand up straight, whatever the deck is doing.
+	var want_tilt: float = -atan2(gravity_dir.x, gravity_dir.y) * 0.85
+	if held != null or tying != null:
+		want_tilt -= facing * 0.22
+	elif grounded:
+		want_tilt += clampf(run / 1500.0, -0.22, 0.22)
+	if climbing:
+		want_tilt = 0.0
+	if _bonk > 0.0:
+		want_tilt -= facing * 0.6
+	_tilt = lerp_angle(_tilt, want_tilt, 1.0 - exp(-10.0 * dt))
+	_step_scarf(dt, g)
+	queue_redraw()
+
+
+func _step_scarf(dt: float, g: Vector2) -> void:
+	_scarf[0] = g + Vector2(0, HALF) + Vector2(0, -42).rotated(_tilt)
+	var wind: Vector2 = Vector2(-330.0 + sin(_art_t * 5.0) * 110.0, sin(_art_t * 8.0) * 90.0)
+	var blow: Vector2 = (gravity_dir * 190.0 + wind - linear_velocity * 1.4) * minf(dt, 0.05)
+	for i: int in range(1, _scarf.size()):
+		var d: Vector2 = _scarf[i] + blow * (0.8 + 0.2 * float(i)) - _scarf[i - 1]
+		if d.length() < 0.01:
+			d = Vector2.LEFT
+		_scarf[i] = _scarf[i - 1] + d.normalized() * 5.0
+
+
+func _limb(a: Vector2, b: Vector2, c: Vector2, w: float, col: Color) -> void:
+	draw_line(a, b, col, w)
+	draw_line(b, c, col, w)
+	for p: Vector2 in [a, b, c]:
+		draw_circle(p, w * 0.5, col)
+
+
+func _draw() -> void:
+	var dark: Color = Color("231a26")
+	var coat: Color = Color("f2c230")
+	var coat_dark: Color = Color("c08a1e")
+	var trousers: Color = Color("3d4c66")
+	var skin: Color = Color("e0a982")
+	var red: Color = Color("d4453c")
+	var g: Vector2 = shown_position()
+	if overboard or hauling:
+		draw_line(Vector2(0, 2), line_anchor() - g, Color("3a2a1c"), 5.0)
+		draw_line(Vector2(0, 2), line_anchor() - g, Color("f0d9a0"), 2.5)
+	for i: int in range(1, _scarf.size()):
+		draw_line(_scarf[i - 1] - g, _scarf[i] - g, red, 7.0 - float(i) * 0.45)
+	# Everything below is worked out facing right, from the feet up, then turned and flipped to fit.
+	var flip: Transform2D = Transform2D(0.0, Vector2((1.0 + _squash * 0.5) * facing, 1.0 - _squash * 0.5), 0.0, Vector2.ZERO)
+	draw_set_transform_matrix(Transform2D(_tilt, Vector2(0, HALF)) * flip)
+	var run: float = (linear_velocity.x - _floor_v.x) * facing
+	var stride: float = clampf(absf(run) / 260.0, 0.0, 1.0) if grounded else 0.0
+	var working: bool = held != null or tying != null
+	var flailing: bool = _bonk > 0.0 or overboard or hauling
+	var hip: Vector2 = Vector2(0, -22.0 - absf(sin(_phase)) * 2.5 * stride)
+	if working:
+		hip.y += 4.0
+	var way: float = -1.0 if run < -5.0 else 1.0
+	var foot: Array[Vector2] = []
+	var hand: Array[Vector2] = []
+	var shoulder: Vector2 = hip + Vector2(1.0, -16.0)
+	for i: int in 2:
+		var first: bool = i == 0
+		var ph: float = _phase + PI * float(i)
+		var f: Vector2 = Vector2(5.0 if first else -5.0, 0.0)
+		if working and stride < 0.2:
+			f.x *= 2.4
+		f = f.lerp(Vector2(cos(ph * way) * 15.0, minf(0.0, -sin(ph * way) * 9.0)), stride)
+		if climbing:
+			f = Vector2(4.0, -4.0 - 5.0 * (1.0 + sin(_phase * 2.0 + PI * float(i))))
+		elif not grounded:
+			f = Vector2(9.0, -8.0) if first else Vector2(-8.0, -1.0)
+			if flailing:
+				f.x += sin(_art_t * 17.0 + float(i) * 3.0) * 8.0
+		foot.append(f)
+		var h: Vector2 = shoulder + Vector2(3.0 - cos(ph) * 12.0 * stride, 15.0 - absf(cos(ph)) * 3.0 * stride)
+		if tying != null:
+			var w: float = _art_t * 26.0 + PI * float(i)
+			h = shoulder + Vector2(16.0 + sin(w) * 5.0, 9.0 + cos(w) * 6.0)
+		elif held != null:
+			h = shoulder + Vector2(19.0, 2.0 + 9.0 * float(i))
+		elif climbing:
+			h = shoulder + Vector2(6.0, -12.0 - 7.0 * sin(_phase * 2.0 + PI * float(i)))
+		elif flailing:
+			h = shoulder + Vector2(13.0, 0).rotated(_art_t * 19.0 + PI * float(i))
+		elif not grounded:
+			h = shoulder + (Vector2(12.0, -6.0) if first else Vector2(-11.0, -6.0))
+		elif absf(gravity_dir.x) > 0.15:
+			# Arms out for balance.
+			var out: Vector2 = Vector2(13.0 if first else -13.0, 3.0 + sin(_art_t * 6.0 + float(i)) * 3.0)
+			h = h.lerp(shoulder + out, 1.0 - stride)
+		hand.append(h)
+	_limb(shoulder, (shoulder + hand[1]) * 0.5 + Vector2(-2, 3), hand[1], 6.0, coat_dark)
+	for i: int in [1, 0]:
+		var knee: Vector2 = (hip + foot[i]) * 0.5 + Vector2(4.0, 0)
+		_limb(hip, knee, foot[i] + Vector2(0, -4), 7.5, trousers if i == 0 else trousers.darkened(0.25))
+		draw_rect(Rect2(foot[i] + Vector2(-4, -6), Vector2(12, 6)), dark)
+	var back: float = -11.0 - 3.0 * stride
+	var body: PackedVector2Array = PackedVector2Array([
+		shoulder + Vector2(-8, -4), shoulder + Vector2(7, -4), hip + Vector2(10, 3),
+		hip + Vector2(8, 10), hip + Vector2(back, 10), hip + Vector2(-9, 0)])
+	var outline: PackedVector2Array = body.duplicate()
+	outline.append(body[0])
+	draw_polyline(outline, dark, 3.5)
+	draw_colored_polygon(body, coat)
+	draw_line(hip + Vector2(back + 1.0, 8), hip + Vector2(8, 8), coat_dark, 3.0)
+	draw_line(shoulder + Vector2(3, 0), hip + Vector2(4, 7), coat_dark, 1.5)
+	var head: Vector2 = shoulder + Vector2(2.0, -11.0)
+	draw_line(shoulder + Vector2(-7, -4), shoulder + Vector2(8, -4), red, 7.0)
+	draw_circle(head, 9.0, dark)
+	draw_circle(head, 7.6, skin)
+	draw_circle(head + Vector2(8, 1.5), 2.6, skin)
+	if _bonk > 0.0:
+		draw_line(head + Vector2(2, -2), head + Vector2(6, 2), dark, 1.6)
+		draw_line(head + Vector2(6, -2), head + Vector2(2, 2), dark, 1.6)
+	else:
+		draw_circle(head + Vector2(4, 0), 1.4 if fmod(_art_t, 3.1) > 0.12 else 0.4, dark)
+	# A wide rain hat.
+	var hat: PackedVector2Array = PackedVector2Array([
+		head + Vector2(-16, 3), head + Vector2(-9, -3), head + Vector2(-6, -11), head + Vector2(5, -11),
+		head + Vector2(8, -4), head + Vector2(13, -2), head + Vector2(8, -1)])
+	draw_colored_polygon(hat, coat)
+	draw_polyline(hat, dark, 1.8)
+	draw_line(head + Vector2(-8, -4), head + Vector2(8, -4), coat_dark, 2.5)
+	_limb(shoulder, (shoulder + hand[0]) * 0.5 + Vector2(-2, 3), hand[0], 6.5, coat.darkened(0.08))
+	for h: Vector2 in hand:
+		draw_circle(h, 3.6, skin)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _bonk > 0.0:
+		for i: int in 3:
+			var a: float = _art_t * 9.0 + float(i) * 2.1
+			draw_circle(Vector2(cos(a) * 17.0, -38.0 + sin(a) * 5.0), 3.0, Color("fff1a8"))
+	if held != null and absf(_arm_force.x) > 1500.0:
+		for i: int in 2:
+			var k: float = fmod(_art_t * 1.8 + float(i) * 0.5, 1.0)
+			var drop: Vector2 = Vector2(-facing * (12.0 + k * 14.0), -30.0 - k * 10.0 + k * k * 20.0)
+			draw_circle(drop, 2.4 * (1.0 - k) + 0.6, Color("bfe6ff"))
