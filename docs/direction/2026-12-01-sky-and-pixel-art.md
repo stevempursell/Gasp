@@ -58,3 +58,6 @@ Sources: [PixelLab MCP](https://www.pixellab.ai/mcp), [tool guide](https://api.p
 [terms](https://www.pixellab.ai/termsofservice) and
 [PC Gamer on Steam's rules](https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes/)
 (search summary only).
+
+**Later that day,** Steve [confirmed PixelLab is the tool they meant](2026-12-01-pixellab.md). That page also covers the
+licence.

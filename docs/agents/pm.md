@@ -50,8 +50,8 @@ Game code and art on Devs' or Art's branches, except by merging.
   played it and approved the second version. **Steve played version 2 and found it a lot more fun**
   (`docs/direction/2026-12-01-second-play.md`). **Steve approved version 3:** one grab button, zoom, a small hold with
   optional salvage, and the sky from Steve's art (`docs/direction/2026-12-01-sky-and-pixel-art.md`). The brief is
-  `docs/direction/playable.md`. A fresh Dev session builds it from version 2. Steve wants to consider a pixel-art tool,
-  but hasn't approved one. GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
+  `docs/direction/playable.md`. A fresh Dev session builds it from version 2. Steve confirmed PixelLab is the
+  pixel-art tool to consider, but hasn't approved setup or a test (`docs/direction/2026-12-01-pixellab.md`). GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
   version 1 is in `captures/first-play/`. Git ignores both. See the roster for who's running. Start each round in a fresh
   session. Only build what's
