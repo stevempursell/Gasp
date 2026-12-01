@@ -1,10 +1,13 @@
 # Rules and pass marks for the first tests
 
-By the PM, 2026-11-30, for Steve to approve. It turns [Steve's heat loop and real lean](2026-11-30-heat-and-lean.md)
+By the PM, 2026-11-30. **Steve has approved the rules, pass marks and test 1**
+([Steve's answers](2026-11-30-energy-high-goals-and-art.md)). It turns [Steve's heat loop and real lean](2026-11-30-heat-and-lean.md)
 into rules we can test, using the [Game Design](review-game-design.md) and [Engineering](review-engineering.md)
 reviews.
 
-**This doesn't approve any building.** Nothing here has been built or played. **Every number is a starting guess that
+**Only test 1 is approved.** A Dev checks this plan first. If either the Dev or the PM finds a problem that changes the
+rules, pass marks or size of the test, they stop and ask Steve. **Test 2 needs a separate yes.** When this was
+approved, nothing here had been built or played. **Every number is a starting guess that
 testing can change.** Section 5 says which results were worked out on paper.
 
 ---
@@ -17,12 +20,15 @@ testing can change.** Section 5 says which results were worked out on paper.
 |---|---|---|
 | **Outside air** | Hot, so there's lots of heat to scoop up | Cold, so there's less heat to gather and bags cool faster |
 | **Sun (later)** | Little or no solar power | More solar power, which can run a boiler to make heat |
-| **What it's for** | Filling up, and reaching deeper finds | Reaching higher finds, and later making heat from sunlight |
+| **What it's for** | Filling up, and reaching deeper finds | Reaching higher wrecks, trading (details still open), and later making heat from sunlight |
 
 **Three questions keep the game interesting:**
 1. **Pipes:** who gets the heat when there isn't enough?
 2. **Weight:** is this find worth losing height and how far we can rise?
 3. **Balance:** where should it go, and is everything tied down?
+
+**Heat is the home's energy source.** The same heat lifts the home and runs the workshop. Later, it can run tools and
+engines too. Using it for one thing leaves less for the others.
 
 **Running out of heat isn't the end.** The home sinks into hotter air, where a built-in scoop gathers heat for free.
 That lets it rise again, as long as the bags can lift its weight and the pipes still reach them. The worst outcome is
@@ -69,7 +75,8 @@ flavour, so choose what's clear and fun if the two clash.**
    and why. Before players change something, show the new height, lean and machine speeds.
 
 **First test:** heat is the only thing pipes carry. **Later:** solar power, a boiler that turns power into heat, and an
-engine for moving. Each gets its own test. Power would need its own lines, not heat pipes.
+engine for moving. Each gets its own test. We still need to decide whether solar makes heat directly
+or needs its own power system. If it makes power, that power needs its own lines, not heat pipes.
 
 ### Weight and lean
 1. **Weight counts where it really is.** Rooms, big machines, tanks, salvage and crates have weight. Pipes, small items
@@ -102,8 +109,8 @@ engine for moving. Each gets its own test. Power would need its own lines, not h
    running out of control, **but the rules test must prove it.**
 5. **Anything that slides off an open edge goes overboard.** Railings stop it. The home gets lighter, and the lean
    updates. Building and winch previews say which loose things would slide, and which could go overboard.
-6. **Steve still needs to decide what can be lost for good.** The PM suggests that ordinary cargo can be, including
-   valuables. If something is needed to make progress, it can be collected later from a marked spot. **Nothing
+6. **Ordinary cargo can be lost for good, including valuables (decided by Steve).** If something is needed to make
+   progress, it can always be recovered. The PM suggests collecting it later from a marked spot. **Nothing
    players need should ever be lost for good.** Safety nets could be an upgrade later.
 
 ---
@@ -329,7 +336,8 @@ start before the test results if Steve agrees, but finished art should wait.
 
 1. **Heat becomes a timer players have to watch.** Cooling could feel like upkeep. The home settles by itself to help
    prevent that, but only the playtest can show whether it works.
-2. **The best choice is always to stay low.** If rising isn't worth it, there's no heat loop.
+2. **The best choice is always to stay low.** If rising isn't worth it, there's no heat loop. Steve wants wrecks and
+   trade to be reasons to rise. Test 2 only covers the wreck, so trade needs its own design and test.
 3. **One pipe layout is always best.** Task 3 checks for different answers.
 4. **Sliding feels unfair or annoying.** Clear warnings, easy securing and recovery for important items should help.
    If players have to secure things before every action, change the rule.
@@ -340,18 +348,29 @@ start before the test results if Steve agrees, but finished art should wait.
 7. **There's too much to learn at once.** Teach one pipe first, then the heat loop, sharing heat, and loose cargo and
    weight. Don't show a new problem until players have solved the last one.
 
-## 10. Questions for Steve
+## 10. Steve's answers, and the PM's check for players
 
-1. **Pipes:** did the PM understand your heat idea correctly? Players gather heat, use it up and share it through simple
-   pipes, with no pressure or mixing. That goes further than option B, where pipes only switched things on.
-2. **Lost cargo:** what can go overboard for good? The PM suggests ordinary cargo and valuables, but never anything
-   players need to make progress.
-3. **Test 1:** should it start once Steve approves the rules? This needs a separate yes, because **approving this page
-   doesn't approve building anything.**
+**Steve's answers:**
+1. **Pipes:** "Yes, mostly." Heat or hot gas is the home's energy source. This fits the rules and doesn't change test 1.
+2. **Lost cargo:** ordinary cargo and valuables can be lost for good. Anything players need can always be recovered.
+3. **Next step:** a Dev checks the plan, then builds **only test 1** if there's nothing Steve needs to decide.
+
+**The PM read the rules as if new to the game. No players have tried them, so this doesn't replace test 2.** Nothing
+needs to change in the rules, pass marks or size of test 1. **Test 2 needs to make these things clear:**
+- **Use one word: "heat".** Don't switch between heat, hot gas, warm gas and energy for the same thing.
+- **Say what's stopping the home from rising,** and how to fix it. For example: "Not enough heat in the bags," "The bags
+  are full, so remove some weight," or "The home is overloaded." This matters most when the store is full but the
+  home still can't rise.
+- **Show the difference between bags and the store.** Bags give lift. The store saves heat for later.
+- **Call moving heat out of the bags "Dive".** Show how far the home will sink, and that the heat is being saved.
+- **Say when something low on heat is slow, not broken.** Show which pipe or split is limiting it.
+- **Before anything slides, show which way it'll go** and whether it'll stop or fall overboard.
+- **Teach these ideas one at a time,** in the order in section 9. If players understand each one but not how they
+  work together, simplify the teaching before adding more rules.
 
 ## 11. What wasn't checked
-- The PM hasn't asked Engineering, Game Design or UI/UX to check this combined plan. The numbers, test sizes and times
-  may change.
+- Game Design hasn't checked the combined plan. The Dev checks it before building test 1. The PM's check in section 10
+  isn't a full UI/UX review or a test with players. The numbers, test sizes and times may change.
 - Sloped movement, sliding cargo, the camera option and these rules haven't been tested in Godot or on the Deck.
 - The paper sums use simplified timing, and only cover the cases listed here. Task 3 has been checked for where the
   home settles, not for what happens if players change layout quickly. Task 4's starting setup and possible answers

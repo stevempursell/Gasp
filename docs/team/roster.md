@@ -28,6 +28,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
+| dev-a-rules | Dev A | Check the rules plan, then build only test 1 (a throwaway Godot rules test) | the PM, approved by Steve | 2026-11-30 | own worktree; only uses `prototypes/godot-rules-test/` |
 
 ## Queue
 
