@@ -3,10 +3,11 @@
 **Keep your home flying, take risks to make it better, and go further.** We want to find out whether flying is fun, and
 whether you'd finish one trip and want to start another.
 
-**This is what we're building now.** Steve [played the first version](2026-12-01-first-play.md), then
-[approved this one](2026-12-01-build-steering-repairs-and-tank.md) and
-[changed how broken parts work](2026-12-01-broken-parts.md). The dive felt risky and fun, and tipping worked well,
-so **keep both.** The first version's brief is in Git, in commit `d1efab2`.
+**This is version 3, and it's what we're building now.** Steve played [version 1](2026-12-01-first-play.md), then
+[version 2](2026-12-01-second-play.md), which was "a LOT more fun." **The loop seems to work, so keep it.** Steve
+[approved version 3 and said how the sky should look](2026-12-01-sky-and-pixel-art.md). **"New in version 3" comes first
+where it differs from the rest of this page,** which describes what version 2 already does. The earlier briefs are in
+Git: `d1efab2` for version 1 and `5e102e2` for version 2.
 
 **The whole loop is the game:** spot something, dive for heat, choose how to use it, climb and find what you spotted,
 bring it home, improve your home, then choose the next trip. Tipping, sliding crates, repairs and laying pipe make that
@@ -25,6 +26,66 @@ You climb into the light, follow the beacon and slow down beside the wreck. You 
 tips. **You crank up the burner on the heavy side to level out.** In the workshop, you use heat to make pipe, then lay it
 from the tank to the boiler. **Once it's connected, home is warmer and brighter, and flying is easier.** A new beacon
 appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive for more heat first?
+
+## New in version 3
+
+### One grab button
+- **E (Y on Xbox, Triangle on PlayStation) grabs something, and pressing it again lets go.** It replaces all six buttons
+  for using, second choices, fixing, taking back pipe, grabbing cargo and tying it down. Jump, restart and the menu
+  keep their buttons.
+- **Players shouldn't have to read anything before they grab.** The thing they'd grab lights up, and not by colour
+  alone. When things are close together, it's easy to tell which one they'll get. **Its controls only appear once
+  they've grabbed it,** and they're short.
+- **Then they use the movement controls.** Use the same directions for similar jobs, and show what's happening on the
+  thing itself. Jump (Space, A or Cross) confirms choices while they're holding something, and only makes them jump when
+  they aren't.
+  - **Wheel:** steer as before.
+  - **Burner crank:** up for more heat, down for less.
+  - **Workshop valve:** up to open it, down to shut it.
+  - **Scoop:** down to lower it, up to reel it in.
+  - **Winch:** move the hook, and confirm to hook or unhook a load.
+  - **Workbench:** left or right to choose, then confirm to make it.
+  - **Broken parts:** grab one while carrying the right replacement, and it's fitted.
+  - **Laying pipe:** grab the open end, choose a route if it needs one, and guide the pipe along it. Pull back to pick
+    up the last piece.
+  - **Crates:** walk to push or pull them. Hold down to tie or untie them.
+- **Ladders and placing the boiler** work the same simple way. Letting go is always quick and safe. The wheel keeps the
+  ship's speed, and the cranks, valve and scoop stay where players left them. A load stays on the winch.
+
+### Zoom while flying
+- **At the wheel, the scroll wheel or D-pad up and down zooms a little.** Keep the ship easy to see, and don't let
+  zooming out spoil the search for the wreck or make storms too easy. Zooming in mustn't hide storm warnings. The game
+  remembers the zoom for the next time players take the wheel. Text stays the same size.
+- **The D-pad no longer moves the player or steers.** Use the left stick for that.
+
+### A small hold
+- **It's a room below deck, off to one side.** Players can see into it and climb down to it. It has an open hatch above
+  it and space for about three crates. Move things around if needed so the hatch, the iron keel, pipes, the boiler's
+  spots, cranks and winch don't get in each other's way. Keep each boiler spot's advantage and downside, and keep the
+  iron keel.
+- **The winch lowers crates into the hold and lifts them out.** It also lifts crates off the deck and the wreck.
+  Swinging loads can tip the ship.
+- **Crates in the hold can't fall overboard, but they can slide.** Crates on deck can still fall off. The hold is
+  off-centre, so filling it makes that side heavier. Players can use the cranks to balance the ship, but don't make
+  the hold useless or always the best choice. Players and crates can't get trapped or block the way out for good.
+- **The wreck also has a few optional crates with pipe or spare parts inside.** Once they're aboard, players can open
+  them and use what's inside, so they need less workshop heat. They choose whether that's worth the extra weight. **They
+  never need these crates to finish or recover.** Don't add crate counters or goals, or make crates the main game.
+
+### The sky
+**This is the look Steve wants: "EXACTLY what I want the game to have."** Match the sky in `reference-1-vessel.jpg`,
+`reference-5-chemistry.jpg` and `reference-6-salvage.jpg` as closely as you can:
+- **The gas giant:** the edge of a huge planet curves below the ship, with a soft glow and blue, purple and orange bands.
+- **The clouds:** huge, layered clouds with clear, painted-looking shapes. They're warm orange on one side and deep blue
+  and teal on the other. Lightning glows purple in the distance.
+- **It's a place, not a picture:** layers move at different speeds as the ship flies, climbs, zooms and tips. Looking
+  down, players should feel how big the planet is. Keep the safe clouds, storm and deep, hot clouds easy to tell
+  apart, and change the colours and weather as the ship moves between them. **Distant lightning mustn't look like
+  danger.** Rough patches, hot currents, the beacon and wreck must still be easy to see. Keep steady view working, with
+  no harsh flashes.
+- **Make it in Godot, as our own layers.** Build it so painted layers could replace ours later. **Don't use the pictures
+  themselves, or any part of them.** Only match the sky, and don't copy their ship, name, layout, HUD or characters.
+  Don't use any art tools, downloads or accounts. The ship doesn't need new art, but it should look like it belongs.
 
 ## Flying
 - **The wheel replaces Dive and Rise.** Take it to fly, and let go to walk around.
@@ -102,18 +163,21 @@ appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive 
 - **No timer.** Players can do everything with a gamepad, or with a keyboard and mouse. Nothing relies on colour or sound
   alone. Use pictures and short messages, not numbers. The pipe counts for each route are fine.
 
-**Not yet:** finding, building or swapping tanks; changing the rest of the pipes or building other parts; a large map or
-random trips; working solar; trade; special gases; crew; skiffs; unlocking or upgrading steering; losing the ship;
-saving; finished art; or playing the second trip. Better tanks and better steering are good things for players to earn
-later.
+**Not yet:** finding, building or swapping tanks; changing the rest of the pipes or building other parts; **automated
+steering; more rooms inside;** a large map or random trips; working solar; trade; special gases; crew; skiffs;
+unlocking or upgrading steering; losing the ship; saving; new ship or character art, or any pixel-art tool; or playing
+the second trip. Better tanks and better steering are good things for players to earn later. So are helpers that steer for them, so they can spend more time inside.
+
+**Don't make the storm easier or harder on purpose.** Steve called it challenging, but didn't ask to change it.
 
 ## How we make it
-1. **Make the dive fun first,** even if it looks rough: the wheel, cranks, real tank, scoop, hot currents and rough
-   patches. Play it, and fix what feels bad.
-2. **Add damage, much weaker broken parts, workshop parts and laying pipe.** Make sure they don't take over the flying.
-3. **Finish the whole trip:** the beacon, the wreck, the boiler and the next choice. Play it all, then improve the
-   dullest or most confusing part.
-4. **Let Steve play it** before adding anything else. Change it based on what Steve says.
+1. **Change everything to the grab button.** Play the whole trip, and fix anything slow or confusing. In a storm, it
+   needs to feel quicker than version 2, not slower.
+2. **Add zoom.** It's small, so it shouldn't take long.
+3. **Add the hold, crate winching and salvage.** Play it, and make sure crates support the trip without taking it over.
+4. **Make the sky,** then check it at every height, while zoomed and tipped, and in steady view. Compare screenshots
+   with the pictures.
+5. **Let Steve play it** before adding anything else. Change it based on what Steve says.
 
 **There are no numbers to match.** Change speeds, weights, amounts and timing so flying feels good, the choices matter
 and the trip keeps moving. Ask Steve before changing the loop, or what players do or choose. **If one part starts taking
@@ -121,18 +185,20 @@ over, make it support the loop again.**
 
 **Keep tests small.** Make sure players can finish the trip with each kind of control, the cranks can level a heavy
 ship, the controls and restart work, heat only leaves in ways players can see, and nobody gets stuck. Include the worst
-case: no heat and everything broken. Replace the old Dive and Rise checks, and don't chase rare problems.
+case: no heat and everything broken. Update the version 2 checks for the new controls. Check that the trip can be finished with
+and without salvage, and that nobody gets stuck in the hold. Check the frame rate with the new sky, and keep it near
+version 2's. Don't chase rare problems.
 
-**Keep the version Steve played (`61ba6cd`)** so Steve can compare them. There's a separate copy on this PC in
-`captures/first-play/`, which Git ignores. Don't change it.
+**Keep the versions Steve played** (`61ba6cd` and `dfdac04`) so Steve can compare them. There are separate copies on this
+PC in `captures/first-play/` and `captures/second-play/`, which Git ignores. Don't change them.
 
 ## After playing, ask Steve
-- Was flying fun, even when nothing was going wrong?
-- Did you feel in control of the balance?
-- In the storm, did you have to choose between more heat and getting out?
-- Did damage make the dive more exciting, or get in the way? Was it a real choice to fix
-  things now or limp along?
-- Was laying pipe satisfying, and did you care which route you picked?
+- Could you tell what you'd grab, and did using it feel natural without reading first?
+- In the storm, was moving between jobs quicker and clearer?
+- Did you zoom? Was it enough, or too much?
+- Was loading the hold with the winch fun? Was it a real choice between the hold and the deck?
+- Did you bring home any salvage? Was it worth the weight, or did crates take over?
+- **Is this the sky you wanted? What's still different?** Could you still see danger clearly?
+- Were there too many repairs on deep dives? Was laying pipe satisfying?
 - Was looking for the wreck interesting, or just a long trip?
-- Was running between jobs exciting or annoying?
 - **When you saw the bigger tank, did you want to go and get it?**
