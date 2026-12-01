@@ -783,6 +783,7 @@ func _check() -> void:
 		use_pad = pad
 		await _controls_check()
 		await _repair_check()
+		await _zoom_check()
 	use_pad = false
 	await _broken_check()
 	await _boiler_pipe_check()
@@ -848,6 +849,74 @@ func _crowded_check() -> void:
 		await tap("grab")
 		say(holding(key), "and grab the %s" % key)
 		await put_down()
+
+
+func _zoom_by(way: int) -> void:
+	if use_pad:
+		_button(JOY_BUTTON_DPAD_UP if way > 0 else JOY_BUTTON_DPAD_DOWN, true)
+		await wait(1.2)
+		_button(JOY_BUTTON_DPAD_UP if way > 0 else JOY_BUTTON_DPAD_DOWN, false)
+	else:
+		for i: int in 12:
+			for down: bool in [true, false]:
+				var e: InputEventMouseButton = InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_WHEEL_UP if way > 0 else MOUSE_BUTTON_WHEEL_DOWN
+				e.pressed = down
+				Input.parse_input_event(e)
+			await wait(0.05)
+	await wait(1.5)
+
+
+## Zooming only works at the wheel, only goes so far, is remembered, and never changes the size of the text.
+## A rough patch it pushes off the screen gets a warning instead.
+func _zoom_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard and mouse: "
+	await again()
+	game.wheel_zoom = 1.0
+	await wait(2.0)
+	var home: float = game._zoom
+	await _zoom_by(1)
+	say(absf(game._zoom - home) < 0.01, with + "zooming does nothing while you're walking")
+	await take_wheel()
+	var f: Flight = game.flight
+	var still: Vector2 = Vector2(f.set_speed, f.set_left)
+	await _zoom_by(-1)
+	var out: float = game._zoom
+	var out_chart: Rect2 = game.hud.boxes[0]
+	await shot_once("zoomed-out")
+	await _zoom_by(1)
+	var zoomed_in: float = game._zoom
+	await shot_once("zoomed-in")
+	say(absf(out - T.ZOOM_WHEEL * T.ZOOM_OUT) < 0.01 and absf(zoomed_in - T.ZOOM_WHEEL * T.ZOOM_IN) < 0.01, with + "zooms out and in at the wheel (%.2f, %.2f)" % [out, zoomed_in])
+	say(Vector2(f.set_speed, f.set_left) == still and out_chart == game.hud.boxes[0], with + "zooming doesn't steer, or change the size of anything on the screen")
+	await put_down()
+	await wait(2.0)
+	say(absf(game._zoom - home) < 0.02, with + "letting go of the wheel goes back to the usual view")
+	await take_wheel()
+	await wait(2.0)
+	say(absf(game._zoom - zoomed_in) < 0.01, with + "it remembers the zoom for next time")
+	# A rough patch heading this way, just off the screen.
+	var patch: Storm.Patch = f.storm.patches[0]
+	for p: Storm.Patch in f.storm.patches:
+		p.x = f.x + 210.0
+	var edge: float = game.hud.size.x * 0.5 / zoomed_in / T.UNIT
+	f.speed = 6.0
+	f.set_speed = 1.0
+	patch.home = f.height
+	patch.x = f.x + edge + 25.0
+	patch.drift = 0.0
+	await wait(0.4)
+	say(not game.hud.warnings.is_empty(), with + "zoomed in, a rough patch off the screen still gets a warning")
+	game.wheel_zoom = 1.0
+	await put_down()
+	if use_pad:
+		# The D-pad does nothing else.
+		var at: Vector2 = game.player.position
+		for b: JoyButton in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+			_button(b, true)
+			await wait(0.4)
+			_button(b, false)
+		say(at.distance_to(game.player.position) < 3.0, with + "the D-pad doesn't move you")
 
 
 ## Every control, one at a time.
@@ -1433,6 +1502,12 @@ func _demo_speed() -> void:
 func _demo_crate() -> void:
 	await again()
 	await _crate_controls("")
+
+
+func _demo_zoom() -> void:
+	for pad: bool in [false, true]:
+		use_pad = pad
+		await _zoom_check()
 
 
 func _demo_crowded() -> void:

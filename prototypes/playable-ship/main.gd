@@ -80,6 +80,9 @@ var _front: ColorRect
 var _drift: float = 0.0
 var _look: Vector2 = Vector2(50, -110)
 var _zoom: float = T.ZOOM_HOME
+## How far players have zoomed in at the wheel. It's remembered for next time, even after starting again.
+var wheel_zoom: float = 1.0
+var _zoom_quick: float = 0.0
 ## Counts down while the camera pulls back to show the new wreck.
 var _reveal: float = 0.0
 ## How much near cloud to show below the ship.
@@ -179,6 +182,8 @@ func _add_controls() -> void:
 	_bind("climb_down", [KEY_S, KEY_DOWN], [], JOY_AXIS_LEFT_Y, 1.0)
 	_bind("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_bind("grab", [KEY_E], [JOY_BUTTON_Y])
+	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
+	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
 	_bind("menu", [KEY_ESCAPE], [JOY_BUTTON_START])
 	# Godot's menus don't use A, B, W or S unless we add them.
@@ -191,6 +196,22 @@ func _add_controls() -> void:
 		var e: InputEventKey = InputEventKey.new()
 		e.physical_keycode = pair[1]
 		InputMap.action_add_event(pair[0], e)
+
+
+## The scroll wheel zooms a little at the wheel. Godot sends each click of it as a press.
+func _unhandled_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed or not at_wheel:
+		return
+	if click.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_change_zoom(T.ZOOM_STEP)
+	elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_change_zoom(-T.ZOOM_STEP)
+
+
+func _change_zoom(by: float) -> void:
+	wheel_zoom = clampf(wheel_zoom + by, T.ZOOM_OUT, T.ZOOM_IN)
+	_zoom_quick = 0.6
 
 
 func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: float = 0.0) -> void:
@@ -723,9 +744,13 @@ func _update_held() -> void:
 
 ## At the wheel, you see a lot more sky, and more of it ahead of you. Walking around, the ship's closer.
 func _move_camera(dt: float, shown: float, storm: float) -> void:
+	if at_wheel:
+		var push: float = Input.get_axis("zoom_out", "zoom_in")
+		if push != 0.0:
+			_change_zoom(push * T.ZOOM_HOLD * dt)
 	var want_zoom: float = T.ZOOM_HOME
 	if at_wheel or choice != "":
-		want_zoom = T.ZOOM_WHEEL
+		want_zoom = T.ZOOM_WHEEL * wheel_zoom
 	elif (storm > 0.02 or flight.scoop_out > 0.05 or _view.show_winch_reach > 0.0 or winch.at.x > Ship.BEAM_END or not hud.warnings.is_empty()
 			or player.overboard or player.hauling):
 		want_zoom = T.ZOOM_WATCH
@@ -734,7 +759,8 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	_reveal = maxf(0.0, _reveal - dt)
 	if _reveal > 0.0 and not at_wheel and choice == "":
 		want_zoom = T.ZOOM_WATCH * 0.8
-	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-T.ZOOM_SPEED * dt))
+	_zoom_quick = maxf(0.0, _zoom_quick - dt)
+	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-(T.ZOOM_QUICK if _zoom_quick > 0.0 else T.ZOOM_SPEED) * dt))
 	_camera.zoom = Vector2(_zoom, _zoom)
 	var at: Vector2 = player.shown_position().rotated(shown)
 	var want: Vector2 = Vector2(50.0 + at.x * T.LOOK_AHEAD, -110.0)

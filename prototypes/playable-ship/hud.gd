@@ -24,6 +24,7 @@ const LABELS: Dictionary[String, Array] = {
 	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
 	"grab": ["E", "Y", "Triangle"],
+	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
 }
@@ -213,8 +214,9 @@ func refresh_menu(new_steady: bool, new_sound: bool) -> void:
 func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something" % [
-		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump")]
+	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something\n%s  Zoom in and out at the wheel" % [
+		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump"),
+		"D-pad up and down" if device != Device.KEYS else "Scroll wheel"]
 
 
 func word_for(action: String) -> String:
@@ -692,7 +694,7 @@ func _draw_message() -> void:
 func _draw_help() -> void:
 	var items: Array[Array] = [["left_right", "Walk"], ["jump", "Jump"], ["grab", "Grab"]]
 	if at_wheel:
-		items = [["up_down", "Up and down"], ["left_right", "Speed"], ["grab", "Let go"]]
+		items = [["up_down", "Up and down"], ["left_right", "Speed"], ["zoom", "Zoom"], ["grab", "Let go"]]
 	elif holding:
 		items = [["grab", "Let go"]]
 	items.append_array([["restart", "Start again"], ["menu", "Menu"]])

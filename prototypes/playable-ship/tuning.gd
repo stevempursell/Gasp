@@ -187,5 +187,12 @@ const ZOOM_HOME := 0.82         # Walking around in calm air.
 const ZOOM_WATCH := 0.58        # Walking around in the storm, or with the scoop out.
 const ZOOM_WHEEL := 0.36        # At the wheel, so you can see the weather coming.
 const ZOOM_SPEED := 2.6
+# At the wheel, players can zoom a little. These multiply ZOOM_WHEEL. Zoomed out, they see a bit more weather,
+# but not much more. Zoomed in, rough patches that leave the screen still show at its edge.
+const ZOOM_OUT := 0.86
+const ZOOM_IN := 1.4
+const ZOOM_STEP := 0.09         # One click of the scroll wheel.
+const ZOOM_HOLD := 0.7          # How far it goes each second while the D-pad is held.
+const ZOOM_QUICK := 9.0         # How quickly it gets there.
 const LOOK_AHEAD := 0.06
 const SHAKE := 1.0
