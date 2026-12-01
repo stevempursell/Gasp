@@ -210,7 +210,7 @@ func refresh_menu(new_steady: bool, new_sound: bool) -> void:
 func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "Walking:\n%s  Use      %s  Second choice      %s  Jump\n%s  Patch, fit or lay pipe (hold)      %s  Take back pipe (hold)\n%s  Grab cargo (hold)      %s  Tie it down (hold)\n\nAt the wheel:\n%s  Up and down      %s  Speed left and right      %s  Let go" % [
+	_menu_help.text = "Walking:\n%s  Use      %s  Second choice      %s  Jump\n%s  Fit a part or lay pipe (hold)      %s  Take back pipe (hold)\n%s  Grab cargo (hold)      %s  Tie it down (hold)\n\nAt the wheel:\n%s  Up and down      %s  Speed left and right      %s  Let go" % [
 		word_for("use"), word_for("other"), word_for("jump"), word_for("fix"), word_for("take"),
 		word_for("grab"), word_for("tie"), word_for("steer_up"), word_for("move"), word_for("use")]
 
@@ -346,7 +346,7 @@ func _draw_height() -> void:
 	var right: float = CHART.end.x + 6.0
 	var now_y: float = _chart_y(flight.height)
 	# Where the ship will settle. It takes a moment to get there, so this shows what W and S are doing.
-	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.stored()))
+	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.usable()))
 	if absf(settle - flight.height) > 7.0:
 		var to_y: float = _chart_y(settle)
 		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), INK, 6.0, 8.0)
@@ -373,6 +373,8 @@ func _draw_height() -> void:
 		if at_wheel:
 			var enough: bool = best > goal.y
 			var words: String = "Enough heat to reach the wreck" if enough else "Not enough heat to reach the wreck"
+			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
+				words = "Damage is wasting the heat you need"
 			var s: Vector2 = _text_size(words, 16)
 			var box: Rect2 = _make_room(Rect2(Vector2(p.x + 34.0, p.y - s.y * 0.5 - TOP), s + Vector2(SIDE, TOP) * 2.0))
 			_round_box(box, Color(INK, 0.72), 8)
@@ -399,7 +401,7 @@ func _draw_speed() -> void:
 		words = "Going right" if flight.speed > 0.0 else "Going left"
 		if absf(flight.set_speed) < 0.01:
 			words = "Slowing to a stop"
-		elif flight.propeller_power < 0.3 or flight.works(Flight.Part.PROPELLER) == 0.0:
+		elif flight.propeller_power < 0.3:
 			words = "Coasting"
 	var s: Vector2 = _text_size(words, 18)
 	var box: Rect2 = Rect2(size.x * 0.5 - 126.0, 8, 252, TOP + s.y + APART + 18.0 + TOP)
@@ -426,7 +428,7 @@ func _draw_cards() -> void:
 	var y: float = 8.0
 	# Two is the most the storm can break at once. If there are ever more, the spanners still show where they are.
 	for c: Array in cards.slice(0, 2):
-		var go: String = "Fix it here: " + String(c[2]).left(1).to_lower() + String(c[2]).substr(1)
+		var go: String = "Fit a new one " + String(c[2])
 		var rows: Array[String] = [c[0], c[1], go]
 		var sizes: Array[int] = [19, 16, 16]
 		var w: float = 0.0

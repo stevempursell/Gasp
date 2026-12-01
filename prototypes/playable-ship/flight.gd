@@ -10,12 +10,12 @@ const Storm := preload("res://storm.gd")
 enum Boiler { ON_WRECK, HAULING, HANGING, PLACED }
 enum Spot { NONE = -1, ROOF, MIDDLE, SCOOP }
 enum Route { NONE = -1, OUTSIDE, INSIDE }
-enum State { FINE, PATCHED, BROKEN }
+enum State { FINE, BROKEN }
 enum Make { PIPE, PART }
 ## Everything that can break. The pipes come first.
 enum Part { PIPE_LEFT, PIPE_RIGHT, PIPE_SCOOP, PIPE_WORKSHOP, PIPE_BOILER, BURNER_LEFT, BURNER_RIGHT, PROPELLER, SCOOP }
 ## Every way heat can leave.
-enum Out { COOLING, PROPELLER, WORKSHOP, LEAK, VENT }
+enum Out { COOLING, BURNER, PROPELLER, WORKSHOP, LEAK, VENT }
 
 ## Where the weather can hit the ship, and what might break there.
 const ZONES: Array[Array] = [
@@ -88,13 +88,16 @@ var flow_propeller: float = 0.0
 var flow_scoop: float = 0.0      # What the scoop is gathering.
 var flow_scoop_pipe: float = 0.0 # How much of that reaches the tank end of the pipe.
 var flow_vent: float = 0.0
+var flow_boiler: float = 0.0     # Heat on its way to the balloons, which the boiler helps to warm.
+var waste_left: float = 0.0      # What a broken burner burns without adding any lift.
+var waste_right: float = 0.0
 var cooling_left: float = 0.0
 var cooling_right: float = 0.0
 var leaks: Array[float] = []     # One for each Part.
 
 # Everything that has come in and gone out, so a check can make sure no heat goes missing.
 var total_in: float = 0.0
-var outs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var outs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 func _init() -> void:
@@ -141,13 +144,41 @@ func in_storm() -> float:
 	return clampf((T.STORM_TOP - height) / T.STORM_DEPTH, 0.0, 1.0)
 
 
-func works(part: Part) -> float:
-	match parts[part]:
-		State.BROKEN:
-			return 0.0
-		State.PATCHED:
-			return T.PATCH_WORKS
-	return 1.0
+func broken(part: int) -> bool:
+	return parts[part] == State.BROKEN
+
+
+## How much heat gets through a pipe, and then through whatever is on the end of it.
+## "end" is the part there (-1 for none), and "end_works" is how well that part works when it's broken.
+func gets_through(pipe: int, end: int = -1, end_works: float = 1.0) -> float:
+	var end_broken: bool = end >= 0 and broken(end)
+	if broken(pipe) and end_broken:
+		return minf(T.BROKEN_PIPE, end_works) * T.BOTH_BROKEN
+	if broken(pipe):
+		return T.BROKEN_PIPE
+	return end_works if end_broken else 1.0
+
+
+## How much of the heat going up to one side ends up in its balloon.
+func burner_gets(side: int) -> float:
+	var share: float = gets_through(Part.PIPE_LEFT, Part.BURNER_LEFT, T.BROKEN_BURNER) if side == 0 else gets_through(Part.PIPE_RIGHT, Part.BURNER_RIGHT, T.BROKEN_BURNER)
+	return share * (1.0 - boiler_spray())
+
+
+func boiler_spray() -> float:
+	return T.BOILER_SPRAY if connected() and broken(Part.PIPE_BOILER) else 0.0
+
+
+## How much the boiler can help: 0 if it isn't connected, 1 if it is, or only a little if its pipe is broken.
+func boiler_helps() -> float:
+	if not connected():
+		return 0.0
+	return T.BROKEN_BOILER_PIPE if broken(Part.PIPE_BOILER) else 1.0
+
+
+## The most heat the balloons could have, if everything in the tank went to them now.
+func usable() -> float:
+	return left + right + tank * (burner_gets(0) + burner_gets(1)) * 0.5
 
 
 func is_pipe(part: Part) -> bool:
@@ -183,12 +214,13 @@ func scoop_at() -> Vector2:
 	return Vector2(x + p.x, height - p.y)
 
 
-func scoop_rate() -> float:
+## What an undamaged scoop would gather here.
+func scoop_could_gather() -> float:
 	if scoop_out < 0.3 or scoop_shut:
 		return 0.0
 	var at: Vector2 = scoop_at()
-	var boost: float = T.SCOOP_BOOST if connected() and works(Part.PIPE_BOILER) > 0.0 and spot == Spot.SCOOP else 1.0
-	return storm.heat_at(at.x, at.y) * works(Part.SCOOP) * boost
+	var boost: float = lerpf(1.0, T.SCOOP_BOOST, boiler_helps()) if spot == Spot.SCOOP else 1.0
+	return storm.heat_at(at.x, at.y) * boost
 
 
 # --- The wheel, the cranks and the scoop ---
@@ -207,21 +239,10 @@ func steer(dt: float, sideways: float, up: float) -> void:
 		_change_lift(up * T.LIFT_CHANGE * dt)
 
 
-func _can_flow(side: int) -> bool:
-	if side == 0:
-		return works(Part.PIPE_LEFT) > 0.0 and works(Part.BURNER_LEFT) > 0.0
-	return works(Part.PIPE_RIGHT) > 0.0 and works(Part.BURNER_RIGHT) > 0.0
-
-
 func _change_lift(change: float) -> void:
 	# If the balloons have fallen behind their settings, start from where they are now.
 	# Otherwise the wheel would seem to do nothing while the settings caught up.
-	var behind: Array[float] = []
-	for side: int in 2:
-		if _can_flow(side):
-			behind.append(set_left - left if side == 0 else set_right - right)
-	if behind.is_empty():
-		return
+	var behind: Array[float] = [set_left - left, set_right - right]
 	var least: float = behind.min()
 	var most: float = behind.max()
 	if change < 0.0 and least > 1.5:
@@ -256,15 +277,11 @@ func reel_scoop(dt: float) -> void:
 
 # --- Repairs, the workshop and laying pipe ---
 
-## A quick patch. It's free, and it works anywhere, however bad things are.
-func patch(part: Part) -> void:
-	if parts[part] == State.BROKEN:
-		parts[part] = State.PATCHED
-
-
-## A proper repair. The player has already used up the new part or piece of pipe.
+## Fits a replacement, which is the only way to fix a broken part. The player has already used up the new part or piece of pipe.
 func fit_new(part: Part) -> void:
 	parts[part] = State.FINE
+	# Give players a moment to enjoy it.
+	safe_left = T.SAFE_TIME
 
 
 func add_to_queue(what: Make) -> bool:
@@ -295,8 +312,7 @@ func step(dt: float) -> void:
 	_step_scoop(dt)
 	_move_heat(dt)
 	_cool(dt)
-	var helping: float = works(Part.PIPE_BOILER) if connected() else 0.0
-	warmth = move_toward(warmth, helping, dt / T.WARM_UP)
+	warmth = move_toward(warmth, boiler_helps(), dt / T.WARM_UP)
 	_fly(dt)
 	_step_lean(dt)
 
@@ -310,9 +326,9 @@ func _step_scoop(dt: float) -> void:
 
 func _fly(dt: float) -> void:
 	var quick: float = (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_DULLS * scoop_out)
-	var top: float = T.FULL_SPEED * works(Part.PROPELLER) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
+	var top: float = T.FULL_SPEED * (T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
 	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
-	var turning: bool = propeller_power > 0.05 and works(Part.PROPELLER) > 0.0
+	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
 	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick if turning else T.COAST) * dt))
 	x += speed * dt
@@ -336,43 +352,37 @@ func _fill_tank(amount: float) -> void:
 
 func _move_heat(dt: float) -> void:
 	flow_vent = 0.0
-	flow_scoop = scoop_rate()
-	flow_scoop_pipe = flow_scoop if parts[Part.PIPE_SCOOP] == State.FINE else minf(flow_scoop, T.PATCHED_PIPE)
+	leaks.fill(0.0)
+	# A broken scoop gathers very little. A broken pipe sprays out most of what's left.
+	var could: float = scoop_could_gather()
+	flow_scoop = could * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
+	flow_scoop_pipe = could * gets_through(Part.PIPE_SCOOP, Part.SCOOP, T.BROKEN_SCOOP)
 	total_in += flow_scoop * dt
-	for p: int in Part.size():
-		leaks[p] = 0.0
-	if parts[Part.PIPE_SCOOP] == State.BROKEN:
-		flow_scoop_pipe = 0.0
-		leaks[Part.PIPE_SCOOP] = flow_scoop
-	elif flow_scoop > flow_scoop_pipe:
-		# A patched pipe can't carry it all, so the rest blows back out of the scoop.
-		_lose(Out.VENT, (flow_scoop - flow_scoop_pipe) * dt)
-	_lose(Out.LEAK, leaks[Part.PIPE_SCOOP] * dt)
+	_spray(Part.PIPE_SCOOP, (flow_scoop - flow_scoop_pipe) * dt, dt)
 	_fill_tank(flow_scoop_pipe * dt)
-	for p: int in [Part.PIPE_LEFT, Part.PIPE_RIGHT, Part.PIPE_SCOOP, Part.PIPE_WORKSHOP, Part.PIPE_BOILER]:
-		if parts[p] == State.BROKEN:
-			var leak: float = minf(T.LEAK * dt, tank)
-			tank -= leak
-			leaks[p] += leak / dt
-			_lose(Out.LEAK, leak)
 
-	# Balloons set lower than they are send heat back to the tank.
-	var left_speed: float = T.BURNER_SPEED * works(Part.PIPE_LEFT) * works(Part.BURNER_LEFT)
-	var right_speed: float = T.BURNER_SPEED * works(Part.PIPE_RIGHT) * works(Part.BURNER_RIGHT)
-	var back_left: float = clampf(left - set_left, 0.0, left_speed * dt)
-	var back_right: float = clampf(right - set_right, 0.0, right_speed * dt)
+	# Balloons set lower than they are send heat back to the tank. A broken pipe sprays most of it out.
+	var most: float = T.BURNER_SPEED * dt
+	var back_left: float = clampf(left - set_left, 0.0, most)
+	var back_right: float = clampf(right - set_right, 0.0, most)
 	left -= back_left
 	right -= back_right
-	_fill_tank(back_left + back_right)
+	for row: Array in [[Part.PIPE_LEFT, back_left], [Part.PIPE_RIGHT, back_right]]:
+		var arrives: float = float(row[1]) * gets_through(row[0])
+		_spray(row[0], float(row[1]) - arrives, dt)
+		_fill_tank(arrives)
 	flow_vent /= dt
 
 	# Everything else shares what the pipes can carry. If one needs less, the others get the rest.
+	# Broken parts need more heat to do the same job, and they can only take it so fast.
 	var working: bool = open_workshop and not queue.is_empty()
+	var shop_gets: float = gets_through(Part.PIPE_WORKSHOP)
+	var propeller: float = T.PROPELLER_USE * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
 	var need: Array[float] = [
-		clampf(set_left - left, 0.0, left_speed * dt),
-		clampf(set_right - right, 0.0, right_speed * dt),
-		T.PROPELLER_USE * absf(set_speed) * dt if works(Part.PROPELLER) > 0.0 else 0.0,
-		minf(T.WORKSHOP_SPEED * works(Part.PIPE_WORKSHOP) * dt, cost_of(queue[0]) - made) if working else 0.0]
+		clampf((set_left - left) / burner_gets(0), 0.0, most),
+		clampf((set_right - right) / burner_gets(1), 0.0, most),
+		propeller * absf(set_speed) * dt,
+		minf(T.WORKSHOP_SPEED * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0]
 	var got: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var supply: float = minf(T.PIPE_SPEED * dt, tank)
 	for pass_number: int in 4:
@@ -388,14 +398,18 @@ func _move_heat(dt: float) -> void:
 				var more: float = minf(share, need[i] - got[i])
 				got[i] += more
 				supply -= more
-	left += got[0]
-	right += got[1]
-	made += got[3]
 	tank -= got[0] + got[1] + got[2] + got[3]
+	left += got[0] * burner_gets(0)
+	right += got[1] * burner_gets(1)
+	waste_left = _send_up(Part.PIPE_LEFT, Part.BURNER_LEFT, got[0], dt)
+	waste_right = _send_up(Part.PIPE_RIGHT, Part.BURNER_RIGHT, got[1], dt)
+	made += got[3] * shop_gets
+	_spray(Part.PIPE_WORKSHOP, got[3] * (1.0 - shop_gets), dt)
 	_lose(Out.PROPELLER, got[2])
-	_lose(Out.WORKSHOP, got[3])
+	_lose(Out.WORKSHOP, got[3] * shop_gets)
 	flow_left = (got[0] - back_left) / dt
 	flow_right = (got[1] - back_right) / dt
+	flow_boiler = (got[0] + got[1]) / dt if connected() else 0.0
 	flow_propeller = got[2] / dt
 	flow_workshop = got[3] / dt
 	var power: float = got[2] / need[2] if need[2] > 0.0 else 1.0
@@ -406,6 +420,25 @@ func _move_heat(dt: float) -> void:
 		else:
 			rack_parts += 1
 		made = 0.0
+
+
+## Heat spraying out of a broken pipe. It only happens while heat is moving through it.
+func _spray(pipe: Part, amount: float, dt: float) -> void:
+	if amount > 0.0:
+		leaks[pipe] += amount / dt
+		_lose(Out.LEAK, amount)
+
+
+## Accounts for everything that went up to one side but didn't reach the balloon: what the boiler's pipe and this
+## side's pipe sprayed out, and what a broken burner wasted. Returns the burner's share each second.
+func _send_up(pipe: Part, burner: Part, amount: float, dt: float) -> float:
+	_spray(Part.PIPE_BOILER, amount * boiler_spray(), dt)
+	var rest: float = amount * (1.0 - boiler_spray())
+	var arrives: float = rest * gets_through(pipe, burner, T.BROKEN_BURNER)
+	var at_burner: float = arrives / (T.BROKEN_BURNER if broken(burner) else 1.0)
+	_spray(pipe, rest - at_burner, dt)
+	_lose(Out.BURNER, at_burner - arrives)
+	return (at_burner - arrives) / dt
 
 
 func _cool(dt: float) -> void:
@@ -507,18 +540,31 @@ func break_part(part: int) -> void:
 # --- Looking ahead ---
 
 ## The highest the ship could be by the time it got to a place this far across, using all its heat.
-## It allows for the balloons cooling and the propeller running, but not for the weather.
+## It allows for the balloons cooling, the propeller running and anything that's broken, but not for the weather.
 func reach(goal_x: float) -> float:
-	var top: float = height_with(minf(stored(), T.BALLOON_FULL * 2.0))
+	var gets: float = (burner_gets(0) + burner_gets(1)) * 0.5
+	var slow: float = T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0
+	var hungry: float = T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0
+	var crossing: float = absf(goal_x - x) / (T.FULL_SPEED * slow)
+	var spare: float = maxf(0.0, tank - T.PROPELLER_USE * hungry * crossing)
+	var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
+	var top: float = height_with(minf(usable(), T.BALLOON_FULL * 2.0))
 	for i: int in 2:
-		var seconds: float = maxf(absf(goal_x - x) / T.FULL_SPEED + 4.0, absf(top - height) / 6.0)
+		var seconds: float = maxf(crossing + 4.0, absf(top - height) / 6.0)
 		var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((maxf(top, height) - T.STORM_TOP) / 60.0, 0.0, 1.6)
 		cold *= lerpf(1.0, T.WARM_COOLING, warmth)
-		var used: float = stored() * (1.0 - exp(-cold * seconds))
-		used += T.PROPELLER_USE * absf(goal_x - x) / T.FULL_SPEED
+		var left_over: float = (left + right + spare * gets) * exp(-cold * seconds)
 		# With the tank emptied into the balloons, the ship is a bit lighter too.
-		var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
-		top = height_with(minf(maxf(0.0, stored() - used), T.BALLOON_FULL * 2.0) + lighter)
+		top = height_with(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)
+	return top
+
+
+## The same, if everything broken had been replaced. It doesn't allow for the heat that would take.
+func reach_if_fixed(goal_x: float) -> float:
+	var keep: Array[int] = parts.duplicate()
+	parts.fill(State.FINE)
+	var top: float = reach(goal_x)
+	parts = keep
 	return top
 
 

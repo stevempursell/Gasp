@@ -31,6 +31,8 @@ var _hit_time: float = 0.0
 var _loud: bool = false
 var _held: Dictionary[String, bool] = {}
 var _text_problems: Dictionary[String, bool] = {}
+## Whether it replaces broken parts on the way, or limps along.
+var _fixes: bool = false
 var _snapped: Dictionary[String, bool] = {}
 
 
@@ -305,7 +307,7 @@ func take_wheel() -> bool:
 ## Steers like a person: pushes up or down until the ship will settle near that height, and sets the speed.
 func steer_to(height: float, set_speed: float) -> void:
 	var f: Flight = game.flight
-	var will_settle: float = f.height_with(minf(f.set_left + f.set_right, f.stored()))
+	var will_settle: float = f.height_with(minf(f.set_left + f.set_right, f.usable()))
 	hold("up", will_settle < height - 1.5)
 	hold("down", will_settle > height + 1.5)
 	hold("right", f.set_speed < set_speed - 0.04)
@@ -336,26 +338,39 @@ func safe_height(want: float, seconds: float = 7.0) -> float:
 	return best
 
 
-## Patches or properly repairs anything broken.
-func patch_everything() -> void:
+## Makes a replacement for one broken part, carries it over and fits it.
+func repair(p: int, limit: float = 60.0) -> bool:
 	var f: Flight = game.flight
-	for p: int in Flight.Part.size():
-		if f.parts[p] != Flight.State.BROKEN:
-			continue
-		note("going to patch %s" % Flight.Part.keys()[p])
-		for attempt: int in 4:
-			var there: bool = await go_to(game.ship.part_stand(p))
-			if not there and game.fix_here().is_empty():
+	var pipe: bool = f.is_pipe(p)
+	var started: float = _time
+	note("replacing %s" % Flight.Part.keys()[p])
+	while f.broken(p) and _time - started < limit:
+		if (game.player.pipes if pipe else game.player.spares) == 0:
+			await go_to(Ship.WORKBENCH)
+			if game.here() != "bench":
 				continue
-			hold("fix", true)
-			await wait(0.6)
-			if f.leaks[p] > 0.02:
-				await shot_once("burst-pipe")
-			await until(func() -> bool: return f.parts[p] != Flight.State.BROKEN, 2.5)
-			hold("fix", false)
-			if f.parts[p] != Flight.State.BROKEN:
-				break
-		say(f.parts[p] != Flight.State.BROKEN, "patched %s" % Flight.Part.keys()[p])
+			if not f.queue.has(0 if pipe else 1):
+				await tap("use" if pipe else "other")
+			await until(func() -> bool: return (game.player.pipes if pipe else game.player.spares) > 0, 25.0)
+			continue
+		await go_to(game.ship.part_stand(p))
+		hold("fix", true)
+		await wait(0.5)
+		if pipe and f.leaks[p] > 0.15:
+			await shot_once("burst-pipe")
+		await until(func() -> bool: return not f.broken(p), 1.5)
+		hold("fix", false)
+	let_go()
+	return not f.broken(p)
+
+
+## Replaces what's broken, as long as there's some heat to spare for it.
+func repair_what_it_can(spare: float) -> void:
+	var f: Flight = game.flight
+	for p: int in [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP, Flight.Part.PIPE_LEFT, Flight.Part.PIPE_RIGHT,
+			Flight.Part.BURNER_LEFT, Flight.Part.BURNER_RIGHT, Flight.Part.PROPELLER, Flight.Part.PIPE_BOILER]:
+		if f.broken(p) and f.tank > spare + 6.0:
+			await repair(p)
 
 
 func lower_scoop() -> void:
@@ -399,8 +414,11 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 120.0)
 	let_go()
 	await lower_scoop()
 	while f.stored() < until_stored and _time - started < limit and f.tank < f.tank_holds() - 3.0:
-		if f.how_many_broken() > 0:
-			await patch_everything()
+		# Replace anything that wastes heat during a dive. The propeller can wait.
+		for p: int in [Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP, Flight.Part.PIPE_LEFT, Flight.Part.PIPE_RIGHT,
+				Flight.Part.BURNER_LEFT, Flight.Part.BURNER_RIGHT]:
+			if _fixes and f.broken(p) and f.tank > 12.0:
+				await repair(p)
 		if f.scoop_shut or f.scoop_out < 0.3:
 			await lower_scoop()
 		if not await take_wheel():
@@ -436,13 +454,15 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 120.0)
 ## Climbs to the wreck and stops beside it. Returns whether the winch can reach.
 func fly_to_wreck(limit: float = 160.0) -> bool:
 	var f: Flight = game.flight
+	var repaired: bool = false
 	var started: float = _time
 	if not await take_wheel():
 		return false
 	var good_for: float = 0.0
 	while _time - started < limit:
-		if f.how_many_broken() > 0:
-			await patch_everything()
+		if not repaired and _fixes and f.how_many_broken() > 0 and f.in_storm() <= 0.0 and absf(T.WRECK.x - f.x) > 90.0:
+			repaired = true
+			await repair_what_it_can(25.0)
 			if not await take_wheel():
 				continue
 		var at: Vector2 = StormView.boiler_spot(f)
@@ -575,6 +595,7 @@ func lay_route(route: int) -> void:
 func trip(title: String, o: Dictionary) -> void:
 	if _loud:
 		print("--- " + title)
+	_fixes = o.get("fix", false)
 	_time = 0.0
 	var f: Flight = game.flight
 	var began: float = f.stored() - f.total_in + f.total_out()
@@ -586,7 +607,9 @@ func trip(title: String, o: Dictionary) -> void:
 	while not aboard and dives < 4:
 		dives += 1
 		await gather(o["kind"], o["heat"], o["careful"])
-		await patch_everything()
+		# If damage is what's stopping it, fix things before using up heat on the climb.
+		if _fixes and f.reach(T.WRECK.x) < T.WRECK.y + 4.0 and f.how_many_broken() > 0:
+			await repair_what_it_can(10.0)
 		await reel_scoop()
 		note("leaving the storm")
 		if not await fly_to_wreck():
@@ -632,7 +655,7 @@ func trip(title: String, o: Dictionary) -> void:
 	say(game.hud.is_ended() and game.choice == o["then"], "the trip ended with the choice (%s, wanted %s)" % [game.choice, o["then"]])
 	await shot_once("end")
 	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
-	print("  %s: %.0f seconds, %d dives, %d things broke, %d patched, cargo lost: %s" % [title, seconds, dives, game.breaks, game.patches, game.lost])
+	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, cargo lost: %s" % [title, seconds, dives, game.breaks, game.proper_repairs, game.lost])
 	if _loud:
 		print("  ENDING  %s | %s" % [game.hud._end_title, " | ".join(PackedStringArray(game.hud._end_lines))])
 
@@ -650,8 +673,8 @@ func again() -> void:
 
 
 const PLAN_GOOD := {"kind": 1, "heat": 112.0, "careful": true, "spot": 0, "route": 0, "level": true, "then": "go"}
-const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "spot": 1, "route": 1, "then": "dive"}
-const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "spot": 2, "route": 1, "level": true, "then": "dive"}
+const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "spot": 1, "route": 1, "fix": true, "then": "dive"}
+const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "spot": 2, "route": 1, "level": true, "fix": true, "then": "dive"}
 
 
 func _check() -> void:
@@ -669,6 +692,8 @@ func _check() -> void:
 		await _controls_check()
 		await _repair_check()
 	use_pad = false
+	await _broken_check()
+	await _boiler_pipe_check()
 	await _level_check()
 	await _calm_check()
 	await _worst_check()
@@ -808,42 +833,156 @@ func _controls_check() -> void:
 	say(f.route == Flight.Route.INSIDE and f.laid == 0 and f.rack_pipes + game.player.pipes == 3, with + "switches routes without losing any pipe")
 
 
-## A quick patch works with no heat and the workshop shut. Then proper repairs use new pieces.
+## How bad each broken part is, and how it's replaced. Then the ways damage isn't allowed to work.
 func _repair_check() -> void:
 	var with: String = "controller: " if use_pad else "keyboard: "
 	await again()
 	var f: Flight = game.flight
-	f.tank = 0.0
-	f.left = 10.0
-	f.right = 10.0
-	f.set_left = 10.0
-	f.set_right = 10.0
-	f.height = 45.0
-	f.open_workshop = false
+	f.tank = 70.0
+	f.height = 60.0
+	await wait(4.0)
+	# Each time: break it, wait for the ship to settle, and measure.
 	_forced = true
-	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
-		f.break_part(p)
+	f.break_part(Flight.Part.PIPE_RIGHT)
 	await wait(0.2)
 	_forced = false
-	await patch_everything()
-	say(f.how_many_broken() == 0 and f.rack_parts + f.rack_pipes == 0, with + "patches a pipe and a burner with no heat, parts or workshop")
-	f.tank = 60.0
-	await go_to(Ship.VALVE_WORKSHOP)
-	await tap("use")
-	await go_to(Ship.WORKBENCH)
+	f.set_right = f.right
+	f.right += 0.0
+	f.left = f.set_left
+	await wait(0.05)
+	var resting: float = f.leaks[Flight.Part.PIPE_RIGHT]
+	f.set_right = f.right + 8.0
+	await wait(0.2)
+	var moving: float = f.leaks[Flight.Part.PIPE_RIGHT]
+	say(moving > 2.0 and resting < 0.4, with + "a burst pipe sprays heat while it's moving, not while it isn't (%.2f, then %.2f)" % [resting, moving])
+	# Holding still, with the balloon at its setting and nothing moving, nothing leaks at all.
+	f.set_left = 0.0
+	f.set_right = 0.0
+	f.left = 0.0
+	f.right = 0.0
+	await wait(0.2)
+	var tank_was: float = f.tank
+	await wait(3.0)
+	say(f.leaks[Flight.Part.PIPE_RIGHT] == 0.0 and f.tank == tank_was, with + "a burst pipe doesn't drain the tank by itself")
+	f.left = 23.0
+	f.right = 23.0
+	f.set_left = 23.0
+	f.set_right = 23.0
+	f.height = 60.0
+	# Replace it, then a burner, using only the workshop.
+	_forced = true
+	f.break_part(Flight.Part.BURNER_RIGHT)
+	await wait(0.2)
+	_forced = false
+	say(await _no_free_fix(), with + "holding Fix with nothing to fit doesn't fix anything")
 	var before: float = f.outs[Flight.Out.WORKSHOP]
-	await tap("use")
-	await tap("other")
-	await until(func() -> bool: return game.player.pipes == 1 and game.player.spares == 1, 12.0)
+	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
+		say(await repair(p), with + "makes and fits a new %s" % Flight.Part.keys()[p])
 	var used: float = f.outs[Flight.Out.WORKSHOP] - before
-	say(absf(used - T.PIPE_COST - T.PART_COST) < 0.05, with + "the workshop uses heat to make a pipe and a part (%.1f)" % used)
+	say(absf(used - T.PIPE_COST - T.PART_COST) < 0.05, with + "the replacements cost heat (%.1f)" % used)
+
+
+func _no_free_fix() -> bool:
+	var f: Flight = game.flight
 	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
 		await go_to(game.ship.part_stand(p))
 		hold("fix", true)
-		await until(func() -> bool: return f.parts[p] == Flight.State.FINE, 3.0)
+		await wait(2.5)
 		hold("fix", false)
-		say(f.parts[p] == Flight.State.FINE, with + "properly repairs %s" % Flight.Part.keys()[p])
-	say(game.player.pipes == 0 and game.player.spares == 0, with + "and uses up the new pieces")
+	return f.how_many_broken() == 2
+
+
+## What each broken part does to the ship, measured without any driving. Changing the settings could break these rules.
+func _broken_check() -> void:
+	var dt: float = 1.0 / 120.0
+	for p: int in [Flight.Part.PIPE_LEFT, Flight.Part.BURNER_LEFT]:
+		var used: Array[float] = []
+		for broken: bool in [false, true]:
+			var f: Flight = _quiet_ship()
+			if broken:
+				f.parts[p] = Flight.State.BROKEN
+			f.set_left = f.left + 6.0
+			var tank_was: float = f.tank
+			for i: int in 1200:
+				f.step(dt)
+			used.append(tank_was - f.tank)
+			say(f.left > f.set_left - 0.5, "%s %s still heats its balloon" % ["a broken" if broken else "a good", Flight.Part.keys()[p]])
+		say(used[1] > used[0] * 2.0, "a broken %s uses far more heat for the same lift (%.1f, then %.1f)" % [Flight.Part.keys()[p], used[0], used[1]])
+	var fast: Array[float] = []
+	var fuel: Array[float] = []
+	for broken: bool in [false, true]:
+		var f: Flight = _quiet_ship()
+		if broken:
+			f.parts[Flight.Part.PROPELLER] = Flight.State.BROKEN
+		f.set_speed = 1.0
+		for i: int in 1800:
+			f.step(dt)
+		fast.append(f.speed)
+		fuel.append(f.outs[Flight.Out.PROPELLER])
+	say(fast[1] > 0.5 and fast[1] < fast[0] * 0.5 and fuel[1] > fuel[0] * 2.0, "a broken propeller is slow and uses far more heat (%.1f and %.1f, then %.1f and %.1f)" % [fast[0], fuel[0], fast[1], fuel[1]])
+	# At the bottom, where there's always heat: a good scoop, then a broken scoop, a broken pipe, and both.
+	var gathered: Array[float] = []
+	for broken: Array in [[], [Flight.Part.SCOOP], [Flight.Part.PIPE_SCOOP], [Flight.Part.SCOOP, Flight.Part.PIPE_SCOOP]]:
+		var f: Flight = _quiet_ship()
+		for p: int in broken:
+			f.parts[p] = Flight.State.BROKEN
+		f.height = T.EMPTY_HEIGHT
+		f.scoop_out = 1.0
+		f.step(dt)
+		gathered.append(f.flow_scoop_pipe)
+	say(gathered[1] < gathered[0] * 0.5 and gathered[2] < gathered[0] * 0.5 and gathered[3] <= gathered[1] and gathered[3] > gathered[1] * 0.8,
+		"a broken scoop or scoop pipe gathers far less, and both together aren't much worse (%.2f, %.2f, %.2f, %.2f)" % gathered)
+	# More hits don't make a broken part worse, and can't break more than the limit.
+	var g: Flight = _quiet_ship()
+	for i: int in 30:
+		g.safe_left = 0.0
+		g._break_something(i % 6)
+	var was: float = g.burner_gets(0) * g.burner_gets(1)
+	for i: int in 30:
+		g.safe_left = 0.0
+		g._break_something(i % 6)
+	say(g.how_many_broken() == T.MOST_BROKEN and was == g.burner_gets(0) * g.burner_gets(1), "more hits don't make it worse, or break more than %d things" % T.MOST_BROKEN)
+
+
+func _quiet_ship() -> Flight:
+	var f: Flight = Flight.new()
+	f.storm.patches.clear()
+	f.height = 55.0
+	f.tank = 80.0
+	return f
+
+
+## Taking a broken boiler pipe apart and laying it again would be a free repair.
+func _boiler_pipe_check() -> void:
+	await again()
+	var f: Flight = game.flight
+	_place_for_check(0)
+	f.tank = 60.0
+	f.warmth = 1.0
+	_forced = true
+	f.break_part(Flight.Part.PIPE_BOILER)
+	await wait(0.2)
+	_forced = false
+	await go_to(Ship.piece_stand(f.spot, f.route, f.laid - 1))
+	hold("take", true)
+	await wait(1.2)
+	hold("take", false)
+	say(f.connected() and f.broken(Flight.Part.PIPE_BOILER), "you can't fix the boiler's pipe for free by taking it apart")
+	await until(func() -> bool: return f.warmth < 0.6, 8.0)
+	say(f.warmth > 0.05 and f.warmth < 0.6, "with its pipe broken, the boiler only helps a little (%.2f)" % f.warmth)
+	say(await repair(Flight.Part.PIPE_BOILER), "a new piece fixes the boiler's pipe")
+
+
+## Puts the boiler in place with its outside pipe already laid.
+func _place_for_check(spot: int) -> void:
+	var f: Flight = game.flight
+	f.boiler = Flight.Boiler.PLACED
+	f.boiler_share = 1.0
+	f.spot = spot as Flight.Spot
+	f.boiler_x = Ship.SPOTS[spot].x
+	game.ship.set_boiler_solid(spot)
+	f.choose_route(Flight.Route.OUTSIDE)
+	f.laid = f.pieces_for(f.route)
 
 
 ## With the boiler in each place, the cranks can level the ship.
@@ -878,50 +1017,93 @@ func _calm_check() -> void:
 	say(game.breaks == 0 and f.how_many_broken() == 0, "nothing breaks in calm air, even at full speed")
 
 
-## No heat at all, everything broken, the boiler tipping the ship, and the valve shut.
-func _worst_check() -> void:
+## No heat at all, everything broken, the boiler tipping the ship, the workshop's valve shut, and the cranks left up.
+func _start_worst() -> void:
 	await again()
 	var f: Flight = game.flight
-	f.boiler = Flight.Boiler.PLACED
-	f.boiler_share = 1.0
-	f.spot = Flight.Spot.SCOOP
-	f.boiler_x = Ship.SPOTS[2].x
-	game.ship.set_boiler_solid(2)
-	f.choose_route(Flight.Route.OUTSIDE)
-	f.laid = f.pieces_for(f.route)
+	_place_for_check(2)
 	f.tank = 0.0
 	f.left = 0.0
 	f.right = 0.0
-	f.set_left = 0.0
-	f.set_right = 0.0
 	f.open_workshop = false
 	_forced = true
 	for p: int in Flight.Part.size():
 		f.break_part(p)
-	var began: float = f.stored() - f.total_in + f.total_out()
 	await wait(0.2)
 	_forced = false
-	await wait(39.8)
+	await wait(40.0)
 	note("the worst we could leave it")
 	say(f.stored() < 0.01 and f.how_many_broken() == Flight.Part.size() and f.height < T.STORM_TOP - 60.0, "started from the worst case")
-	await patch_everything()
-	say(f.how_many_broken() == 0 and f.stored() < 0.5, "patched everything with no heat")
-	await lower_scoop()
-	var low: bool = await until(func() -> bool: return f.stored() > 60.0, 150.0)
-	say(low, "gathered heat from the lowest clouds (%.0f)" % f.stored())
-	note("gathered")
-	await reel_scoop()
+	# Turn the balloons down, so the tank can fill.
+	await take_wheel()
+	hold("down", true)
+	await until(func() -> bool: return f.set_left + f.set_right < 0.1, 20.0)
+	let_go()
+	for attempt: int in 5:
+		if f.scoop_out < 1.0:
+			await lower_scoop()
+	say(f.scoop_out >= 1.0, "lowered the scoop")
+
+
+func _climb_out(limit: float) -> void:
+	var f: Flight = game.flight
 	await take_wheel()
 	var t: float = 0.0
-	while f.height < T.STORM_TOP + 4.0 and t < 150.0:
-		if f.how_many_broken() > 0:
-			await patch_everything()
-			await take_wheel()
-		steer_to(safe_height(T.STORM_TOP + 10.0, 5.0), 0.0)
+	while f.in_storm() > 0.0 and t < limit:
+		hold("up", true)
 		await wait(0.1)
 		t += 0.1
 	let_go()
-	note("recovered")
+
+
+func _worst_check() -> void:
+	# First, without replacing anything: fill the tank at the bottom, then rise.
+	await _start_worst()
+	var f: Flight = game.flight
+	var began: float = f.stored() - f.total_in + f.total_out()
+	var from: float = f.stored()
+	var t: float = _time
+	await wait(20.0)
+	say(f.stored() > from + 4.0, "with everything broken, the ship gains heat (%.1f in 20 seconds)" % (f.stored() - from))
+	var full: bool = await until(func() -> bool: return f.tank > f.tank_holds() - 1.0, 400.0)
+	print("  worst case, nothing replaced: %.0f seconds to fill the tank" % (_time - t))
+	say(full, "it can fill its tank (%.0f)" % f.tank)
+	# The balloons can fill at the bottom too. Rise to the top of the hot clouds, then fill the tank again.
+	await take_wheel()
+	var rising: float = 0.0
+	while (f.height < -64.0 or f.tank < f.tank_holds() - 2.0) and rising < 500.0:
+		steer_to(-63.0, 0.0)
+		if f.scoop_shut:
+			await lower_scoop()
+			await take_wheel()
+		await wait(0.1)
+		rising += 0.1
+	let_go()
+	print("  worst case, nothing replaced: %.0f seconds until the balloons and tank are ready to climb" % (_time - t))
+	note("ready to climb")
+	await _climb_out(120.0)
+	await wait(15.0)
+	note("climbed without replacing anything, then waited")
+	say(f.in_storm() <= 0.0 and f.how_many_broken() == Flight.Part.size(), "and it can rise out of the storm with everything still broken (%.0f)" % f.height)
+	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
+	# Then the quicker way: make replacements at the bottom, starting with the ones that gather heat.
+	await _start_worst()
+	f = game.flight
+	began = f.stored() - f.total_in + f.total_out()
+	t = _time
+	await go_to(Ship.VALVE_WORKSHOP)
+	await tap("use")
+	for p: int in [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]:
+		say(await repair(p, 90.0), "with everything broken, made and fitted a new %s" % Flight.Part.keys()[p])
+	print("  worst case, replacing parts: %.0f seconds until the scoop works properly" % (_time - t))
+	for p: int in Flight.Part.size():
+		if f.broken(p):
+			await repair(p, 90.0)
+	say(f.how_many_broken() == 0, "then replaced everything else")
+	await until(func() -> bool: return f.stored() > 75.0, 120.0)
+	await reel_scoop()
+	await _climb_out(150.0)
+	print("  worst case, replacing parts: %.0f seconds until it's back in calm air" % (_time - t))
 	say(f.in_storm() <= 0.0, "and climbed back to calm air (%.0f)" % f.height)
 	say(heat_gap(began) < 0.05, "no heat went missing on the way (%.4f)" % heat_gap(began))
 
@@ -1005,11 +1187,11 @@ func _demo_depths() -> void:
 			_time = 0.0
 			_hit_time = 0.0
 			await gather(kind, 110.0, careful, 120.0)
-			print("depth %d, %s: %.0fs, gathered %.0f, stored %.0f, hit for %.1fs, %d broke, %d patched" % [
-				kind, "careful" if careful else "straight", _time, f.total_in, f.stored(), _hit_time, game.breaks, game.patches])
+			print("depth %d, %s: %.0fs, gathered %.0f, stored %.0f, hit for %.1fs, %d broke, %d replaced" % [
+				kind, "careful" if careful else "straight", _time, f.total_in, f.stored(), _hit_time, game.breaks, game.proper_repairs])
 
 
-## Flies straight into a rough patch with the scoop down, then patches what breaks. For pictures.
+## Flies straight into a rough patch with the scoop down, then replaces what breaks. For pictures.
 func _demo_burst() -> void:
 	var f: Flight = game.flight
 	f.x = 30.0
@@ -1019,7 +1201,9 @@ func _demo_burst() -> void:
 	f.left = 15.2
 	f.right = 15.2
 	f.tank = 55.0
-	await lower_scoop()
+	for attempt: int in 4:
+		if f.scoop_out < 1.0:
+			await lower_scoop()
 	await take_wheel()
 	var t: float = 0.0
 	while f.how_many_broken() == 0 and t < 40.0:
@@ -1035,9 +1219,14 @@ func _demo_burst() -> void:
 	note("broke something")
 	await wait(0.4)
 	await shot_once("just-broke")
-	await patch_everything()
+	await take_wheel()
+	await wait(1.5)
+	await shot_once("limping")
+	for p: int in Flight.Part.size():
+		if f.broken(p):
+			await repair(p)
 	await wait(0.5)
-	await shot_once("patched")
+	await shot_once("replaced")
 
 
 func _demo_worst() -> void:
@@ -1051,6 +1240,8 @@ func _demo_small() -> void:
 		await _controls_check()
 		await _repair_check()
 	use_pad = false
+	await _broken_check()
+	await _boiler_pipe_check()
 	await _level_check()
 	await _calm_check()
 	await _line_check()

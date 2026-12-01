@@ -34,7 +34,7 @@ var busy: bool = false
 ## Pieces of pipe and new parts, carried on your back so your hands are free.
 var pipes: int = 0
 var spares: int = 0
-## Patching, fitting or laying something.
+## Fitting or laying something.
 var fixing: bool = false
 var crates: Array[Crate] = []
 var gravity_dir: Vector2 = Vector2.DOWN
@@ -145,7 +145,8 @@ func step(dt: float) -> void:
 func _step_ladder() -> void:
 	var near: bool = absf(position.x - Ship.LADDER_X) < 22.0
 	var f: float = feet().y
-	var in_hatch_y: bool = f > Ship.UPPER_Y + 0.5 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
+	# Landing can push you a few pixels into the grating, and that shouldn't drop you back through it.
+	var in_hatch_y: bool = f > Ship.UPPER_Y + 5.0 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
 	if not climbing:
 		var can_up: bool = f > Ship.UPPER_Y + 6.0 and f <= 6.0 and _climb < -0.5
 		var can_down: bool = absf(f - Ship.UPPER_Y) < 6.0 and grounded and _climb > 0.5
@@ -156,6 +157,7 @@ func _step_ladder() -> void:
 		climbing = false
 	elif f <= Ship.UPPER_Y - 1.0 and _climb <= 0.5:
 		climbing = false
+		linear_velocity = Vector2.ZERO
 	elif f >= -1.0 and _climb > 0.0:
 		climbing = false
 	elif _jump_wait > 0.0 and not in_hatch_y:

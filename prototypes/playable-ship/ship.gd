@@ -229,8 +229,8 @@ func _process(dt: float) -> void:
 	_flow[2] += flight.flow_workshop * dt * 14.0
 	_flow[3] += flight.flow_scoop * dt * 10.0
 	_flow[4] += flight.flow_propeller * dt * 40.0
-	_flow[5] += flight.warmth * dt * 22.0
-	var power: float = flight.set_speed * flight.propeller_power * flight.works(Flight.Part.PROPELLER)
+	_flow[5] += minf(30.0, flight.flow_boiler * 12.0) * dt
+	var power: float = flight.set_speed * flight.propeller_power * (T.BROKEN_PROPELLER if flight.broken(Flight.Part.PROPELLER) else 1.0)
 	_prop_turn += power * dt * 22.0
 	_wheel_turn = lerpf(_wheel_turn, flight.set_speed * 2.6, 1.0 - exp(-12.0 * dt))
 	queue_redraw()
@@ -389,14 +389,18 @@ func _balloon_at(s: float) -> Vector2:
 
 func _draw_burner(s: float) -> void:
 	var at: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 6.0)
-	var broken: bool = flight.works(Flight.Part.BURNER_LEFT if s < 0.0 else Flight.Part.BURNER_RIGHT) == 0.0
+	var broken: bool = flight.broken(Flight.Part.BURNER_LEFT if s < 0.0 else Flight.Part.BURNER_RIGHT)
 	var flow: float = flight.flow_left if s < 0.0 else flight.flow_right
 	draw_colored_polygon(PackedVector2Array([
 		at + Vector2(-24, -14), at + Vector2(24, -14), at + Vector2(13, 6), at + Vector2(-13, 6)]), DARK)
 	draw_colored_polygon(PackedVector2Array([
 		at + Vector2(-20, -12), at + Vector2(20, -12), at + Vector2(10, 3), at + Vector2(-10, 3)]), Color("8d97a3"))
 	if broken:
-		return
+		# It coughs out flames and sooty gas that never reach the balloon.
+		var waste: float = flight.waste_left if s < 0.0 else flight.waste_right
+		_gas(at + Vector2(-20, -8), at + Vector2(-150, -70), clampf(waste * 1.2, 0.0, 2.0), 40.0, 11.0, 1.8, 0.2)
+		_gas(at + Vector2(20, -8), at + Vector2(150, -70), clampf(waste * 1.2, 0.0, 2.0), 40.0, 11.0, 1.8, 0.7)
+		flow *= 0.5 + 0.5 * sin(_t * 31.0)
 	# A small flame keeps going. It roars when heat goes up, and the gas comes back down when it drains.
 	var tall: float = 14.0 + 46.0 * clampf(flow / T.BURNER_SPEED, 0.0, 1.0) + 4.0 * sin(_t * 23.0 + s)
 	if (flight.left if s < 0.0 else flight.right) < 0.3 and flow <= 0.01:
@@ -497,11 +501,11 @@ func _draw_hull() -> void:
 
 func _draw_propeller() -> void:
 	var p: Vector2 = PROPELLER_AT
-	var power: float = flight.flow_propeller / T.PROPELLER_USE
+	var power: float = flight.flow_propeller / T.PROPELLER_USE   # More than 1 when it's broken.
 	var way: float = -signf(flight.set_speed)
 	_gas(p + Vector2(way * 12.0, 0), p + Vector2(way * (60.0 + 130.0 * power), 0), power * 1.3, 34.0, 6.0, 1.7, 0.3)
 	_beam(Vector2(-520, p.y), p, Color("8d97a3"), 8.0)
-	var broken: bool = flight.works(Flight.Part.PROPELLER) == 0.0
+	var broken: bool = flight.broken(Flight.Part.PROPELLER)
 	for k: int in 3:
 		var a: float = _prop_turn + TAU * float(k) / 3.0
 		var tip: float = cos(a) * 62.0
@@ -543,7 +547,7 @@ func _draw_scoop() -> void:
 	for k: int in range(1, 12):
 		var along: Vector2 = (hose[k + 1] - hose[k - 1]).normalized().orthogonal()
 		draw_line(hose[k] - along * 6.0, hose[k] + along * 6.0, DARK, 2.0)
-	var ok: bool = flight.works(Flight.Part.SCOOP) > 0.0
+	var ok: bool = not flight.broken(Flight.Part.SCOOP)
 	var big: float = 1.35 if flight.warmth > 0.0 and flight.spot == Flight.Spot.SCOOP else 1.0
 	var wide: float = lerpf(20.0, 46.0, minf(1.0, out * 2.0)) * big
 	if flight.scoop_shut:
@@ -573,8 +577,6 @@ func _draw_scoop() -> void:
 			draw_line(Vector2(-20 * s, 46), Vector2(20 * s, 86), DARK, 13.0)
 			draw_line(Vector2(-20 * s, 46), Vector2(20 * s, 86), PAPER, 7.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if flight.flow_scoop - flight.flow_scoop_pipe > 0.02 and flight.leaks[Flight.Part.PIPE_SCOOP] <= 0.0:
-		_gas(end, end + down.rotated(0.9) * 170.0, 0.6, 30.0, 8.0)
 
 
 func _draw_scoop_handle() -> void:
@@ -708,19 +710,19 @@ func _draw_pipe(pts: PackedVector2Array, phase: float, flow: float, open: bool, 
 		d += 30.0
 
 
-func _open(part: Flight.Part) -> bool:
-	return flight.works(part) > 0.0
+func _whole(part: Flight.Part) -> bool:
+	return not flight.broken(part)
 
 
 func _draw_pipes() -> void:
 	# The pipes from the bottom of the tank. They sit below the deck, then come up to what they feed.
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 60), DARK, 18.0)
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 58), COPPER, 13.0)
-	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(-262, 34), Vector2(-262, BEAM_Y)]), _flow[0], flight.flow_left, _open(Flight.Part.PIPE_LEFT))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(262, 34), Vector2(262, BEAM_Y)]), _flow[1], flight.flow_right, _open(Flight.Part.PIPE_RIGHT))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 48), Vector2(-394, 48), Vector2(-394, -34), Vector2(-446, -34)]), _flow[2], flight.flow_workshop, flight.open_workshop and _open(Flight.Part.PIPE_WORKSHOP))
+	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(-262, 34), Vector2(-262, BEAM_Y)]), _flow[0], flight.flow_left, _whole(Flight.Part.PIPE_LEFT))
+	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(262, 34), Vector2(262, BEAM_Y)]), _flow[1], flight.flow_right, _whole(Flight.Part.PIPE_RIGHT))
+	_draw_pipe(PackedVector2Array([Vector2(-112, 48), Vector2(-394, 48), Vector2(-394, -34), Vector2(-446, -34)]), _flow[2], flight.flow_workshop, flight.open_workshop and _whole(Flight.Part.PIPE_WORKSHOP))
 	_draw_pipe(PackedVector2Array([Vector2(-112, 58), Vector2(-304, 58), Vector2(-304, -10)]), _flow[4], flight.flow_propeller * 3.0, true)
-	_draw_pipe(PackedVector2Array([Flight.SCOOP_ANCHOR, Vector2(350, 110), Vector2(-70, 126), Vector2(-70, -14)]), _flow[3], flight.flow_scoop_pipe, _open(Flight.Part.PIPE_SCOOP))
+	_draw_pipe(PackedVector2Array([Flight.SCOOP_ANCHOR, Vector2(350, 110), Vector2(-70, 126), Vector2(-70, -14)]), _flow[3], flight.flow_scoop_pipe, _whole(Flight.Part.PIPE_SCOOP))
 	for p: Vector2 in [Vector2(-112, 34), Vector2(-262, 34), Vector2(262, 34), Vector2(-394, 48), Vector2(-304, 58), Flight.SCOOP_ANCHOR]:
 		draw_circle(p, 9.0, DARK)
 		draw_circle(p, 6.5, COPPER.lightened(0.2))
@@ -739,8 +741,8 @@ func _draw_route() -> void:
 		for i: int in flight.pieces_for(r):
 			var pts: PackedVector2Array = route_piece(spot, r, i)
 			if chosen and i < flight.laid:
-				var open: bool = not flight.connected() or _open(Flight.Part.PIPE_BOILER)
-				_draw_pipe(pts, _flow[5], 2.5 * flight.warmth, open)
+				var open: bool = not flight.connected() or _whole(Flight.Part.PIPE_BOILER)
+				_draw_pipe(pts, _flow[5], minf(2.5, flight.flow_boiler * 4.0), open)
 				for e: Vector2 in [pts[0], pts[pts.size() - 1]]:
 					draw_circle(e, 8.5, DARK)
 					draw_circle(e, 6.0, Color("c9a25a"))
@@ -796,17 +798,8 @@ func _draw_damage() -> void:
 		if p == Flight.Part.PIPE_BOILER and flight.boiler != Flight.Boiler.PLACED:
 			continue
 		var at: Vector2 = part_point(p)
-		if state == Flight.State.PATCHED:
-			# A cloth patch, tied on with rope.
-			draw_set_transform(at, 0.2, Vector2.ONE)
-			draw_rect(Rect2(-15, -13, 30, 26), DARK)
-			draw_rect(Rect2(-12, -10, 24, 20), Color("d9c49a"))
-			for k: int in 3:
-				draw_line(Vector2(-13, -8 + 8 * k), Vector2(13, -4 + 8 * k), Color("8a5a3c"), 2.5)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			continue
-		if flight.leaks[p] > 0.02:
-			var strong: float = clampf(flight.leaks[p] * 0.6, 0.9, 2.0)
+		if flight.leaks[p] > 0.004:
+			var strong: float = clampf(0.3 + flight.leaks[p] * 0.6, 0.3, 2.0)
 			for a: float in [-0.5, 2.5, 0.7, -2.2]:
 				_gas(at, at + Vector2.from_angle(a + sin(_t * 3.0 + a) * 0.15) * (150.0 + 70.0 * strong), strong * 1.6, 38.0, 14.0, 1.9, a)
 		# A jagged break.

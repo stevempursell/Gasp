@@ -57,8 +57,8 @@ const SCOOP_BOOST := 1.6        # With the boiler connected beside it.
 
 # --- The storm. It repeats every STORM_WIDTH, far out of sight. ---
 const STORM_WIDTH := 420.0
-const FLOOR_TOP := -84.0        # The scoop always finds some heat below this, and there's no bad weather.
-const FLOOR_HEAT := 2.2
+const FLOOR_TOP := -72.0        # The scoop always finds some heat below this. Rough patches stay above the very bottom.
+const FLOOR_HEAT := 2.8
 # Hot currents: across, height, half its length, half its thickness, heat each second, drift.
 const CURRENTS: Array[Array] = [
 	[70.0, 8.0, 34.0, 5.5, 2.0, 0.9], [215.0, 5.0, 30.0, 5.5, 2.0, 0.9], [350.0, 9.0, 34.0, 5.5, 2.0, 0.9],
@@ -82,11 +82,19 @@ const WARN_FAR := 120.0         # Rough patches show at the edge of the screen f
 # --- Damage and repairs ---
 const BREAKS_AT := 0.85         # How much of a beating it takes to break something.
 const CALMS_DOWN := 0.3         # How fast that wears off outside rough patches.
-const SAFE_TIME := 10.0         # Nothing else can break for this long.
-const MOST_BROKEN := 2          # Patched things don't count.
-const PATCH_WORKS := 0.55       # How well something works once it's patched.
-const PATCHED_PIPE := 2.4        # The most heat a patched scoop pipe can carry each second.
-const PATCH_TIME := 1.5
+const SAFE_TIME := 13.0         # After something breaks or gets replaced, nothing else can break for this long.
+const MOST_BROKEN := 2          # They stay broken until players replace them.
+# How much heat gets through each broken part, or how much a broken scoop gathers.
+const BROKEN_PIPE := 0.35
+const BROKEN_BURNER := 0.35
+const BROKEN_SCOOP := 0.25
+const BROKEN_BOILER_PIPE := 0.35   # How much the boiler still helps.
+const BOILER_SPRAY := 0.05      # How much of the heat going to the balloons its broken pipe sprays out.
+const BROKEN_PROPELLER := 0.35  # How fast it goes...
+const PROPELLER_WASTE := 3.0    # ...and how many times more heat it uses.
+# With a broken pipe and a broken part at the end of it, the weaker one matters most. The other only makes it
+# this much worse. If both counted in full, a badly damaged ship could never recover.
+const BOTH_BROKEN := 0.95
 const FIT_TIME := 1.0
 const PIPE_COST := 1.6
 const PART_COST := 6.0

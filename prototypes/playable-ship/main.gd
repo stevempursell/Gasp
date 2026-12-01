@@ -31,17 +31,17 @@ const SPOT_WORDS: Array[String] = [
 	"Put it here: keeps you level, but needs the most pipe",
 	"Put it here: the scoop gathers more, but it tips you towards the gap",
 ]
-## What broke, what that's doing to the ship, and where to go to fix it. In the same order as Flight.Part.
+## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
-	["The left balloon's pipe burst", "It's leaking, and that balloon can't get heat.", "Inside the cabin"],
-	["The right balloon's pipe burst", "It's leaking, and that balloon can't get heat.", "Beside the right crank"],
-	["The scoop's pipe burst", "It's leaking, and the scoop can't fill the tank.", "On deck, near the gap"],
-	["The workshop's pipe burst", "It's leaking, and the workshop can't get heat.", "Beside the workbench"],
-	["The boiler's pipe burst", "It's leaking, and the boiler can't warm the ship.", "Along the boiler's pipe"],
-	["The left burner broke", "You can't change the heat in that balloon.", "On the cabin roof"],
-	["The right burner broke", "You can't change the heat in that balloon.", "At the right crank"],
-	["The propeller broke", "The ship's coasting to a stop.", "The engine in the cabin"],
-	["The scoop got bent", "It can't gather any heat.", "At the scoop's handle"],
+	["The left balloon's pipe burst", "Most of its heat sprays out on the way.", "inside the cabin"],
+	["The right balloon's pipe burst", "Most of its heat sprays out on the way.", "beside the right crank"],
+	["The scoop's pipe burst", "Most of the scoop's heat sprays out on the way.", "on deck, near the gap"],
+	["The workshop's pipe burst", "Most of its heat sprays out on the way.", "beside the workbench"],
+	["The boiler's pipe burst", "The boiler can't help much, and heat sprays out.", "along the boiler's pipe"],
+	["The left burner broke", "It uses far more heat for the same lift.", "on the cabin roof"],
+	["The right burner broke", "It uses far more heat for the same lift.", "at the right crank"],
+	["The propeller broke", "It's slow, and it uses far more heat.", "at the engine in the cabin"],
+	["The scoop got bent", "It gathers heat very slowly.", "at the scoop's handle"],
 ]
 
 var flight: Flight
@@ -55,7 +55,6 @@ var at_wheel: bool = false
 ## How the trip went, for the last screen.
 var gathered: bool = false
 var breaks: int = 0
-var patches: int = 0
 var proper_repairs: int = 0
 var lost: Array[String] = []
 ## "", "go" or "dive".
@@ -104,6 +103,7 @@ var _steered: bool = false
 var _rack_was: int = 0
 var _warned: Dictionary[Storm.Patch, bool] = {}
 var _was_rough: bool = false
+var _first_break: bool = false
 
 
 func _ready() -> void:
@@ -238,7 +238,6 @@ func restart() -> void:
 	at_wheel = false
 	gathered = false
 	breaks = 0
-	patches = 0
 	proper_repairs = 0
 	lost = []
 	choice = ""
@@ -250,6 +249,7 @@ func restart() -> void:
 	_warned = {}
 	_was_connected = false
 	_was_rough = false
+	_first_break = false
 	_rack_was = 0
 	_choice_time = 0.0
 	_lean_was = 0.0
@@ -458,9 +458,7 @@ func _make(what: Flight.Make) -> void:
 		hud.say("The workshop's got plenty to make already.", 2.5)
 		return
 	_sounds.play("clunk", 0.6, 1.5)
-	if flight.works(Flight.Part.PIPE_WORKSHOP) == 0.0:
-		hud.say("The workshop's pipe has burst, so it can't start until you patch it.", 4.0)
-	elif not flight.open_workshop:
+	if not flight.open_workshop:
 		hud.say("The workshop's valve is shut. Open it to start.", 3.5)
 	elif flight.tank < 0.5:
 		hud.say("The tank's empty. The workshop will start when there's heat.", 3.5)
@@ -504,19 +502,16 @@ func fix_here() -> Dictionary:
 			continue
 		var pipe: bool = flight.is_pipe(p)
 		var have: bool = player.pipes > 0 if pipe else player.spares > 0
-		if state == Flight.State.PATCHED and not have:
+		if not have:
 			continue
-		var gap: float = absf(ship.part_stand(p).x - player.position.x) + (0.0 if state == Flight.State.BROKEN else 100.0)
+		var gap: float = absf(ship.part_stand(p).x - player.position.x)
 		if gap >= best_gap:
 			continue
 		best_gap = gap
-		if have:
-			best = {"key": "fit%d" % p, "seconds": T.FIT_TIME, "do": _fit.bind(p),
+		best = {"key": "fit%d" % p, "seconds": T.FIT_TIME, "do": _fit.bind(p),
 				"text": "Hold to lay a new piece of pipe" if pipe else "Hold to fit the new part"}
-		else:
-			best = {"key": "patch%d" % p, "seconds": T.PATCH_TIME, "do": _patch.bind(p), "text": "Hold to patch it (free)"}
-	# Anything broken comes first. Laying the boiler's pipe comes before replacing a patch.
-	if best_gap >= 100.0 and _can_lay():
+	# Fixing something broken comes before laying the boiler's pipe.
+	if best.is_empty() and _can_lay():
 		best = {"key": "lay", "seconds": 0.4, "do": _lay, "text": "Hold to lay pipe (%d to go)" % _pieces_left()}
 	return best
 
@@ -531,7 +526,8 @@ func _can_lay() -> bool:
 
 
 func can_take() -> bool:
-	return (flight.boiler == Flight.Boiler.PLACED and flight.route != Flight.Route.NONE and flight.laid > 0
+	# A broken piece has to be replaced first. Otherwise, taking it apart would fix it for free.
+	return (not flight.broken(Flight.Part.PIPE_BOILER) and flight.boiler == Flight.Boiler.PLACED and flight.route != Flight.Route.NONE and flight.laid > 0
 		and near(Ship.piece_stand(flight.spot, flight.route, flight.laid - 1)))
 
 
@@ -562,15 +558,6 @@ func _step_fixing(dt: float) -> void:
 			_take_back()
 	else:
 		_take_time = 0.0
-
-
-func _patch(part: int) -> void:
-	flight.patch(part)
-	patches += 1
-	_sounds.play("rope", 0.7, 0.9)
-	_sounds.play("clunk", 0.7, 1.2)
-	_fx.dust(ship.part_point(part), 8, 0.8)
-	_tell("patched", "Patched. It won't work as well until you replace it. You can make a new one in the workshop.", 6.0)
 
 
 func _fit(part: int) -> void:
@@ -761,10 +748,10 @@ func _step_ending(dt: float) -> void:
 		lines.append("Its pipe runs inside. It took more pieces, but storms can't break it.")
 	if breaks == 0:
 		lines.append("The storm didn't break anything.")
+	elif flight.how_many_broken() > 0:
+		lines.append("The storm did some damage, and you're limping along.")
 	elif proper_repairs > 0:
-		lines.append("The storm did some damage, and you made new pieces to fix it.")
-	elif patches > 0:
-		lines.append("The storm did some damage, and you're flying with patches.")
+		lines.append("The storm did some damage, and you made new parts to fix it all.")
 	if not lost.is_empty():
 		lines.append("The %s went overboard." % _list(lost))
 	hud.show_end(title, lines)
@@ -892,7 +879,11 @@ func _step_story(dt: float) -> void:
 		_bump(0.8)
 		_fx.splinters(point, 14, Color("ffe9a0"))
 		_fx.poof(point)
+	if not flight.just_broke.is_empty():
+		_first_break = true
 	flight.just_broke.clear()
+	if _first_break:
+		_tell("broken", "Broken parts still work, but badly. Make a replacement in the workshop, then fit it.", 6.0)
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
@@ -916,15 +907,17 @@ func _step_story(dt: float) -> void:
 		_tell("enough", "There's enough heat to reach the wreck now. You can use any extra to make pipe and parts.", 5.5)
 	if flight.boiler == Flight.Boiler.ON_WRECK and StormView.boiler_spot(flight).length() < 1900.0:
 		_tell("wreck", "There's the wreck! Slow down with it between the corner marks, then use the winch.", 6.0)
-	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1 and flight.works(Flight.Part.PROPELLER) > 0.0:
+	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
 		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
 	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
-			and flight.parts.has(Flight.State.PATCHED) and absf(beacon_place().x - flight.x) > 110.0):
+			and flight.parts.has(Flight.State.BROKEN) and absf(beacon_place().x - flight.x) > 110.0):
 		_tell("time", "The ship will keep going without you. You've got time to make new parts on the way.", 5.5)
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
 		_tell("floor", "The tank's empty. The glowing clouds at the very bottom always have heat for the scoop.", 6.0)
 	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.route != Flight.Route.NONE:
 		_tell("level", "The boiler's tipping the ship. Turning up the burner on the low side will level it.", 6.0)
+	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
+		_tell("hungry", "The propeller's using more heat than the scoop gathers. You can stop it at the wheel.", 6.0)
 	var rack: int = flight.rack_pipes + flight.rack_parts
 	if rack > _rack_was:
 		_sounds.play("bell", 0.3, 1.7)
@@ -938,7 +931,7 @@ func _step_story(dt: float) -> void:
 		if not next_seen:
 			hud.say("The boiler's alight! Home's warmer, and the ship's lighter and quicker.", 5.0)
 	_was_connected = on
-	if on and not next_seen and flight.warmth > 0.5 and flight.warmth >= flight.works(Flight.Part.PIPE_BOILER) - 0.05:
+	if on and not next_seen and flight.warmth >= flight.boiler_helps() - 0.02:
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
@@ -1175,9 +1168,7 @@ func _update_prompts() -> void:
 		return
 	var top: Vector2 = _screen(player.shown_position()) + Vector2(0, -115)
 	var job: Dictionary = {} if player.climbing else fix_here()
-	# If something here is broken, only show how to fix it. The other controls still work.
-	var broken_here: bool = String(job.get("key", "")).begins_with("patch")
-	match "broken" if broken_here else here():
+	match here():
 		"winch":
 			match flight.boiler:
 				Flight.Boiler.ON_WRECK, Flight.Boiler.HAULING:
