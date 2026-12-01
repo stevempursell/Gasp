@@ -29,7 +29,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
 | dev-a-rules | Dev A | Rules test is on the shelf. Nothing built, and the session is idle | the PM, approved by Steve | 2026-11-30 | own worktree; only uses `prototypes/godot-rules-test/` |
-| dev-a-play | Dev A | Playable ship, starting with the tipping deck for Steve to try | the PM, approved by Steve | 2026-11-30 | own worktree; only uses `prototypes/playable-ship/` |
+| dev-a-play | Dev A | Playable ship: one short trip through the main loop, for Steve to play | the PM, approved by Steve | 2026-11-30 | own worktree; only uses `prototypes/playable-ship/` |
 
 ## Queue
 

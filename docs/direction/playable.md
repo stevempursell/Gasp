@@ -1,63 +1,85 @@
 # The playable ship
 
-**Is this fun?** That's what we're trying to find out. Steve approved making a small version to play on 2026-11-30, and
-said:
+**Keep your home flying, take risks to make it better, and go further.** We want to find out whether you'd finish one
+trip and want to start another.
 
-> Seeing a ton of chatter from you and Dev about "rules" that are getting violated. Why aren't we just focusing on fun?
+Steve asked for fun first on 2026-11-30. After seeing the tipping deck, Steve asked:
 
-**Use this page, not the old rules plan.** The rules test is on the shelf.
+> Why are we laser focusing as if the saving of crates is the main loop?
 
-## What you do
-You're on a short, patched-up ship in the safe clouds. There's a wreck high above you, and **there's a broken boiler
-aboard it.** Get the boiler home and fix it, and your ship lights up.
+**It isn't.** Steve then approved building this whole loop. Crates sliding is what can happen when you load the ship
+badly or push your luck. The tipping deck is a starting point, not the game.
 
-You don't have enough heat to reach it, so you **Dive** into the storm. It gets dark and loud while your tank fills
-with heat. Press **Rise**, and the ship climbs back into the light.
+## The loop
+1. **Spot** something you want from the safe clouds.
+2. **Dive** into danger for heat. Stay for more, or get out?
+3. **Use the heat.** Your pipes decide whether it goes to the balloons or the workshop.
+4. **Climb, explore and bring something home.** Its weight, and where you put it, change how the ship flies.
+5. **Use it to improve your home,** so you can do something new. **Then choose your next trip.**
 
-You winch the boiler aboard. The ship drops a little and **really tips.** Crates slide, and you run to tie them down
-before one goes overboard. But the workshop needs heat to fix the boiler, and so do your balloons. **You decide who
-gets it.**
+## The first trip
+Your small, patched-up home is drifting in the safe clouds. High above, you spot a wreck with a broken boiler aboard.
+You don't have enough heat to reach it.
 
-When the boiler starts, warm light fills the ship. You did it, and home feels different.
+You **Dive**. The light fades, the wind howls and your tank fills. Do you leave now, or stay for more heat and a better
+chance of reaching the wreck? You press **Rise**, and the ship climbs out of the storm into the light.
 
-## What it needs to feel like
-- **Going down is tense.** You want to stay for a bit more heat, but you also want to get out.
-- **Coming back up is a relief.** You can see it, and feel it.
-- **The ship feels heavy, but doesn't make you wait around.** You see what your choices do right away.
-- **Crates sliding makes you want to run and save them.** It's a fun scramble, not a chore.
-- **You know what happened, and what to try next,** without numbers.
+At the wreck, you winch the boiler aboard and choose where to put it. **The ship drops a little and tips to match.**
+Loose cargo may slide if you put the boiler somewhere awkward. Your balloons are cooling, and the workshop needs heat
+to fix the boiler. Your valves decide what gets it. **Can you fix the boiler before you sink, or do you need to dive
+again?**
+
+**The repaired boiler makes life aboard better.** The ship gets warmer and brighter, and can stay higher up. From there,
+you spot a new wreck. Do you spend your heat going there now, or dive for more first? **This version ends once you
+choose.** Show what you chose, and let players start again.
+
+## What it should feel like
+- **Home is cosy, and worth improving.** The player can see and use what they bring back.
+- **Diving is tense, and climbing out is a relief.** There's always a reason to go down and a reason to leave.
+- **Heat, pipes, weight and balance all work together.** Each one changes what the player can do on the trip.
+- **The player makes the decisions.** They choose when to leave, what gets heat and where to put the boiler. Different
+  choices should lead to different trips. No single choice should always be best.
+- **Things go wrong because of those choices,** not because someone pulls a lever to make crates slide. The player can
+  recover and keep going.
+- **The player can tell what happened,** and what to try next, without numbers.
+- **At the end, the player wants to take the next trip.**
 
 ## What's in it
-- One short ship that really tips, with floors, a ladder, walls and a railing with a gap. You can walk around it.
-- Two balloons, a heat tank, a scoop, a workshop, and pipes with valves. If a balloon's valve is closed, it doesn't lose
-  heat when you dive, so the ship can tip. Balloons wait until you press Rise to refill.
-- Dive and Rise, safe clouds, and a storm for the mood. The storm doesn't do any damage.
-- A winch, the boiler, and loose crates you can tie down or lose overboard. Crates stop at walls, railings, machines
-  and other crates. If you lose a crate, you can still finish.
-- Simple shapes, with clear light, colour and movement. Use symbols or movement too, so nothing depends on colour alone.
-- Gamepad, or keyboard and mouse, plus a quick restart. Include a setting that keeps the ship looking level while the
-  sky tips, for anyone who feels unwell.
+- **Ship:** one short ship with rooms, a ladder, two balloons, a heat tank, a scoop, a workshop, and pipes with valves.
+  It really tips, and the player walks around and works its controls. If a balloon's valve is closed, it keeps its heat
+  during a dive, so the ship may tip. Balloons only refill after the player presses Rise.
+- **Places:** safe clouds, a storm below and a wreck above. Later, the player can see a second wreck, but can't go there
+  yet. The storm only changes the mood for now. Its wind, darkness and creaks make players want to leave, **but there's
+  no timer and it doesn't damage the ship.**
+- **Boiler:** the player winches it aboard, chooses from a few places to put it, then uses heat to fix it in place. Each
+  place needs a clear advantage and downside. Once it's fixed, the player can **see and feel** that the ship flies
+  better.
+- **Cargo:** there are a few everyday things aboard. If they're loose, they can slide or fall overboard, and the player
+  can tie them down. **There are no scores, rope limits, crate counters or rescue goals.** If something falls, the trip
+  carries on. Keep the safety line for the player. Crates don't need rescuing.
+- **Comfort and controls:** keep steady view, quick restart, gamepad, and keyboard and mouse. Everyone should be able to
+  tell what's happening without relying on colour or sound alone.
 
-**Not in this version:** building, removing parts, undo, solar, trade, special gases, storm damage, crew, saving,
-finished art or other trips.
-
-**Fixing the boiler is the one new thing the PM added.** It gives you a goal and a reason to send heat to the workshop.
+**Not yet:** building with separate parts, removing parts, undo, working solar, trade, special gases, storm damage, crew,
+saving, finished art or playing the second trip. This isn't the full game. It's the smallest version that takes the
+player through the whole loop.
 
 ## How we make it
-1. **Start with the tipping deck.** Walk around, shift weight, watch crates slide, and tie them down. **Let Steve play
-   just that first.** If it isn't fun, fix it before building the rest.
-2. **Build the rest** after Steve has tried the deck, and change it based on what Steve says.
-3. **Steve plays the whole trip.** If it's confusing or boring, change it before asking other people to play.
+1. **Make the whole trip playable from start to finish, even if it's rough.** Don't polish one part first.
+2. **Play through it and improve the dullest or most confusing part.** Make sure it's a trip with choices, not a list of
+   chores.
+3. **Let Steve play it** before adding more features or much polish. Change it based on what Steve says.
 
-**Change speeds, weights and timing until it feels good.** There are no numbers to match. Ask Steve before changing what
-players do or choose.
+**There are no numbers to match.** Change speeds, weights and timing so the choices matter and the trip keeps moving. Ask
+Steve before changing the loop, or what players do or choose. **If a fun part starts taking over, make it support the
+loop again.**
 
-**Keep tests small.** Check that it starts, the controls work, heat doesn't disappear by mistake, crates don't get stuck
-or slide forever, and players can always recover or restart. Fix things that could ruin someone's play. Don't chase rare
-problems on ships that aren't in this version.
+**Keep tests small.** Make sure players can finish the trip, the controls and restart work, heat doesn't disappear by
+mistake, nobody gets stuck, and players can always recover. Don't chase rare problems that can't happen in this version.
 
 ## After playing, ask Steve
-- What made you smile, or feel tense?
+- Did it feel like **your home**, and did you want to make it better?
+- Which choice made you stop and think? Was there a part with no real choice?
+- Did the dive, the climb, and the ship's weight and balance work together?
 - When were you bored, confused or annoyed?
-- What did you want to do next?
-- **Would you play it again?**
+- **When you saw the next wreck, did you want to go?**
