@@ -345,6 +345,20 @@ func _draw_height() -> void:
 		_chart_goal("next" if next_seen else "wreck", goal.y)
 	var right: float = CHART.end.x + 6.0
 	var now_y: float = _chart_y(flight.height)
+	# Where the ship will settle. It takes a moment to get there, so this shows what W and S are doing.
+	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.stored()))
+	if absf(settle - flight.height) > 4.0:
+		var to_y: float = _chart_y(settle)
+		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), INK, 6.0, 8.0)
+		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), Color("f2c230"), 3.0, 8.0)
+		draw_line(Vector2(CHART.position.x, to_y), Vector2(CHART.end.x, to_y), INK, 7.0)
+		draw_line(Vector2(CHART.position.x, to_y), Vector2(CHART.end.x, to_y), Color("f2c230"), 3.0)
+		if at_wheel:
+			var here_words: String = "You'll level off here"
+			var hs: Vector2 = _text_size(here_words, 16)
+			var hbox: Rect2 = _make_room(Rect2(Vector2(right + 52.0, to_y - hs.y * 0.5 - TOP), hs + Vector2(SIDE, TOP) * 2.0))
+			_round_box(hbox, Color(INK, 0.72), 8)
+			_text(here_words, hbox.position + Vector2(SIDE, TOP), 16, Color("f2c230"), hbox)
 	# An outline of the ship shows how high your heat could take you. You need it level with the wreck.
 	if show_beacon:
 		var best: float = flight.reach(goal.x)
@@ -395,7 +409,7 @@ func _draw_speed() -> void:
 	var mid: Vector2 = Vector2(size.x * 0.5, box.end.y - TOP - 9.0)
 	var half: float = 98.0
 	_round_box(Rect2(mid - Vector2(half, 7), Vector2(half * 2.0, 14)), Color("4a4258"), 7)
-	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED)), -1.0, 1.0)
+	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED) * (1.0 + T.CLEAR_AIR)), -1.0, 1.0)
 	if absf(end) > 2.0:
 		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -7), Vector2(absf(end), 14)), Color("f2c230"))
 		var way: float = signf(end)
@@ -640,12 +654,12 @@ func _draw_message() -> void:
 		w = maxf(w, _text_width(row, 24))
 	var line_h: float = _text_size("A", 24).y
 	var h: float = line_h * float(rows.size()) + APART * float(rows.size() - 1) + TOP * 2.0
-	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - SIDE - 4.0, size.y - 70.0 - h + (1.0 - pop) * 20.0, w + SIDE * 2.0 + 8.0, h)
+	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - SIDE - 4.0, size.y - 70.0 - h, w + SIDE * 2.0 + 8.0, h)
 	boxes.append(box)
-	_round_box(box, Color(INK, 0.88 * fade), 14)
+	_round_box(box, Color(INK, 0.88 * fade * pop), 14)
 	var y: float = box.position.y + TOP
 	for row: String in rows:
-		_text(row, Vector2(size.x * 0.5 - _text_width(row, 24) * 0.5, y), 24, Color(PAPER, fade), box)
+		_text(row, Vector2(size.x * 0.5 - _text_width(row, 24) * 0.5, y), 24, Color(PAPER, fade * pop), box)
 		y += line_h + APART
 
 

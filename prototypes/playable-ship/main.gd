@@ -24,7 +24,7 @@ const START: Array[Array] = [
 	[Crate.Kind.BOOKS, Vector2(-244, 0)],
 	[Crate.Kind.FISH, Vector2(134, 0)],
 	[Crate.Kind.BOTTLES, Vector2(232, 0)],
-	[Crate.Kind.APPLES, Vector2(352, 0)],
+	[Crate.Kind.APPLES, Vector2(346, 0)],
 ]
 const SPOT_WORDS: Array[String] = [
 	"Put it here: needs the least pipe, but tips you left",
@@ -325,8 +325,13 @@ func _bump(amount: float) -> void:
 
 # --- Things the player can use ---
 
-func near(place: Vector2, reach: float = 54.0) -> bool:
-	# You can still reach it when you're standing on a crate.
+func near(place: Vector2) -> bool:
+	# You can still reach it when you're standing on a crate, or over any cargo that's slid in front of it.
+	var reach: float = 54.0
+	for c: Crate in crates:
+		var lift: float = place.y - c.position.y
+		if not c.lost and absf(c.position.x - place.x) < 90.0 and lift > 0.0 and lift < 110.0:
+			reach = minf(110.0, reach + c.size.x)
 	var above: float = place.y - player.feet().y
 	return (absf(player.position.x - place.x) < reach and above > -14.0 and above < 110.0
 		and not player.climbing and not player.hauling)
@@ -343,8 +348,7 @@ func here() -> String:
 	var best_gap: float = INF
 	for key: String in places:
 		var gap: float = absf(places[key].x - player.position.x)
-		# Cargo often slides up against the bench, so you can reach over it.
-		if near(places[key], 100.0 if key == "bench" else 54.0) and gap < best_gap:
+		if near(places[key]) and gap < best_gap:
 			best = key
 			best_gap = gap
 	return best
@@ -440,6 +444,8 @@ func _use_crank(dt: float, side: int, up: bool, down: bool) -> void:
 		return
 	flight.crank(side, (1.0 if up else -1.0) * T.CRANK_SPEED * dt)
 	_click()
+	if up and flight.tank < 0.05:
+		_tell("crank_empty", "The tank's empty, so turning this up won't help yet. You could turn the other side down.", 5.0)
 
 
 # --- Making pipe and parts, and using them ---
@@ -626,7 +632,7 @@ func _use_winch(dt: float, used: bool) -> void:
 			if used and not player.busy:
 				player.busy = true
 		Flight.Boiler.PLACED:
-			if used and not flight.connected() and not next_seen:
+			if used and flight.laid == 0 and not next_seen:
 				flight.rack_pipes += flight.choose_route(Flight.Route.NONE)
 				flight.boiler = Flight.Boiler.HANGING
 				flight.spot = Flight.Spot.NONE
@@ -909,6 +915,10 @@ func _step_story(dt: float) -> void:
 		_tell("wreck", "There's the wreck! Slow down with it between the corner marks, then use the winch.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1 and flight.works(Flight.Part.PROPELLER) > 0.0:
 		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
+	if at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5 and flight.parts.has(Flight.State.PATCHED):
+		_tell("time", "The ship will keep going without you. You've got time to make new parts on the way.", 5.5)
+	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
+		_tell("floor", "The tank's empty. The glowing clouds at the very bottom always have heat for the scoop.", 6.0)
 	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.route != Flight.Route.NONE:
 		_tell("level", "The boiler's tipping the ship. Turning up the burner on the low side will level it.", 6.0)
 	var rack: int = flight.rack_pipes + flight.rack_parts
@@ -1166,7 +1176,7 @@ func _update_prompts() -> void:
 				Flight.Boiler.HANGING:
 					_prompt(top, "use", "Move the boiler")
 				Flight.Boiler.PLACED:
-					if not flight.connected() and not next_seen:
+					if flight.laid == 0 and not next_seen:
 						_prompt(top, "use", "Lift the boiler again")
 		"wheel":
 			_prompt(top, "use", "Take the wheel")

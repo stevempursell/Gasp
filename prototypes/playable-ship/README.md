@@ -1,8 +1,8 @@
-# The playable ship: one whole trip
+# The playable ship: fly it yourself
 
-This is the first full trip from [the brief](../../docs/direction/playable.md). **Spot** a wreck, **dive** for heat,
-**choose** what gets it, **climb** and bring the boiler home, then **fix** it. After that, **choose** your next trip.
-It's a rough version to play and change.
+This is the second version of [the playable ship](../../docs/direction/playable.md). **Spot** a wreck, **dive** for
+heat, **get out** before the storm wrecks the ship, **climb** and bring the boiler home, then **connect** it with pipe.
+After that, **choose** where to go next. It's a rough version to play and change.
 
 ## Play
 Run this in PowerShell from the main project folder:
@@ -16,55 +16,97 @@ folder. Screen sync is off because Godot runs at about 6 frames a second with it
 frames a second, so it doesn't run the graphics card flat out.
 
 ## Controls
-| | Keyboard and mouse | Xbox controller | PlayStation controller |
+The bar at the bottom of the screen shows the main controls for what you're doing, and changes when you take the wheel
+or use the winch. Prompts show the rest.
+
+| Walking | Keyboard and mouse | Xbox controller | PlayStation controller |
 |---|---|---|---|
-| Move, or move the boiler | A and D | Left stick or D-pad | Left stick or D-pad |
+| Move | A and D | Left stick or D-pad | Left stick or D-pad |
 | Climb | W and S | Left stick or D-pad | Left stick or D-pad |
-| Use (Dive and Rise, valves, winch) | E | Y | Triangle |
-| Second choice, or let go of the winch | Q | B | Circle |
 | Jump | Space | A | Cross |
+| Use | E | Y | Triangle |
+| Second choice | Q | B | Circle |
+| Patch, fit a part or lay pipe (hold) | F | LB | L1 |
+| Take back the last piece of pipe (hold) | G | LT | L2 |
 | Grab cargo (hold) | Left mouse button | RT or RB | R2 or R1 |
 | Tie down or untie cargo (hold) | Right mouse button | X | Square |
 | Start again | R | View | Create |
 | Menu | Esc | Menu | Options |
 
-The arrow keys also move and climb. The menu has the **steady view**, which keeps the ship level while the sky tips. You
-can also turn the sound off there.
+| At the wheel | Keyboard | Controller |
+|---|---|---|
+| Up and down, keeping the balance you've set | W and S | Left stick or D-pad |
+| Change the speed, left or right | A and D | Left stick or D-pad |
+| Let go | E or Q | Y or B (Triangle or Circle) |
 
-## What you can see
-- **Height chart (left):** the yellow marker is you. The ghost ship shows how high you'd get if you pressed Rise now,
-  with the valves as they are. In the storm, it goes up, then drops if you go too deep.
-- **Tank (in the hull):** the flag shows how much heat your goal will use. The bright part past it is spare. If there's
-  no bright part, you don't have enough, or it'll be close.
-- **Balloons:** they swell and glow with heat, and sag without it.
-- **Pipes and valves:** bright beads show which way heat is moving. When a valve is open, its handle follows the pipe.
-  When it's shut, the handle crosses the pipe and you'll see an X.
+The arrow keys also move, climb and steer. The menu has the **steady view**, which keeps the ship level while the sky
+tips. You can also turn the sound off there.
 
-## Your choices
-- **When to leave the storm:** leave early and you may not reach the wreck. Stay too long and the climb uses up some of
-  your heat. The deeper you go, the more it takes to climb back.
-- **Which valves to open:** Dive moves heat from open balloons into the tank. A balloon that's shut off keeps its heat,
-  so you don't sink as far, but the ship tips and the scoop catches less. Rise sends heat back out, shared between
-  everything that's open. The workshop only gets heat during Rise.
-- **Where to put the boiler:**
-  - **Workshop roof:** takes the least heat to fix, but tips the ship left.
-  - **Middle:** keeps the ship level, but takes the most heat to fix.
-  - **By the scoop:** gathers more heat once it's fixed, but tips the ship towards the gap.
+## What you can do
+- **The wheel:** the ship keeps its speed when you let go. The bar at the top shows how fast it's going and which way.
+  The pointer on it shows the speed you've set. The propeller uses a little heat, and without any, the ship coasts to a
+  stop. To turn around, it has to stop first.
+- **The cranks:** there's one for each balloon's burner. On each dial, the needle is where you've set it, and the orange
+  part is how hot the balloon is now. If one side's heavy, turn that side up, or turn the other side down. That also
+  makes the whole ship rise or sink.
+- **The tank:** this is where the scoop puts heat. Pipes take the heat from here to the burners, propeller and workshop.
+  If there isn't enough for all of them, they share it. When the tank's full, extra heat goes out of the vent. The
+  workshop's valve is beside the tank.
+- **The scoop:** lower it, then go back to the wheel and fly it through a glowing current. It slows the ship and makes it
+  slower to answer. Deeper currents have more heat, but they're near worse weather. The lowest clouds always have some
+  heat and no rough patches.
+- **Rough patches:** these are the dark, spinning clouds. A pale rim marks their edge. An arrow points to any you might
+  hit that are off the screen. Going faster, going deeper or leaving the scoop out makes a hit worse. If you stay in one
+  too long, something breaks. At most two things can be broken at once, and there's always a break between them.
+- **Repairs:** a spanner marks each broken part. A card says what it's doing to the ship and where to fix it. **Patches are
+  always free,** but patched parts don't work as well. For a proper repair, make pipe or a new part at the workbench, then
+  take it to the broken part. You pick up finished pieces when you're at the bench, and they go on your back.
+- **Finding the wreck:** follow the beacon. Its bars fill up and its pulses speed up as you get closer. Stop with the wreck
+  between the corner marks on the right side of the ship, then use the winch. If you drift away, go back and try again.
+- **The boiler:** choose where it goes, then choose its pipe's route at the tank. Both prompts say how many pieces that
+  route needs. The outside route is shorter, but storms can break it. Pieces go in order, starting at the tank. You can
+  take back the last one, or switch routes until the boiler's connected. You won't lose any pipe.
 
-  Before your next dive, try shutting off the balloon on the heavy side. It can balance the ship. You can move the
-  boiler until it's fixed.
-- **What to do next:** go to the new wreck now, or dive for more heat first. The trip ends once you choose.
+  | Boiler spot | Outside | Inside | What it does |
+  |---|---|---|---|
+  | Workshop roof | 4 | 6 | Needs the least pipe, but tips you left |
+  | Middle | 8 | 10 | Keeps you level, but needs the most pipe, because it has to go around the iron keel |
+  | By the scoop | 6 | 9 | Gathers more heat, but tips you towards the gap |
 
-**You can always recover.** If you sink into the storm, the scoop will gather more heat. Your safety line pulls you back
-if you fall. Cargo can be lost for good, but you can always finish the trip without it.
+- **What's next:** once the boiler's working, take the wheel and fly towards the new beacon, or dive. Whichever way you
+  fly fills up its bar, and the trip ends when one is full.
+
+On the height chart, the yellow marker is you. The yellow line is where you'll level off, and only shows when it isn't
+close to your height. The ghost ship shows how high your heat could take you by the time you reach the beacon. It allows
+for the balloons cooling and the propeller, but not for storms, leaks or patched parts. You want the ghost above the
+wreck's mark.
+
+**You can always recover.** If the tank's empty, patch anything that's broken, sink to the glowing clouds at the bottom
+and lower the scoop. Once you've got enough heat, climb out. Your safety line pulls you back if you fall. Cargo can be
+lost for good, but you can always finish the trip without it.
 
 ## Change how it feels
-Most speeds, weights, heat amounts and timings are in `tuning.gd`. `flight.gd` works out heat, height and lean. Each kind
-of crate is at the top of `crate.gd`, and the starting cargo is at the top of `main.gd`.
+Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also where you'll find:
+- **The tanks:** `TANKS` has the ship's tank and the bigger one on the next wreck. `START_TANK_KIND` is the one the ship
+  starts with.
+- **The weather:** `CURRENTS` and `PATCHES` list where each one starts and how it drifts. Nothing's random, so the weather
+  is always the same when a trip starts.
+- **Damage and repairs:** `MOST_BROKEN`, `SAFE_TIME`, `BREAKS_AT`, `PATCH_WORKS`, and the costs of pipe and parts. Set
+  `MOST_BROKEN` to 0 to turn damage off.
+- **Pipe routes:** `ROUTE_PIECES` sets how many pieces each route needs. The routes are drawn in `ROUTES` in `ship.gd`.
+
+`storm.gd` moves the weather, and `storm_view.gd` draws it and the wrecks. `flight.gd` works out heat, speed, height,
+lean and damage. `ZONES` there sets what each part of the ship can lose in a hit. Each kind of crate is at the top of
+`crate.gd`, and the starting cargo is at the top of `main.gd`.
 
 ## Quick checks
 These commands use the `_console.exe` version of Godot:
-- `--headless --fixed-fps 60 --path prototypes\playable-ship -- --check` plays four different trips. Three use the
-  keyboard and mouse, and one uses a controller. It also tries recovering from bad situations.
+- `--headless --fixed-fps 60 --path prototypes\playable-ship -- --check` plays three whole trips: two with the keyboard
+  and mouse, and one with a controller. It tries most of the controls, patching and proper repairs both ways. It also
+  levels the ship with the boiler in each place, and recovers with no heat and every part broken. It makes sure heat only
+  leaves in ways the game shows, rough patches can be seen before they hit, nothing breaks in calm air and text fits. It
+  takes about 10 minutes, and only prints failures and a summary. Add `--verbose` to see everything.
 - `--disable-vsync --fixed-fps 60 --path prototypes\playable-ship -- --demo=good` plays one trip and saves pictures in
-  `captures/`, which Git ignores. You can also use `level`, `poor`, `greedy` or `steady`.
+  `captures/`, which Git ignores. You can also use `middle`, `scoop`, `steady` or `burst`.
+
+The automatic player can show that a trip works, but not whether it's fun.

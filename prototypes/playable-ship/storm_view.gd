@@ -83,20 +83,22 @@ func _draw_current(c: Storm.Current) -> void:
 	var rich: float = clampf(c.heat / 5.8, 0.3, 1.0)
 	for layer: int in 4:
 		var wide: float = [1.5, 1.0, 0.66, 0.3][layer]
-		var top: PackedVector2Array = PackedVector2Array()
-		var bottom: PackedVector2Array = PackedVector2Array()
+		# A strip of triangles, so the thin ends always draw properly.
+		var pts: PackedVector2Array = PackedVector2Array()
+		var order: PackedInt32Array = PackedInt32Array()
 		for i: int in steps + 1:
-			var along: float = lerpf(-c.half * 0.9999, c.half * 0.9999, float(i) / float(steps))
+			var along: float = lerpf(-c.half, c.half, float(i) / float(steps))
 			var y: float = (flight.height - flight.storm.current_height(c, along)) * T.UNIT
-			var t: float = maxf(0.03, flight.storm.current_thickness(c, along)) * T.UNIT * wide
+			var t: float = flight.storm.current_thickness(c, along) * T.UNIT * wide
 			t *= 1.0 + 0.07 * sin(along * 0.5 + _t * 1.8 + float(layer))
 			var px: float = (middle + along) * T.UNIT
-			top.append(Vector2(px, y - t))
-			bottom.append(Vector2(px, y + t))
-		bottom.reverse()
-		top.append_array(bottom)
+			pts.append(Vector2(px, y - t))
+			pts.append(Vector2(px, y + t))
+			if i > 0:
+				order.append_array(PackedInt32Array([i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2]))
 		var col: Color = [Color("c2452a"), Color("e8702e"), HOT, HOTTER][layer]
-		draw_colored_polygon(top, Color(col, [0.2, 0.36, 0.5, 0.62][layer] * lerpf(0.75, 1.1, rich)))
+		col.a = [0.2, 0.36, 0.5, 0.62][layer] * lerpf(0.75, 1.1, rich)
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, pts, PackedColorArray([col]))
 	# Streaks. Richer currents have more.
 	var way: float = signf(c.drift)
 	for k: int in int(10.0 + 18.0 * rich):

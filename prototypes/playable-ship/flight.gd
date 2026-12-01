@@ -311,6 +311,7 @@ func _step_scoop(dt: float) -> void:
 func _fly(dt: float) -> void:
 	var quick: float = (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_DULLS * scoop_out)
 	var top: float = T.FULL_SPEED * works(Part.PROPELLER) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
+	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
 	var turning: bool = propeller_power > 0.05 and works(Part.PROPELLER) > 0.0
 	var want: float = set_speed * top * propeller_power if turning else 0.0
 	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick if turning else T.COAST) * dt))
@@ -336,11 +337,12 @@ func _fill_tank(amount: float) -> void:
 func _move_heat(dt: float) -> void:
 	flow_vent = 0.0
 	flow_scoop = scoop_rate()
-	flow_scoop_pipe = flow_scoop * works(Part.PIPE_SCOOP)
+	flow_scoop_pipe = flow_scoop if parts[Part.PIPE_SCOOP] == State.FINE else minf(flow_scoop, T.PATCHED_PIPE)
 	total_in += flow_scoop * dt
 	for p: int in Part.size():
 		leaks[p] = 0.0
 	if parts[Part.PIPE_SCOOP] == State.BROKEN:
+		flow_scoop_pipe = 0.0
 		leaks[Part.PIPE_SCOOP] = flow_scoop
 	elif flow_scoop > flow_scoop_pipe:
 		# A patched pipe can't carry it all, so the rest blows back out of the scoop.

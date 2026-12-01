@@ -17,9 +17,9 @@ const START_TANK := 12.0
 const START_BALLOON := 23.0
 const BURNER_SPEED := 6.5       # The fastest each burner can heat or drain its balloon.
 const PIPE_SPEED := 12.0        # The burners, propeller and workshop share this.
-const PROPELLER_USE := 0.42     # At full speed.
+const PROPELLER_USE := 0.28     # At full speed.
 const COOL_LOW := 0.0025        # How fast the balloons cool down low, and how much faster up high.
-const COOL_HIGH := 0.006
+const COOL_HIGH := 0.0045
 const LEAK := 1.3               # What a burst pipe loses from the tank.
 
 # --- The tank. To try a different one, add it here and change START_TANK_KIND. ---
@@ -35,6 +35,7 @@ const TANKS: Array[Dictionary] = [
 const LIFT_CHANGE := 3.2        # How fast W and S change each balloon.
 const SPEED_CHANGE := 0.5       # How fast A and D change the speed. 1 is full speed in a second.
 const FULL_SPEED := 8.5
+const CLEAR_AIR := 0.35         # How much faster it goes well above the storm.
 const PUSH := 0.62              # Bigger = it picks up speed and stops sooner.
 const COAST := 0.22             # The same, when the propeller isn't turning.
 const CRANK_SPEED := 5.0
@@ -57,7 +58,7 @@ const SCOOP_BOOST := 1.6        # With the boiler connected beside it.
 # --- The storm. It repeats every STORM_WIDTH, far out of sight. ---
 const STORM_WIDTH := 420.0
 const FLOOR_TOP := -84.0        # The scoop always finds some heat below this, and there's no bad weather.
-const FLOOR_HEAT := 1.6
+const FLOOR_HEAT := 2.2
 # Hot currents: across, height, half its length, half its thickness, heat each second, drift.
 const CURRENTS: Array[Array] = [
 	[70.0, 8.0, 34.0, 5.5, 2.0, 0.9], [215.0, 5.0, 30.0, 5.5, 2.0, 0.9], [350.0, 9.0, 34.0, 5.5, 2.0, 0.9],
@@ -72,6 +73,7 @@ const PATCHES: Array[Array] = [
 	[90.0, -12.0, 8.5, -1.5], [165.0, -32.0, 9.0, -1.5], [250.0, -10.0, 8.5, -1.5], [400.0, -30.0, 9.0, -1.5],
 	[60.0, -50.0, 10.0, 0.9], [120.0, -22.0, 9.5, 0.9], [185.0, -56.0, 10.0, 0.9], [260.0, -38.0, 10.0, 0.9],
 	[330.0, -60.0, 10.0, 0.9], [390.0, -44.0, 10.0, 0.9],
+	[92.0, -35.0, 9.5, -1.7], [170.0, -43.0, 9.5, -1.7], [245.0, -34.0, 9.5, -1.7], [325.0, -42.0, 9.5, -1.7],
 ]
 const SHOVE := 11.0
 const TIP := 1.5
@@ -81,12 +83,13 @@ const WARN_FAR := 120.0         # Rough patches show at the edge of the screen f
 const BREAKS_AT := 0.85         # How much of a beating it takes to break something.
 const CALMS_DOWN := 0.3         # How fast that wears off outside rough patches.
 const SAFE_TIME := 10.0         # Nothing else can break for this long.
-const MOST_BROKEN := 0          # Patched things don't count.
+const MOST_BROKEN := 2          # Patched things don't count.
 const PATCH_WORKS := 0.55       # How well something works once it's patched.
+const PATCHED_PIPE := 2.4        # The most heat a patched scoop pipe can carry each second.
 const PATCH_TIME := 1.5
 const FIT_TIME := 1.0
-const PIPE_COST := 2.0
-const PART_COST := 8.0
+const PIPE_COST := 1.6
+const PART_COST := 6.0
 const WORKSHOP_SPEED := 2.2
 const MOST_QUEUED := 4
 const MOST_CARRIED := 4

@@ -26,7 +26,7 @@ const WORKBENCH := Vector2(-424, 0)
 const VALVE_WORKSHOP := Vector2(-162, 0)
 const HELM := Vector2(-16, 0)
 const WINCH := Vector2(178, 0)
-const SCOOP_HANDLE := Vector2(482, 0)
+const SCOOP_HANDLE := Vector2(454, 0)
 const TANK_AT := Vector2(-112, 0)
 const ENGINE := Vector2(-288, 0)
 
@@ -53,8 +53,8 @@ const ROUTES: Array[Array] = [
 const PART_POINT: Dictionary[int, Vector2] = {
 	Flight.Part.PIPE_LEFT: Vector2(-262, -96), Flight.Part.PIPE_RIGHT: Vector2(246, -92),
 	Flight.Part.PIPE_SCOOP: Vector2(350, 108), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
-	Flight.Part.BURNER_LEFT: Vector2(-296, -250), Flight.Part.BURNER_RIGHT: Vector2(300, -80),
-	Flight.Part.PROPELLER: Vector2(-288, -58), Flight.Part.SCOOP: Vector2(482, -74),
+	Flight.Part.BURNER_LEFT: Vector2(-296, -184), Flight.Part.BURNER_RIGHT: Vector2(300, -14),
+	Flight.Part.PROPELLER: Vector2(-288, -58), Flight.Part.SCOOP: Vector2(454, -74),
 }
 const PART_STAND: Dictionary[int, Vector2] = {
 	Flight.Part.PIPE_LEFT: Vector2(-262, 0), Flight.Part.PIPE_RIGHT: Vector2(246, 0),
@@ -441,7 +441,15 @@ func _draw_balloon(s: float) -> void:
 			panel.append(_balloon_point(PI * float(16 - j) / 16.0, b, heat))
 		var col: Color = Color("b8553d") if k % 2 == 0 else Color("e0ad6a")
 		col = col.darkened(0.34 - 0.06 * float(k)).lerp(Color("6f6a7a"), (1.0 - heat) * 0.45)
-		draw_colored_polygon(panel, col)
+		# A strip of triangles, because a nearly empty panel is too thin to draw as one shape.
+		var strip: PackedVector2Array = PackedVector2Array()
+		var order: PackedInt32Array = PackedInt32Array()
+		for j: int in 17:
+			strip.append(_balloon_point(PI * float(j) / 16.0, a, heat))
+			strip.append(_balloon_point(PI * float(j) / 16.0, b, heat))
+			if j > 0:
+				order.append_array(PackedInt32Array([j * 2 - 2, j * 2 - 1, j * 2, j * 2 - 1, j * 2 + 1, j * 2]))
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, strip, PackedColorArray([col]))
 		draw_polyline(panel, Color(0.2, 0.1, 0.16, 0.5), 1.5)
 	draw_polyline(edge, DARK, 4.0)
 	if heat < 0.6:

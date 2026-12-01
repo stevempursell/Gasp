@@ -68,6 +68,7 @@ func wait(seconds: float) -> void:
 		await get_tree().physics_frame
 		_time += 1.0 / 120.0
 		_measure_text()
+		_watch_weather()
 		if game.flight.rough > 0.05:
 			_hit_time += 1.0 / 120.0
 
@@ -138,14 +139,26 @@ func tap(what: String) -> void:
 # --- Moving about ---
 
 ## Runs to a spot like a person would, jumping when something's in the way.
+var _stop_at: String = ""
+
 func run_to(x: float, limit: float = 7.0) -> bool:
 	var t: float = 0.0
 	var stuck: float = 0.0
 	var going: String = ""
 	while t < limit:
+		if _stop_at != "" and game.here() == _stop_at and game.player.grounded:
+			break
 		var gap: float = x - float(game.player.position.x)
 		if absf(gap) < 12.0:
 			break
+		# Near the gap, stop pushing while it's in the air, like a careful person would.
+		if float(game.player.position.x) > 410.0 and gap > 0.0 and not game.player.grounded:
+			if going != "":
+				press(going, false)
+			going = ""
+			await wait(0.0)
+			t += 1.0 / 120.0
+			continue
 		var way: String = "right" if gap > 0.0 else "left"
 		if way != going:
 			if going != "":
@@ -172,11 +185,19 @@ func on_roof() -> bool:
 	return float(game.player.feet().y) < -100.0
 
 
+## Which place this is, so it knows when it's close enough to use it.
+func _name_of(place: Vector2) -> String:
+	# See what each place is called when you stand at it.
+	return {Ship.WORKBENCH: "bench", Ship.SCOOP_HANDLE: "scoop", Ship.HELM: "wheel", Ship.WINCH: "winch", Ship.TANK_AT: "tank",
+		Ship.CRANK_LEFT: "crank_left", Ship.CRANK_RIGHT: "crank_right", Ship.VALVE_WORKSHOP: "valve"}.get(place, "")
+
+
 func go_to(place: Vector2) -> bool:
 	let_go()
 	if game.at_wheel:
 		await tap("use")
 		await wait(0.1)
+	await until(func() -> bool: return not game.player.hauling and game.player.grounded, 4.0)
 	var want_roof: bool = place.y < -100.0
 	for attempt: int in 4:
 		if want_roof == on_roof():
@@ -188,11 +209,22 @@ func go_to(place: Vector2) -> bool:
 		press(way, false)
 		await wait(0.3)
 	for attempt: int in 4:
+		_stop_at = _name_of(place) if place in [Ship.WORKBENCH, Ship.SCOOP_HANDLE] or attempt > 0 else ""
 		var there: bool = await run_to(place.x)
+		_stop_at = ""
 		await wait(0.2)
+		if _name_of(place) != "" and game.here() == _name_of(place) and game.player.grounded:
+			return true
 		if there and game.near(place) and absf(place.x - float(game.player.position.x)) < (24.0 if attempt < 3 else 54.0):
 			return true
-	return game.near(place) or (place == Ship.WORKBENCH and game.here() == "bench")
+	var made_it: bool = game.near(place) or (_name_of(place) != "" and game.here() == _name_of(place))
+	if not made_it and _loud:
+		var s: String = "  stuck going to %s, at %s, lean %.1f: " % [place, game.player.position.round(), rad_to_deg(game.flight.lean)]
+		s += "[busy %s climbing %s tying %s held %s hauling %s bonk %.1f v %s here %s keys %s] " % [game.player.busy, game.player.climbing, game.player.tying != null, game.player.held != null, game.player.hauling, game.player._bonk, game.player.linear_velocity.round(), game.here(), _held]
+		for c: Crate in game.crates:
+			s += "%s %s  " % [Crate.NAMES[c.kind], c.position.round()]
+		print(s)
+	return made_it
 
 
 func shot(label: String) -> void:
@@ -259,42 +291,48 @@ func _measure_text() -> void:
 func take_wheel() -> bool:
 	if game.at_wheel:
 		return true
-	if not await go_to(Ship.HELM):
-		return false
-	await tap("use")
-	return game.at_wheel
+	for attempt: int in 3:
+		if await go_to(Ship.HELM):
+			if game.here() != "wheel":
+				await run_to(Ship.HELM.x + 10.0)
+			if game.here() == "wheel":
+				await tap("use")
+		if game.at_wheel:
+			return true
+	return false
 
 
 ## Steers like a person: pushes up or down until the ship will settle near that height, and sets the speed.
 func steer_to(height: float, set_speed: float) -> void:
 	var f: Flight = game.flight
-	var will_settle: float = f.height_with(f.set_left + f.set_right)
+	var will_settle: float = f.height_with(minf(f.set_left + f.set_right, f.stored()))
 	hold("up", will_settle < height - 1.5)
 	hold("down", will_settle > height + 1.5)
 	hold("right", f.set_speed < set_speed - 0.04)
 	hold("left", f.set_speed > set_speed + 0.04)
 
 
-## The closest height to this one that keeps clear of the rough patches coming up.
-func safe_height(want: float, seconds: float = 9.0) -> float:
+## Like a person judging gaps: looks a few seconds ahead at different heights, and picks the one that's
+## closest to where it wants to be without getting hit.
+func safe_height(want: float, seconds: float = 7.0) -> float:
 	var f: Flight = game.flight
+	var down: float = 7.0 + 12.0 * f.scoop_out
 	var best: float = want
-	for step: int in 40:
-		for way: float in [1.0, -1.0]:
-			var h: float = want + way * float(step) * 2.0
-			var clear: bool = true
+	var best_cost: float = INF
+	for step: int in range(-13, 14):
+		var h: float = want + float(step) * 3.0
+		var cost: float = absf(h - want) * 0.5
+		var t: float = 0.0
+		while t <= seconds:
+			var at: float = move_toward(f.height, h, 5.5 * t)
 			for p: Storm.Patch in f.storm.patches:
-				var across: float = Storm.gap(f.x, p.x)
-				var later: float = across - (f.speed - p.drift) * seconds
-				var close: float = p.r + 21.0
-				if minf(absf(across), absf(later)) > close and signf(across) == signf(later):
-					continue
-				# The ship reaches 21 up and 7 down, or 20 down with the scoop out.
-				var down: float = 7.0 + 13.0 * f.scoop_out
-				if p.h > h - down - p.r and p.h < h + 21.0 + p.r:
-					clear = false
-			if clear:
-				return h
+				var across: float = maxf(0.0, absf(Storm.gap(f.x + (f.speed - p.drift) * t, p.x)) - 18.0)
+				var up: float = maxf(0.0, maxf(p.h - (at + 21.0), (at - down) - p.h))
+				cost += maxf(0.0, p.r + 2.0 - Vector2(across, up).length()) * 1.5
+			t += 1.0
+		if cost < best_cost:
+			best_cost = cost
+			best = h
 	return best
 
 
@@ -307,7 +345,7 @@ func patch_everything() -> void:
 		note("going to patch %s" % Flight.Part.keys()[p])
 		for attempt: int in 4:
 			var there: bool = await go_to(game.ship.part_stand(p))
-			if not there:
+			if not there and game.fix_here().is_empty():
 				continue
 			hold("fix", true)
 			await wait(0.6)
@@ -344,13 +382,14 @@ func reel_scoop() -> void:
 
 ## Dives into the closest current of this kind (0 shallow, 1 in the middle, 2 deep), and follows it until
 ## the ship has this much heat. If "careful", it steers around rough patches.
-func gather(kind: int, until_stored: float, careful: bool, limit: float = 150.0) -> void:
+func gather(kind: int, until_stored: float, careful: bool, limit: float = 120.0) -> void:
 	var f: Flight = game.flight
 	var started: float = _time
 	var began_with: float = f.total_in
+	var at_bottom: bool = false
 	var deep: float = T.CURRENTS[kind * 3][1]
 	if not await take_wheel():
-		say(false, "couldn't get to the wheel (player at %s)" % game.player.position)
+		say(false, "couldn't get to the wheel (player at %s, here %s, near %s, busy %s, boiler %d, crates %s)" % [game.player.position, game.here(), game.near(Ship.HELM), game.player.busy, f.boiler, game.crates.map(func(c: Crate) -> int: return int(c.position.x))])
 		return
 	# Get into the storm first, then lower the scoop.
 	while f.height > deep + 27.0 and _time - started < 40.0:
@@ -362,9 +401,18 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 150.0)
 	while f.stored() < until_stored and _time - started < limit and f.tank < f.tank_holds() - 3.0:
 		if f.how_many_broken() > 0:
 			await patch_everything()
-		if f.scoop_shut:
+		if f.scoop_shut or f.scoop_out < 0.3:
 			await lower_scoop()
 		if not await take_wheel():
+			continue
+		# With no heat, the propeller won't turn. Sink to the bottom, where there's always some.
+		if f.tank < 0.5 and f.flow_scoop < 0.05:
+			at_bottom = true
+		elif f.tank > 25.0:
+			at_bottom = false
+		if at_bottom:
+			steer_to(-74.0, 0.0)
+			await wait(0.1)
 			continue
 		# Find the closest current of this kind, and steer the scoop into it.
 		var scoop: Vector2 = f.scoop_at()
@@ -377,7 +425,7 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 150.0)
 		var along: float = clampf(-away, -target.half * 0.9, target.half * 0.9)
 		var h: float = f.storm.current_height(target, along) + f.height - scoop.y
 		var speed: float = clampf(away * 0.05 + target.drift / 5.0, -0.8, 0.8)
-		steer_to(safe_height(h, 4.0) if careful else h, speed)
+		steer_to(safe_height(h, 5.0) if careful else h, speed)
 		if f.flow_scoop > 1.2 and f.scoop_out >= 1.0 and not game.hud._message_age < 1.5:
 			await shot_once("scoop-down")
 		await wait(0.1)
@@ -460,6 +508,14 @@ func level_ship(limit: float = 70.0) -> void:
 			break
 		if not await go_to(Ship.CRANK_RIGHT):
 			continue
+		# With no heat to send, let some out of the high side instead.
+		if f.tank < 3.0 and rad_to_deg(f.lean) > 0.0:
+			if await go_to(Ship.CRANK_LEFT):
+				hold("other", true)
+				await wait(1.0)
+				hold("other", false)
+				await wait(2.2)
+			continue
 		# Right side down needs more lift on the right.
 		var lean: float = rad_to_deg(f.lean)
 		var button: String = "use" if lean > 0.0 else "other"
@@ -481,7 +537,7 @@ func lay_route(route: int) -> void:
 		await tap("use" if route == 0 else "other")
 	say(f.route == route, "chose route %d" % route)
 	var started: float = _time
-	while not f.connected() and _time - started < 200.0:
+	while not f.connected() and _time - started < 420.0:
 		if game.player.pipes == 0:
 			await go_to(Ship.WORKBENCH)
 			var need: int = mini(T.MOST_CARRIED, f.pieces_for(f.route) - f.laid)
@@ -599,8 +655,323 @@ const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "spot": 2, "rout
 
 
 func _check() -> void:
-	await trip("keyboard, careful, boiler on the roof", PLAN_GOOD)
+	await trip("keyboard and mouse: careful, boiler on the roof, outside pipe", PLAN_GOOD)
 	await again()
+	await trip("keyboard and mouse: deep and fast, boiler in the middle, inside pipe", PLAN_MIDDLE)
+	await again()
+	use_pad = true
+	await trip("controller: boiler by the scoop, inside pipe", PLAN_SCOOP)
+	say(game.hud.device != 0, "the prompts match the controller")
+	await again()
+	await _menu_check()
+	for pad: bool in [false, true]:
+		use_pad = pad
+		await _controls_check()
+		await _repair_check()
+	use_pad = false
+	await _level_check()
+	await _calm_check()
+	await _worst_check()
+	await _line_check()
+	say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
+	say(_late.is_empty(), "every rough patch could be seen at least %.0f seconds before it hit: %s" % [SEEN_FOR, _late])
+	say(_odd_breaks == 0, "nothing broke outside rough weather")
+
+
+func _menu_check() -> void:
+	for what: String in ["menu", "dpad", "dpad", "jump"]:
+		if what == "dpad":
+			_button(JOY_BUTTON_DPAD_DOWN, true)
+		else:
+			press(what, true)
+		for i: int in 3:
+			await get_tree().process_frame
+		if what == "dpad":
+			_button(JOY_BUTTON_DPAD_DOWN, false)
+		else:
+			press(what, false)
+		for i: int in 3:
+			await get_tree().process_frame
+	say(get_tree().paused and game.steady, "controller: opens the menu and turns on the steady view")
+	press("other", true)
+	for i: int in 3:
+		await get_tree().process_frame
+	press("other", false)
+	say(not get_tree().paused, "controller: B closes the menu")
+	game.set_steady(false)
+
+
+## Every control, one at a time.
+func _controls_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard: "
+	await again()
+	var f: Flight = game.flight
+	f.tank = 50.0
+	await take_wheel()
+	say(game.at_wheel, with + "takes the wheel")
+	hold("right", true)
+	await wait(1.2)
+	hold("right", false)
+	await wait(3.0)
+	var was: float = f.speed
+	say(was > 1.5, with + "steering right speeds up to the right (%.1f)" % was)
+	await go_to(Ship.CRANK_RIGHT)
+	say(not game.at_wheel and f.speed > was * 0.9 and f.set_speed > 0.3, with + "the ship keeps its speed when you let go (%.1f)" % f.speed)
+	await take_wheel()
+	hold("left", true)
+	await until(func() -> bool: return f.set_speed == 0.0, 4.0)
+	var stopped_first: bool = f.speed > 0.0
+	await wait(0.4)
+	say(stopped_first and f.set_speed == 0.0, with + "it has to slow to a stop before it can turn around")
+	await until(func() -> bool: return f.speed < -1.0, 12.0)
+	say(f.speed < -1.0, with + "then it goes the other way")
+	hold("left", false)
+	# Set the balloons differently, and the gap between them should stay the same.
+	f.set_left = 27.0
+	f.set_right = 20.0
+	f.left = 27.0
+	f.right = 20.0
+	hold("up", true)
+	await wait(1.0)
+	hold("up", false)
+	say(f.set_left > 28.0 and absf(f.set_left - f.set_right - 7.0) < 0.01, with + "up heats both balloons and keeps the balance")
+	var tank_was: float = f.tank
+	hold("down", true)
+	await wait(2.0)
+	hold("down", false)
+	await wait(1.0)
+	say(absf(f.set_left - f.set_right - 7.0) < 0.01 and f.tank > tank_was, with + "down sends heat back to the tank and keeps the balance")
+	await go_to(Ship.CRANK_RIGHT)
+	var set_was: float = f.set_right
+	var left_was: float = f.set_left
+	hold("use", true)
+	await wait(0.8)
+	hold("use", false)
+	say(f.set_right > set_was + 2.0 and f.set_left == left_was, with + "the right crank only turns up the right burner")
+	await wait(0.1)
+	set_was = f.set_right
+	await go_to(Ship.CRANK_LEFT)
+	hold("other", true)
+	await wait(0.8)
+	hold("other", false)
+	say(f.set_left < left_was - 2.0 and f.set_right == set_was, with + "the left crank only turns down the left burner (%.1f from %.1f, right %.1f from %.1f, %s at %s)" % [f.set_left, left_was, f.set_right, set_was, game.here(), game.player.position])
+	await go_to(Ship.VALVE_WORKSHOP)
+	await tap("use")
+	say(not f.open_workshop, with + "shuts the workshop's valve")
+	await go_to(Ship.SCOOP_HANDLE)
+	if not game.near(Ship.SCOOP_HANDLE):
+		var s: String = "  stuck at %s, lean %.1f, speed %.1f: " % [game.player.position, rad_to_deg(f.lean), f.speed]
+		for c: Crate in game.crates:
+			s += "%s %s%s  " % [Crate.NAMES[c.kind], c.position.round(), " tied" if c.tied else ""]
+		print(s, " target ", game.player.target, " busy ", game.player.busy, " wheel ", game.at_wheel, " held ", _held)
+	f.height = 60.0
+	await tap("use")
+	await until(func() -> bool: return f.scoop_out >= 1.0, 4.0)
+	say(f.scoop_out >= 1.0 and f.flow_scoop == 0.0, with + "lowers the scoop, and it gathers nothing in calm air (out %.1f, flow %.1f, height %.0f, %s)" % [f.scoop_out, f.flow_scoop, f.height, game.here()])
+	await reel_scoop()
+	say(f.scoop_out == 0.0, with + "reels the scoop back in")
+	# Cargo: the books are in the cabin.
+	var books: Crate = game.crates[1]
+	await run_to(books.position.x + 50.0)
+	press("grab", true)
+	await wait(0.4)
+	say(game.player.held != null, with + "grabs cargo")
+	press("grab", false)
+	await wait(0.2)
+	press("tie", true)
+	await wait(1.2)
+	press("tie", false)
+	await wait(0.1)
+	say(books.tied, with + "ties cargo down")
+	# Put pipe down, take it back and switch routes. None of it should go missing.
+	f.boiler = Flight.Boiler.PLACED
+	f.spot = Flight.Spot.ROOF
+	f.boiler_x = 0.0
+	game.player.pipes = 3
+	await go_to(Ship.TANK_AT)
+	await tap("use")
+	say(f.route == Flight.Route.OUTSIDE, with + "chooses the outside route")
+	await go_to(Ship.piece_stand(f.spot, f.route, 0))
+	hold("fix", true)
+	await until(func() -> bool: return f.laid == 1, 2.0)
+	hold("fix", false)
+	var after_laying: int = game.player.pipes
+	hold("take", true)
+	await wait(0.8)
+	hold("take", false)
+	say(after_laying == 2 and f.laid == 0 and game.player.pipes == 3, with + "lays a piece of pipe and takes it back")
+	hold("fix", true)
+	await until(func() -> bool: return f.laid == 1, 2.0)
+	hold("fix", false)
+	await go_to(Ship.TANK_AT)
+	await tap("other")
+	say(f.route == Flight.Route.INSIDE and f.laid == 0 and f.rack_pipes + game.player.pipes == 3, with + "switches routes without losing any pipe")
+
+
+## A quick patch works with no heat and the workshop shut. Then proper repairs use new pieces.
+func _repair_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard: "
+	await again()
+	var f: Flight = game.flight
+	f.tank = 0.0
+	f.left = 10.0
+	f.right = 10.0
+	f.set_left = 10.0
+	f.set_right = 10.0
+	f.height = 45.0
+	f.open_workshop = false
+	_forced = true
+	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
+		f.break_part(p)
+	await wait(0.2)
+	_forced = false
+	await patch_everything()
+	say(f.how_many_broken() == 0 and f.rack_parts + f.rack_pipes == 0, with + "patches a pipe and a burner with no heat, parts or workshop")
+	f.tank = 60.0
+	await go_to(Ship.VALVE_WORKSHOP)
+	await tap("use")
+	await go_to(Ship.WORKBENCH)
+	var before: float = f.outs[Flight.Out.WORKSHOP]
+	await tap("use")
+	await tap("other")
+	await until(func() -> bool: return game.player.pipes == 1 and game.player.spares == 1, 12.0)
+	var used: float = f.outs[Flight.Out.WORKSHOP] - before
+	say(absf(used - T.PIPE_COST - T.PART_COST) < 0.05, with + "the workshop uses heat to make a pipe and a part (%.1f)" % used)
+	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
+		await go_to(game.ship.part_stand(p))
+		hold("fix", true)
+		await until(func() -> bool: return f.parts[p] == Flight.State.FINE, 3.0)
+		hold("fix", false)
+		say(f.parts[p] == Flight.State.FINE, with + "properly repairs %s" % Flight.Part.keys()[p])
+	say(game.player.pipes == 0 and game.player.spares == 0, with + "and uses up the new pieces")
+
+
+## With the boiler in each place, the cranks can level the ship.
+func _level_check() -> void:
+	for spot: int in 3:
+		await again()
+		var f: Flight = game.flight
+		f.tank = 60.0
+		f.boiler = Flight.Boiler.PLACED
+		f.boiler_share = 1.0
+		f.spot = spot as Flight.Spot
+		f.boiler_x = Ship.SPOTS[spot].x
+		await wait(8.0)
+		var before: float = absf(rad_to_deg(f.lean))
+		await level_ship()
+		await wait(4.0)
+		var after: float = absf(rad_to_deg(f.lean))
+		say((before > 7.0 or spot == 1) and after < 4.0, "the cranks level the ship with the boiler at place %d (%.1f, then %.1f)" % [spot, before, after])
+
+
+func _calm_check() -> void:
+	await again()
+	var f: Flight = game.flight
+	f.tank = 80.0
+	await take_wheel()
+	var t: float = 0.0
+	while t < 60.0:
+		steer_to(56.0, 1.0)
+		await wait(0.1)
+		t += 0.1
+	let_go()
+	say(game.breaks == 0 and f.how_many_broken() == 0, "nothing breaks in calm air, even at full speed")
+
+
+## No heat at all, everything broken, the boiler tipping the ship, and the valve shut.
+func _worst_check() -> void:
+	await again()
+	var f: Flight = game.flight
+	f.boiler = Flight.Boiler.PLACED
+	f.boiler_share = 1.0
+	f.spot = Flight.Spot.SCOOP
+	f.boiler_x = Ship.SPOTS[2].x
+	game.ship.set_boiler_solid(2)
+	f.choose_route(Flight.Route.OUTSIDE)
+	f.laid = f.pieces_for(f.route)
+	f.tank = 0.0
+	f.left = 0.0
+	f.right = 0.0
+	f.set_left = 0.0
+	f.set_right = 0.0
+	f.open_workshop = false
+	_forced = true
+	for p: int in Flight.Part.size():
+		f.break_part(p)
+	var began: float = f.stored() - f.total_in + f.total_out()
+	await wait(0.2)
+	_forced = false
+	await wait(39.8)
+	note("the worst we could leave it")
+	say(f.stored() < 0.01 and f.how_many_broken() == Flight.Part.size() and f.height < T.STORM_TOP - 60.0, "started from the worst case")
+	await patch_everything()
+	say(f.how_many_broken() == 0 and f.stored() < 0.5, "patched everything with no heat")
+	await lower_scoop()
+	var low: bool = await until(func() -> bool: return f.stored() > 60.0, 150.0)
+	say(low, "gathered heat from the lowest clouds (%.0f)" % f.stored())
+	note("gathered")
+	await reel_scoop()
+	await take_wheel()
+	var t: float = 0.0
+	while f.height < T.STORM_TOP + 4.0 and t < 150.0:
+		if f.how_many_broken() > 0:
+			await patch_everything()
+			await take_wheel()
+		steer_to(safe_height(T.STORM_TOP + 10.0, 5.0), 0.0)
+		await wait(0.1)
+		t += 0.1
+	let_go()
+	note("recovered")
+	say(f.in_storm() <= 0.0, "and climbed back to calm air (%.0f)" % f.height)
+	say(heat_gap(began) < 0.05, "no heat went missing on the way (%.4f)" % heat_gap(began))
+
+
+func _line_check() -> void:
+	await again()
+	await run_to(440.0)
+	press("right", true)
+	await until(func() -> bool: return game.player.hauling, 5.0)
+	press("right", false)
+	say(game.player.hauling, "the safety line catches you")
+	await wait(2.5)
+	say(not game.player.hauling and game.player.grounded, "and puts you back on deck")
+
+
+# --- Weather players could see coming ---
+
+const SEEN_FOR := 3.0
+
+var _seen: Dictionary[Storm.Patch, float] = {}
+var _late: Array[String] = []
+var _odd_breaks: int = 0
+## True while a check breaks things on purpose.
+var _forced: bool = false
+var _breaks_were: int = 0
+
+
+## A rough patch counts as seen while it's on the screen, or while there's a warning pointing at it.
+func _watch_weather() -> void:
+	var f: Flight = game.flight
+	if game.breaks > _breaks_were and f.rough <= 0.0 and not _forced:
+		_odd_breaks += 1
+	_breaks_were = game.breaks
+	if not game.hud.is_menu_open() and f.rough > 0.02:
+		for p: Storm.Patch in f.storm.patches:
+			var gap: Vector2 = Vector2(Storm.gap(f.x, p.x), p.h - f.height)
+			if gap.length() < p.r + 24.0 and _seen.get(p, 0.0) < SEEN_FOR and f.storm.time > 8.0:
+				_late.append("patch at %.0f, %.0f, seen for %.1fs" % [p.x, p.h, _seen.get(p, 0.0)])
+	var screen: Rect2 = Rect2(Vector2.ZERO, game.hud.size).grow(-20.0)
+	for p: Storm.Patch in f.storm.patches:
+		var at: Vector2 = game._sky_to_screen(Vector2(Storm.gap(f.x, p.x), f.height - p.h) * T.UNIT)
+		var r: float = p.r * T.UNIT * game._zoom
+		var on_screen: bool = at.x + r > screen.position.x and at.x - r < screen.end.x and at.y + r > screen.position.y and at.y - r < screen.end.y
+		var warned: bool = false
+		for w: Dictionary in game.hud.warnings:
+			warned = warned or (w["at"] as Vector2).distance_to(at) < 5.0
+		if on_screen or warned:
+			_seen[p] = _seen.get(p, 0.0) + 1.0 / 120.0
+		elif Vector2(Storm.gap(f.x, p.x), p.h - f.height).length() > 140.0:
+			_seen[p] = 0.0
 
 
 # --- Scenes ---
@@ -688,3 +1059,21 @@ func _demo_burst() -> void:
 	await patch_everything()
 	await wait(0.5)
 	await shot_once("patched")
+
+
+func _demo_worst() -> void:
+	await _worst_check()
+
+
+func _demo_small() -> void:
+	for pad: bool in [false, true]:
+		use_pad = pad
+		await _controls_check()
+		await _repair_check()
+	use_pad = false
+	await _level_check()
+	await _calm_check()
+	await _line_check()
+	print("text: ", _text_problems.keys().slice(0, 10))
+
+
