@@ -48,8 +48,9 @@ void fragment() {
 	// Stay off the very top and bottom, where it would wrap around.
 	uv.y = clamp(uv.y, 0.006, 0.994);
 	vec4 t = texture(art, uv) * smoothstep(0.0, 0.015, UV.y) * smoothstep(1.0, 0.985, UV.y);
+	float gap = length(vec2((pos.x - 2600.0) / 640.0, (pos.y + top - 440.0) / 350.0));
 	if (painted > 0.5) {
-		COLOR = vec4(mix(t.rgb, haze, hazy), t.a * show);
+		COLOR = vec4(mix(t.rgb, haze, hazy), t.a * show * (1.0 - opening * smoothstep(1.12, 0.78, gap)));
 		COLOR.rgb *= mix(vec3(1.0), haze * 1.6, 1.0 - daylight);
 	} else {
 		vec3 raw = t.rgb / max(t.a, 0.004);
@@ -60,8 +61,7 @@ void fragment() {
 		float sunk = smoothstep(fades_at * 0.3, 1.0, down);
 		col = mix(col, haze, clamp(hazy + sunk * 0.45, 0.0, 1.0));
 		float a = t.a * (1.0 - smoothstep(fades_at, 1.0, down + (raw.r - 0.5) * 0.12));
-		float gap = length(vec2((pos.x - 2600.0) / 640.0, (pos.y + top - 440.0) / 350.0)) + (raw.b - 0.5) * 0.35;
-		a *= 1.0 - opening * smoothstep(1.12, 0.78, gap);
+		a *= 1.0 - opening * smoothstep(1.12, 0.78, gap + (raw.b - 0.5) * 0.35);
 		COLOR = vec4(col, a * show);
 	}
 }

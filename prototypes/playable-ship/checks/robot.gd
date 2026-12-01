@@ -224,6 +224,7 @@ func put_down() -> void:
 ## Grabs a ladder and climbs it.
 func climb(which: int, up: bool) -> bool:
 	var l: Vector3 = Ship.LADDERS[which]
+	await put_down()
 	for attempt: int in 4:
 		await run_to(l.x)
 		if lit() != "ladder":
@@ -652,6 +653,7 @@ func lid(c: Crate) -> Callable:
 
 ## Drags a crate along by hand.
 func drag_crate(c: Crate, to_x: float) -> bool:
+	await put_down()
 	for attempt: int in 3:
 		await run_to(c.position.x)
 		if game.hands.target == null or game.hands.target.crate != c:
@@ -690,14 +692,15 @@ func _hold_check() -> void:
 	await climb(Ship.HOLD_LADDER, false)
 	await wait(0.3)
 	await shot_once("hold-full")
-	say(game.crates.filter(func(c: Crate) -> bool: return Ship.in_hold(c.position)).size() == 3, "three crates fit in the hold")
+	var where: Array = [fish, bottles, apples].map(func(c: Crate) -> Vector2: return c.position.round())
+	say(game.crates.filter(func(c: Crate) -> bool: return Ship.in_hold(c.position)).size() == 3, "three crates fit in the hold (%s)" % [where])
 	# Rock the ship as far as it goes, both ways, while you're down there with them.
 	for side: float in [1.0, -1.0, 1.0]:
 		for k: int in 40:
 			f.lean = deg_to_rad(T.GUST_LEAN) * side
 			f.lean_v = 0.0
 			await wait(0.1)
-	say([fish, bottles, apples].all(func(c: Crate) -> bool: return Ship.in_hold(c.position) and not c.lost), "crates in the hold slide, but can't fall out, however far it tips")
+	say([fish, bottles, apples].all(func(c: Crate) -> bool: return Ship.in_hold(c.position) and not c.lost), "crates in the hold slide, but can't fall out, however far it tips (%s)" % [[fish, bottles, apples].map(func(c: Crate) -> Vector2: return c.position.round())])
 	say(Ship.aboard(game.player.position) and game.player.in_hold and not game.player.overboard, "and neither can you")
 	await wait(6.0)
 	say(await climb(Ship.HOLD_LADDER, true), "nothing in the hold can block its ladder")
@@ -1781,23 +1784,6 @@ func _demo_small() -> void:
 
 
 
-## Prints the frame rate in the busiest part of the storm. Run it without --fixed-fps.
-func _demo_speed() -> void:
-	var f: Flight = game.flight
-	f.x = 90.0
-	f.height = -35.0
-	f.tank = 80.0
-	for side: String in ["left", "right", "set_left", "set_right"]:
-		f.set(side, 10.0)
-	f.lower_scoop()
-	await take_wheel()
-	await wait(3.0)
-	print("at the wheel, deep in the storm: %d frames a second" % Engine.get_frames_per_second())
-	await take("crank_right")
-	await wait(3.0)
-	print("walking, deep in the storm: %d frames a second" % Engine.get_frames_per_second())
-
-
 func _demo_crate() -> void:
 	await again()
 	await _crate_controls("")
@@ -1954,3 +1940,68 @@ func _catch(key: String, way: String) -> void:
 	press("grab", false)
 	await wait(0.02)
 	press(way, false)
+
+
+## Prints the frame rate in calm air and in the busiest part of the storm, over 4 seconds each. Run it without
+## --fixed-fps.
+func _demo_speed() -> void:
+	var f: Flight = game.flight
+	await wait(3.0)
+	await _time_frames("calm air, walking")
+	await take_wheel()
+	hold("right", true)
+	await wait(4.0)
+	await _time_frames("calm air, at the wheel")
+	game.wheel_zoom = T.ZOOM_OUT
+	await wait(2.0)
+	await _time_frames("calm air, zoomed right out")
+	let_go()
+	f.x = 90.0
+	f.height = -35.0
+	f.tank = 80.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 10.0)
+	f.lower_scoop()
+	await wait(3.0)
+	await _time_frames("deep in the storm, zoomed right out")
+	game.wheel_zoom = 1.0
+	await wait(2.0)
+	await _time_frames("deep in the storm, at the wheel")
+	await take("crank_right")
+	await wait(2.0)
+	await _time_frames("deep in the storm, at a crank")
+
+
+func _time_frames(where: String) -> void:
+	var from: int = Time.get_ticks_usec()
+	var frames: int = Engine.get_frames_drawn()
+	while Time.get_ticks_usec() - from < 4000000:
+		await get_tree().process_frame
+	print("%s: %.0f frames a second" % [where, float(Engine.get_frames_drawn() - frames) * 1000000.0 / float(Time.get_ticks_usec() - from)])
+
+
+## The pictures for a report: what lights up, what you've grabbed, the hold, salvage, and the sky everywhere.
+func _demo_pictures() -> void:
+	await wait(1.5)
+	game.hud._message_left = 0.0
+	await wait(0.2)
+	await shot("lit-up-to-grab")
+	await take("crank_right")
+	hold("up", true)
+	await wait(0.6)
+	await shot("grabbed-a-crank")
+	hold("up", false)
+	await take("bench")
+	await choose("right")
+	await shot("grabbed-the-workbench")
+	await put_down()
+	var apples: Crate = game.crates[4]
+	await run_to(340.0)
+	await lean_on(apples)
+	await wait(0.2)
+	await shot("a-crate-lit-up-beside-the-crank")
+	await put_down()
+	await _hold_check()
+	await _salvage_check()
+	await again()
+	await _demo_sky()

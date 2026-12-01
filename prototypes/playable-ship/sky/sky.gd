@@ -15,7 +15,7 @@ const STREAKS := preload("res://sky/paint_streaks.gdshader")
 
 ## How high each kind of sky is at its clearest. It blends in between.
 enum Zone { DEEP, STORM, SAFE, HIGH }
-const ZONE_HEIGHTS: Array[float] = [-72.0, 2.0, 46.0, 92.0]
+const ZONE_HEIGHTS: Array[float] = [-70.0, 19.0, 39.0, 92.0]
 
 ## Every layer, from the back to the front.
 ## depth: how much it moves, where 1 would be as close as the ship. rise: the same for climbing, if it's different.
@@ -237,7 +237,7 @@ func _step_bolts(dt: float) -> void:
 	_bolt = maxf(0.0, _bolt - dt * (0.8 if _calm else 1.3))
 	_bolt_wait -= dt
 	if _bolt_wait <= 0.0:
-		_bolt_wait = randf_range(5.0, 10.0)
+		_bolt_wait = randf_range(7.0, 13.0)
 		_bolt_seed += 1
 		_bolt = 1.0
 	_bolts.queue_redraw()
@@ -254,18 +254,18 @@ func _draw_bolts() -> void:
 	_bolts.draw_texture_rect(_glow, Rect2(from + Vector2(-330, -210), Vector2(700, 600)), false, Color(_violet, 0.34 * a))
 	if _calm:
 		return
-	_draw_bolt(rng, from, Vector2(rng.randf_range(-0.3, 0.5), 1.0).normalized(), 12, a, 2.0)
+	_draw_bolt(rng, from, Vector2(rng.randf_range(-0.3, 0.5), 1.0).normalized(), 11, a, 1.5)
 
 
 func _draw_bolt(rng: RandomNumberGenerator, from: Vector2, way: Vector2, steps: int, a: float, wide: float) -> void:
 	var pts: PackedVector2Array = PackedVector2Array([from])
 	for i: int in steps:
-		var at: Vector2 = pts[i] + way.rotated(rng.randf_range(-0.85, 0.85)) * rng.randf_range(10.0, 26.0)
+		var at: Vector2 = pts[i] + way.rotated(rng.randf_range(-0.85, 0.85)) * rng.randf_range(7.0, 18.0)
 		pts.append(at)
 		if i > 1 and steps > 5 and rng.randf() < 0.28:
 			_draw_bolt(rng, at, way.rotated(rng.randf_range(0.5, 1.1) * (1.0 if rng.randf() < 0.5 else -1.0)), steps / 2, a * 0.7, wide * 0.6)
 	_bolts.draw_polyline(pts, Color(_violet, 0.16 * a), wide * 4.0, true)
-	_bolts.draw_polyline(pts, Color(_violet.lightened(0.35), 0.6 * a), wide, true)
+	_bolts.draw_polyline(pts, Color(_violet.lightened(0.3), 0.5 * a), wide, true)
 
 
 # --- Painting the pictures ---
