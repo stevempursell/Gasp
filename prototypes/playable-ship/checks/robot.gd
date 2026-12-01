@@ -86,8 +86,8 @@ func run_to(x: float, limit: float = 5.0) -> bool:
 			key(KEY_D, way > 0)
 			key(KEY_A, way < 0)
 			going = way
-		stuck = stuck + 1.0 / 120.0 if absf(game.player.linear_velocity.x) < 60.0 else 0.0
-		if stuck > 0.15:
+		stuck = stuck + 1.0 / 120.0 if game.player._pushing != null or absf(game.player.linear_velocity.x) < 60.0 else 0.0
+		if stuck > 0.06:
 			key(KEY_SPACE, true)
 			await wait(0.3)
 			key(KEY_SPACE, false)
@@ -154,9 +154,13 @@ func _check() -> void:
 	# Keyboard and mouse
 	say(await run_to(255.0), "walks and jumps along the deck (D, Space)")
 	var hen: Crate = crate(Crate.Kind.HEN)
-	say(p.target == hen or p.target == crate(Crate.Kind.APPLES), "picks out a nearby crate")
-	say(await run_to(140.0), "jumps back over the hen (A, Space)")
-	await wait(0.2)
+	say(await run_to(-150.0), "jumps back over everything (A, Space)")
+	await tap(KEY_R)
+	p = game.player
+	hen = crate(Crate.Kind.HEN)
+	# Put the player next to the hen, so the next steps always start the same way.
+	p.position = Vector2(hen.position.x - 48.0, -30.0)
+	await wait(0.4)
 	say(p.target == hen, "picks out the hen")
 	var before: float = hen.position.x
 	mouse(MOUSE_BUTTON_LEFT, true)
@@ -170,10 +174,11 @@ func _check() -> void:
 	say(p.held == null, "lets go")
 	before = hen.position.x
 	key(KEY_D, true)
-	await wait(0.7)
+	await wait(1.1)
 	key(KEY_D, false)
 	say(hen.position.x > before + 25.0, "pushes a crate by walking, moved %.0f" % (hen.position.x - before))
-	await run_to(hen.position.x - 46.0)
+	p.position = Vector2(hen.position.x - 48.0, -30.0)
+	await wait(0.3)
 	mouse(MOUSE_BUTTON_RIGHT, true)
 	await wait(1.1)
 	mouse(MOUSE_BUTTON_RIGHT, false)
@@ -212,6 +217,8 @@ func _check() -> void:
 		left_before += 0 if c.lost else 1
 	await run_to(Ship.LEVER.x, 8.0)
 	await tap(KEY_E)
+	await wait(4.0)
+	game._ball_stay = 60.0
 	await wait(9.0)
 	log_state("leaning left")
 	await _still_check("piled up against the cabin wall")
@@ -250,23 +257,120 @@ func _still_check(when: String) -> void:
 
 
 ## Follow a crate over the edge, grab it in the air, and come back with it.
-func _dive_check() -> void:
+func _demo_hold() -> void:
+	for kind: int in [Crate.Kind.APPLES, Crate.Kind.IRON]:
+		var c: Crate = crate(kind)
+		await tap(KEY_E)
+		await run_to(c.position.x - c.size.x * 0.5 - 24.0, 6.0)
+		game.player.facing = 1.0
+		log_state("ready")
+		mouse(MOUSE_BUTTON_LEFT, true)
+		for i: int in 16:
+			await wait(0.5)
+			print("%s held=%s lean %.1f at %.0f v %.0f, player %.0f" % [Crate.NAMES[kind], game.player.held == c, rad_to_deg(game.lean), c.position.x, c.linear_velocity.x, game.player.position.x])
+			if i == 10:
+				key(KEY_A, true)
+		key(KEY_A, false)
+		mouse(MOUSE_BUTTON_LEFT, false)
+		await tap(KEY_R)
+		await wait(0.5)
+
+
+## Tie whichever crate is nearest to a kind, from its uphill side.
+func _tie_kind(kind: int) -> bool:
+	var c: Crate = crate(kind)
+	var t: float = 0.0
+	while t < 4.0 and not c.over_edge and game.player.target != c:
+		await run_to(c.position.x - c.size.x * 0.5 - 22.0, 0.6)
+		t += 0.6
+		key(KEY_D, true)
+		await wait(0.03)
+		key(KEY_D, false)
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	await wait(1.0)
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	await wait(0.1)
+	return c.tied
+
+
+## A whole go, start to finish: this is the one to record.
+func _demo_show() -> void:
+	var quiet: bool = DisplayServer.get_name() == "headless"
+	await wait(1.2)
 	await tap(KEY_E)
-	await run_to(380.0, 6.0)
+	await wait(0.3)
+	await run_to(120.0, 4.0)
+	print("hen tied: ", await _tie_kind(Crate.Kind.HEN))
+	log_state("after hen")
+	if not quiet:
+		await shot("-tied")
+	var apples: Crate = crate(Crate.Kind.APPLES)
+	key(KEY_D, true)
+	key(KEY_SPACE, true)
+	await wait(0.35)
+	key(KEY_SPACE, false)
+	var t: float = 0.0
+	while not game.player.overboard and t < 4.0:
+		await wait(0.05)
+		t += 0.05
+	mouse(MOUSE_BUTTON_LEFT, true)
+	for i: int in 6:
+		await wait(0.12)
+		if not quiet:
+			await shot("-dive")
+	key(KEY_D, false)
+	await wait(2.2)
+	log_state("after dive")
+	mouse(MOUSE_BUTTON_LEFT, false)
+	for i: int in 16:
+		await wait(0.6)
+		if not quiet and i < 6:
+			await shot("-after")
+	log_state("end")
+	await wait(2.0)
+
+
+func _demo_steady() -> void:
+	game.set_steady(true)
+	await tap(KEY_E)
+	await run_to(0.0)
+	await wait(2.0)
+	await shot()
+
+
+func _demo_dive() -> void:
+	await _dive_check()
+
+
+func _dive_check() -> void:
+	var pics: bool = mode.begins_with("--demo") and DisplayServer.get_name() != "headless"
+	await tap(KEY_E)
+	game.player.position = Vector2(250, -30)
 	var apples: Crate = crate(Crate.Kind.APPLES)
 	var t: float = 0.0
-	while apples.position.x < 525.0 and t < 8.0:
+	while apples.position.x < 430.0 and t < 8.0:
 		await get_tree().physics_frame
 		t += 1.0 / 120.0
 	key(KEY_D, true)
-	mouse(MOUSE_BUTTON_LEFT, true)
+	var steps: int = 0
 	while not game.player.hauling and t < 14.0:
 		await get_tree().physics_frame
 		t += 1.0 / 120.0
+		steps += 1
+		if game.player.overboard or game.player.position.x > 515.0:
+			mouse(MOUSE_BUTTON_LEFT, true)
+		if steps % 12 == 0 and mode.begins_with("--demo"):
+			print("t%.1f player %s v%s apples %s gap %.0f held %s" % [t, game.player.position.round(), game.player.linear_velocity.round(), apples.position.round(), game.player._distance_to(apples), game.player.held])
+			if pics:
+				await shot()
 	key(KEY_D, false)
 	say(game.player.hauling, "the safety line catches you")
 	var saved: Crate = game.player._haul_crate
 	say(saved != null, "a crate grabbed going over comes back too (%s)" % (Crate.NAMES[saved.kind] if saved != null else "none"))
+	if pics:
+		for i: int in 5:
+			await wait(0.3)
+			await shot("-haul")
 	await wait(3.0)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	say(not game.player.hauling, "and puts you back on your feet at %s" % game.player.position)

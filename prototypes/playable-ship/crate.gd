@@ -32,6 +32,8 @@ var targeted: bool = false
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
+## Counts down after the player bumps it. A bump from the player never sets a crate off.
+var bumped: float = 0.0
 var on_deck: bool = false
 var floor_y: float = 0.0
 var rings: PackedVector2Array = PackedVector2Array()
@@ -75,6 +77,9 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	supported = false
 	on_deck = false
 	for i: int in state.get_contact_count():
+		var body: CollisionObject2D = state.get_contact_collider_object(i) as CollisionObject2D
+		if body != null and body.collision_layer == 8:
+			bumped = 0.4
 		if state.get_contact_local_normal(i).y < -0.7:
 			supported = true
 			if state.get_contact_collider_object(i) is StaticBody2D:
@@ -85,6 +90,7 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 func step(dt: float, gravity: Vector2) -> void:
 	_gravity = gravity
 	_thump_wait = maxf(0.0, _thump_wait - dt)
+	bumped = maxf(0.0, bumped - dt)
 	_fright = maxf(0.0, _fright - dt)
 	lean_abs = absf(rad_to_deg(atan2(gravity.x, gravity.y)))
 	if tied or lost:
@@ -99,7 +105,7 @@ func step(dt: float, gravity: Vector2) -> void:
 			strain += dt * (1.0 + extra * T.SLIP_HURRY) / HOLDS_FOR[kind]
 		else:
 			strain = maxf(0.0, strain - dt)
-		if strain >= 1.0 or absf(linear_velocity.x) > T.KNOCK_LOOSE:
+		if strain >= 1.0 or (absf(linear_velocity.x) > T.KNOCK_LOOSE and bumped <= 0.0):
 			break_free()
 	else:
 		_still = _still + dt if speed < T.REGRIP_SPEED else 0.0
@@ -178,6 +184,10 @@ func end_haul() -> void:
 	linear_damp = 0.0
 	over_edge = false
 	rotation = 0.0
+	loose = false
+	strain = 0.0
+	_still = 0.0
+	_mat.friction = T.GRIP_HOLDING
 
 
 func corners() -> PackedVector2Array:

@@ -39,7 +39,7 @@ float puffs(vec2 p) {
 
 // A bank of cloud that fills everything below its bumpy top.
 vec4 bank(vec2 p, float top, float bump, float scale, float speed, vec3 lit, vec3 shade) {
-	vec2 q = (p + vec2(drift.x * speed, drift.y * speed * 0.3)) * scale;
+	vec2 q = (p + vec2(drift.x * speed, drift.y * speed * 0.3)) * scale * vec2(0.85, 1.75);
 	float n = puffs(q);
 	float depth = (p.y - top) / bump + (n - 0.5) * 2.0;
 	float solid = smoothstep(0.0, 0.06, depth);
@@ -66,11 +66,11 @@ void fragment() {
 		vec2 q = (p + vec2(drift.x * 0.10, drift.y * 0.1)) * vec2(0.0021, 0.0056);
 		float high = smoothstep(0.66, 0.92, puffs(q)) * (1.0 - smoothstep(0.3, 0.6, h));
 		col = mix(col, vec3(1.0, 0.95, 0.92), high * 0.55);
-		vec4 a = bank(p, 10.0, 260.0, 0.0030, 0.16, vec3(1.0, 0.88, 0.76), vec3(0.72, 0.60, 0.70));
+		vec4 a = bank(p, 30.0, 200.0, 0.0030, 0.16, vec3(1.0, 0.88, 0.76), vec3(0.72, 0.60, 0.70));
 		col = mix(col, a.rgb, a.a);
-		vec4 b = bank(p + vec2(900.0, 0.0), 150.0, 220.0, 0.0034, 0.42, vec3(0.97, 0.76, 0.69), vec3(0.50, 0.43, 0.64));
+		vec4 b = bank(p + vec2(900.0, 0.0), 150.0, 170.0, 0.0034, 0.42, vec3(0.97, 0.76, 0.69), vec3(0.50, 0.43, 0.64));
 		col = mix(col, b.rgb, b.a);
-		vec4 c = bank(p + vec2(300.0, 0.0), 300.0, 190.0, 0.0036, 0.85, vec3(0.80, 0.66, 0.76), vec3(0.34, 0.33, 0.55));
+		vec4 c = bank(p + vec2(300.0, 0.0), 290.0, 150.0, 0.0036, 0.85, vec3(0.80, 0.66, 0.76), vec3(0.34, 0.33, 0.55));
 		col = mix(col, c.rgb, c.a);
 		COLOR = vec4(col, 1.0);
 	}

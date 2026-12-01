@@ -21,18 +21,20 @@ const GRIP_HOLDING := 0.9       # Friction before a crate breaks loose.
 const GRIP_SLIDING := 0.155      # Friction once it's going.
 const SLIP_ANGLE := 9.5         # Lean past this and loose crates start to tremble.
 const SLIP_HURRY := 0.28        # How much faster they give way for each extra degree.
-const KNOCK_LOOSE := 45.0       # A shove this fast sets a crate off early.
+const KNOCK_LOOSE := 85.0       # A shove this fast sets a crate off early. Keep it faster than a push.
 const SLIDE_DRAG := 0.35        # Keeps sliding crates slow enough to chase.
 const REGRIP_SPEED := 14.0
 const REGRIP_TIME := 0.3
 const CRATE_BOUNCE := 0.12
-const OVERBOARD_DRAG := 1.1     # Falling crates slow down, so you can dive after one.
+const OVERBOARD_DRAG := 1.9     # Falling crates slow down, so you can dive after one.
 
 # --- Player ---
 const PLAYER_WEIGHT := 1.6
 const RUN_SPEED := 335.0
 const UPHILL_COST := 0.95       # How much a slope slows you going up (and helps you going down).
 const DRAG_SPEED := 190.0       # Top speed while holding a crate.
+const PUSH_SPEED := 70.0       # Walking into a crate. Slow, so running past one doesn't send it overboard.
+const PUSH_DELAY := 0.22        # How long you lean on a crate before it starts to move.
 const LEG_PUSH := 2500.0        # How hard you can push. Too low and the iron always wins.
 const AIR_PUSH := 1300.0
 const JUMP_SPEED := 500.0
@@ -55,7 +57,9 @@ const UNTIE_TIME := 0.35
 const TIE_BRAKE := 4.5          # How much leaning on a crate slows it while you tie it.
 
 # --- Safety line ---
-const LINE_LENGTH := 560.0
+const DIVE_RANGE := 360.0       # Hold grab after jumping off and you dive at a crate this close.
+const DIVE_SPEED := 480.0
+const LINE_LENGTH := 640.0
 const HAUL_TIME := 1.25
 const LOST_DEPTH := 980.0
 

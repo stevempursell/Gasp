@@ -162,10 +162,10 @@ func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
 	_menu_help.text = "%s  Grab (hold)      %s  Tie or untie (hold)\n%s  Pull the lever      %s  Jump\n%s  Move      Up and down  Climb" % [
-		_word("grab"), _word("tie"), _word("lever"), _word("jump"), _word("move")]
+		word_for("grab"), word_for("tie"), word_for("lever"), word_for("jump"), word_for("move")]
 
 
-func _word(action: String) -> String:
+func word_for(action: String) -> String:
 	var w: String = LABELS[action][device]
 	if w == "LMB":
 		return "Left mouse"

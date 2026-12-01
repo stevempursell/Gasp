@@ -41,6 +41,8 @@ var _climb: float = 0.0
 var _coyote: float = 0.0
 var _jump_wait: float = 0.0
 var _bonk: float = 0.0
+var _pushing: Crate = null
+var _push_time: float = 0.0
 var _floor_v: Vector2 = Vector2.ZERO
 var _arm_force: Vector2 = Vector2.ZERO
 var _hold_offset: Vector2 = Vector2.ZERO
@@ -122,6 +124,7 @@ func step(dt: float) -> void:
 	_pick_target()
 	_step_tie(dt)
 	_step_grab()
+	_step_push(dt)
 	if not Ship.DECK_AREA.has_point(position):
 		overboard = true
 	elif grounded:
@@ -302,6 +305,16 @@ func _step_grab() -> void:
 	apply_central_force(_arm_force)
 
 
+## Walking into a crate does nothing much at first. Keep going and it starts to move, slowly.
+func _step_push(dt: float) -> void:
+	if _pushing == null or _pushing.lost or _pushing.tied or held != null:
+		_push_time = 0.0
+		return
+	_push_time += dt
+	if _push_time > T.PUSH_DELAY:
+		_pushing.break_free()
+
+
 func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	if hauling:
 		return
@@ -309,14 +322,17 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	var was_grounded: bool = grounded
 	grounded = false
 	_floor_v = Vector2.ZERO
+	_pushing = null
 	for i: int in state.get_contact_count():
 		var n: Vector2 = state.get_contact_local_normal(i)
 		if n.y < -0.55:
 			grounded = true
 			_floor_v = state.get_contact_collider_velocity_at_position(i)
-		elif _bonk <= 0.0:
+		else:
 			var c: Crate = state.get_contact_collider_object(i) as Crate
-			if c != null and c != held and c != tying and n.dot(c.before_hit) > T.BONK_SPEED:
+			if c != null and absf(n.x) > 0.6 and absf(_move) > 0.3 and signf(_move) != signf(n.x):
+				_pushing = c
+			if _bonk <= 0.0 and c != null and c != held and c != tying and n.dot(c.before_hit) > T.BONK_SPEED:
 				_bonk = T.BONK_TIME
 				_let_go()
 				_grab_latch = true
@@ -342,6 +358,15 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		want = _move * top * (1.0 + gravity_dir.x * signf(_move) * T.UPHILL_COST)
 		if grounded:
 			want += _floor_v.x
+		if _pushing != null and held == null:
+			var slow: float = T.PUSH_SPEED / sqrt(_pushing.mass * 0.5) if _pushing.loose else 0.0
+			want = clampf(want, -slow, slow)
+	if overboard and held == null and not grounded and Input.is_action_pressed("grab"):
+		var prize: Crate = dive_target()
+		if prize != null:
+			var chase: Vector2 = prize.linear_velocity + (prize.position - position).normalized() * T.DIVE_SPEED
+			state.linear_velocity = v.lerp(chase, 1.0 - exp(-7.0 * dt))
+			return
 	if grounded:
 		var legs: float = T.LEG_PUSH * (0.25 if _dragged_over else 1.0) * dt
 		var need: float = want - v.x - (pull.x + _arm_force.x / mass) * dt
@@ -360,6 +385,16 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	if v.y < 0.0 and not grounded and not overboard and not Input.is_action_pressed("jump"):
 		v.y += T.GRAVITY * 0.9 * dt
 	state.linear_velocity = v
+
+
+func dive_target() -> Crate:
+	var best: Crate = null
+	var nearest: float = T.DIVE_RANGE
+	for c: Crate in crates:
+		if c.over_edge and not c.lost and position.distance_to(c.position) < nearest:
+			nearest = position.distance_to(c.position)
+			best = c
+	return best
 
 
 # --- The safety line. You can't lose the sailor, and whatever they're holding comes back too. ---
@@ -384,7 +419,7 @@ func _start_haul() -> void:
 func _clear_landing(side: float) -> Vector2:
 	var y: float = -150.0 if side > 0.0 else Ship.UPPER_Y - 130.0
 	for i: int in 6:
-		var x: float = side * (430.0 - 60.0 * float(i))
+		var x: float = side * (350.0 - 60.0 * float(i))
 		if side < 0.0 and x > Ship.HATCH_LEFT - 60.0:
 			break
 		var clear: bool = true

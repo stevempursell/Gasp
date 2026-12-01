@@ -45,7 +45,7 @@ func play(sound: String, volume: float = 1.0, pitch: float = 1.0) -> void:
 	_next = (_next + 1) % _voices.size()
 	v.stream = _bank[sound]
 	v.volume_db = linear_to_db(clampf(volume, 0.001, 1.0)) - 4.0
-	v.pitch_scale = pitch * _rng.randf_range(0.94, 1.06)
+	v.pitch_scale = maxf(0.1, pitch) * _rng.randf_range(0.94, 1.06)
 	v.play()
 
 

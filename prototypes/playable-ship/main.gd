@@ -61,6 +61,7 @@ var _close_calls: int = 0
 var _creak_wait: float = 1.0
 var _hen_wait: float = 2.0
 var _first_pull: bool = true
+var _dive_hint: bool = true
 var _lever_to: float = 0.0
 
 
@@ -128,6 +129,16 @@ func _add_controls() -> void:
 	_bind("lever", [KEY_E], [JOY_BUTTON_Y])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
 	_bind("menu", [KEY_ESCAPE], [JOY_BUTTON_START])
+	# Godot's menus don't use A, B, W or S unless we add them.
+	for pair: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var e: InputEventJoypadButton = InputEventJoypadButton.new()
+		e.button_index = pair[1]
+		e.device = -1
+		InputMap.action_add_event(pair[0], e)
+	for pair: Array in [["ui_up", KEY_W], ["ui_down", KEY_S]]:
+		var e: InputEventKey = InputEventKey.new()
+		e.physical_keycode = pair[1]
+		InputMap.action_add_event(pair[0], e)
 
 
 func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: float = 0.0, mouse: int = 0) -> void:
@@ -362,6 +373,7 @@ func _physics_process(dt: float) -> void:
 	_set_gravity(down)
 	_fx.gravity_dir = down
 	player.gravity_dir = down
+	player.step(dt)
 	var moving: float = 0.0
 	var rattle: float = 0.0
 	var busy: bool = _ball_t < 1.0 or player.hauling or player.overboard
@@ -422,6 +434,9 @@ func _check_overboard(c: Crate, down: Vector2) -> void:
 			_fx.hen_flies_home(c.position)
 			_sounds.play("squawk", 0.8)
 			hud.say("You lost the hen's crate. She's not happy, but she's flying home.", 4.0)
+		elif _dive_hint and not player.overboard:
+			_dive_hint = false
+			hud.say("Next time, jump after it and hold %s! Your safety line will bring you back." % hud.word_for("grab"), 5.0)
 		else:
 			hud.say("You lost the %s!" % Crate.NAMES[c.kind], 2.5)
 
@@ -507,8 +522,12 @@ func _process(dt: float) -> void:
 	ship.ballast_x = lerpf(_ball_was, ballast_x, part)
 	ship.lever_angle = lerp_angle(ship.lever_angle, _lever_to, 1.0 - exp(-16.0 * dt))
 	var at: Vector2 = player.shown_position().rotated(shown)
-	var want: Vector2 = Vector2(at.x * T.LOOK_AHEAD, -75.0 + clampf(at.y - 60.0, 0.0, 600.0) * 0.45)
-	_look = _look.lerp(want, 1.0 - exp(-3.2 * real))
+	var want: Vector2 = Vector2(at.x * T.LOOK_AHEAD, -75.0)
+	if player.overboard or player.hauling:
+		# Follow them down.
+		want.x += signf(at.x) * maxf(0.0, absf(at.x) - 480.0) * 0.8
+		want.y += clampf(at.y, 0.0, 900.0) * 0.75
+	_look = _look.lerp(want, 1.0 - exp(-(6.0 if player.overboard else 3.2) * real))
 	var view: Vector2 = _look
 	if not steady:
 		view.y += sin(_t * 0.9) * 5.0
@@ -544,6 +563,10 @@ func _update_prompts() -> void:
 	hud.prompts.clear()
 	hud.ropes_left = player.ropes_left
 	if player.hauling:
+		return
+	var falling: Crate = player.dive_target() if player.overboard and player.held == null else null
+	if falling != null:
+		_prompt(_screen(falling.position) + Vector2(0, -62), "grab", "Hold to dive")
 		return
 	var c: Crate = player.target
 	if near_lever():
