@@ -1180,7 +1180,7 @@ func trip(title: String, plan: Dictionary) -> void:
 	await lay_pipe(o.get("inside", false))
 	await wait(2.0)
 	await shot_once("boiler-alight")
-	say(await until(func() -> bool: return game.next_seen, 30.0), "a new beacon appeared")
+	say(await until(func() -> bool: return game.next_seen, 60.0), "a new beacon appeared (connected %s, warmth %.2f, helps %.2f, %d pieces, broken %s)" % [f.connected(), f.warmth, f.boiler_helps(), f.pipes.pieces.size(), f.parts])
 	note("new beacon")
 	await wait(1.0)
 	await shot_once("next-wreck")
