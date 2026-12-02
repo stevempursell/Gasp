@@ -59,3 +59,23 @@ The PM asked how the pixel art looks, with the choices "Looks right" or "Change 
 
 **What this means:** the first art is good enough for now, but it isn't final. **The final art should match the concept
 art as closely as possible.** Only change something when a game mechanic needs it, and say what that mechanic is.
+
+**This replaces the earlier rule against copying the concept art's ship and layout.** Steve made the concept art and
+wants the game to match it. Leave the name sign blank, and don't add the concept art's HUD, until Steve says otherwise.
+
+**The PM's plan for a closer match (not approved yet):**
+- **Change these to match the concept art:**
+  - The hull: riveted metal plates mixed with wood, with patches, rust and a torn edge.
+  - Rooms below deck: a bedroom with a hammock, a hold full of crates and a workshop with a glowing bench.
+  - A wheelhouse with windows above the deck.
+  - An engine room packed with pipes and gauges.
+  - Torn canvas.
+  - The player's proportions and clothes: a smaller head, goggles, a brown jacket, gloves and boots.
+  - The level of detail.
+- **Keep these, because a mechanic needs them:**
+  - **Two balloons:** each side's lift tips the ship, and the cranks balance it. Style them like the concept art, and
+    keep the torn sails as decoration.
+  - **One deck players can walk the length of,** with ladders. More floors can come from rooms players build.
+  - **Things players can use should stand out from background detail,** so busy art doesn't bring the clutter back.
+- **The quickest way to match it closely is to give PixelLab the concept art as a style guide.** That means uploading
+  it, which needs Steve's yes. Art A's session should do this, because the art hasn't been accepted yet.
