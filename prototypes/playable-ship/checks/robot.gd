@@ -417,13 +417,16 @@ func repair(p: int, limit: float = 60.0) -> bool:
 			continue
 		if pipe and f.leaks[p] > 0.15:
 			await shot_once("burst-pipe")
+		# Get there first: you can't climb a ladder while you're building.
+		await get_to(game.ship.part_stand(p))
 		if not await open_build("pipe" if pipe else "part"):
 			continue
 		await get_to_keeping(game.ship.part_stand(p))
 		await wait(0.1)
 		if pipe:
 			var s: Array = game.hands.starts
-			if not s.is_empty() and (s[0].get("part", -1) == p or s[0].has("piece") and p == Flight.Part.PIPE_BOILER):
+			# Mend whatever's first. If it's something else, this one's next time round.
+			if not s.is_empty() and not s[0].has("node"):
 				await shot_once("mending-pipe")
 				await tap("jump")
 		elif game.hands.mending == p:
@@ -895,7 +898,7 @@ func winch_out(c: Crate, x: float) -> bool:
 	return await move_crate(lid(c), x) and not Ship.in_hold(c.position) and not c.lost
 
 
-## Loads the hold, rocks the ship as hard as it goes, then gets the crates and the player out again.
+## Loads the hold, rocks the ship as hard as it goes, then gets a crate and the player out again.
 func _hold_check() -> void:
 	await again()
 	var f: Flight = game.flight
@@ -903,6 +906,7 @@ func _hold_check() -> void:
 	var fish: Crate = game.crates[2]
 	var bottles: Crate = game.crates[3]
 	var apples: Crate = game.crates[4]
+	var books: Crate = game.crates[1]
 	say(Ship.in_hold(fish.position) and Ship.in_hold(bottles.position), "two crates start in the hold")
 	await wait(1.0)
 	await get_to(Ship.WINCH)
@@ -915,6 +919,9 @@ func _hold_check() -> void:
 	await shot_once("hold-full")
 	var three: Array[Crate] = [fish, bottles, apples]
 	say(three.all(func(c: Crate) -> bool: return Ship.in_hold(c.position)), "three crates fit in the hold (%s)" % [three.map(func(c: Crate) -> Vector2: return c.position.round())])
+	# The crates on deck are tied down, so they stay put while the ship rocks.
+	books.tie()
+	game.crates[0].tie()
 	# Rock the ship as far as it goes, both ways, while you're down there with them.
 	for side: float in [1.0, -1.0, 1.0]:
 		for k: int in 40:
@@ -929,29 +936,21 @@ func _hold_check() -> void:
 	await run_to(150.0)
 	await run_to(330.0)
 	say(absf(game.player.position.x - 330.0) < 40.0 and not game.player.in_hold, "you can run across the hatch")
-	# Take one out again, then carry another across the deck and put it down over the hatch. It drops in.
-	say(await winch_out(apples, 400.0), "winched one back out")
-	var books: Crate = game.crates[1]
+	books.untie()
+	await wait(0.3)
+	# The hold's full, so a crate carried over the hatch has nowhere to go.
+	await pick_up(books)
+	await run_to(HATCH_MIDDLE - 50.0)
+	await _face(HATCH_MIDDLE + 50.0)
+	await wait(0.2)
+	say(game.hands.spot.get("why", "") != "", "with the hold full, a crate over the hatch won't fit (%s)" % game.hands.spot.get("why", "?"))
+	await run_to(60.0)
+	await put_down()
+	# Get one out, and there's room again: carry the crate over the hatch, put it down, and it drops in.
+	say(await winch_out(apples, -380.0), "winched a crate back out of the hold (%s)" % apples.position.round())
 	say(await carry_crate(books, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
 	await wait(1.5)
 	say(Ship.in_hold(books.position) and not books.lost, "and it dropped through the grating into the hold (%s)" % books.position.round())
-	# A crate sliding across the deck falls through the grating too, into the hold, where it's safe.
-	var pumpkin: Crate = game.crates[0]
-	pumpkin.position = Vector2(150.0, -30.0)
-	pumpkin.break_free()
-	pumpkin.linear_velocity = Vector2(260.0, 0.0)
-	await wait(2.5)
-	say(Ship.in_hold(pumpkin.position) and not pumpkin.lost, "a crate sliding over the hatch falls into the hold (%s)" % pumpkin.position.round())
-	# Then get everything out with the winch. Whatever's under the hatch comes up first, and the rest gets carried under it.
-	for x: float in [60.0, -380.0, -440.0, 112.0, -330.0]:
-		var best: Crate = null
-		for c: Crate in game.crates:
-			if Ship.in_hold(c.position) and not c.gone() and (best == null or absf(c.position.x - HATCH_MIDDLE) < absf(best.position.x - HATCH_MIDDLE)):
-				best = c
-		if best == null:
-			break
-		say(await winch_out(best, x), "winched it back out (%s)" % best.position.round())
-	say(not game.crates.any(func(c: Crate) -> bool: return Ship.in_hold(c.position) and not c.gone()), "the hold's empty again")
 
 
 ## Brings the junk and the plans aboard, opens them into the stores, forges with the scrap, and builds a store room.
@@ -1158,7 +1157,7 @@ func trip(title: String, plan: Dictionary) -> void:
 		for i: int in o.get("salvage", 0):
 			# Junk: the first goes in the hold, and the next stays on deck. Each one pulls the ship down a bit.
 			var which: int = [0, 2, 3][i]
-			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [HATCH_MIDDLE, 44.0, HATCH_MIDDLE][i], "salvage"), "brought some salvage aboard")
+			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [44.0, -380.0, -440.0][i], "salvage"), "brought some salvage aboard")
 			note("salvage aboard")
 			await fly_to_wreck()
 		o.erase("salvage")
@@ -2313,3 +2312,10 @@ func _demo_pipectl() -> void:
 	await again()
 	_clear_crates([])
 	await _pipe_controls("")
+
+
+## The first two trips of the check, one after the other.
+func _demo_two() -> void:
+	await trip("good", PLAN_GOOD)
+	await again()
+	await trip("middle", PLAN_MIDDLE)

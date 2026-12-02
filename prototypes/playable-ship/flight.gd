@@ -545,6 +545,13 @@ func broken_pipe() -> Pipes.Piece:
 
 func break_part(part: int) -> void:
 	parts[part] = State.BROKEN
+	# The boiler's pipe breaks in one place: outside if any of it is, or anywhere if it's all inside.
+	if part == Part.PIPE_BOILER and broken_pipe() == null and not pipes.pieces.is_empty():
+		var which: Pipes.Piece = pipes.pieces[pipes.pieces.size() >> 1]
+		for p: Pipes.Piece in pipes.pieces:
+			if not Pipes.piece_inside(p.a, p.b):
+				which = p
+		which.broken = true
 	just_broke.append(part)
 
 

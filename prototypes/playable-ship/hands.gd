@@ -609,8 +609,10 @@ func _find_starts() -> Array[Dictionary]:
 		var at: Vector2 = s["at"]
 		if absf(at.x - player.position.x) < 110.0 and at.y > feet.y - 300.0 and at.y < feet.y + 190.0:
 			close.append(s)
-	close.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return (a["at"] as Vector2).distance_to(player.position) < (b["at"] as Vector2).distance_to(player.position))
+	# Mending comes first, because it's more urgent and the boiler's pipe may be right beside it.
+	var far: Callable = func(s: Dictionary) -> float:
+		return (s["at"] as Vector2).distance_to(player.position) - (300.0 if not s.has("node") else 0.0)
+	close.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far.call(a) < far.call(b))
 	return close
 
 
