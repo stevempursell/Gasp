@@ -10,14 +10,20 @@ inside, cool sky outside), but bends wherever play needs it: clearer edges, bigg
 glance. [Steve rejected one fixed picture of the ship](../direction/2026-12-02-art-second-pass.md), so nothing here is
 drawn as one.
 
-**Before anyone draws, Steve needs to answer the questions at the end.** Several of them change every size on this
-page. Rows that depend on an answer say **Not decided** and name the question.
+**Before anyone draws, Steve needs to answer the questions at the end.** [Steve has answered the first one: the
+player is 48 px tall](../direction/2026-12-02-art-scale.md). Rows that depend on another answer say **Not decided**
+and name the question.
+
+**Effects aren't drawn.** They come from Sprite Fusion's free effects library and are ported to Godot by a Dev (see
+section 9).
 
 ## How to read this list
-- **Sizes are in art pixels at the first pass's scale:** the player is about **48 px tall**, and the smallest building
-  tile is **16 px**. That's "Scale A". If Steve picks the smaller "Scale B" (player about 24 px, tile 8 px, see Q1),
-  **halve every size.** Sizes come from what version 4 actually draws: the game's player is 56 units tall, so 1 game
-  unit is about 0.86 art pixels, rounded to whole tiles.
+- **Sizes are in art pixels. The player is about 48 px tall,** as Steve chose, and the smallest building tile is
+  **16 px**. Sizes come from what version 4 actually draws: the game's player is 56 units tall, so 1 game unit is
+  about 0.86 art pixels, rounded to whole tiles.
+- **Zoomed out at the wheel, 48 px art is shown smaller and may look grainy.** Steve's answer is haze: clouds pass in
+  front of the ship, so the view looks soft for a reason. That's a game feature (see "Haze in front of the ship" in
+  section 8), not a reason to draw anything smaller.
 - **When:**
   - **Now:** version 4 already shows this, so it needs real art to replace the painted placeholder.
   - **Next:** the design already asks for it, or it's the obvious next step (more rooms, more wrecks, more player moves).
@@ -106,7 +112,7 @@ is fuller **at a glance**.
 | **Load ring and skirt** | Where the balloon meets its ropes and burner flame | 32 × 16 | — | Its own piece, so ropes can attach to fixed points | Ropes to the beam and deck | Now |
 | **Rope** (rigging, safety line, winch rope) | Holds balloons; the safety line pulls a fallen player back | 1–2 px repeating segment, 8 px long | Slack and tight are done by the game | One tile the game stretches. Tight ropes "hum" (game) | Ends tie into fittings | Now |
 | **Rope fittings**: cleat, eye bolt, pulley | Where ropes meet the beam and deck | 8 × 8 each | — | Separate, so ropes can attach anywhere | Socket on the beam, deck or roof | Now |
-| **Burner** (one under each balloon) | Heat goes up into the balloon. It breaks in storms | 48 × 24 cup | Intact; **broken** (cracked, coughs sooty flame) | Body; **flame** (3 sizes: pilot, normal, roaring × 4 flicker frames); soot smoke for broken; glow | Sits on the beam. A pipe socket on its side | Now |
+| **Burner** (one under each balloon) | Heat goes up into the balloon. It breaks in storms | 48 × 24 cup | Intact; **broken** (cracked, coughs sooty flame) | Body; crack overlay; glow. **The flame isn't drawn:** it's the library's Fire, sized by the game from pilot light to roaring, with soot from Fog when broken (section 9) | Sits on the beam. A pipe socket on its side | Now |
 | **Adding or removing a balloon** | Design idea, not approved | — | Being built (outline), deflating | — | — | Later |
 
 ## 4. Pipes
@@ -118,7 +124,7 @@ Pipe is an **auto-joining set**: the game picks the right piece from which neigh
 
 | Piece | What players do with it | Size | States and frames | Layers or pieces, and why | Joins | When |
 |---|---|---|---|---|---|---|
-| **Straight** (across and up-down) | Carries heat | 48 × 48 cell, pipe about 10 px thick | Intact, **burst** | Pipe; **flow layer** (hot gas moving along, 4–6 frames, or done by the game); **joint flanges** at each cell edge so pieces read as separate pieces | Meets the next cell's flange in the middle of the cell edge | Now |
+| **Straight** (across and up-down) | Carries heat | 48 × 48 cell, pipe about 10 px thick | Intact, **burst** | Pipe; **joint flanges** at each cell edge so pieces read as separate pieces | Meets the next cell's flange in the middle of the cell edge | Now |
 | **Corner** (4 turns) | Turns the pipe | 48 × 48 | Intact, burst | Same layers | Two edges | Now |
 | **T join** (4 ways) | Splits heat: the branches share | 48 × 48 | Intact, burst | Same, plus a **valve socket** | Three edges | Now (the ship's own pipe has splits). Players can't lay T joins in version 4 |
 | **Cross** | Four ways | 48 × 48 | Intact | Same | Four edges | Next |
@@ -126,7 +132,7 @@ Pipe is an **auto-joining set**: the game picks the right piece from which neigh
 | **Pass-through collar** | Where pipe goes through a wall, floor or deck. Shows the change from outside to inside | 16 × 16 collar | — | Its own piece, so the boundary is obvious | Wall or floor socket | Now |
 | **Inside versus outside pipe** | Outside is shorter but storms break it; inside is safe | — | Two looks for every piece above | Version 4 marks inside pieces with a **grey band**. Proposed: outside pipe is bare copper with exposed bolts; inside pipe is lagged (wrapped) with a band. **Shape as well as colour** | — | Now. **Not decided** which look means which (Q7) |
 | **Brass stripe on laid pipe** | Tells pipe the player laid apart from the ship's own pipe (version 4 does this already) | 4 px stripe along the pipe | — | Overlay layer, so any piece can have it | — | Now |
-| **Burst pipe** | Only a third of the heat gets through. Spray shows it | Same cells | Split with peeled metal, 1 frame; spray (see effects) | Burst overlay, plus spray effect, plus the spanner mark | Same joins | Now |
+| **Burst pipe** | Only a third of the heat gets through. Spray shows it | Same cells | **Tearing open** (3 frames: bulge, split, peeled open), then stays burst | Burst overlay, drawn in Aseprite because the metal changes shape. The spray and the gas moving along the pipe are made in code (section 9). Plus the spanner mark | Same joins | Now |
 | **Being laid** (outline) | Shows where the next piece will go | Same cells | Fits (bright, steady edge, tick); doesn't fit (broken edge, cross); "take up" (arrow back) | Outline is a **single-colour version** of each piece, so the game can tint it | Snaps to the open end | Now |
 | **Pole** (from the player's hands to the pipe's end) | Shows what the player is guiding | 2 px line, 8 px hook end | — | The game draws the line; only the hook end is art | Player's hand to the open end | Now |
 | **Valve** (on a pipe) | Turns a branch on or off. Up opens, down shuts | 24 × 24 | **Open** (handle along the pipe), **shut** (handle across, plus a cross above it) | Body and handle separate, so the handle can turn | Fits a T join or straight socket | Now |
@@ -139,12 +145,12 @@ has the part players grab as its own layer, so the game can light it up.
 
 | Piece | What players do with it | Size | States and frames | Layers or pieces, and why | Joins | When |
 |---|---|---|---|---|---|---|
-| **Tank** | Holds the gathered heat. Pipes go in and out. Must be swappable for better tanks | About 72 × 96 (version 4: 84 × 116 units). First pass: 64 × 64 | **Fill level** (empty to full, 6 steps, or a fill layer the game crops); gas swirling inside (6 frames); vent open | Shell; **window** showing the gas; gas fill layer; glow; pipe ports at fixed heights; vent | Stands on the floor. Pipe ports at the standard pipe height | Now |
+| **Tank** | Holds the gathered heat. Pipes go in and out. Must be swappable for better tanks | About 72 × 96 (version 4: 84 × 116 units). First pass: 64 × 64 | **Fill level** (empty to full, 6 steps, or a fill layer the game crops); vent open | Shell; **window** showing the gas; gas fill layer; glow; pipe ports at fixed heights; vent. The gas swirling in the window is made in code from the library's Fog (section 9) | Stands on the floor. Pipe ports at the standard pipe height | Now |
 | **Bigger tank** (seen on the next wreck) | The thing players want next | About 112 × 128 (version 4: 132 × 150 units) | As above, plus far-away small version | Same layers as the tank, so it's one design in two sizes | Same ports | Now (seen far away), Next (to get) |
-| **Boiler** | Arrives in a crate. Built anywhere. Connecting its pipe warms the home | About 56 × 64 (version 4: 68 × 78 units). **The tool test was 48 × 48** (Q1) | Outline; **cold and cracked** (crack layer closes in 3 steps as it's mended); **lit** (fire flicker 4 frames); small version for icons | Already done in the test as `pipes`, `body`, `fire_glow`, `door_grille`. Add `cracks` and `pressure gauge needle` | Pipe stubs on both sides at the standard pipe height. Feet on the floor | Now (redo the test at game size) |
-| **Forge and workshop** | Grab it, choose pipe or a new part. It smelts scrap with heat by itself | About 80 × 64 (version 4: 74 × 60 units) | Cold; **working** (fire, metal glowing on the anvil, embers rising) | Stove; firebox door; **fire** (4 frames); **anvil**; **hot metal on the anvil** (cold, warm, white-hot); tools on the wall; glow | Stands in a room. A pipe socket by the workshop valve | Now |
+| **Boiler** | Arrives in a crate. Built anywhere. Connecting its pipe warms the home | About 56 × 64 (version 4: 68 × 78 units), a little taller than the player. **The tool test was 48 × 48,** so redo it at this size | Outline; **cold and cracked** (crack layer closes in 3 steps as it's mended); **lit**; small version for icons | Already done in the test as `pipes`, `body`, `fire_glow`, `door_grille`. Add `cracks` and `pressure gauge needle`. The fire behind the grille flickers with the library's Fire, or the game flickers `fire_glow` | Pipe stubs on both sides at the standard pipe height. Feet on the floor | Now (redo the test at game size) |
+| **Forge and workshop** | Grab it, choose pipe or a new part. It smelts scrap with heat by itself | About 80 × 64 (version 4: 74 × 60 units) | Cold; **working** (fire, metal glowing on the anvil, embers rising) | Stove; firebox door; **anvil**; **hot metal on the anvil** (cold, warm, white-hot); tools on the wall; glow. Fire and rising embers are the library's Fire and Embers (section 9) | Stands in a room. A pipe socket by the workshop valve | Now |
 | **The hen** (sits on the warm stove) | Charm. Gets scared in storms | 16 × 16 | Sitting (bob, 2 frames), scared (wide eyes, 2 frames) | Separate, so it can sit anywhere warm | On the stove | Now (keep? Q10) |
-| **Engine** (in the cabin) | Drives the propeller. Breaks in storms | About 56 × 48 | Running (shake, 2 frames); broken (smoke) | Body, moving part, glow | Floor. Shaft to the propeller | Now |
+| **Engine** (in the cabin) | Drives the propeller. Breaks in storms | About 56 × 48 | Running (shake, 2 frames); broken (smoke from section 9) | Body, moving part, glow | Floor. Shaft to the propeller | Now |
 | **Propeller** | Moves the ship. Uses a little heat | About 32 × 64 | **Spin** (4 frames, faster or slower by the game); stopped; **broken** (bent blade, wobbly spin) | Blades separate from the hub and mount | Stern mount socket | Now |
 | **Steering wheel** | Grab it to fly: up and down for height, left and right for speed | About 48 × 64 with its stand | Turns to show the set speed | Wheel separate from the stand, so the game can turn it; a **marked spoke** (yellow in version 4) so the turn reads | Stand on the floor | Now |
 | **Burner crank with dial** (2) | Up for more heat on that side, down for less | About 32 × 64 (crank, post and dial) | Handle positions (5 frames), or turned by the game | Post; **handle**; **dial face**; **needle** (where it's set); **heat arc** (how hot the balloon is now). Separate, because they show two different things | Floor. A rope or pipe up to its burner | Now |
@@ -154,7 +160,7 @@ has the part players grab as its own layer, so the game can light it up.
 | **Trolley** | Runs along the beam carrying the hook | 32 × 24 | Wheels turning (2 frames) | Separate from the beam | Rides on the beam | Now |
 | **Boom** | Slides out from the beam's end to reach the wreck, and tips up | 16 tall, repeats; end piece 32 × 32 | Pulled in, sliding out | Repeating segment and end, so it can be any length | Slides out of the beam's end | Now |
 | **Hook** | Hooks any crate or salvage | 16 × 24 | Empty, holding | Hook separate from the rope | Bottom of the winch rope | Now |
-| **Scoop mouth** | Lowered into hot air to gather heat. Gets knocked shut. Breaks | About 48 × 48 | **Lowered and open** (gas swirling in, 4 frames); **reeled in**; **shut** (with a big cross, readable far away); **broken** (dented, gathers slowly) | Mouth, flap, gas swirl, glow | On the end of the hose | Now |
+| **Scoop mouth** | Lowered into hot air to gather heat. Gets knocked shut. Breaks | About 48 × 48 | **Lowered and open**; **reeled in**; **shut** (with a big cross, readable far away); **broken** (dented, gathers slowly) | Mouth, flap, glow. The gas swirling in is made in code (section 9) | On the end of the hose | Now |
 | **Scoop hose** | Joins the mouth to the ship | 16 × 16, repeats | — | Repeating segment the game bends | Bow socket | Now |
 | **Scoop handle** (lever) | Down lowers it, up reels it in | 24 × 48 | Up, middle, down | Base and lever separate | Deck | Now |
 | **Spanner mark** | Bounces over each broken thing | 16 × 16 | Bounce (game) | One piece | Above a broken part | Now |
@@ -167,7 +173,7 @@ stores. They're built from a **crate kit**, so every kind shares a body and only
 
 | Piece | What players do with it | Size | States and frames | Layers or pieces, and why | Joins | When |
 |---|---|---|---|---|---|---|
-| **Crate body** in 3 sizes | Carry, set down, slide, tie, open | **Small 32 × 32, wide 48 × 32, big 48 × 48** (version 4's are 40–58 × 40–52 units) | Closed; **trembling** (game shakes it); **lid off** (open, 3 frames: prise, lift, lean); gone (puff) | Back and inside; **contents**; **front slats with gaps** so you can see what's inside; corner posts; **lid**. Separate so contents show through and the lid can come off | Bottom edge sits on the floor. Rope point at the top middle for the hook | Now |
+| **Crate body** in 3 sizes | Carry, set down, slide, tie, open | **Small 32 × 32, wide 48 × 32, big 48 × 48** (version 4's are 40–58 × 40–52 units) | Closed; **trembling** (game shakes it); **lid off** (open, 3 frames: prise, lift, lean); gone (the library's Pickup carries the contents off to the stores) | Back and inside; **contents**; **front slats with gaps** so you can see what's inside; corner posts; **lid**. Separate so contents show through and the lid can come off | Bottom edge sits on the floor. Rope point at the top middle for the hook | Now |
 | **Contents and labels**: apples, bottles, fish, books, pumpkin | Everyday cargo. Tells players what's what without reading | 16 × 16 each | — | Content picture, and a **stencil label** on the slats (shape, not just colour) | Inside a crate body | Now |
 | **Junk crate** | Holds scrap. Heavy | Wide 48 × 40 | Full of bent metal | Scrap pieces as contents | — | Now |
 | **Plans crate** | Holds the store room's plans and some scrap | Wide 48 × 32 | Rolled plans inside | Plans as contents | — | Now |
@@ -175,7 +181,7 @@ stores. They're built from a **crate kit**, so every kind shares a body and only
 | **Tied down** | Crate won't slide | Rope tile + 8 × 8 floor ring | Tying (flash), tight, humming when the ship leans | Rope drawn by the game round the crate; rings are separate | Floor ring sockets | Now |
 | **On the hook** | Winched aboard, swings | — | Hanging | Rope point on the crate | Hook | Now |
 | **Delivery crate** (for missions) | Must not be opened; deliver it | Same sizes | Sealed, with a seal mark | A **seal** overlay, so any crate can become one | — | Later |
-| **Sliding and overboard** | Shows loose cargo | — | Scrape dust as it slides; tumble as it falls | Effects only | — | Now |
+| **Sliding and overboard** | Shows loose cargo | — | Scrape dust as it slides; tumble as it falls | Effects only (section 9) | — | Now |
 
 ## 7. The player
 The player is the scale for everything else. All moves are drawn **facing right** and flipped for left. Version 4 draws
@@ -206,10 +212,10 @@ the thing); hat; **scarf** (the game can trail it in the wind). Splitting the fr
 | **Open a crate** | Holding up on a crate | 4–6 | Prise the lid | Now |
 | **Build and fit** | Building something, fitting a new part | 4 loop (hammer) | Also used when the outline is confirmed | Now |
 | **Lay pipe** | Guiding pipe with the pole | Hold 2, push 3 | Holds the pole's end | Now |
-| **Bonked** | Hit by a crate or a lurch | 3, plus stars effect | — | Now |
+| **Bonked** | Hit by a crate or a lurch | 3, plus stars (the library's Sparkle) | — | Now |
 | **Flail and overboard** | Falling off the ship | 4 loop | — | Now |
 | **Hauled back** | The safety line pulls the player in | 2–3 | Rope from the waist | Now |
-| **Sweat drops** | Pushing hard | Effect, 3 frames | — | Now |
+| **Sweat drops** | Pushing hard | Made in code, as version 4 does | — | Now |
 | **Weld or hammer at the forge** | If the forge becomes hands-on | 6 | Concept art pose | Later |
 | **Portrait** | Menus, end of trip | 64 × 64 | — | Later |
 
@@ -224,36 +230,66 @@ the thing); hat; **scarf** (the game can trail it in the wind). Splitting the fr
 | **Far-away wreck** | The next wreck, small in the sky, with the bigger tank showing | About 96 × 64 silhouette | — | Silhouette and a **tank highlight**, so the tank is what you notice | — | Now |
 | **Loose junk** (pieces floating near wrecks) | Later, if scrap can be picked up outside crates | 16–24 each | — | — | — | Later |
 | **More wreck kinds** (other ships, sunk rooms) | Variety between trips | Kit | — | — | — | Next |
+| **Haze in front of the ship** (a game feature for a Dev) | At the wheel, zoomed out, a cloud or two drifts between the camera and the ship, so the view looks hazy for a reason and the 48 px art shrunk down doesn't look grainy. [Steve's idea](../direction/2026-12-02-art-scale.md) | Across the screen | Thicker the further out you zoom; thin or gone when walking around. **It must never hide** rough patches, hot currents, the beacon, the wreck or storm warnings, and it mustn't flicker (steady view) | **Not drawn:** ported from the library's **Fog**, which already passes in front of characters. Version 4 already has thin clouds passing in front of the ship (`main.gd`), so the Dev builds on those | In front of the ship, behind the screen's pictures | Now (when the real art goes in) |
+| **Haze cloud puffs** (art, only if Fog isn't enough) | Bigger, painted-looking clouds for the haze, matching the sky | 3–4 puffs, 128–256 px wide, soft pixel edges, in the sky's colours | — | Separate pictures, so the game can move and fade each one | — | Next, only if the ported Fog doesn't look right |
 | **Sky layers** | The gas giant and clouds | Wraps left to right; size per layer in `sky.gd` | Darkened in storms by the game | **Already painted by the game in code.** Painted pictures can replace one layer at a time (`towers.png` and so on) | — | Later (only if painted layers look better) |
 | **Hot currents and rough patches** | Fly the scoop through currents, steer round patches | Drawn by the game | — | Could later use painted textures | — | Later |
 | **Trade post, other ships, the title screen planet** | Mentioned in the design | — | — | — | — | Later |
 
 ## 9. Effects
-Version 4 makes all of these in code. Effects should **all look like the same hot gas**, as Steve asked: scoop, pipes,
-tank, leaks, vent and balloons.
+**Effects aren't drawn.** They come from [Sprite Fusion's free pixel-art effects
+library](https://www.spritefusion.com/pixel-art-vfx), which Steve pointed to ([note](../direction/2026-12-02-art-scale.md)).
+It has 25 effects, each made as code (one TypeScript file each), not as pictures. **A Dev ports each one used to
+Godot.** The effects run as code, so they can change size, colour and timing to match what's happening, which drawn
+frames can't. Each row says where its effect comes from:
+- **Ported:** one of the library's effects, ported to Godot and recoloured to fit the game.
+- **Built from:** made in code by changing one or more of the library's effects. For example, the library has no steam,
+  so steam is built from Fog and Embers.
+- **Drawn:** drawn in Aseprite, only for things that change shape and that the library can't do.
 
-| Piece | What it shows | Size | Frames | Notes | When |
+**Licence:** the library's FAQ says the effects are MIT licensed and free for commercial games. That's from the web
+page only. **Before any effect goes into the game, check the licence text in what's downloaded, and record it in
+[`docs/licenses.md`](../licenses.md)** in the same commit, as that page's rules ask. Nothing has been downloaded yet.
+
+**Hot gas should all look like the same stuff,** as Steve asked: the scoop, pipes, tank, leaks, vent and balloons all
+use one gas effect built from Fog, tinted warm.
+
+| Effect | What it shows | Where it comes from | Library effect | Notes | When |
 |---|---|---|---|---|---|
-| **Hot gas puff** | Heat moving anywhere | 8, 12, 16 px | 4 (form, swirl, thin, fade) | One set the game tints and moves. Most other gas effects reuse it | Now |
-| **Gas flow streaks** in pipes | Heat moving through a pipe | 8 × 4 | 4 | Or done by the game's flow layer | Now |
-| **Pipe spray** (burst pipe) | Heat lost from a broken pipe | 24 × 24 | 4 loop | Only while heat moves | Now |
-| **Vent puff** | Tank full, heat wasted | 16 × 32 | 4 | — | Now |
-| **Balloon cooling shimmer** | Heat drifting off the top | 16 × 24 | 4 | — | Now |
-| **Steam** | Boiler, forge, broken things | 16 × 24 | 6 | — | Now |
-| **Soot and smoke** | Broken burner, broken engine | 16 × 16 | 6 | Darker gas | Now |
-| **Burner flame** | See burners | — | — | — | Now |
-| **Forge fire and embers** | The forge working | 4 × 4 embers; fire 24 × 24 | 4 | — | Now |
-| **Sparks** | Hammering, fitting parts, hits | 4 × 4 | 3 | Short, bright | Now |
-| **Dust** | Landing, crates sliding, building | 8 × 8 | 4 | — | Now |
-| **Splinters** | Hard hits, crates breaking open | 4–8 | 3 | — | Now |
-| **Build "done" pop** | Something's been built or a part fitted | 32 × 32 | 4 | Dust ring and a glint | Now |
-| **Pipe snap glint** | A pipe piece clicks into place | 16 × 16 | 3 | Makes laying pipe feel good | Now |
-| **Storm hit** | A rough patch shoves the ship | Screen shake (game), debris 8 px | 4 | **No harsh flashes** (steady view rule) | Now |
-| **Rain and wind streaks** | Being in the storm | 2 × 16 | 2 | Drawn in front of the ship | Next |
-| **Lightning** (far away) | Sky only; mustn't look like danger | Done by the sky | — | — | Now (code) |
-| **Light glows** | Lamps, fires, home warming | 64 × 64 soft round | — | Godot light textures, not pixel art | Now |
-| **Tie flash** | A crate's just been tied | Rope highlight | 2 | — | Now |
-| **Crate opened** | Contents go into the stores | 24 × 24 puff | 4 | Plus the stores showing for a moment | Now |
+| **Hot gas** | Heat moving anywhere: the one gas look everything else uses | Built from | Fog | Small, warm puffs that drift and fade. The game moves them from where heat starts to where it goes | Now |
+| **Gas moving along pipes** | Which pipes are carrying heat | Built from | Fog, Embers | Bright streaks moving along the pipe. Version 4 already does this in code | Now |
+| **Gas swirling into the scoop and the tank** | The scoop gathering heat; the tank filling | Built from | Fog, Pickup | Gas pulled inwards, the way Pickup pulls sparkles in | Now |
+| **Pipe spray** | A burst pipe losing heat, only while heat moves | Built from | Fog, Impact | A jet of gas with a few sparks | Now |
+| **Pipe tearing open** | A pipe bursting in a storm | Drawn | — | The burst overlay in section 4 (3 frames). The metal changes shape, which the library can't do | Now |
+| **Vent puff** | The tank's full, and heat's being wasted | Built from | Fog | A short burst upwards | Now |
+| **Balloon cooling** | Heat drifting off the top of a balloon | Built from | Fog | Thin and rising. More of it up high | Now |
+| **Steam** | Boiler, forge, broken things | Built from | Fog, Embers | Pale, rising, fading. The library has no steam effect | Now |
+| **Soot and smoke** | A broken burner or engine | Built from | Fog, Embers | Dark gas, with ash | Now |
+| **Burner flame** | Heat going into a balloon | Ported | Fire | The game sets its size, from pilot light to roaring. Coughs and gutters when broken | Now |
+| **Forge fire and embers** | The forge is working | Ported | Fire, Embers | Low and dim when the forge waits | Now |
+| **Boiler fire** | The boiler's lit | Ported | Fire | Behind the grille. Or the game just flickers the boiler's own `fire_glow` layer | Now |
+| **Sparks** | Hammering, fitting a part, metal hitting metal | Ported | Impact | Sparks only | Now |
+| **Dust** | Landing, crates sliding, building | Ported | Impact | Dust only | Now |
+| **Splinters** | Hard knocks, crates scraping | Ported | Impact | Chips and shards only | Now |
+| **A part breaking** | A storm breaks a burner, the propeller or the scoop | Ported | Explosion | Small, with no ground. Shows clearly what broke and where | Now |
+| **Storm hit** | A rough patch shoves the ship | Ported | Impact | Debris and a shake (the game). **No harsh flashes** (steady view) | Now |
+| **Lightning in rough patches** | A rough patch is dangerous | Ported | Lightning | Forked bolts inside the patch, flickering more as you get close. The faint lightning far away stays in the sky's own code, and mustn't look like danger | Now |
+| **Rain and mist** | Being in the storm | Ported | Rain | Splashes on the deck and roofs only | Next |
+| **Haze in front of the ship** | Softens the view when zoomed out (section 8) | Ported | Fog | — | Now |
+| **Glints** | A pipe piece snapping into place, a crate tied down, shiny things | Ported | Sparkle | Makes laying pipe and tying down feel good | Now |
+| **Stars when bonked** | The player's been knocked | Ported | Sparkle | Circling over the head | Now |
+| **Crate opened** | What's inside goes into the stores | Ported | Pickup | The contents are pulled off towards the stores. Then the stores show for a moment | Now |
+| **Built or fitted** | Something's been built, a part fitted or the boiler connected | Ported | Power Up | A short glow around the thing's outline, plus Sparkle | Now |
+| **Light glows** | Lamps, fires, the home warming | Not the library | — | Godot lights, not pixel art | Now |
+| **Hot currents** | Glowing ribbons of gas to fly the scoop through | Built from | Embers, Fog | Version 4 draws them in code. Only if they need to look better | Later |
+| **Gases, cold and other weather** | Special gases, the cold high sky | Ported | Poison, Snow, Ice, Bubbles | Only if those ideas are approved and designed | Later |
+
+**The library effects used:** 10 now (Fire, Embers, Fog, Impact, Explosion, Rain, Lightning, Sparkle, Pickup and
+Power Up), and up to 4 more later (Poison, Snow, Ice and Bubbles). The others (Slash, Muzzle Flash, Blood, Dash &
+Blink, Energy, Shield, Black Hole, Holy Light, Heal & Mana, Fireflies and Falling Leaves) don't fit the game yet.
+
+**Dev jobs:** port Fog, Fire, Embers and Impact first, since most other effects are built from them. Then Sparkle,
+Pickup, Power Up, Explosion and Lightning, then Rain. Build the haze in front of the ship with Fog.
 
 ## 10. Building outlines and the screen
 **Nothing may rely on colour alone.** Every "fits" or "doesn't fit" uses shape too: a steady edge with a tick, or a
@@ -287,7 +323,8 @@ broken edge with a cross.
 ---
 
 ## Rough count
-These are separate things to draw. Frames, tiles and layers inside one piece aren't counted separately.
+These are separate things to draw in Aseprite. Frames, tiles and layers inside one piece aren't counted separately.
+Effects are counted apart, because they're code, not drawings.
 
 | Group | Now | Next | Later | Total |
 |---|---|---|---|---|
@@ -298,10 +335,17 @@ These are separate things to draw. Frames, tiles and layers inside one piece are
 | 5. Machines and controls | 21 | 0 | 1 | **about 22** |
 | 6. Crates and cargo | 8 | 0 | 1 | **about 9** (3 bodies, 8 contents) |
 | 7. The player | 22 moves | 0 | 2 | **about 24 moves, about 110 frames** |
-| 8. Wrecks and the world | 5 | 1 | 4 | **about 10** |
-| 9. Effects | 19 | 1 | 0 | **about 20** |
+| 8. Wrecks and the world | 5 | 2 | 4 | **about 11** (the haze cloud puffs only if Fog isn't enough) |
+| 9. Effects | 0 | 0 | 0 | **none drawn** (the pipe tearing open is counted in pipes) |
 | 10. Outlines and the screen | 21 | 0 | 2 | **about 23** |
-| **All** | | | | **about 165 pieces** |
+| **All to draw** | | | | **about 147 pieces** |
+
+| Effects (code, for a Dev) | Now | Next | Later | Total |
+|---|---|---|---|---|
+| Ported from the library | 14 | 1 | 1 | **16** |
+| Built in code from library effects | 8 | 0 | 1 | **9** |
+| Godot lights | 1 | 0 | 0 | **1** |
+| **Library effects to port** | 10 | | up to 4 | Fire, Embers, Fog, Impact, Explosion, Rain, Lightning, Sparkle, Pickup, Power Up; later Poison, Snow, Ice, Bubbles |
 
 ## Draw these first
 These ten settle the scale, the palette and how pieces join, so everything after them is easier. **Draw 1–3 as one
@@ -314,12 +358,16 @@ scale test** and show Steve before going further.
 4. **Hull: bow, one middle bay and stern.**
 5. **Tank,** with its fill and glow layers.
 6. **Boiler,** redone at game size, with its cracks and lit layers.
-7. **Balloon envelope** in its five fullness states, with the burner and its flame.
+7. **Balloon envelope** in its five fullness states, with the burner. The flame is the library's Fire.
 8. **Crate kit:** the three bodies, a lid, two contents and the tie-down ring.
-9. **Forge and workshop,** with fire, anvil and glow.
+9. **Forge and workshop,** with the anvil, hot metal and glow. The fire is the library's Fire.
 10. **Wheel, crank with dial and valve,** the three controls players use most.
 
 Then the build outline, tick and cross, and the stores icons, because version 4 shows them all the time.
+
+**At the same time, a Dev can start on the effects,** which need no drawing: port Fog, Fire, Embers and Impact from
+the library first, build the hot gas from Fog, and add the haze in front of the ship. Check and record each effect's
+licence in `docs/licenses.md` first.
 
 ---
 
@@ -327,19 +375,17 @@ Then the build outline, tick and cross, and the stores icons, because version 4 
 **These change how the whole ship is put together, so they need a conversation first.** None of them has been chosen
 on Steve's behalf.
 
-1. **How big is a pixel?** The first pass drew the player about 48 px tall. The concept art's figures look about 30 px.
-   Version 4 zooms out a lot at the wheel (to about 0.36) and back in when walking (about 0.82). Pixel art only stays
-   sharp when it's shown at whole sizes (1×, 2×, 3×), so the art size and the zoom levels need to fit together.
-   - **Scale A (player 48 px):** more detail, closer to the first pass. At the wheel it would be shrunk, and could look
-     blurry or grainy, which is what Steve disliked about the second pass.
-   - **Scale B (player about 24 px):** looks like the concept art's chunky pixels. It can be shown at 2× when walking
-     and 1× at the wheel, so it always stays sharp. It's about a quarter of the drawing work for the same ship.
-   - Either way, the zoom at the wheel may need to change to a whole step. What should it feel like to play?
-2. **One grid for everything?** The proposal: rooms on 16 px tiles (8 px at Scale B), and pipe on cells 3 tiles
-   across, about one player tall, like version 4. That keeps laying pipe quick. A finer pipe grid would look neater
-   but take more pieces to lay. Is one pipe piece per player height right?
-3. **How tall is a storey?** Version 4's cabin is about three players tall. The concept art's rooms are about two. A
-   lower storey fits more rooms on screen and stacks better. Should rooms be one fixed height, so they always stack?
+1. **How big is a pixel? Answered:** [the player is 48 px tall](../direction/2026-12-02-art-scale.md). When the art
+   looks grainy zoomed out at the wheel, clouds pass in front of the ship so the view looks hazy for a reason (section
+   8). The zoom levels stay as they are.
+2. **One grid for everything?** The proposal, still sound at 48 px: rooms on **16 px tiles** (a third of the player),
+   and pipe on **48 px cells**, 3 tiles across and about one player tall, like version 4's pipe grid. That keeps laying
+   pipe quick, and pipe always lines up with walls and floors. A finer pipe grid (24 px) would look neater but take
+   twice as many pieces to lay. Is one pipe piece per player height right?
+3. **How tall is a storey?** At 48 px, the proposal is **96 px from floor to floor**: a 16 px floor and 80 px of
+   headroom, which is two pipe cells and about two players, like the concept art's rooms. Version 4's cabin is taller,
+   about 144 px (three players). A lower storey fits more rooms on screen and stacks neatly; the Dev would need to check
+   the player's jump still fits under a ceiling. Should rooms be one fixed height, so they always stack?
 4. **Cut away, or walls that fade?** The concept art shows every room cut open, with no front wall. That's clearest for
    building and pipe. The other choice is a front wall that fades when the player walks in, which looks more like a
    ship from outside but hides what's inside.
@@ -375,13 +421,14 @@ on Steve's behalf.
 18. **The concept art's floating helper drone:** wanted later, perhaps as the helpers that steer for you?
 
 ## What I couldn't work out
-- **The real on-screen pixel size.** Version 4 has no art files, so I could only convert its measurements. The final
-  sizes depend on Q1 and the zoom levels.
+- **The exact sizes.** Version 4 has no art files, so I could only convert its measurements to a 48 px player. The
+  first scale test will show whether any piece needs to change.
+- **Each library effect's options.** I only read the library's index page, not each effect's page, so I don't know
+  which ones loop, which play once, or how easily each can be recoloured. The Dev porting them will find out.
+- **Whether the ported Fog is enough for the haze,** or whether it needs drawn cloud puffs.
 - **Whether the forge becomes its own room** or stays a corner of the cabin. The design calls it "the workshop" and
   "the forge" in different places.
 - **How rooms below the deck would work,** and whether the hold's position stays fixed.
-- **How the boiler test's 48 × 48 fits:** version 4's boiler is a little taller than the player, but the test boiler
-  is the same height as the first-pass player.
 - **Which later rooms Steve actually wants.** The later rooms here come from the concept art, not from an approved
   design.
 - **The sky:** version 4 paints it in code, and Steve likes it. This list assumes it stays that way unless painted
