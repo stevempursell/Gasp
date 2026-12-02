@@ -566,7 +566,10 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 		var rest: Array[Vector2i] = net.shortest([from] as Array[Vector2i], net.boiler, cost)
 		if not f.stores.has("pipe", rest.size() - 1):
 			if not await forge(0, mini(8, rest.size() - 1 - f.stores.count["pipe"])) and not f.stores.has("pipe"):
-				return false
+				# Short of scrap or heat: go the shorter way, outside, and keep trying.
+				note("couldn't forge enough pipe (%s), so going the short way" % f.stores.describe())
+				cost = 1.0
+				continue
 		if not await open_build("pipe"):
 			continue
 		await get_to_keeping(Ship.stand_for(net.at(from)))
