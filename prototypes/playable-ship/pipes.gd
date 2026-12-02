@@ -35,6 +35,9 @@ class Piece:
 	var a: Vector2i
 	var b: Vector2i
 	var broken: bool = false
+	## A valve you've built into it, and whether it's shut.
+	var valve: bool = false
+	var shut: bool = false
 
 	func has(n: Vector2i) -> bool:
 		return a == n or b == n
@@ -138,8 +141,9 @@ func take_up(p: Piece) -> void:
 	pieces.erase(p)
 
 
-## Whether the tank and the boiler are joined by pipe. If "whole_only", broken pieces don't count.
-func joined(whole_only: bool = false) -> bool:
+## Whether the tank and the boiler are joined by pipe. If "whole_only", broken pieces don't count. If
+## "open_only", pieces with a shut valve don't either, so heat can only get through the open ones.
+func joined(whole_only: bool = false, open_only: bool = false) -> bool:
 	if tank.is_empty() or boiler.is_empty():
 		return false
 	var seen: Dictionary[Vector2i, bool] = {}
@@ -151,7 +155,7 @@ func joined(whole_only: bool = false) -> bool:
 		if boiler.has(n):
 			return true
 		for p: Piece in pieces_at(n):
-			if whole_only and p.broken:
+			if whole_only and p.broken or open_only and p.valve and p.shut:
 				continue
 			var m: Vector2i = p.other(n)
 			if not seen.has(m):

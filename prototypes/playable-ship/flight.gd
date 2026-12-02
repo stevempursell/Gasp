@@ -14,7 +14,7 @@ enum Make { PIPE, PART }
 ## Everything that can break. The pipes come first.
 enum Part { PIPE_LEFT, PIPE_RIGHT, PIPE_SCOOP, PIPE_WORKSHOP, PIPE_BOILER, BURNER_LEFT, BURNER_RIGHT, PROPELLER, SCOOP }
 ## Every way heat can leave.
-enum Out { COOLING, BURNER, PROPELLER, WORKSHOP, LEAK, VENT }
+enum Out { COOLING, BURNER, PROPELLER, WORKSHOP, LEAK, VENT, BOILER }
 
 ## Where the weather can hit the ship, and what might break there.
 const ZONES: Array[Array] = [
@@ -48,6 +48,8 @@ var right: float = T.START_BALLOON
 var set_left: float = T.START_BALLOON
 var set_right: float = T.START_BALLOON
 var open_workshop: bool = true
+## The boiler's fire door. Shut, the boiler takes no heat from the pipe and slowly goes cold.
+var boiler_door_open: bool = true
 
 # --- The scoop ---
 var scoop_out: float = 0.0       # 0 is stowed, and 1 is all the way down.
@@ -89,7 +91,9 @@ var flow_propeller: float = 0.0
 var flow_scoop: float = 0.0      # What the scoop is gathering.
 var flow_scoop_pipe: float = 0.0 # How much of that reaches the tank end of the pipe.
 var flow_vent: float = 0.0
-var flow_boiler: float = 0.0     # Heat on its way to the balloons, which the boiler helps to warm.
+var flow_boiler: float = 0.0     # Heat going along your pipe to the boiler.
+## How much of the heat the boiler wants is getting there, from 0 to 1. It's 0 while a valve on its pipe is shut.
+var boiler_fed: float = 0.0
 var waste_left: float = 0.0      # What a broken burner burns without adding any lift.
 var waste_right: float = 0.0
 var cooling_left: float = 0.0
@@ -98,7 +102,7 @@ var leaks: Array[float] = []     # One for each Part.
 
 # Everything that has come in and gone out, so a check can make sure no heat goes missing.
 var total_in: float = 0.0
-var outs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var outs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 func _init() -> void:
@@ -192,6 +196,16 @@ func how_many_broken() -> int:
 
 func connected() -> bool:
 	return boiler_built and pipes.joined()
+
+
+## Connected, with every valve on the way open, so heat can get to the boiler.
+func boiler_open() -> bool:
+	return connected() and boiler_door_open and pipes.joined(false, true)
+
+
+## How warm the boiler is trying to get: as warm as its pipe lets it, if it's getting the heat it needs.
+func warmth_wanted() -> float:
+	return boiler_helps() * boiler_fed
 
 
 ## Turns a point on the ship into a place in the sky: how far across, then how high.
@@ -301,7 +315,8 @@ func step(dt: float) -> void:
 	_step_scoop(dt)
 	_move_heat(dt)
 	_cool(dt)
-	warmth = move_toward(warmth, boiler_helps(), dt / T.WARM_UP)
+	var want: float = warmth_wanted()
+	warmth = move_toward(warmth, want, dt / (T.WARM_UP if want > warmth else T.BOILER_COOLS))
 	_fly(dt)
 	_step_lean(dt)
 
@@ -367,27 +382,29 @@ func _move_heat(dt: float) -> void:
 	var working: bool = open_workshop and not queue.is_empty()
 	var shop_gets: float = gets_through(Part.PIPE_WORKSHOP)
 	var propeller: float = T.PROPELLER_USE * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
+	var feeding: bool = boiler_open()
 	var need: Array[float] = [
 		clampf((set_left - left) / burner_gets(0), 0.0, most),
 		clampf((set_right - right) / burner_gets(1), 0.0, most),
 		propeller * absf(set_speed) * dt,
-		minf(T.WORKSHOP_SPEED * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0]
-	var got: Array[float] = [0.0, 0.0, 0.0, 0.0]
+		minf(T.WORKSHOP_SPEED * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0,
+		T.BOILER_USE * dt if feeding else 0.0]
+	var got: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	var supply: float = minf(T.PIPE_SPEED * dt, tank)
-	for pass_number: int in 4:
+	for pass_number: int in 5:
 		var asking: int = 0
-		for i: int in 4:
+		for i: int in 5:
 			if need[i] - got[i] > 0.000001:
 				asking += 1
 		if asking == 0 or supply <= 0.000001:
 			break
 		var share: float = supply / float(asking)
-		for i: int in 4:
+		for i: int in 5:
 			if need[i] - got[i] > 0.000001:
 				var more: float = minf(share, need[i] - got[i])
 				got[i] += more
 				supply -= more
-	tank -= got[0] + got[1] + got[2] + got[3]
+	tank -= got[0] + got[1] + got[2] + got[3] + got[4]
 	left += got[0] * burner_gets(0)
 	right += got[1] * burner_gets(1)
 	waste_left = _send_up(Part.PIPE_LEFT, Part.BURNER_LEFT, got[0], dt)
@@ -396,9 +413,15 @@ func _move_heat(dt: float) -> void:
 	_spray(Part.PIPE_WORKSHOP, got[3] * (1.0 - shop_gets), dt)
 	_lose(Out.PROPELLER, got[2])
 	_lose(Out.WORKSHOP, got[3] * shop_gets)
+	# The boiler burns what it gets to warm the ship. A broken piece of its pipe sprays most of it out on the way.
+	var boiler_gets: float = T.BROKEN_PIPE if broken(Part.PIPE_BOILER) else 1.0
+	_spray(Part.PIPE_BOILER, got[4] * (1.0 - boiler_gets), dt)
+	_lose(Out.BOILER, got[4] * boiler_gets)
+	var fed: float = got[4] / need[4] if need[4] > 0.0 else 0.0
+	boiler_fed = lerpf(boiler_fed, fed, 1.0 - exp(-4.0 * dt))
 	flow_left = (got[0] - back_left) / dt
 	flow_right = (got[1] - back_right) / dt
-	flow_boiler = (got[0] + got[1]) / dt if connected() else 0.0
+	flow_boiler = got[4] / dt
 	flow_propeller = got[2] / dt
 	flow_workshop = got[3] / dt
 	var power: float = got[2] / need[2] if need[2] > 0.0 else 1.0
@@ -564,7 +587,8 @@ func reach(goal_x: float) -> float:
 	var slow: float = T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0
 	var hungry: float = T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0
 	var crossing: float = absf(goal_x - x) / (T.FULL_SPEED * slow)
-	var spare: float = maxf(0.0, tank - T.PROPELLER_USE * hungry * crossing)
+	var boiler: float = T.BOILER_USE * crossing if boiler_open() else 0.0
+	var spare: float = maxf(0.0, tank - T.PROPELLER_USE * hungry * crossing - boiler)
 	var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
 	var top: float = height_with(minf(usable(), T.BALLOON_FULL * 2.0))
 	for i: int in 2:

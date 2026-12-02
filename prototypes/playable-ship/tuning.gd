@@ -105,7 +105,7 @@ const START_SCRAP := 8
 
 # --- Building. What each thing needs from the stores. ---
 const BUILD_NEEDS: Dictionary[String, Dictionary] = {
-	"pipe": {"pipe": 1}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
+	"pipe": {"pipe": 1}, "valve": {"pipe": 1}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
 }
 const LAY_REPEAT := 0.18        # Hold confirm, and another piece of pipe goes down this often.
 const ROOM_SIZE := Vector2(110, 100)
@@ -118,6 +118,8 @@ const WARM_LIFT := 0.12         # Once it's connected, heat lifts this much more
 const WARM_COOLING := 0.4       # ...the balloons only lose this much of what they did...
 const WARM_SPEED := 0.25        # ...and the ship is this much faster and quicker to answer.
 const WARM_UP := 5.0            # Seconds to warm up.
+const BOILER_COOLS := 14.0      # Seconds to go cold once a valve's shut or the tank's empty, so a quick dive costs little.
+const BOILER_USE := 0.3         # Heat it burns each second while its valves are open. It only warms the ship while it gets it.
 
 # --- The winch ---
 const HAUL_SPEED := 2.2         # The ship has to be slower than this to hook something on a wreck.
