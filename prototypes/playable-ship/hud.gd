@@ -6,6 +6,7 @@ const Ship := preload("res://ship.gd")
 const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
+const MenuPanel := preload("res://panel.gd")
 
 signal restart_chosen
 signal steady_chosen(on: bool)
@@ -31,6 +32,8 @@ const LABELS: Dictionary[String, Array] = {
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
+	"pause": ["P", "Menu", "Options"],
+	"choose": ["W S", "D-pad", "D-pad"],
 }
 ## Which way to push the stick. Its picture has an arrow for each one.
 const STICK_WAYS: Dictionary[String, Array] = {
@@ -59,10 +62,8 @@ var diving: float = 0.0
 ## The stores, shown for a moment when they change.
 var stores: Stores = null
 var _stores_left: float = 0.0
-## Keeps the stores on the screen, such as while you're at the forge.
-var stores_open: bool = false
-## The build list, while it's open: {"what", "name", "needs", "ready", "picked"} for each row.
-var build_rows: Array[Dictionary] = []
+## The menu in the middle of the screen, for the forge, building, crates and the stores.
+var panel: MenuPanel
 ## What's broken: what it is, what it's doing and where to go.
 var cards: Array[Array] = []
 ## Rough patches off the screen: {"at": where on the screen, "seconds": how soon}.
@@ -93,6 +94,8 @@ var _steady_button: Button
 var _sound_button: Button
 var _first_button: Button
 var _menu_help: Label
+## Where the end of the trip's pause button is, so the mouse can use it.
+var pause_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -102,6 +105,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
 	_build_menu()
+	panel = MenuPanel.new()
+	add_child(panel)
 
 
 ## For something that needs a reaction now. Tips wait until it's gone.
@@ -151,11 +156,22 @@ func _input(event: InputEvent) -> void:
 		device = Device.KEYS
 	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 6.0:
 		device = Device.KEYS
-	if event.is_action_pressed("menu"):
-		toggle_menu()
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and pause_rect.has_point(click.position) and not _menu.visible:
+		get_tree().paused = not get_tree().paused
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("menu"):
+		if _menu.visible or not get_tree().paused:
+			toggle_menu()
+		else:
+			get_tree().paused = false
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _menu.visible:
 		toggle_menu()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause") and not _menu.visible:
+		# P stops and starts the game, wherever you are.
+		get_tree().paused = not get_tree().paused
 		get_viewport().set_input_as_handled()
 
 
@@ -249,6 +265,7 @@ func _draw() -> void:
 	boxes.clear()
 	texts.clear()
 	box_of_text.clear()
+	pause_rect = Rect2()
 	if _end_title != "":
 		_draw_end()
 	else:
@@ -256,18 +273,27 @@ func _draw() -> void:
 		if not _menu.visible:
 			_draw_speed()
 			_draw_cards()
-			_draw_bar()
-			_draw_message()
-			if not build_rows.is_empty():
-				_draw_build_list()
-			elif (_stores_left > 0.0 or stores_open) and stores != null:
-				draw_stores(stores, Vector2(8, size.y - 170.0))
+			if panel.is_open():
+				# The menu goes in the middle, and everything else moves out of its way. Messages show inside it.
+				_draw_panel()
+			else:
+				_draw_bar()
+				_draw_message()
+				if _stores_left > 0.0 and stores != null:
+					draw_stores(stores, Vector2(8, size.y - 170.0))
 			_draw_choice()
 			_draw_beacon()
 			for w: Dictionary in warnings:
 				_draw_warning(w)
-			if grab_at != Vector2.INF:
+			if grab_at != Vector2.INF and not panel.is_open():
 				_draw_grab()
+	if get_tree().paused and not _menu.visible and not panel.is_open():
+		# Stopped with P, or the pause button at the end of the trip.
+		var words: String = "Paused. Press %s to carry on." % word_for("pause")
+		var ps: Vector2 = _text_size(words, 22)
+		var pb: Rect2 = Rect2(size.x * 0.5 - ps.x * 0.5 - SIDE, 96.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
+		_round_box(pb, Color("f2c230"), 10)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
@@ -577,11 +603,12 @@ func _draw_end() -> void:
 		w = maxf(w, _text_width(line, 20))
 	# Your tank beside the bigger one on the next wreck.
 	var pictures: float = 130.0
-	var h: float = 30.0 + title.y + 18.0 + pictures + 22.0 + float(_end_lines.size()) * (line_size.y + APART) + 14.0 + 32.0 + 28.0
+	var h: float = 60.0 + title.y + 18.0 + pictures + 22.0 + float(_end_lines.size()) * (line_size.y + APART) + 14.0 + 32.0 + 28.0
 	var box: Rect2 = Rect2((size - Vector2(w + 80.0, h)) * 0.5, Vector2(w + 80.0, h))
 	_round_box(box, Color(INK, 0.95 * fade), 18)
 	var x: float = size.x * 0.5
-	var y: float = box.position.y + 30.0
+	var y: float = box.position.y + 60.0
+	pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
 	_text(_end_title, Vector2(x - title.x * 0.5, y), 32, Color("ffd98a", fade), box)
 	y += title.y + 18.0 + pictures
 	var mine: Vector2 = T.TANKS[flight.tank_kind]["size"]
@@ -714,48 +741,6 @@ func _draw_bar() -> void:
 		x += gap
 
 
-## The build list: what you've unlocked, what each one needs, and whether there's enough in the stores.
-func _draw_build_list() -> void:
-	var title: String = "Build"
-	var rows: int = build_rows.size()
-	var row_h: float = 50.0
-	var name_w: float = 0.0
-	for r: Dictionary in build_rows:
-		name_w = maxf(name_w, _text_width(r["name"], 20))
-	var w: float = SIDE * 2.0 + 44.0 + APART + name_w + 24.0 + 150.0
-	var ts: Vector2 = _text_size(title, 18)
-	var h: float = TOP * 2.0 + ts.y + APART + row_h * float(rows)
-	var box: Rect2 = _make_room(Rect2(Vector2(size.x * 0.5 - w - 12.0, size.y - 76.0 - h), Vector2(w, h)))
-	_round_box(box, Color(INK, 0.92), 14)
-	_text(title, box.position + Vector2(SIDE, TOP), 18, Color("ffd98a"), box)
-	var y: float = box.position.y + TOP + ts.y + APART
-	for i: int in rows:
-		var r: Dictionary = build_rows[i]
-		var ready: bool = r["ready"]
-		var row: Rect2 = Rect2(box.position.x + 6.0, y, box.size.x - 12.0, row_h - 4.0)
-		if r["picked"]:
-			_round_box(row, Color("5b4a3a"), 10)
-			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
-		var mid: float = row.get_center().y
-		Art.draw_thing(self, r["what"] if r["what"] != "room" else "plans", Vector2(box.position.x + SIDE + 20.0, mid), 0.85)
-		var fade: float = 1.0 if ready else 0.5
-		var name_x: float = box.position.x + SIDE + 44.0 + APART
-		_text(r["name"], Vector2(name_x, mid - _text_size("A", 20).y * 0.5), 20, Color(PAPER, fade), box)
-		# What it needs: a picture of each, and how many. Things you can't build yet say so in words, too.
-		var x: float = name_x + name_w + 24.0
-		var needs: Dictionary = r["needs"]
-		for k: String in needs:
-			Art.draw_thing(self, k, Vector2(x + 14.0, mid), 0.7)
-			var n: String = "%d" % int(needs[k])
-			_text(n, Vector2(x + 32.0, mid - _text_size(n, 18).y * 0.5), 18, Color(PAPER, fade), box)
-			x += 60.0
-		if not ready:
-			_text("Need more", Vector2(x, mid - _text_size("A", 16).y * 0.5), 16, Color("ff9c8a"), box)
-		y += row_h
-	if stores != null:
-		draw_stores(stores, Vector2(box.end.x + 16.0, box.position.y))
-
-
 ## Shows what's in the stores for a moment. The build list and the workshop show them too.
 func show_stores(s: Stores, seconds: float = 3.0) -> void:
 	stores = s
@@ -786,3 +771,285 @@ func draw_stores(s: Stores, at: Vector2, title: String = "In the stores") -> Rec
 	return box
 
 
+
+
+# --- The menu in the middle of the screen ---
+
+const ROW_H := 54.0
+const PICTURE := 44.0
+
+## What each kind of thing in the stores is called, for the stores screen.
+const STORE_NAMES: Dictionary[String, String] = {
+	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans"}
+
+
+## The forge, the build list, a crate or the stores: rows to choose from, then anything else it shows. The game
+## keeps running behind it, so it's see-through at the edges.
+func _draw_panel() -> void:
+	var rows: Array[Dictionary] = panel.rows
+	var title_size: int = 22
+	var name_size: int = 20
+	var small: int = 17
+	var ts: Vector2 = _text_size(panel.title, title_size)
+	var line_h: float = _text_size("A", name_size).y
+	# How wide each part of a row is.
+	var name_w: float = 0.0
+	var needs_w: float = 0.0
+	var note_w: float = 0.0
+	for r: Dictionary in rows:
+		name_w = maxf(name_w, _text_width(r["name"], name_size))
+		needs_w = maxf(needs_w, _needs_width(r))
+		if r.get("note", "") != "":
+			note_w = maxf(note_w, _text_width(r["note"], small))
+	var row_w: float = PICTURE + APART + name_w + (24.0 + needs_w if needs_w > 0.0 else 0.0) + (24.0 + note_w if note_w > 0.0 else 0.0)
+	var pause_w: float = _pause_size().x
+	var extra: Vector2 = _panel_extra_size()
+	var footer: Array[Array] = [["choose", "Choose"], ["jump", "OK"], ["grab", "Back"]]
+	var footer_w: float = _hints_width(footer)
+	var message: Array[String] = []
+	var w: float = maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0
+	if _message_left > 0.0:
+		message = _lines(_message, small, w - SIDE * 2.0)
+	var msg_h: float = 0.0
+	if not message.is_empty():
+		msg_h = float(message.size()) * _text_size("A", small).y + float(message.size() - 1) * APART + APART
+	var h: float = TOP + maxf(ts.y, 44.0) + APART + ROW_H * float(rows.size()) + (APART + extra.y if extra.y > 0.0 else 0.0) + msg_h + APART + 34.0 + TOP
+	# In the middle of the space that's free: right of the height chart, and left of any cards about damage.
+	var left: float = CHART.end.x + 70.0
+	var right: float = size.x - 8.0
+	for b: Rect2 in boxes:
+		if b.position.x > size.x * 0.6 and b.position.y < 260.0:
+			right = minf(right, b.position.x - 12.0)
+	var x: float = clampf((left + right) * 0.5 - w * 0.5, 8.0, maxf(8.0, size.x - w - 8.0))
+	var y: float = clampf(size.y * 0.47 - h * 0.5, 92.0, maxf(92.0, size.y - h - 8.0))
+	var box: Rect2 = Rect2(x, y, w, h)
+	boxes.append(box)
+	panel.panel_rect = box
+	if panel.paused:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
+	_round_box(box.grow(3.0), Color("c08a55"), 17)
+	_round_box(box, Color(INK, 0.95), 14)
+	var head_h: float = maxf(ts.y, 44.0)
+	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (head_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
+	panel.pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
+	var ry: float = box.position.y + TOP + head_h + APART
+	# The stores show what's in them first, with Close underneath.
+	var extra_first: bool = panel.kind == "stores" and extra.y > 0.0
+	if extra_first:
+		_draw_panel_extra(Vector2(box.position.x + SIDE, ry), box)
+		ry += extra.y + APART
+	panel.row_rects.clear()
+	for i: int in rows.size():
+		var r: Dictionary = rows[i]
+		var row: Rect2 = Rect2(box.position.x + 6.0, ry, box.size.x - 12.0, ROW_H - 4.0)
+		panel.row_rects.append(row)
+		var ready: bool = r.get("ready", true)
+		if i == panel.pick:
+			_round_box(row, Color("5b4a3a"), 10)
+			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
+		var mid: float = row.get_center().y
+		var px: float = box.position.x + SIDE
+		if r.get("picture", "") != "":
+			Art.draw_thing(self, r["picture"], Vector2(px + PICTURE * 0.5, mid), 0.85)
+		elif r["key"] == "close":
+			_arrow(Vector2(px + PICTURE * 0.5 + 6.0, mid), Vector2.LEFT, 12.0, Color(PAPER, 0.7))
+		var fade: float = 1.0 if ready else 0.5
+		var nx: float = px + PICTURE + APART
+		_text(r["name"], Vector2(nx, mid - line_h * 0.5), name_size, Color(PAPER, fade), box)
+		var cx: float = nx + name_w + 24.0
+		if needs_w > 0.0:
+			_draw_needs(r, Vector2(cx, mid), fade, box)
+			cx += needs_w + 24.0
+		if r.get("note", "") != "":
+			var ns: Vector2 = _text_size(r["note"], small)
+			_text(r["note"], Vector2(cx, mid - ns.y * 0.5), small, Color("ff9c8a") if not ready else Color("cfc3b4"), box)
+		ry += ROW_H
+	if extra.y > 0.0 and not extra_first:
+		ry += APART - 4.0
+		_draw_panel_extra(Vector2(box.position.x + SIDE, ry), box)
+		ry += extra.y
+	if not message.is_empty():
+		ry += APART
+		for line: String in message:
+			_text(line, Vector2(box.position.x + SIDE, ry), small, Color("ffd98a"), box)
+			ry += _text_size("A", small).y + APART
+		ry -= APART
+	_draw_hints(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
+	if panel.paused:
+		var words: String = "Paused"
+		var ps: Vector2 = _text_size(words, 22)
+		var pb: Rect2 = Rect2(box.get_center().x - ps.x * 0.5 - SIDE, box.position.y - ps.y - TOP * 2.0 - 12.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
+		boxes.append(pb)
+		_round_box(pb, Color("f2c230"), 10)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+
+
+## How wide the pictures of what a row needs are: a picture and a number for each, then dots for heat.
+func _needs_width(r: Dictionary) -> float:
+	var needs: Dictionary = r.get("needs", {})
+	var w: float = 0.0
+	for k: String in needs:
+		w += 32.0 + _text_width("%d" % int(needs[k]), 18) + APART
+	var heat: int = r.get("heat", 0)
+	if heat > 0:
+		w += 14.0 * float(heat)
+	elif w > 0.0:
+		w -= APART
+	return w
+
+
+func _draw_needs(r: Dictionary, left_mid: Vector2, fade: float, box: Rect2) -> void:
+	var x: float = left_mid.x
+	var needs: Dictionary = r.get("needs", {})
+	for k: String in needs:
+		Art.draw_thing(self, k, Vector2(x + 14.0, left_mid.y), 0.7)
+		var n: String = "%d" % int(needs[k])
+		var ns: Vector2 = _text_size(n, 18)
+		_text(n, Vector2(x + 32.0, left_mid.y - ns.y * 0.5), 18, Color(PAPER, fade), box)
+		x += 32.0 + ns.x + APART
+	for k: int in r.get("heat", 0):
+		draw_circle(Vector2(x + 6.0 + 14.0 * float(k), left_mid.y), 5.0, Color("ffb347", fade))
+
+
+## The forge shows what it's making, and the build list and forge show the stores. The stores screen shows
+## everything in the stores, bigger.
+func _panel_extra_size() -> Vector2:
+	match panel.kind:
+		"forge":
+			var status: String = _forge_status()
+			return Vector2(maxf(_text_width(status, 17) + 44.0 * 4.0 + APART, _stores_strip_width()), 44.0 + APART + 48.0)
+		"build":
+			return Vector2(_stores_strip_width(), 48.0)
+		"stores":
+			var kinds: Array[String] = _stores_kinds()
+			var w: float = _text_width(_stores_words(), 17)
+			for k: String in kinds:
+				w = maxf(w, 56.0 + _text_width(STORE_NAMES[k], 20) + APART + _text_width("%d" % flight.stores.count[k], 20))
+			return Vector2(maxf(w, 360.0), maxf(1.0, float(kinds.size())) * 46.0 + APART + _text_size("A", 17).y)
+	return Vector2.ZERO
+
+
+func _draw_panel_extra(at: Vector2, box: Rect2) -> void:
+	match panel.kind:
+		"forge":
+			# What's still to make. The first one fills up as it's made.
+			var mid: float = at.y + 22.0
+			for i: int in flight.queue.size():
+				var c: Vector2 = Vector2(at.x + 20.0 + 44.0 * float(i), mid)
+				draw_circle(c, 19.0, Color("2b2533"))
+				if i == 0:
+					draw_arc(c, 15.0, -PI * 0.5, -PI * 0.5 + TAU * flight.made / flight.cost_of(flight.queue[0]), 24, Color("ffb347"), 5.0)
+				Art.draw_item(self, flight.queue[i], c, 0.62)
+			var status: String = _forge_status()
+			var sx: float = at.x + 44.0 * float(maxi(1, flight.queue.size())) + APART
+			_text(status, Vector2(sx, mid - _text_size(status, 17).y * 0.5), 17, Color("cfc3b4"), box)
+			_draw_stores_strip(Vector2(at.x, at.y + 44.0 + APART), box)
+		"build":
+			_draw_stores_strip(at, box)
+		"stores":
+			var kinds: Array[String] = _stores_kinds()
+			var y: float = at.y
+			if kinds.is_empty():
+				_text("Nothing yet", Vector2(at.x, y + 23.0 - _text_size("A", 20).y * 0.5), 20, PAPER, box)
+				y += 46.0
+			for k: String in kinds:
+				var mid: float = y + 23.0
+				Art.draw_thing(self, k, Vector2(at.x + 22.0, mid), 0.9)
+				var name: String = STORE_NAMES[k]
+				_text(name, Vector2(at.x + 56.0, mid - _text_size(name, 20).y * 0.5), 20, PAPER, box)
+				var n: String = "%d" % flight.stores.count[k]
+				_text(n, Vector2(at.x + 56.0 + _text_width(name, 20) + APART, mid - _text_size(n, 20).y * 0.5), 20, Color("ffd98a"), box)
+				y += 46.0
+			_text(_stores_words(), Vector2(at.x, y + APART), 17, Color("cfc3b4"), box)
+
+
+func _stores_kinds() -> Array[String]:
+	var kinds: Array[String] = []
+	for k: String in Stores.KINDS:
+		if flight.stores.count[k] > 0:
+			kinds.append(k)
+	return kinds
+
+
+func _stores_words() -> String:
+	return "It all counts at the middle of the ship, so it never tips it."
+
+
+func _forge_status() -> String:
+	if flight.queue.is_empty():
+		return "Nothing to make yet"
+	if not flight.open_workshop:
+		return "Waiting: the forge's valve is shut"
+	if flight.tank < 0.3:
+		return "Waiting for heat in the tank"
+	return "Working"
+
+
+## A row of what's in the stores: a picture and how many of each.
+func _stores_strip_width() -> float:
+	var w: float = _text_width("In the stores", 17) + APART
+	for k: String in _stores_kinds():
+		w += 32.0 + _text_width("%d" % flight.stores.count[k], 18) + APART + 6.0
+	return w
+
+
+func _draw_stores_strip(at: Vector2, box: Rect2) -> void:
+	var mid: float = at.y + 24.0
+	var words: String = "In the stores"
+	_text(words, Vector2(at.x, mid - _text_size(words, 17).y * 0.5), 17, Color("cfc3b4"), box)
+	var x: float = at.x + _text_width(words, 17) + APART
+	var kinds: Array[String] = _stores_kinds()
+	if kinds.is_empty():
+		_text("nothing", Vector2(x, mid - _text_size("A", 17).y * 0.5), 17, PAPER, box)
+	for k: String in kinds:
+		Art.draw_thing(self, k, Vector2(x + 14.0, mid), 0.7)
+		var n: String = "%d" % flight.stores.count[k]
+		_text(n, Vector2(x + 32.0, mid - _text_size(n, 18).y * 0.5), 18, PAPER, box)
+		x += 32.0 + _text_width(n, 18) + APART + 6.0
+
+
+## A short row of buttons and what they do, such as at the bottom of the menu.
+func _hints_width(hints: Array[Array]) -> float:
+	var w: float = 0.0
+	for hint: Array in hints:
+		w += _icon_width(hint[0]) + 8.0 + _text_width(hint[1], 17) + 22.0
+	return w - 22.0
+
+
+func _draw_hints(hints: Array[Array], left_mid: Vector2, box: Rect2) -> void:
+	var x: float = left_mid.x
+	var th: float = _text_size("A", 17).y
+	for hint: Array in hints:
+		_draw_icon(hint[0], Vector2(x, left_mid.y))
+		x += _icon_width(hint[0]) + 8.0
+		_text(hint[1], Vector2(x, left_mid.y - th * 0.5), 17, Color("d9cbb8"), box)
+		x += _text_width(hint[1], 17) + 22.0
+
+
+## The pause button that sits in the corner of the menu, the stores and the end of the trip. It works with the
+## mouse, P, or the controller's Menu or Options button. Returns where it is.
+func _pause_size() -> Vector2:
+	var words: String = "Resume" if get_tree().paused else "Pause"
+	return Vector2(SIDE + 24.0 + APART + _icon_width("pause") + 8.0 + _text_width(words, 17) + SIDE, 44.0)
+
+
+func _draw_pause(top_right: Vector2, _within: Rect2) -> Rect2:
+	var paused: bool = get_tree().paused
+	var words: String = "Resume" if paused else "Pause"
+	var s: Vector2 = _pause_size()
+	var r: Rect2 = Rect2(top_right - Vector2(s.x, 0), s)
+	var hover: bool = r.has_point(get_local_mouse_position())
+	_round_box(r, Color("f2c230") if hover else Color("3b3346"), 10)
+	draw_rect(r, Color("f2c230"), false, 2.0)
+	var mid: Vector2 = Vector2(r.position.x + SIDE + 12.0, r.get_center().y)
+	var col: Color = INK if hover else PAPER
+	if paused:
+		draw_colored_polygon(PackedVector2Array([mid + Vector2(-7, -9), mid + Vector2(9, 0), mid + Vector2(-7, 9)]), col)
+	else:
+		draw_rect(Rect2(mid + Vector2(-8, -9), Vector2(5, 18)), col)
+		draw_rect(Rect2(mid + Vector2(3, -9), Vector2(5, 18)), col)
+	var ix: float = r.position.x + SIDE + 24.0 + APART
+	_draw_icon("pause", Vector2(ix, r.get_center().y))
+	var tx: float = ix + _icon_width("pause") + 8.0
+	_text(words, Vector2(tx, r.get_center().y - _text_size(words, 17).y * 0.5), 17, col, r)
+	return r

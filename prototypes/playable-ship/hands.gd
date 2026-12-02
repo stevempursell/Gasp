@@ -1,7 +1,8 @@
 extends RefCounted
 ## Your hands. One button grabs the thing that's lit up, and pressing it again lets go.
 ## While you're holding something, the movement controls work it and the jump button confirms.
-## The build button opens a list of what you can build. Choose something, and its outline shows where it'll go.
+## Using the forge, a crate or the stores opens a menu in the middle of the screen (panel.gd), and so does the
+## build button. Choose something to build, and its outline shows where it'll go.
 ##
 ## This decides what you'd grab and what it does. player.gd moves the body, winch.gd moves the hook,
 ## and flight.gd does the rest.
@@ -18,6 +19,7 @@ const Fx := preload("res://fx.gd")
 const Hud := preload("res://hud.gd")
 const Place := preload("res://place.gd")
 const Pipes := preload("res://pipes.gd")
+const MenuPanel := preload("res://panel.gd")
 
 ## Something you can grab.
 class Thing:
@@ -29,10 +31,17 @@ class Thing:
 	var size: Vector2
 	var turn: float = 0.0
 	var crate: Crate = null
+	## For a menu: which one it is.
+	var menu: String = ""
+	## For a valve on pipe you've laid: which piece it's on.
+	var piece: Pipes.Piece = null
 
 ## What you can build, and what each one's called.
-const BUILDS: Array[String] = ["pipe", "part", "boiler", "room"]
-const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "part": "New part", "boiler": "Boiler", "room": "Store room"}
+const BUILDS: Array[String] = ["pipe", "valve", "part", "boiler", "room"]
+const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "valve": "Valve", "part": "New part", "boiler": "Boiler", "room": "Store room"}
+## What each crate's menu is called.
+const CRATE_TITLES: Array[String] = ["Crate of apples", "Crate of bottles", "Crate of fish", "Crate of books",
+	"Pumpkin crate", "Crate of junk", "Crate with plans", "The boiler's crate"]
 ## The ship's parts that a new part replaces. Pipe replaces the rest.
 const MACHINES: Array[int] = [Flight.Part.BURNER_LEFT, Flight.Part.BURNER_RIGHT, Flight.Part.PROPELLER, Flight.Part.SCOOP]
 ## The places on the ship's own pipes that can burst.
@@ -46,13 +55,14 @@ var crates: Array[Crate] = []
 var sounds: Sounds
 var fx: Fx
 var hud: Hud
+var panel: MenuPanel
 
 ## What you'd grab now, or null.
 var target: Thing = null
-## What you're holding, or null. Building uses "list", "place", "pipe" and "mend".
+## Everything you could grab from where you are now. Each one glows softly.
+var reachable: Array[Thing] = []
+## What you're holding, or null. A menu is "menu". Building uses "place", "pipe", "fit_valve" and "mend".
 var held: Thing = null
-## What's highlighted at the forge: a Flight.Make.
-var making: int = Flight.Make.PIPE
 ## The wheel: which way you're steering, with up and right positive. The game reads these.
 var steering: Vector2 = Vector2.ZERO
 ## How many parts have been replaced.
@@ -61,9 +71,6 @@ var next_seen: bool = false
 ## Where the crate you're carrying would go: {"feet", "why"}.
 var spot: Dictionary = {}
 
-## The build list: what's on it, and which one's chosen.
-var build_list: Array[String] = []
-var build_pick: int = 0
 ## What you're placing, and where it would go: {"feet", "why", "tip", "pipe"}.
 var placing: String = ""
 var place_spot: Dictionary = {}
@@ -83,11 +90,10 @@ var _away: float = 0.0
 var _click_wait: float = 0.0
 var _rope_wait: float = 0.0
 var _lay_wait: float = 0.0
-var _list_wait: float = 0.0
-## What holding up or down is doing to the crate you've got: "tie", "open" or "".
-var _job: String = ""
-## Stops a held direction doing a second thing straight after the first.
-var _latch: bool = false
+## After a menu closes or something's chosen from it, the same press doesn't do anything else too.
+var _quiet: float = 0.0
+## The valve you'd build into pipe you've laid: the piece it would go on, or null.
+var valve_on: Pipes.Piece = null
 
 ## Something worth saying once per trip. The game decides whether to.
 signal tip(key: String, text: String, seconds: float)
@@ -101,7 +107,11 @@ func is_holding(key: String) -> bool:
 
 
 func is_building() -> bool:
-	return held != null and held.key in ["list", "place", "pipe", "mend"]
+	return held != null and held.key in ["place", "pipe", "fit_valve", "mend"]
+
+
+func in_menu() -> bool:
+	return held != null and held.key == "menu"
 
 
 # --- What you'd grab ---
@@ -128,7 +138,7 @@ func _thing(key: String, stand: Vector2, middle: Vector2, size: Vector2) -> Thin
 ## Everything on the ship you could grab, wherever you are.
 func things() -> Array[Thing]:
 	# While you're carrying something or building, only the places it can go light up.
-	if carrying() != null or is_building():
+	if carrying() != null or is_building() or in_menu():
 		return []
 	var out: Array[Thing] = [
 		_thing("wheel", Ship.HELM, Ship.HELM + Vector2(0, -44), Vector2(70, 92)),
@@ -139,6 +149,18 @@ func things() -> Array[Thing]:
 		_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)),
 		_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)),
 	]
+	if flight.boiler_built:
+		out.append(_thing("boiler", flight.boiler_at, ship.boiler_door(), Vector2(44, 44)))
+	var ledger: Rect2 = ship.stores_spot()
+	var stand_y: float = ledger.end.y if flight.room_built else Ship.HOLD_FLOOR
+	out.append(_thing("stores", Vector2(ledger.get_center().x, stand_y), ledger.get_center(), ledger.size))
+	# Valves you've built into your own pipe.
+	for p: Pipes.Piece in flight.pipes.pieces:
+		if p.valve:
+			var mid: Vector2 = (Pipes.at(p.a) + Pipes.at(p.b)) * 0.5
+			var v: Thing = _thing("pipe_valve", Ship.stand_for(mid), mid, Vector2(46, 46))
+			v.piece = p
+			out.append(v)
 	for c: Crate in crates:
 		if not c.gone() and not c.hung and not c.over_edge and not c.carried:
 			var t: Thing = _thing("crate", c.position, c.position, c.size + Vector2(6, 6))
@@ -174,17 +196,32 @@ func _score(t: Thing) -> float:
 		score -= 14.0
 	if t.crate != null:
 		score += -60.0 if t.crate == player.leaned else (0.0 if player.in_hold else 10.0)
-	if target != null and t.key == target.key and t.crate == target.crate:
+	if target != null and t.key == target.key and t.crate == target.crate and t.piece == target.piece:
 		score -= 6.0
 	return score
+
+
+## Whether a valve, or the boiler's door, is open.
+func is_open(t: Thing) -> bool:
+	match t.key:
+		"valve":
+			return flight.open_workshop
+		"boiler":
+			return flight.boiler_door_open
+		"pipe_valve":
+			return not t.piece.shut
+	return false
 
 
 func _find_target() -> void:
 	var best: Thing = null
 	var best_score: float = INF
+	reachable.clear()
 	if not player.hauling and not player.overboard and not player.stunned() and player.ladder < 0:
 		for t: Thing in things():
 			var score: float = _score(t)
+			if score < INF:
+				reachable.append(t)
 			if score < best_score:
 				best_score = score
 				best = t
@@ -198,14 +235,24 @@ func step(dt: float, locked: bool) -> void:
 	_rope_wait = maxf(0.0, _rope_wait - dt)
 	_wanted = maxf(0.0, _wanted - dt)
 	steering = Vector2.ZERO
+	_quiet = maxf(0.0, _quiet - dt)
 	# So the press that confirms something never makes you jump too.
-	player.no_jump = held != null
-	var pressed: bool = Input.is_action_just_pressed("grab")
-	var build: bool = Input.is_action_just_pressed("build")
+	player.no_jump = held != null or _quiet > 0.0
+	var pressed: bool = Input.is_action_just_pressed("grab") and _quiet <= 0.0
+	var build: bool = Input.is_action_just_pressed("build") and _quiet <= 0.0
 	if locked:
 		target = null
+		if in_menu():
+			panel.close()
 		if is_building():
 			let_go()
+		return
+	if in_menu():
+		# The menu reads its own controls. It closes if you're knocked away, or the crate gets away from you.
+		target = null
+		var c: Crate = held.crate
+		if player.overboard or player.hauling or player.stunned() or c != null and (c.gone() or c.hung or c.over_edge or player.distance_to(c) > T.REACH + 40.0):
+			panel.close()
 		return
 	if build:
 		_toggle_build()
@@ -238,6 +285,9 @@ func _say_why_not() -> void:
 
 
 func _grab(t: Thing) -> void:
+	if t.key in ["bench", "stores"] or t.crate != null:
+		_open_menu(t)
+		return
 	held = t
 	target = null
 	_side_free = false
@@ -259,7 +309,13 @@ func let_go() -> void:
 		return
 	if held.key == "wheel" and absf(flight.set_speed) > 0.1:
 		tip.emit("keeps_going", "The ship keeps its speed while you're away.", 4.0)
-	if held.crate != null:
+	if held.key == "menu":
+		var m: Thing = held
+		held = null
+		if panel.is_open():
+			panel.close()
+		held = m
+	elif held.crate != null:
 		player.let_go()
 	elif not is_building():
 		sounds.play("clunk", 0.3, 0.9)
@@ -287,18 +343,18 @@ func _walked_off(dt: float, move: Vector2) -> bool:
 
 func _use(dt: float) -> void:
 	var move: Vector2 = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("climb_up", "climb_down"))
-	var confirm: bool = Input.is_action_just_pressed("jump")
+	var confirm: bool = Input.is_action_just_pressed("jump") and _quiet <= 0.0
 	if absf(move.x) < 0.3 or signf(move.x) != _ran_in:
 		_side_free = true
 	if held.crate != null:
-		_use_crate(dt, move, confirm)
+		_use_crate(confirm)
 		return
 	if player.overboard or player.hauling:
 		let_go()
 		return
 	match held.key:
-		"list":
-			_use_list(dt, move, confirm)
+		"fit_valve":
+			_use_valve(confirm)
 			return
 		"place":
 			_use_place(confirm)
@@ -320,21 +376,25 @@ func _use(dt: float) -> void:
 				_crank(dt, 0 if held.key == "crank_left" else 1, -move.y)
 			elif _walked_off(dt, move):
 				let_go()
-		"valve":
-			if absf(move.y) > 0.5 and flight.open_workshop != (move.y < 0.0):
-				flight.open_workshop = move.y < 0.0
+		"valve", "pipe_valve", "boiler":
+			# Up opens it, and down shuts it. Heat only goes through while it's open.
+			var open_now: bool = is_open(held)
+			if absf(move.y) > 0.5 and open_now != (move.y < 0.0):
+				match held.key:
+					"valve":
+						flight.open_workshop = move.y < 0.0
+					"boiler":
+						flight.boiler_door_open = move.y < 0.0
+					_:
+						held.piece.shut = move.y > 0.0
 				sounds.play("clunk", 0.5, 1.4)
 				sounds.play("creak2", 0.3, 1.6)
+				if held.key == "pipe_valve" and not held.piece.shut and flight.tank > 0.5 and flight.connected():
+					sounds.play("whoosh", 0.35, 0.7)
 			elif _walked_off(dt, move):
 				let_go()
 		"scoop":
 			_use_scoop(dt, move)
-		"bench":
-			if absf(move.x) > 0.5 and making != (Flight.Make.PIPE if move.x < 0.0 else Flight.Make.PART):
-				making = Flight.Make.PIPE if move.x < 0.0 else Flight.Make.PART
-				sounds.play("click", 0.4, 1.2)
-			if confirm:
-				_forge(making)
 		"winch":
 			_use_winch(confirm)
 
@@ -376,16 +436,141 @@ func _forge(what: int) -> void:
 	flight.add_to_queue(what)
 	sounds.play("clunk", 0.6, 1.5)
 	if not flight.open_workshop:
-		hud.say("The workshop's valve is shut. Open it to start.", 3.5)
+		hud.say("The forge's valve is shut. Open it, by the tank, to start.", 3.5)
 	elif flight.tank < 0.5:
 		hud.say("The tank's empty. The forge will start when there's heat.", 3.5)
 
 
-# --- Building: a list of what you've unlocked, then an outline to put it where you want it ---
+# --- Menus: the forge, building, crates and the stores each open one in the middle of the screen ---
+
+## Opens the menu for something you've used. You hang on to it while the menu's open, and the game keeps going.
+func _open_menu(t: Thing) -> void:
+	var kind: String = "crate" if t.crate != null else ("forge" if t.key == "bench" else t.key)
+	let_go()
+	held = _thing("menu", t.stand, t.at, t.size)
+	held.menu = kind
+	held.crate = t.crate
+	held.turn = t.turn
+	target = null
+	player.busy = true
+	if t.crate == null:
+		player.hold_at = t.at
+		if absf(t.at.x - player.position.x) > 4.0:
+			player.facing = signf(t.at.x - player.position.x)
+	panel.open(kind, _menu_title(), _menu_rows())
+	sounds.play("click", 0.5, 1.0)
+	sounds.play("clunk", 0.3, 1.3)
+
+
+func _menu_title() -> String:
+	match held.menu:
+		"forge":
+			return "The forge"
+		"build":
+			return "Build"
+		"stores":
+			return "The stores"
+		"crate":
+			return CRATE_TITLES[held.crate.kind]
+	return ""
+
+
+## The rows of whichever menu is open. Each one says what it needs, and whether you can do it yet.
+func _menu_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	match held.menu:
+		"forge":
+			for what: int in [Flight.Make.PIPE, Flight.Make.PART]:
+				var row: Dictionary = {"key": "pipe" if what == Flight.Make.PIPE else "part",
+					"name": "Make pipe" if what == Flight.Make.PIPE else "Make a new part",
+					"picture": "pipe" if what == Flight.Make.PIPE else "part",
+					"needs": {"scrap": T.FORGE[what][0]}, "heat": 1 if what == Flight.Make.PIPE else 3, "ready": true,
+					"note": "Makes %d" % int(T.FORGE[what][2]) if int(T.FORGE[what][2]) > 1 else ""}
+				if flight.queue.size() >= T.MOST_QUEUED:
+					row["ready"] = false
+					row["note"] = "The forge is full"
+				elif not flight.stores.has("scrap", T.FORGE[what][0]):
+					row["ready"] = false
+					row["note"] = "Need more scrap"
+				rows.append(row)
+		"build":
+			for what: String in unlocked():
+				var ready: bool = can_build(what)
+				rows.append({"key": what, "name": BUILD_NAMES[what], "picture": what if what != "room" else "plans",
+					"needs": T.BUILD_NEEDS[what], "ready": ready, "note": "" if ready else "Need more"})
+		"crate":
+			var c: Crate = held.crate
+			if c.tied:
+				rows.append({"key": "untie", "name": "Untie it"})
+			else:
+				rows.append({"key": "carry", "name": "Carry it", "note": "It's heavy" if c.mass > 3.0 else ""})
+				rows.append({"key": "tie", "name": "Tie it down here"})
+			var inside: Dictionary = {}
+			for k: String in c.contents:
+				if c.contents[k] > 0:
+					inside[k] = c.contents[k]
+			rows.append({"key": "open", "name": "Open it", "needs": inside,
+				"note": "Into the stores" if not inside.is_empty() else "Food and supplies, into the stores"})
+	rows.append({"key": "close", "name": "Close"})
+	return rows
+
+
+## Keeps the open menu up to date, such as how much scrap there is.
+func refresh_panel() -> void:
+	if in_menu() and panel.is_open() and panel.kind == held.menu:
+		panel.title = _menu_title()
+		panel.refresh(_menu_rows())
+
+
+func _on_chosen(kind: String, key: String) -> void:
+	_quiet = 0.25
+	if not in_menu():
+		return
+	match kind:
+		"forge":
+			_forge(Flight.Make.PIPE if key == "pipe" else Flight.Make.PART)
+			refresh_panel()
+		"build":
+			_start_building(key)
+		"crate":
+			_crate_choice(key)
+
+
+func _on_closed(_kind: String) -> void:
+	_quiet = 0.25
+	if in_menu():
+		sounds.play("click", 0.3, 0.8)
+		var m: Thing = held
+		held = null
+		player.busy = false
+		player.hold_at = Vector2.INF
+		if m.crate != null and player.held == m.crate:
+			player.hands_free()
+
+
+## Hooks this up to the menu. Call unhook() before throwing it away.
+func hook(new_panel: MenuPanel) -> void:
+	panel = new_panel
+	panel.chosen.connect(_on_chosen)
+	panel.closed.connect(_on_closed)
+
+
+func unhook() -> void:
+	if panel.is_open():
+		panel.close()
+	panel.chosen.disconnect(_on_chosen)
+	panel.closed.disconnect(_on_closed)
+
+
+# --- Building: choose from a list of what you've unlocked, then an outline puts it where you want it ---
 
 ## What's on the build list now. The boiler's there from the start, and the store room once you've got its plans.
+## Valves are there once you've laid some pipe.
 func unlocked() -> Array[String]:
-	var out: Array[String] = ["pipe", "part"]
+	var out: Array[String] = ["pipe"]
+	if not flight.pipes.pieces.is_empty():
+		out.append("valve")
+	out.append("part")
 	if not flight.boiler_built:
 		out.append("boiler")
 	if flight.stores.has("plans") and not flight.room_built:
@@ -412,40 +597,61 @@ func _toggle_build() -> void:
 	if carrying() != null:
 		hud.say("Put the crate down first.", 2.5)
 		return
-	let_go()
-	build_list = unlocked()
-	build_pick = clampi(build_pick, 0, build_list.size() - 1)
-	held = _thing("list", player.position, player.position, Vector2.ZERO)
-	player.busy = true
-	_list_wait = 0.0
-	sounds.play("click", 0.5, 1.0)
+	var t: Thing = _thing("build", player.position, player.position, Vector2.ZERO)
+	_open_menu(t)
 
 
-func _use_list(dt: float, move: Vector2, confirm: bool) -> void:
-	_list_wait = maxf(0.0, _list_wait - dt)
-	var way: int = 0
-	if absf(move.y) > 0.5:
-		way = 1 if move.y > 0.0 else -1
-	elif absf(move.x) > 0.5:
-		way = 1 if move.x > 0.0 else -1
-	if way == 0:
-		_list_wait = 0.0
-	elif _list_wait <= 0.0:
-		build_pick = wrapi(build_pick + way, 0, build_list.size())
-		_list_wait = 0.28
-		sounds.play("click", 0.4, 1.2)
-	if not confirm:
-		return
-	var what: String = build_list[build_pick]
+## Closes the build list and starts building what you chose: its outline follows you until you confirm.
+func _start_building(what: String) -> void:
 	if not can_build(what):
 		hud.say(_still_needs(what), 3.5)
 		return
+	panel.close()
 	sounds.play("clunk", 0.5, 1.3)
-	held = _thing("pipe" if what == "pipe" else ("mend" if what == "part" else "place"), player.position, player.position, Vector2.ZERO)
+	var key: String = {"pipe": "pipe", "part": "mend", "valve": "fit_valve"}.get(what, "place")
+	held = _thing(key, player.position, player.position, Vector2.ZERO)
 	player.busy = false
 	placing = what
 	aim = Vector2i.ZERO
 	_lay_wait = 0.0
+	_quiet = 0.25
+
+
+func _crate_choice(key: String) -> void:
+	var c: Crate = held.crate
+	panel.close()
+	match key:
+		"carry":
+			var t: Thing = _thing("crate", c.position, c.position, c.size + Vector2(6, 6))
+			t.crate = c
+			held = t
+			player.busy = false
+			player.take_crate(c)
+		"open":
+			_open(c)
+		"tie":
+			_tie_here(c)
+		"untie":
+			c.untie()
+			player.untied.emit(c)
+
+
+## Ties a crate down where it is, as long as it's on a floor and isn't in the way of anything.
+func _tie_here(c: Crate) -> void:
+	if c.loose and c.linear_velocity.length() > 30.0:
+		hud.say("Wait for it to stop sliding.", 2.5)
+		return
+	var bottom: float = 0.0
+	for p: Vector2 in c.corners():
+		bottom = maxf(bottom, p.y)
+	var s: Dictionary = Place.near_spot(Vector2(c.position.x, Place.floor_of(bottom - 4.0)), c.size, Place.crate_boxes(crates, c) + ship.built_boxes())
+	if s["why"] != Place.OK:
+		hud.say(s["why"], 2.5)
+		return
+	c.put_down(s["feet"])
+	c.tie()
+	player.tie_started.emit()
+	player.tied_down.emit(c)
 
 
 func _still_needs(what: String) -> String:
@@ -454,6 +660,8 @@ func _still_needs(what: String) -> String:
 			return "There's no pipe in the stores. The forge can make some from scrap."
 		"part":
 			return "There's no new part in the stores. The forge can make one from scrap."
+		"valve":
+			return "A valve takes a piece of pipe. The forge can make some from scrap."
 		"boiler":
 			return "The boiler's on the wreck. Bring its crate aboard and open it."
 	return "It needs %d new parts. The forge can make them from scrap." % int(T.BUILD_NEEDS[what]["part"])
@@ -530,6 +738,42 @@ func _use_place(confirm: bool) -> void:
 	bumped.emit(0.4)
 	let_go()
 	built.emit(what)
+
+
+## A valve: walk to a piece of pipe you've laid, and confirm to build a valve into it. Then grab the valve to open
+## or shut it. The boiler only draws heat while every valve on its way from the tank is open.
+func _use_valve(confirm: bool) -> void:
+	valve_on = null
+	var best: float = INF
+	for p: Pipes.Piece in flight.pipes.pieces:
+		if p.valve:
+			continue
+		var mid: Vector2 = (Pipes.at(p.a) + Pipes.at(p.b)) * 0.5
+		if not near(Ship.stand_for(mid), 110.0):
+			continue
+		var gap: float = absf(mid.x - player.position.x) + absf(mid.y - player.position.y) * 0.3
+		if gap < best:
+			best = gap
+			valve_on = p
+	if not confirm:
+		return
+	if valve_on == null:
+		hud.say("Walk to some pipe you've laid, then build the valve into it.", 3.0)
+		return
+	if not can_build("valve"):
+		hud.say(_still_needs("valve"), 3.0)
+		let_go()
+		return
+	flight.stores.take("pipe")
+	valve_on.valve = true
+	valve_on.shut = false
+	var mid: Vector2 = (Pipes.at(valve_on.a) + Pipes.at(valve_on.b)) * 0.5
+	sounds.play("clang", 0.5, 1.2)
+	sounds.play("clunk", 0.5, 1.5)
+	fx.dust(mid, 6, 0.7, Color("ffd98a"))
+	valve_on = null
+	let_go()
+	built.emit("valve")
 
 
 ## A new part: walk to something that's broken, and confirm to fit it.
@@ -661,6 +905,8 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 		net.take_up(p)
 		if not p.broken:
 			flight.stores.add("pipe")
+		if p.valve:
+			flight.stores.add("pipe")
 		pipe_end = next["next"]
 		sounds.play("clunk", 0.5, 0.8)
 		_check_broken_pipe()
@@ -752,59 +998,15 @@ func _set_down(c: Crate, feet: Vector2) -> void:
 	let_go()
 
 
-func _use_crate(dt: float, move: Vector2, confirm: bool) -> void:
+## Carrying a crate: confirm or grab puts it down where its outline fits. To tie it down or open it, put it down
+## and use it again.
+func _use_crate(confirm: bool) -> void:
 	var c: Crate = held.crate
 	# The body lets go by itself if the crate gets away from you.
 	if player.held != c:
 		let_go()
 		return
-	if move.y < 0.5 and move.y > -0.5:
-		_latch = false
-	if c.tied:
-		_job = ""
-		if move.y > 0.5 and not _latch:
-			player.tie_progress += dt / T.UNTIE_TIME
-			if player.tie_progress >= 1.0:
-				player.tie_progress = 0.0
-				_latch = true
-				c.untie()
-				c.pick_up()
-				player.untied.emit(c)
-		else:
-			player.tie_progress = 0.0
-			if _walked_off(dt, move):
-				let_go()
-		return
 	spot = crate_spot(c)
-	var job: String = ""
-	if not _latch:
-		job = "tie" if move.y > 0.5 else ("open" if move.y < -0.5 else "")
-	if job != _job:
-		player.tie_progress = 0.0
-		_job = job
-		if job == "tie":
-			player.tie_started.emit()
-	if job == "tie":
-		if spot["why"] != Place.OK:
-			player.tie_progress = 0.0
-			_latch = true
-			hud.say(spot["why"], 2.5)
-			return
-		player.tie_progress += dt / T.TIE_TIME
-		if player.tie_progress >= 1.0:
-			_latch = true
-			c.put_down(spot["feet"])
-			c.tie()
-			player.hands_free()
-			player.tied_down.emit(c)
-			let_go()
-		return
-	if job == "open":
-		player.tie_progress += dt / T.OPEN_TIME
-		_click()
-		if player.tie_progress >= 1.0:
-			_open(c)
-		return
 	if confirm:
 		if spot["why"] == Place.OK:
 			_set_down(c, spot["feet"])

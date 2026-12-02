@@ -91,6 +91,8 @@ var _lean_was: float = 0.0
 var _level_moment: float = 0.0
 var _told: Dictionary[String, bool] = {}
 var _was_connected: bool = false
+## How long the boiler's been connected. The new wreck shows up once it's warm, or after a while if it's waiting for heat.
+var _connected_for: float = 0.0
 var _choice_time: float = 0.0
 var _creak_wait: float = 1.0
 var _hen_wait: float = 2.0
@@ -190,6 +192,8 @@ func _add_controls() -> void:
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
 	_bind("menu", [KEY_ESCAPE], [JOY_BUTTON_START])
+	# Start pauses too, while a menu's open: Esc or B closes it there.
+	_bind("pause", [KEY_P], [JOY_BUTTON_START])
 	# Godot's menus don't use A, B, W or S unless we add them.
 	for pair: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
 		var e: InputEventJoypadButton = InputEventJoypadButton.new()
@@ -240,6 +244,9 @@ func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: flo
 
 
 func restart() -> void:
+	if hands != null:
+		hands.unhook()
+	get_tree().paused = false
 	for c: Crate in crates:
 		c.queue_free()
 	crates.clear()
@@ -264,6 +271,7 @@ func restart() -> void:
 	_told = {}
 	_warned = {}
 	_was_connected = false
+	_connected_for = 0.0
 	_was_rough = false
 	_first_break = false
 	_stores_was = flight.stores.describe()
@@ -303,6 +311,7 @@ func restart() -> void:
 	hands.sounds = _sounds
 	hands.fx = _fx
 	hands.hud = hud
+	hands.hook(hud.panel)
 	hands.tip.connect(_tell)
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
@@ -623,9 +632,15 @@ func _step_story(dt: float) -> void:
 		_bump(0.4)
 		_fx.splinters(flight.boiler_at + Vector2(0, -35), 16, Color("ffe9a0"))
 		if not next_seen:
-			hud.say("The boiler's alight! Home's warmer, and the ship's lighter and quicker.", 5.0)
+			if flight.tank > 0.5:
+				hud.say("The boiler's alight! Home's warmer, and the ship's lighter and quicker.", 5.0)
+			else:
+				hud.say("The boiler's connected. It'll warm the ship once there's heat in the tank.", 5.0)
 	_was_connected = on
-	if on and not next_seen and flight.warmth >= flight.boiler_helps() - 0.02:
+	_connected_for = _connected_for + dt if on else 0.0
+	if on and next_seen and _connected_for > 18.0 and not flight.pipes.pieces.any(func(p: Pipes.Piece) -> bool: return p.valve):
+		_tell("boiler_valve", "The boiler takes a little heat to keep warm. Shut its door, or a valve you build into its pipe, when heat's short.", 7.0)
+	if on and not next_seen and (flight.warmth >= flight.boiler_helps() * 0.8 or _connected_for > T.WARM_UP + 3.0):
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
@@ -735,7 +750,12 @@ func _update_held() -> void:
 	var t: Hands.Thing = hands.held if hands.held != null else hands.target
 	ship.is_held = hands.held != null
 	ship.lit = {}
-	if t != null and choice == "" and not hands.is_building():
+	ship.glows.clear()
+	if hands.held == null and choice == "":
+		for g: Hands.Thing in hands.reachable:
+			var at: Vector2 = g.crate.position if g.crate != null else g.at
+			ship.glows.append({"at": at, "size": g.size, "turn": g.turn})
+	if t != null and choice == "" and not hands.is_building() and t.menu != "build":
 		ship.lit = {"at": t.at, "size": t.size, "turn": t.turn}
 		if t.crate != null:
 			ship.lit = {"at": t.crate.position, "size": t.size, "turn": t.crate.rotation}
@@ -750,6 +770,9 @@ func _update_held() -> void:
 		var size: Vector2 = Ship.BOILER_SIZE if hands.placing == "boiler" else T.ROOM_SIZE
 		ship.outline = {"rect": Place.box(hands.place_spot["feet"], size), "fits": hands.place_spot["why"] == Place.OK,
 			"tip": hands.place_spot["tip"]}
+	if hands.is_holding("fit_valve") and hands.valve_on != null:
+		var mid: Vector2 = (Pipes.at(hands.valve_on.a) + Pipes.at(hands.valve_on.b)) * 0.5
+		ship.outline = {"rect": Rect2(mid - Vector2(24, 24), Vector2(48, 48)), "fits": true}
 	if hands.is_holding("mend") and hands.mending >= 0:
 		ship.outline = {"rect": Rect2(ship.part_point(hands.mending) - Vector2(30, 30), Vector2(60, 60)), "fits": true}
 	if hands.is_holding("pipe"):
@@ -768,7 +791,6 @@ func _update_held() -> void:
 	if hands.is_holding("winch") and winch.can_hook != null:
 		var l: Winch.Load = winch.can_hook
 		ship.hook_lit = {"at": l.at + Vector2(0, l.box.y * 0.5).rotated(l.turn), "size": l.box, "turn": l.turn}
-	ship.making = hands.making if hands.is_holding("bench") else -1
 
 
 ## At the wheel, you see a lot more sky, and more of it ahead of you. Walking around, the ship's closer.
@@ -868,13 +890,7 @@ func _update_hud() -> void:
 	hud.at_wheel = at_wheel
 	hud.holding = hands.held != null
 	hud.stores = flight.stores
-	hud.stores_open = hands.is_holding("bench")
-	hud.build_rows.clear()
-	if hands.is_holding("list"):
-		for i: int in hands.build_list.size():
-			var what: String = hands.build_list[i]
-			hud.build_rows.append({"what": what, "name": Hands.BUILD_NAMES[what], "needs": T.BUILD_NEEDS[what],
-				"ready": hands.can_build(what), "picked": i == hands.build_pick})
+	hands.refresh_panel()
 	hud.next_seen = next_seen
 	hud.goal = beacon_place()
 	hud.going = going
@@ -910,13 +926,12 @@ func _update_prompts() -> void:
 			_prompt("zoom", "Zoom")
 		"crank_left", "crank_right":
 			_prompt("up_down", "More or less heat")
-		"valve":
-			_prompt("up_down", "Open or shut")
+		"valve", "pipe_valve", "boiler":
+			_prompt("up_down", "Shut it" if hands.is_open(h) else "Open it")
+		"menu":
+			return
 		"scoop":
 			_prompt("up_down", "Reel in or lower")
-		"bench":
-			_prompt("left_right", "Choose")
-			_prompt("jump", "Make it")
 		"winch":
 			_prompt("move_all", "Move the hook")
 			if winch.crate != null and winch.is_resting():
@@ -925,10 +940,12 @@ func _update_prompts() -> void:
 				_prompt("jump", "Hook it")
 		"crate":
 			_prompt_crate(h.crate)
-		"list":
-			_prompt("up_down", "Choose")
-			_prompt("jump", "Build it" if hands.can_build(hands.build_list[hands.build_pick]) else "Not enough yet")
-			_prompt("build", "Close")
+		"fit_valve":
+			if hands.valve_on != null:
+				_prompt("jump", "Build the valve here")
+			else:
+				_prompt("", "Walk to some pipe you've laid")
+			_prompt("build", "Cancel")
 			return
 		"place":
 			_prompt_place()
@@ -956,18 +973,12 @@ func _prompt(action: String, text: String, progress: float = -1.0) -> void:
 	hud.prompts.append(p)
 
 
-func _prompt_crate(c: Crate) -> void:
-	var progress: float = player.tie_progress if player.tying() else -1.0
-	if c.tied:
-		_prompt("down", "Untie it (hold)", progress)
-		return
+func _prompt_crate(_c: Crate) -> void:
 	var fits: bool = hands.spot.get("why", "x") == ""
 	if fits:
 		_prompt("jump", "Put it down")
 	else:
 		_prompt("", "No room here")
-	_prompt("down", "Tie it down (hold)", progress if hands._job == "tie" else -1.0)
-	_prompt("up", "Open it (hold)", progress if hands._job == "open" else -1.0)
 
 
 func _prompt_place() -> void:
@@ -1017,7 +1028,9 @@ func _on_opened(c: Crate) -> void:
 
 
 func _on_built(what: String) -> void:
-	if what == "boiler":
+	if what == "valve":
+		hud.say("A valve! Grab it: up opens it, and down shuts it. The boiler only burns heat while it's open.", 6.0)
+	elif what == "boiler":
 		hud.say("Now lay pipe from the tank to it. Press %s and choose pipe." % hud.word_for("build"), 5.5)
 	else:
 		hud.say("The store room's built. Crates in there can't slide out.", 4.5)

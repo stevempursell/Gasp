@@ -350,6 +350,14 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		ci.draw_line(Vector2(x + (9.0 if sx < 0.0 else 0.0), -h.y), Vector2(x + (9.0 if sx < 0.0 else 0.0), h.y), dark, 1.5)
 		for sy: float in [-1.0, 1.0]:
 			ci.draw_circle(Vector2(sx * (h.x - 4.5), sy * (h.y - 5.0)), 1.7, dark)
+	# Teal metal corners, like everything else you can use.
+	var arm: float = minf(11.0, minf(h.x, h.y) * 0.6)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			var p: Vector2 = Vector2(sx * h.x, sy * h.y)
+			var corner: PackedVector2Array = PackedVector2Array([p - Vector2(sx * arm, 0), p, p - Vector2(0, sy * arm)])
+			ci.draw_polyline(corner, dark, 7.0)
+			ci.draw_polyline(corner, Color("4fe0c8"), 3.5)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_ropes() -> void:
