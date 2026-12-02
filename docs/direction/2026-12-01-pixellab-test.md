@@ -46,3 +46,8 @@ concept art's name, sign, HUD or other text.
 
 **PixelLab is only set up for the main GASP folder,** so the art session works there, but only in a new `art/` folder.
 It doesn't commit. The PM reviews its work and commits it.
+
+**Result (2026-12-02):** Art A made the player (idle, walk and climb), the hull in pieces, the workshop, two balloons,
+a railing, the tank, the wheel and a crate, plus a preview in `art/`. It used 16 free generations, leaving 19, with no
+paid credits. Nothing was uploaded. The PM opened the preview and committed the art in `92b710a`. Steve hasn't chosen
+painted or pixel art yet, so none of it is in the game.
