@@ -64,7 +64,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   (branch `claude/godot-rules-test-0e6484`) found eight decisions. Steve has made them
   (`docs/direction/2026-11-30-test1-decisions.md`). Steve has approved the updated plan. **Start with `docs/direction/how-it-plays.md`,
   and explain the game to Steve the same way.** Test 2 needs a
-  separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. Later pushes need Steve to say
+  separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. On 2026-12-02, Steve had the version 4 branch (`claude/playable-ship-v4-4fb0be`, `598cfea`) pushed so they can play it on another computer. Later pushes need Steve to say
   "push" again. **Apart from the playable ship, don't build, merge, delete or archive anything until Steve approves the next phase.**
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
