@@ -39,7 +39,7 @@ guide. This replaces the first idea of a character, a crate and a workshop corne
 - delete nothing in PixelLab;
 - don't use the game's name or private details in requests;
 - don't upload the concept art unless Steve says so. "Refer to concept art" is read as looking at it on this PC and
-  describing it in writing.
+  describing it in writing. (Steve later said yes to uploading it; see below.)
 
 Match the concept art's look, but use our ship's layout: two balloons, the workshop, tank, wheel and hold. Don't add the
 concept art's name, sign, HUD or other text.
@@ -63,7 +63,7 @@ art as closely as possible.** Only change something when a game mechanic needs i
 **This replaces the earlier rule against copying the concept art's ship and layout.** Steve made the concept art and
 wants the game to match it. Leave the name sign blank, and don't add the concept art's HUD, until Steve says otherwise.
 
-**The PM's plan for a closer match (not approved yet):**
+**The PM's plan for a closer match:**
 - **Change these to match the concept art:**
   - The hull: riveted metal plates mixed with wood, with patches, rust and a torn edge.
   - Rooms below deck: a bedroom with a hammock, a hold full of crates and a workshop with a glowing bench.
@@ -79,3 +79,15 @@ wants the game to match it. Leave the name sign blank, and don't add the concept
   - **Things players can use should stand out from background detail,** so busy art doesn't bring the clutter back.
 - **The quickest way to match it closely is to give PixelLab the concept art as a style guide.** That means uploading
   it, which needs Steve's yes. Art A's session should do this, because the art hasn't been accepted yet.
+
+The PM asked whether Art A could upload the concept art to PixelLab as a style guide, with the choices "Yes, upload
+it" or "No uploads". Steve answered:
+
+> Yes upload it.
+
+**What this means:** Art A can upload the concept art as a style guide, and use it to match the concept art more
+closely, following the plan above.
+- Only upload these pictures: the vessel, salvage, chemistry and style board pictures, or crops of them.
+- Don't upload anything else.
+- Remove the name sign and HUD by cropping, where possible.
+- Still use free generations only. Ask Steve before using a paid plan.
