@@ -575,7 +575,9 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 		# Step along until the closest start is this one.
 		if at > 0:
 			await _face(net.at(from).x)
-		if game.hands.starts.is_empty() or game.hands.starts[0].get("node", Vector2i(99, 99)) != from:
+		var first: Vector2i = game.hands.starts[0].get("node", Vector2i(99, 99)) if not game.hands.starts.is_empty() else Vector2i(99, 99)
+		if first != from and not (net.tank.has(from) and net.tank.has(first)):
+			note("the closest place to start is %s, not %s" % [first, from])
 			await tap("build")
 			continue
 		await tap("jump")
@@ -1048,8 +1050,9 @@ func _build_check() -> void:
 	await tap("build")
 	# Everywhere it fits, pipe can reach it.
 	var fits: int = 0
-	for x: float in [-412.0, -382.0, -352.0, 68.0, 128.0, 398.0]:
-		var box: Rect2 = Rect2(Vector2(x - Ship.BOILER_SIZE.x * 0.5, -Ship.BOILER_SIZE.y), Ship.BOILER_SIZE)
+	for place: Vector2 in [Vector2(-352, 0), Vector2(68, 0), Vector2(98, 0), Vector2(398, 0), Vector2(-412, Ship.UPPER_Y), Vector2(-382, Ship.UPPER_Y)]:
+		var x: float = place.x
+		var box: Rect2 = Place.box(place, Ship.BOILER_SIZE)
 		var others: Array[Rect2] = Place.crate_boxes(game.crates) + game.ship.built_boxes(false)
 		if Place.why_not(box, others) == "":
 			fits += 1
@@ -2119,6 +2122,10 @@ func _demo_level() -> void:
 
 
 func _demo_space() -> void:
+	await _build_check()
+
+
+func _demo_build() -> void:
 	await _build_check()
 
 
