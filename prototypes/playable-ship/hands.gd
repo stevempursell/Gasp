@@ -271,7 +271,7 @@ func let_go() -> void:
 	if held == null:
 		return
 	if held.key == "wheel" and absf(flight.set_speed) > 0.1:
-		tip.emit("keeps_going", "The ship keeps its speed while you're away from the wheel.", 4.0)
+		tip.emit("keeps_going", "The ship keeps its speed while you're away.", 4.0)
 	if held.crate != null:
 		player.let_go()
 	elif held.ladder >= 0:
@@ -371,7 +371,7 @@ func _crank(dt: float, side: int, up: float) -> void:
 	flight.crank(side, up * T.CRANK_SPEED * dt)
 	_click()
 	if up > 0.0 and flight.tank < 0.05:
-		tip.emit("crank_empty", "The tank's empty, so turning this up won't help yet. You could turn the other side down.", 5.0)
+		tip.emit("crank_empty", "The tank's empty. Try turning the other side down.", 5.0)
 
 
 func _use_scoop(dt: float, move: Vector2) -> void:
@@ -502,6 +502,12 @@ func _find_place() -> Dictionary:
 		for p: Pipes.Piece in flight.pipes.pieces:
 			if r.grow(-2.0).has_point(Pipes.at(p.a)) or r.grow(-2.0).has_point(Pipes.at(p.b)):
 				why = "There's pipe in the way."
+	if why == Place.OK and placing == "room" and flight.boiler_built and not flight.connected():
+		# It mustn't cut off every way pipe could reach the boiler.
+		flight.pipes.built.append(r)
+		if flight.pipes.shortest(flight.pipes.tank, flight.pipes.boiler).is_empty():
+			why = "It would block the boiler's pipe."
+		flight.pipes.built.pop_back()
 	if why == Place.OK and placing == "boiler":
 		var path: Array[Vector2i] = flight.pipes.shortest(flight.pipes.tank, Pipes.places_in(r))
 		if path.is_empty():
@@ -642,6 +648,8 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 			pipe_end = s["node"]
 			aim = _first_aim()
 			player.busy = true
+			# The press that started it doesn't lay a piece too.
+			_lay_wait = 0.4
 			sounds.play("clunk", 0.5, 1.2)
 			starts.clear()
 		elif not flight.stores.has("pipe"):
@@ -874,4 +882,4 @@ func _use_winch(confirm: bool) -> void:
 		sounds.play("clang", 0.5, 0.7 if heavy else 1.1)
 		bumped.emit(0.3 if heavy else 0.08)
 		if heavy:
-			tip.emit("heavy", "That's the boiler's crate. It's heavy! Put it down on deck, then open it.", 5.0)
+			tip.emit("heavy", "The boiler's crate! It's heavy. Put it on deck, then open it.", 5.0)

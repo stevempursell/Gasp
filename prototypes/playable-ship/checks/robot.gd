@@ -601,7 +601,8 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 				await shot_once("laying-pipe")
 			t += 0.3
 		await put_down()
-	say(f.connected(), "laid pipe from the tank and connected the boiler (%d pieces)" % net.pieces.size())
+	var safe: int = net.pieces.filter(func(p: Object) -> bool: return Pipes.piece_inside(p.get("a"), p.get("b"))).size()
+	say(f.connected(), "laid pipe from the tank and connected the boiler (%d pieces, %d inside, %.0f seconds)" % [net.pieces.size(), safe, _time - started])
 	return f.connected()
 
 
@@ -1163,7 +1164,10 @@ func trip(title: String, plan: Dictionary) -> void:
 	if o.has("clear"):
 		# Something's where the boiler should go, so move it first.
 		var c: Crate = game.crates[o["clear"]]
-		say(await carry_crate(c, 400.0), "carried the %s out of the way" % Crate.NAMES[c.kind])
+		var spot: Rect2 = Place.box(Vector2(o["x"], 0.0), Ship.BOILER_SIZE).grow(30.0)
+		if spot.has_point(c.position) and not c.gone():
+			await carry_crate(c, 400.0)
+		say(c.gone() or not spot.has_point(c.position), "the %s are out of the way (%s)" % [Crate.NAMES[c.kind], c.position.round()])
 	say(await build_at("boiler", o["x"], o.get("roof", false)), "built the boiler at %.0f" % o["x"])
 	note("boiler built")
 	if o.has("level"):
@@ -1229,15 +1233,15 @@ const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -412.0, "ro
 
 
 func _check() -> void:
-	await trip("keyboard and mouse, no salvage: boiler on the roof, outside pipe", PLAN_GOOD)
+	await trip("keyboard and mouse, no junk: boiler in the cabin, outside pipe", PLAN_GOOD)
 	await again()
-	await trip("keyboard and mouse, with salvage: deep and fast, boiler in the middle, inside pipe", PLAN_MIDDLE)
+	await trip("keyboard and mouse, with junk: deep and fast, boiler in the middle, pipe inside where it can be", PLAN_MIDDLE)
 	await again()
 	use_pad = true
-	await trip("controller, with salvage: boiler by the scoop, inside pipe", PLAN_SCOOP)
+	await trip("controller, with junk: boiler by the scoop, inside pipe", PLAN_SCOOP)
 	say(game.hud.device != 0, "the prompts match the controller")
 	await again()
-	await trip("controller, no salvage: boiler on the roof, inside pipe", PLAN_SHORT)
+	await trip("controller, no junk: boiler on the cabin roof, inside pipe", PLAN_SHORT)
 	await again()
 	await _menu_check()
 	for pad: bool in [false, true]:
@@ -1538,6 +1542,7 @@ func _crate_controls(with: String) -> void:
 func _pipe_controls(with: String) -> void:
 	var f: Flight = game.flight
 	_place_for_check(98.0, false)
+	f.pipes.pieces.clear()
 	f.stores.count["pipe"] = 4
 	await open_build("pipe")
 	await get_to_keeping(Vector2(-112.0, 0.0))
@@ -1583,12 +1588,15 @@ func _pipe_controls(with: String) -> void:
 	await open_build("pipe")
 	await get_to_keeping(Vector2(-112.0, 0.0))
 	await tap("jump")
-	while game.hands.has_end and f.stores.has("pipe"):
+	for k: int in 8:
+		if not game.hands.has_end or not f.stores.has("pipe"):
+			break
+		var was: int = f.pipes.pieces.size()
 		press("right", true)
 		await wait(0.05)
 		await tap("jump")
 		press("right", false)
-		if not game.hands.has_end or f.pipes.pieces.size() > 6:
+		if f.pipes.pieces.size() == was:
 			break
 	await shot_once("pipe-outside")
 	await put_down()
@@ -2236,31 +2244,49 @@ func _time_frames(where: String) -> void:
 	print("%s: %.0f frames a second" % [where, float(Engine.get_frames_drawn() - frames) * 1000000.0 / float(Time.get_ticks_usec() - from)])
 
 
-## The pictures for a report: what lights up, what you've grabbed, the hold, salvage, and the sky everywhere.
+## The pictures for a report: carrying, opening, the forge, building, pipe, the store room and repairs.
 func _demo_pictures() -> void:
 	await wait(1.5)
 	game.hud._message_left = 0.0
 	await wait(0.2)
-	await shot("lit-up-to-grab")
-	await take("crank_right")
-	hold("up", true)
-	await wait(0.6)
-	await shot("grabbed-a-crank")
-	hold("up", false)
-	await take("bench")
-	await choose("right")
-	await shot("grabbed-the-workbench")
-	await put_down()
+	await shot("deck-lit-up-to-grab")
+	var f: Flight = game.flight
 	var apples: Crate = game.crates[4]
-	await run_to(340.0)
-	await lean_on(apples)
+	await pick_up(apples)
+	press("left", true)
+	await wait(0.35)
+	press("left", false)
 	await wait(0.2)
-	await shot("a-crate-lit-up-beside-the-crank")
+	await shot("carrying-a-crate")
+	await run_to(-40.0 if game.player.facing < 0 else 60.0)
+	await run_to(Ship.LADDER_X + 45.0)
+	await _face(Ship.LADDER_X)
+	await wait(0.2)
+	await shot("crate-outline-doesnt-fit")
+	await carry_crate(apples, 60.0)
+	await wait(0.3)
+	await shot("crate-set-down")
+	await open_crate(apples)
+	await wait(0.4)
+	await shot("opened-into-the-stores")
+	f.tank = 80.0
+	await take("bench")
+	await choose("left")
+	await tap("jump")
+	await tap("jump")
+	await wait(0.3)
+	await shot("the-forge-choosing")
 	await put_down()
-	await _hold_check()
-	await _salvage_check()
+	await wait(1.0)
+	await shot("the-forge-working")
+	await _build_check()
 	await again()
-	await _demo_sky()
+	_clear_crates([])
+	await _pipe_controls("")
+	await _salvage_check()
+	await _repair_check()
+	await again()
+	await shot_once("deck-at-the-start")
 
 
 ## Builds the boiler in the cabin, then lays its pipe.
@@ -2272,3 +2298,9 @@ func _demo_pipe() -> void:
 	f.pipes.pieces.clear()
 	await lay_pipe(false, 120.0)
 	note("stores %s, queue %s, pieces %d" % [f.stores.describe(), f.queue, f.pipes.pieces.size()])
+
+
+func _demo_pipectl() -> void:
+	await again()
+	_clear_crates([])
+	await _pipe_controls("")
