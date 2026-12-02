@@ -21,3 +21,8 @@ didn't open the key, change any settings or check that the connection works.
   key before giving Steve the steps.
 - Ask Steve what plan and generations the account has. Steve approved the free try only. **If the test would use a paid
   plan or paid generations, ask Steve first,** even if they're already paid for.
+
+**Later that day, Steve connected PixelLab for GASP** with a new key. A short check session only made two free,
+read-only calls. **PixelLab answers. The account is on the free trial, with 35 of 40 generations left and no paid
+credits.** The check also found a daily bonus of up to 20 generations, which refills each night. Keep the test within
+those free generations, and check the balance before and after.
