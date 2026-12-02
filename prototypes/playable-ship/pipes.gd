@@ -1,0 +1,210 @@
+extends RefCounted
+## The pipe you lay yourself. It goes on a grid of places, a piece at a time, so it's easy to line up.
+## Pieces run between two neighbouring places. A piece is inside the ship if it's in the cabin or under the deck,
+## where storms can't reach it. Everything here is in the ship's frame, with the deck at 0 and down positive.
+
+## How long each piece is, and where the grid starts. One line runs down through the middle of the tank, and
+## one just above the deck.
+const STEP := 60.0
+const ORIGIN := Vector2(-112.0, -30.0)
+## The grid covers this much of the ship.
+const LEFT := -6
+const RIGHT := 10
+const TOP := -5
+const BOTTOM := 3
+## The four ways a piece can go.
+## The cabin: under its roof, and left of its open side.
+const CABIN_RIGHT := -166.0
+const CABIN_CEILING := -156.0
+## The tank, which pipe can start or end in.
+const TANK := Rect2(-154, -116, 84, 116)
+const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+## Solid things pipe has to go around.
+const SOLID: Array[Rect2] = [
+	Rect2(-30, 28, 200, 88),        # The iron keel
+	Rect2(-520, -60, 74, 60),       # The workshop
+	Rect2(-318, -52, 60, 52),       # The engine
+]
+## The hull below the deck, where pipe is inside.
+const HULL: PackedVector2Array = [
+	Vector2(-534, 22), Vector2(520, 22), Vector2(505, 62), Vector2(440, 138),
+	Vector2(340, 172), Vector2(-390, 172), Vector2(-480, 132), Vector2(-528, 70)]
+
+
+class Piece:
+	var a: Vector2i
+	var b: Vector2i
+	var broken: bool = false
+
+	func has(n: Vector2i) -> bool:
+		return a == n or b == n
+
+	func other(n: Vector2i) -> Vector2i:
+		return b if a == n else a
+
+
+var pieces: Array[Piece] = []
+## The places inside the tank, and inside the boiler once it's built. Pipe can end there, but not go through.
+var tank: Array[Vector2i] = []
+var boiler: Array[Vector2i] = []
+## Anything else that's been built, which pipe has to go around.
+var built: Array[Rect2] = []
+
+
+func _init() -> void:
+	tank = places_in(TANK)
+
+
+static func at(n: Vector2i) -> Vector2:
+	return ORIGIN + Vector2(n) * STEP
+
+
+## The closest place on the grid.
+static func place_near(p: Vector2) -> Vector2i:
+	return Vector2i(((p - ORIGIN) / STEP).round())
+
+
+static func all_places() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y: int in range(TOP, BOTTOM + 1):
+		for x: int in range(LEFT, RIGHT + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## In the cabin, or under the deck. Storms can't get at pipe there.
+static func is_inside(p: Vector2) -> bool:
+	if p.y >= 0.0:
+		return Geometry2D.is_point_in_polygon(p, HULL) or p.y < 22.0
+	return p.x < CABIN_RIGHT and p.y > CABIN_CEILING
+
+
+static func piece_inside(a: Vector2i, b: Vector2i) -> bool:
+	return is_inside((at(a) + at(b)) * 0.5)
+
+
+func is_end(n: Vector2i) -> bool:
+	return tank.has(n) or boiler.has(n)
+
+
+## Whether pipe can go through this place: it's on the ship, and nothing solid is there.
+func open(n: Vector2i) -> bool:
+	if n.x < LEFT or n.x > RIGHT or n.y < TOP or n.y > BOTTOM:
+		return false
+	var p: Vector2 = at(n)
+	if p.y > 0.0 and not Geometry2D.is_point_in_polygon(p, HULL):
+		return false
+	for r: Rect2 in SOLID + built:
+		if r.has_point(p):
+			return false
+	return not is_end(n)
+
+
+func piece_between(a: Vector2i, b: Vector2i) -> Piece:
+	for p: Piece in pieces:
+		if p.has(a) and p.has(b):
+			return p
+	return null
+
+
+func pieces_at(n: Vector2i) -> Array[Piece]:
+	var out: Array[Piece] = []
+	for p: Piece in pieces:
+		if p.has(n):
+			out.append(p)
+	return out
+
+
+## Why a piece can't go from a to b, or "" if it can. Pipe can start or end inside the tank or the boiler, but
+## it can't go through them, or through anything solid.
+func why_not(a: Vector2i, b: Vector2i) -> String:
+	if piece_between(a, b) != null:
+		return "There's pipe there already."
+	if not open(b) and not is_end(b):
+		return "Something's in the way."
+	if is_end(a) and is_end(b):
+		return "Something's in the way."
+	return ""
+
+
+func lay(a: Vector2i, b: Vector2i) -> void:
+	var p: Piece = Piece.new()
+	p.a = a
+	p.b = b
+	pieces.append(p)
+
+
+func take_up(p: Piece) -> void:
+	pieces.erase(p)
+
+
+## Whether the tank and the boiler are joined by pipe. If "whole_only", broken pieces don't count.
+func joined(whole_only: bool = false) -> bool:
+	if tank.is_empty() or boiler.is_empty():
+		return false
+	var seen: Dictionary[Vector2i, bool] = {}
+	var todo: Array[Vector2i] = tank.duplicate()
+	for n: Vector2i in todo:
+		seen[n] = true
+	while not todo.is_empty():
+		var n: Vector2i = todo.pop_back()
+		if boiler.has(n):
+			return true
+		for p: Piece in pieces_at(n):
+			if whole_only and p.broken:
+				continue
+			var m: Vector2i = p.other(n)
+			if not seen.has(m):
+				seen[m] = true
+				todo.append(m)
+	return false
+
+
+## The shortest way to lay pipe from one set of places to another, around anything solid. Pieces outside cost
+## "outside_cost" each, so a higher number prefers going inside. Returns the places along the way, or [].
+func shortest(from: Array[Vector2i], to: Array[Vector2i], outside_cost: float = 1.0) -> Array[Vector2i]:
+	var cost: Dictionary[Vector2i, float] = {}
+	var back: Dictionary[Vector2i, Vector2i] = {}
+	var todo: Array[Vector2i] = []
+	for n: Vector2i in from:
+		cost[n] = 0.0
+		todo.append(n)
+	var best: Vector2i = Vector2i(9999, 9999)
+	while not todo.is_empty():
+		# Small enough to just look for the cheapest each time.
+		var k: int = 0
+		for i: int in todo.size():
+			if cost[todo[i]] < cost[todo[k]]:
+				k = i
+		var n: Vector2i = todo[k]
+		todo.remove_at(k)
+		if to.has(n):
+			best = n
+			break
+		if not from.has(n) and is_end(n):
+			continue
+		for w: Vector2i in WAYS:
+			var m: Vector2i = n + w
+			if not open(m) and not to.has(m):
+				continue
+			var step: float = 1.0 if piece_inside(n, m) else outside_cost
+			if not cost.has(m) or cost[n] + step < cost[m] - 0.0001:
+				cost[m] = cost[n] + step
+				back[m] = n
+				if not todo.has(m):
+					todo.append(m)
+	if best == Vector2i(9999, 9999):
+		return []
+	var path: Array[Vector2i] = [best]
+	while back.has(path[0]):
+		path.push_front(back[path[0]])
+	return path
+
+
+## The places inside a box, such as the boiler.
+static func places_in(r: Rect2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for n: Vector2i in all_places():
+		if r.grow(-2.0).has_point(at(n)):
+			out.append(n)
+	return out

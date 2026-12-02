@@ -14,7 +14,7 @@ const KEEP_CLEAR: Array[Rect2] = [
 	Rect2(-240, -250, 80, 80),       # The top of that ladder
 	Rect2(-48, -82, 64, 82),         # The wheel
 	Rect2(134, -54, 52, 54),         # The winch
-	Rect2(312, -110, 56, 110),       # The right crank
+	Rect2(302, -110, 56, 110),       # The right crank
 	Rect2(-324, -280, 56, 110),      # The left crank, on the cabin roof
 	Rect2(432, -56, 44, 56),         # The scoop's handle
 ]

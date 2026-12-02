@@ -237,9 +237,15 @@ static func carry_speed(c: Crate) -> float:
 	return clampf(T.CARRY_LIGHT * sqrt(1.2 / maxf(0.5, c.mass)), T.CARRY_HEAVY, T.CARRY_LIGHT)
 
 
-## Where a carried crate goes: held up in front of you.
+## Where a carried crate goes: held up in front of you. It never goes through the ship's walls.
 func carry_at(c: Crate) -> Vector2:
-	return position + Vector2(facing * (RADIUS + c.size.x * 0.5 + 3.0), HALF - 12.0 - c.size.y * 0.5)
+	var x: float = position.x + facing * (RADIUS + c.size.x * 0.5 + 3.0)
+	var half: float = c.size.x * 0.5 + 2.0
+	if in_hold:
+		x = clampf(x, Ship.HOLD.position.x + half, Ship.HOLD.end.x - half)
+	else:
+		x = clampf(x, Ship.DECK_LEFT + half, Ship.DECK_RIGHT - half)
+	return Vector2(x, position.y + HALF - 12.0 - c.size.y * 0.5)
 
 
 func _step_carry() -> void:

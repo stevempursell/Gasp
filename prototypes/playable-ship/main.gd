@@ -19,21 +19,17 @@ const Hud := preload("res://hud.gd")
 const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
 const Place := preload("res://place.gd")
+const Pipes := preload("res://pipes.gd")
 const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
 
 ## The cargo at the start: what it is, then where its bottom edge sits.
 const START: Array[Array] = [
 	[Crate.Kind.PUMPKIN, Vector2(-490, Ship.UPPER_Y)],
-	[Crate.Kind.BOOKS, Vector2(-244, 0)],
+	[Crate.Kind.BOOKS, Vector2(-425, 0)],
 	[Crate.Kind.FISH, Vector2(358, Ship.HOLD_FLOOR)],
-	[Crate.Kind.BOTTLES, Vector2(84, 0)],
-	[Crate.Kind.APPLES, Vector2(392, 0)],
-]
-const SPOT_WORDS: Array[String] = [
-	"Put it here: least pipe, but tips you left",
-	"Put it here: stays level, but most pipe",
-	"Put it here: gathers more, but tips you towards the gap",
+	[Crate.Kind.BOTTLES, Vector2(264, Ship.HOLD_FLOOR)],
+	[Crate.Kind.APPLES, Vector2(92, 0)],
 ]
 ## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
@@ -92,8 +88,6 @@ var _cover: float = 1.0
 var _shake: float = 0.0
 var _t: float = 0.0
 var _lean_was: float = 0.0
-var _boiler_at: Vector2 = Vector2.ZERO
-var _boiler_was: Vector2 = Vector2.ZERO
 var _level_moment: float = 0.0
 var _told: Dictionary[String, bool] = {}
 var _was_connected: bool = false
@@ -102,7 +96,6 @@ var _creak_wait: float = 1.0
 var _hen_wait: float = 2.0
 var _flash: float = 0.0
 var _flash_wait: float = 3.0
-var _nudging: float = 0.0
 var _steam_wait: float = 0.0
 var _ping_wait: float = 1.0
 var _hook_was: Vector2 = Vector2.ZERO
@@ -192,6 +185,7 @@ func _add_controls() -> void:
 	_bind("climb_down", [KEY_S, KEY_DOWN], [], JOY_AXIS_LEFT_Y, 1.0)
 	_bind("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_bind("grab", [KEY_E], [JOY_BUTTON_Y])
+	_bind("build", [KEY_B], [JOY_BUTTON_B])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
@@ -254,7 +248,8 @@ func restart() -> void:
 	flight = Flight.new()
 	ship.flight = flight
 	ship.home_glow = 0.0
-	ship.set_boiler_solid(-1)
+	ship.refresh_built()
+	flight.stores.add("scrap", T.START_SCRAP)
 	_view.flight = flight
 	_view.next_seen = 0.0
 	hud.flight = flight
@@ -279,7 +274,6 @@ func restart() -> void:
 	_flash = 0.0
 	_fx.clear()
 	_set_gravity(Vector2.DOWN)
-	_nudging = 0.0
 	_level_moment = 0.0
 	_start_weight = flight.stores.weight()
 	for item: Array in START:
@@ -312,8 +306,7 @@ func restart() -> void:
 	hands.tip.connect(_tell)
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
-	_place_boiler(0.0)
-	_boiler_was = _boiler_at
+	hands.built.connect(_on_built)
 	hud.new_run()
 	hud.say("Wreck detected! There isn't enough heat to reach it, but there's plenty down in the storm.", 8.0)
 
@@ -330,13 +323,13 @@ func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
 
 ## Makes a real crate out of one on the wreck, where the hook caught it.
 func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
-	var kind: Crate.Kind = (Crate.Kind.PIPE + T.SALVAGE[i][0]) as Crate.Kind
+	var kind: Crate.Kind = Winch.salvage_kind(i)
 	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.SIZES[kind].y))
 	c.rotation = turn
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
-	c.fill({"pipe" if T.SALVAGE[i][0] == 0 else "part": T.SALVAGE[i][2]})
 	c.reset_physics_interpolation()
-	_tell("salvage", "It's heavy, but you can open it and use what's inside. The hold will keep it aboard.", 6.0)
+	if kind == Crate.Kind.JUNK:
+		_tell("junk", "Junk is heavy, but open it and it's scrap for the forge.", 5.0)
 	return c
 
 
@@ -389,7 +382,6 @@ func _bump(amount: float) -> void:
 
 func _use_things(dt: float) -> void:
 	hands.next_seen = next_seen
-	winch.boiler_stays = flight.laid > 0 or next_seen
 	hands.step(dt, choice != "")
 	if at_wheel and choice == "":
 		if hands.steering.y > 0.15 and flight.tank < 0.05:
@@ -452,17 +444,10 @@ func _step_ending(dt: float) -> void:
 	else:
 		lines.append("You already had enough to get there. Now you'll have some to spare." if enough else "You needed more heat to get there. Now you'll have a better chance.")
 	lines.append("It has a bigger tank, so you could carry much more heat.")
-	match flight.spot:
-		Flight.Spot.ROOF:
-			lines.append("Your boiler's on the workshop roof. It needed the least pipe, but it tips you left.")
-		Flight.Spot.MIDDLE:
-			lines.append("Your boiler's in the middle. It needed the most pipe, but it keeps you level.")
-		Flight.Spot.SCOOP:
-			lines.append("Your boiler's by the scoop. You'll gather more heat, but it tips you towards the gap.")
-	if flight.route == Flight.Route.OUTSIDE:
-		lines.append("Its pipe runs outside. It's short, but storms can break it.")
-	else:
-		lines.append("Its pipe runs inside. It took more pieces, but storms can't break it.")
+	lines.append(_boiler_words())
+	lines.append(_pipe_words())
+	if flight.room_built:
+		lines.append("You built a store room from the wreck's plans.")
 	if breaks == 0:
 		lines.append("The storm didn't break anything.")
 	elif flight.how_many_broken() > 0:
@@ -487,13 +472,11 @@ func _physics_process(dt: float) -> void:
 		restart()
 		return
 	_lean_was = flight.lean
-	_boiler_was = _boiler_at
 	_hook_was = winch.hook()
 	_trolley_was = winch.at
 	_use_things(dt)
 	_weigh_cargo()
 	flight.step(dt)
-	_place_boiler(dt)
 	var down: Vector2 = Vector2.DOWN.rotated(-flight.lean)
 	_set_gravity(down)
 	_fx.gravity_dir = down
@@ -541,6 +524,9 @@ func _weigh_cargo() -> void:
 			now += c.mass
 		elif not c.is_salvage():
 			moment += c.mass * c.trim_x
+	if flight.room_built:
+		now += T.ROOM_WEIGHT
+		moment += T.ROOM_WEIGHT * flight.room_at.x
 	if not player.overboard:
 		moment += player.position.x * T.PLAYER_WEIGHT
 	flight.cargo_moment = moment
@@ -548,48 +534,6 @@ func _weigh_cargo() -> void:
 	# The ship is trimmed for its first tank, so only the difference tips it.
 	var first: Dictionary = T.TANKS[T.START_TANK_KIND]
 	flight.tank_moment = (flight.tank_weight() - first["weight"] - first["gas_weight"] * T.START_TANK) * Ship.TANK_AT.x
-
-
-func _place_boiler(dt: float) -> void:
-	match flight.boiler:
-		Flight.Boiler.ON_WRECK:
-			_boiler_at = StormView.boiler_spot(flight).rotated(-flight.lean)
-		Flight.Boiler.HAULING, Flight.Boiler.HANGING:
-			_boiler_at = winch.boiler_at()
-		Flight.Boiler.PLACED:
-			var to: Vector2 = Ship.SPOTS[flight.spot]
-			var was: float = _boiler_at.y
-			# It waits just above any crates while they're nudged out of the way.
-			var lowest: float = to.y
-			if was < to.y and _nudge_crates(flight.spot) and _nudging < 3.0:
-				_nudging += dt
-				lowest = maxf(was, to.y - 62.0)
-			_boiler_at = Vector2(move_toward(_boiler_at.x, to.x, dt * 60.0), move_toward(_boiler_at.y, lowest, dt * 190.0))
-			if was < to.y and _boiler_at.y >= to.y:
-				_nudging = 0.0
-				ship.set_boiler_solid(flight.spot)
-				_sounds.play("boom", 0.9)
-				_bump(0.4)
-				_fx.dust(to, 14, 1.1)
-
-
-## Pushes loose crates out from under the boiler. Returns whether any are still there.
-func _nudge_crates(spot: int) -> bool:
-	var room: Rect2 = Ship.boiler_room(spot)
-	var any: bool = false
-	for c: Crate in crates:
-		var half: float = c.size.x * 0.5 + 3.0
-		if (not c.gone() and not c.tied and not c.hung and not c.carried and absf(c.position.y - room.get_center().y) < room.size.y * 0.5 + c.size.y * 0.5 - 3.0
-				and c.position.x + half > room.position.x and c.position.x - half < room.end.x):
-			any = true
-			c.break_free()
-			c.bumped = 0.4
-			# Always inwards at either end of the ship, so it never pushes one overboard.
-			var way: float = 1.0 if c.position.x > room.get_center().x else -1.0
-			if spot != Flight.Spot.MIDDLE:
-				way = -signf(room.get_center().x)
-			c.linear_velocity.x = 110.0 * way
-	return any
 
 
 func _check_overboard(c: Crate, down: Vector2) -> void:
@@ -651,9 +595,9 @@ func _step_story(dt: float) -> void:
 		_tell("too_high", "There's no hot air up here. The glowing currents are down in the storm.", 5.0)
 	if flight.flow_vent > 0.05 and flight.tank > flight.tank_holds() - 0.5:
 		_tell("vent", "The tank's full, so the extra heat is going out of the vent.", 4.5)
-	if flight.flow_scoop < 0.01 and flight.boiler == Flight.Boiler.ON_WRECK and gathered and flight.reach(T.WRECK.x) > T.WRECK.y + 2.0:
+	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(T.WRECK.x) > T.WRECK.y + 2.0:
 		_tell("enough", "There's enough heat to reach the wreck now. You can use any extra to make pipe and parts.", 5.5)
-	if flight.boiler == Flight.Boiler.ON_WRECK and StormView.boiler_spot(flight).length() < 1900.0:
+	if boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0:
 		_tell("wreck", "There's the wreck! Slow down with it between the corner marks, then use the winch.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
 		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
@@ -662,7 +606,7 @@ func _step_story(dt: float) -> void:
 		_tell("time", "The ship will keep going without you. You've got time to make new parts on the way.", 5.5)
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
 		_tell("floor", "The tank's empty. The glowing clouds at the very bottom always have heat for the scoop.", 6.0)
-	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.route != Flight.Route.NONE:
+	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.boiler_built:
 		_tell("level", "The boiler's tipping the ship. Turning up the burner on the low side will level it.", 6.0)
 	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
 		_tell("hungry", "The propeller's using more heat than the scoop gathers. You can stop it at the wheel.", 6.0)
@@ -676,7 +620,7 @@ func _step_story(dt: float) -> void:
 		_sounds.play("boom", 0.8)
 		_sounds.play("bell", 0.8)
 		_bump(0.4)
-		_fx.splinters(_boiler_at + Vector2(0, -35), 16, Color("ffe9a0"))
+		_fx.splinters(flight.boiler_at + Vector2(0, -35), 16, Color("ffe9a0"))
 		if not next_seen:
 			hud.say("The boiler's alight! Home's warmer, and the ship's lighter and quicker.", 5.0)
 	_was_connected = on
@@ -706,8 +650,8 @@ func _step_mood(dt: float, storm: float) -> void:
 		_steam_wait -= dt
 		if _steam_wait <= 0.0:
 			_steam_wait = 0.22
-			_fx.steam(_boiler_at + Vector2(14, -Ship.BOILER_SIZE.y - 14.0))
-	if choice == "" and (flight.boiler == Flight.Boiler.ON_WRECK or next_seen):
+			_fx.steam(flight.boiler_at + Vector2(14, -Ship.BOILER_SIZE.y - 14.0))
+	if choice == "" and (boiler_on_wreck() or next_seen):
 		_ping_wait -= dt
 		if _ping_wait <= 0.0:
 			var strong: float = beacon_strength()
@@ -752,19 +696,15 @@ func _process(dt: float) -> void:
 	var storm: float = minf(1.0, flight.in_storm() * 1.8)
 	ship.lean = lean_now
 	ship.at_wheel = at_wheel
-	ship.boiler_at = _boiler_was.lerp(_boiler_at, part)
-	var hung: bool = flight.boiler == Flight.Boiler.HAULING or flight.boiler == Flight.Boiler.HANGING
-	ship.boiler_turn = winch.swing * 0.8 if hung else lerp_angle(ship.boiler_turn, 0.0, 1.0 - exp(-9.0 * dt))
 	ship.hook_at = _hook_was.lerp(winch.hook(), part)
 	ship.hook_from = _trolley_was.lerp(winch.at, part)
-	ship.choosing_spot = winch.spot_below()
 	ship.home_glow = move_toward(ship.home_glow, flight.warmth, dt / 2.5)
 	_update_held()
 	_view.rotation = -lean_now
 	_view.next_seen = move_toward(_view.next_seen, 1.0 if next_seen else 0.0, dt)
-	var wreck_near: bool = flight.boiler == Flight.Boiler.ON_WRECK and StormView.boiler_spot(flight).length() < 1900.0
+	var wreck_near: bool = boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0
 	_view.show_winch_reach = move_toward(_view.show_winch_reach, 1.0 if wreck_near else 0.0, dt * 2.0)
-	_view.wreck_ready = flight.boiler == Flight.Boiler.ON_WRECK and hands.wreck_in_reach()
+	_view.wreck_ready = boiler_on_wreck() and hands.wreck_in_reach()
 	_update_warnings()
 	_move_camera(dt, shown, storm)
 	_drift += dt * 14.0
@@ -794,25 +734,40 @@ func _update_held() -> void:
 	var t: Hands.Thing = hands.held if hands.held != null else hands.target
 	ship.is_held = hands.held != null
 	ship.lit = {}
-	if t != null and choice == "":
+	if t != null and choice == "" and not hands.is_building():
 		ship.lit = {"at": t.at, "size": t.size, "turn": t.turn}
 		if t.crate != null:
 			ship.lit = {"at": t.crate.position, "size": t.size, "turn": t.crate.rotation}
 	ship.outline = {}
+	ship.pipe_aim = {}
+	ship.pipe_starts.clear()
+	ship.pipe_held_by = Vector2.INF
 	var c: Crate = hands.carrying()
 	if c != null and not hands.spot.is_empty() and choice == "":
 		ship.outline = {"rect": Place.box(hands.spot["feet"], c.size), "fits": hands.spot["why"] == Place.OK}
+	if hands.is_holding("place") and not hands.place_spot.is_empty():
+		var size: Vector2 = Ship.BOILER_SIZE if hands.placing == "boiler" else T.ROOM_SIZE
+		ship.outline = {"rect": Place.box(hands.place_spot["feet"], size), "fits": hands.place_spot["why"] == Place.OK,
+			"tip": hands.place_spot["tip"]}
+	if hands.is_holding("mend") and hands.mending >= 0:
+		ship.outline = {"rect": Rect2(ship.part_point(hands.mending) - Vector2(30, 30), Vector2(60, 60)), "fits": true}
+	if hands.is_holding("pipe"):
+		if hands.has_end:
+			ship.pipe_aim = {"end": Pipes.at(hands.pipe_end)}
+			var next: Dictionary = hands.pipe_next()
+			if not next.is_empty():
+				ship.pipe_aim["next"] = Pipes.at(next["next"])
+				ship.pipe_aim["fits"] = next["why"] == ""
+				ship.pipe_aim["take"] = next["take"]
+			ship.pipe_held_by = player.shown_position() + Vector2(14.0 * player.facing, -6.0)
+		else:
+			for s: Dictionary in hands.starts:
+				ship.pipe_starts.append(s["at"])
 	ship.hook_lit = {}
 	if hands.is_holding("winch") and winch.can_hook != null:
 		var l: Winch.Load = winch.can_hook
 		ship.hook_lit = {"at": l.at + Vector2(0, l.box.y * 0.5).rotated(l.turn), "size": l.box, "turn": l.turn}
 	ship.making = hands.making if hands.is_holding("bench") else -1
-	ship.picking_route = hands.picking if hands.is_picking_route() else -1
-	ship.pipe_pulled = hands.pulled
-	ship.pipe_held_by = Vector2.INF
-	if hands.is_holding("pipe") and flight.route != Flight.Route.NONE:
-		ship.lit = {}
-		ship.pipe_held_by = player.shown_position() + Vector2(14.0 * player.facing, -6.0)
 
 
 ## At the wheel, you see a lot more sky, and more of it ahead of you. Walking around, the ship's closer.
@@ -911,6 +866,14 @@ func _update_warnings() -> void:
 func _update_hud() -> void:
 	hud.at_wheel = at_wheel
 	hud.holding = hands.held != null
+	hud.stores = flight.stores
+	hud.stores_open = hands.is_holding("bench")
+	hud.build_rows.clear()
+	if hands.is_holding("list"):
+		for i: int in hands.build_list.size():
+			var what: String = hands.build_list[i]
+			hud.build_rows.append({"what": what, "name": Hands.BUILD_NAMES[what], "needs": T.BUILD_NEEDS[what],
+				"ready": hands.can_build(what), "picked": i == hands.build_pick})
 	hud.next_seen = next_seen
 	hud.goal = beacon_place()
 	hud.going = going
@@ -919,21 +882,13 @@ func _update_hud() -> void:
 	for p: int in Flight.Part.size():
 		if flight.parts[p] == Flight.State.BROKEN:
 			hud.cards.append(BROKE[p])
-	hud.show_beacon = choice == "" and (flight.boiler == Flight.Boiler.ON_WRECK or next_seen)
+	hud.show_beacon = choice == "" and (boiler_on_wreck() or next_seen)
 	hud.beacon_at = _sky_to_screen(StormView.offset_to(flight, beacon_place()))
 	hud.beacon_strength = beacon_strength()
 
 
-func _prompt(at: Vector2, action: String, text: String, progress: float = -1.0) -> void:
-	var p: Hud.Prompt = Hud.Prompt.new()
-	p.at = at
-	p.action = action
-	p.text = text
-	p.progress = progress
-	hud.prompts.append(p)
-
-
-## Before you grab something, all you see is the button above it. Once you have, you see what it does.
+## Before you grab something, all you see is the button above it. Once you have, the bar at the bottom shows what
+## the controls do, in one short line.
 func _update_prompts() -> void:
 	hud.prompts.clear()
 	hud.grab_at = Vector2.INF
@@ -944,77 +899,154 @@ func _update_prompts() -> void:
 		var up: Vector2 = Vector2.UP.rotated(-ship.lean if steady else 0.0)
 		var tall: float = maxf(absf((t.size * 0.5).rotated(t.turn).y), absf((t.size * Vector2(-0.5, 0.5)).rotated(t.turn).y))
 		hud.grab_at = _screen((ship.lit["at"] as Vector2) + Vector2(0, -tall) if ship.lit.has("at") else t.at) + up * 36.0
-	if hands.held == null or at_wheel:
+	if hands.held == null:
 		return
 	var h: Hands.Thing = hands.held
-	var above: Vector2 = _screen(player.shown_position()) + Vector2(0, -120)
-	# Under the ship, so it doesn't cover what you're choosing or where the pipe goes.
-	var below: Vector2 = _screen(Vector2(player.shown_position().x, 190.0)) + Vector2(0, 40)
 	match h.key:
+		"wheel":
+			_prompt("up_down", "Up and down")
+			_prompt("left_right", "Speed")
+			_prompt("zoom", "Zoom")
 		"crank_left", "crank_right":
-			_prompt(above, "up_down", "More or less heat")
+			_prompt("up_down", "More or less heat")
 		"valve":
-			_prompt(above, "up_down", "Open or shut")
+			_prompt("up_down", "Open or shut")
 		"scoop":
-			_prompt(above, "up_down", "Reel in or lower")
+			_prompt("up_down", "Reel in or lower")
 		"ladder":
-			_prompt(above, "up_down", "Climb")
+			_prompt("up_down", "Climb")
 		"bench":
-			_prompt(below, "left_right", "Choose")
-			_prompt(below, "jump", "Make pipe (a little heat)" if hands.making == Flight.Make.PIPE else "Make a new part (more heat)")
-		"part":
-			_prompt(above, "", "Fitting it", hands.fitting)
-		"pipe":
-			_prompt_pipe(below)
+			_prompt("left_right", "Choose")
+			_prompt("jump", "Make it")
 		"winch":
-			_prompt_winch(above)
+			_prompt("move_all", "Move the hook")
+			if winch.crate != null and winch.is_resting():
+				_prompt("jump", "Unhook it")
+			elif winch.crate == null and winch.can_hook != null:
+				_prompt("jump", "Hook it")
 		"crate":
-			_prompt_crate(h.crate, below)
+			_prompt_crate(h.crate)
+		"list":
+			_prompt("up_down", "Choose")
+			_prompt("jump", "Build it" if hands.can_build(hands.build_list[hands.build_pick]) else "Not enough yet")
+			_prompt("build", "Close")
+			return
+		"place":
+			_prompt_place()
+			_prompt("build", "Cancel")
+			return
+		"mend":
+			if hands.mending >= 0:
+				_prompt("jump", "Fit the new part")
+			else:
+				_prompt("", "Walk to something that's broken")
+			_prompt("build", "Cancel")
+			return
+		"pipe":
+			_prompt_pipe()
+			_prompt("build", "Stop")
+			return
+	_prompt("grab", "Let go")
 
 
-func _prompt_pipe(below: Vector2) -> void:
-	if hands.is_picking_route():
-		_prompt(below, "left_right", "Choose a route")
-		var count: int = flight.pieces_for(hands.picking)
-		_prompt(below, "jump", "Outside: %d pieces, and storms can break it" % count if hands.picking == Flight.Route.OUTSIDE
-			else "Inside: %d pieces, and it's safe from storms" % count)
-		return
-	if flight.connected():
-		_prompt(below, "move_all", "Pull back to pick up the pipe")
-	elif flight.stores.has("pipe"):
-		_prompt(below, "move_all", "Guide the pipe, or pull it back")
-	elif flight.laid > 0:
-		_prompt(below, "move_all", "Pull back to pick up the pipe")
-	else:
-		_prompt(below, "move_all", "Pull back to choose another route")
+func _prompt(action: String, text: String, progress: float = -1.0) -> void:
+	var p: Hud.Prompt = Hud.Prompt.new()
+	p.action = action
+	p.text = text
+	p.progress = progress
+	hud.prompts.append(p)
 
 
-func _prompt_winch(above: Vector2) -> void:
-	_prompt(above, "move_all", "Move the hook")
-	if winch.has_boiler():
-		var spot: int = winch.spot_below()
-		if spot >= 0:
-			_prompt(_screen(ship.boiler_at) + Vector2(0, 46), "jump", SPOT_WORDS[spot])
-	elif winch.crate != null:
-		if winch.is_resting():
-			_prompt(_screen(winch.crate.position + Vector2(0, 40)) + Vector2(0, 34), "jump", "Unhook it")
-	elif not ship.hook_lit.is_empty():
-		_prompt(_screen((ship.hook_lit["at"] as Vector2) + Vector2(0, 50)) + Vector2(0, 34), "jump", "Hook it")
-
-func _prompt_crate(c: Crate, below: Vector2) -> void:
-	var at: Vector2 = below if player.in_hold else _screen(c.position) + Vector2(0, -c.size.y * 0.5 - 84.0)
+func _prompt_crate(c: Crate) -> void:
 	var progress: float = player.tie_progress if player.tying() else -1.0
 	if c.tied:
-		_prompt(at, "down", "Untie it (hold)", progress)
+		_prompt("down", "Untie it (hold)", progress)
 		return
 	var fits: bool = hands.spot.get("why", "x") == ""
-	_prompt(at, "jump", "Put it down" if fits else "No room here")
-	_prompt(at, "down", "Tie it down here (hold)", progress if hands._job == "tie" else -1.0)
-	_prompt(at, "up", "Open it (hold)", progress if hands._job == "open" else -1.0)
+	if fits:
+		_prompt("jump", "Put it down")
+	else:
+		_prompt("", "No room here")
+	_prompt("down", "Tie it down (hold)", progress if hands._job == "tie" else -1.0)
+	_prompt("up", "Open it (hold)", progress if hands._job == "open" else -1.0)
+
+
+func _prompt_place() -> void:
+	var s: Dictionary = hands.place_spot
+	if s.is_empty():
+		return
+	if s["why"] != "":
+		_prompt("", s["why"])
+		return
+	_prompt("jump", "Build it here")
+	var tip: float = s["tip"]
+	_prompt("", "Keeps you level" if absf(tip) < 0.15 else ("Tips you left" if tip < 0.0 else "Tips you right"))
+	if int(s["pipe"]) > 0:
+		_prompt("", "Needs about %d pieces of pipe" % int(s["pipe"]))
+
+
+func _prompt_pipe() -> void:
+	if not hands.has_end:
+		if hands.starts.is_empty():
+			_prompt("", "Walk to the tank, the boiler or the end of a pipe")
+		else:
+			var s: Dictionary = hands.starts[0]
+			_prompt("jump", "Start here" if s.has("node") else "Lay a new piece here")
+		return
+	var next: Dictionary = hands.pipe_next()
+	_prompt("move_all", "Aim")
+	if next.is_empty():
+		return
+	if next["take"]:
+		_prompt("jump", "Take it up")
+	elif next["why"] == "":
+		_prompt("jump", "Lay a piece (hold for more)")
+	else:
+		_prompt("", next["why"])
 
 
 func _on_opened(c: Crate) -> void:
-	if c.is_salvage():
-		hud.say("You opened the %s. It's in the stores now." % Crate.NAMES[c.kind], 3.5)
+	match c.kind:
+		Crate.Kind.BOILER:
+			hud.say("The boiler's in the stores. Press %s to build it where you want it." % hud.word_for("build"), 5.0)
+		Crate.Kind.PLANS:
+			hud.say("Plans for a store room! It's on the build list now.", 4.5)
+		Crate.Kind.JUNK:
+			hud.say("It's scrap now, in the stores. The forge can use it.", 4.0)
+		_:
+			hud.say("The %s are in the stores now, in the middle of the ship." % Crate.NAMES[c.kind], 3.5)
+
+
+func _on_built(what: String) -> void:
+	if what == "boiler":
+		hud.say("Now lay pipe from the tank to it. Press %s and choose pipe." % hud.word_for("build"), 5.5)
 	else:
-		hud.say("You opened the %s. It's in the stores, in the middle of the ship." % Crate.NAMES[c.kind], 3.5)
+		hud.say("The store room's built. Crates in there can't slide out.", 4.5)
+
+
+## The boiler's crate is still on the wreck.
+func boiler_on_wreck() -> bool:
+	return winch.salvage_left.has(T.BOILER_CRATE)
+
+
+## Where the boiler went, and what that means.
+func _boiler_words() -> String:
+	var x: float = flight.boiler_x
+	if flight.near_scoop:
+		return "Your boiler's by the scoop. You'll gather more heat, but it tips you towards the gap."
+	if absf(x) < 130.0:
+		return "Your boiler's in the middle, so it keeps you level."
+	return "Your boiler's on the %s, so it tips you that way." % ("left" if x < 0.0 else "right")
+
+
+## Whether the boiler's pipe is inside the ship, where storms can't break it.
+func _pipe_words() -> String:
+	var outside: int = 0
+	for p: Pipes.Piece in flight.pipes.pieces:
+		if not Pipes.piece_inside(p.a, p.b):
+			outside += 1
+	if outside == 0:
+		return "Its pipe runs inside, so storms can't break it."
+	if outside == flight.pipes.pieces.size():
+		return "Its pipe runs outside. It's short, but storms can break it."
+	return "Some of its pipe runs outside, where storms can break it."

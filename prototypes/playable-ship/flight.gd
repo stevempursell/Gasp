@@ -7,10 +7,8 @@ extends RefCounted
 const T := preload("res://tuning.gd")
 const Storm := preload("res://storm.gd")
 const Stores := preload("res://stores.gd")
+const Pipes := preload("res://pipes.gd")
 
-enum Boiler { ON_WRECK, HAULING, HANGING, PLACED }
-enum Spot { NONE = -1, ROOF, MIDDLE, SCOOP }
-enum Route { NONE = -1, OUTSIDE, INSIDE }
 enum State { FINE, BROKEN }
 enum Make { PIPE, PART }
 ## Everything that can break. The pipes come first.
@@ -68,13 +66,15 @@ var made: float = 0.0            # Heat that's gone into the first one so far.
 ## The ship's stores, in the hold. The workshop puts what it makes in here.
 var stores: Stores = Stores.new()
 
-# --- The boiler ---
-var boiler: Boiler = Boiler.ON_WRECK
-var boiler_share: float = 0.0    # How much of its weight the ship is carrying, from 0 to 1.
+# --- The boiler, and the pipe you lay to it ---
+var boiler_built: bool = false
+var boiler_share: float = 0.0    # How much of its weight the ship is carrying where it's built, from 0 to 1.
 var boiler_x: float = 0.0
-var spot: Spot = Spot.NONE
-var route: Route = Route.NONE
-var laid: int = 0
+var near_scoop: bool = false     # Built close enough to the scoop to help it.
+var boiler_at: Vector2 = Vector2.ZERO   # The middle of its bottom edge, on the ship.
+var room_built: bool = false
+var room_at: Vector2 = Vector2.ZERO
+var pipes: Pipes = Pipes.new()
 var warmth: float = 0.0          # How much the boiler is helping, from 0 to 1.
 
 # The cargo and the player. The game updates these.
@@ -190,12 +190,8 @@ func how_many_broken() -> int:
 	return parts.count(State.BROKEN)
 
 
-func pieces_for(a_route: Route) -> int:
-	return T.ROUTE_PIECES[maxi(0, spot)][a_route] if a_route >= 0 else 0
-
-
 func connected() -> bool:
-	return boiler == Boiler.PLACED and route != Route.NONE and laid >= pieces_for(route)
+	return boiler_built and pipes.joined()
 
 
 ## Turns a point on the ship into a place in the sky: how far across, then how high.
@@ -220,7 +216,7 @@ func scoop_could_gather() -> float:
 	if scoop_out < 0.3 or scoop_shut:
 		return 0.0
 	var at: Vector2 = scoop_at()
-	var boost: float = lerpf(1.0, T.SCOOP_BOOST, boiler_helps()) if spot == Spot.SCOOP else 1.0
+	var boost: float = lerpf(1.0, T.SCOOP_BOOST, boiler_helps()) if near_scoop else 1.0
 	return storm.heat_at(at.x, at.y) * boost
 
 
@@ -292,17 +288,9 @@ func add_to_queue(what: Make) -> bool:
 	return true
 
 
+## The heat it takes to forge something.
 func cost_of(what: int) -> float:
-	return T.PIPE_COST if what == Make.PIPE else T.PART_COST
-
-
-## Choosing a route, or changing to the other one. Returns the pieces that come back.
-func choose_route(new_route: Route) -> int:
-	var back: int = laid
-	route = new_route
-	laid = 0
-	parts[Part.PIPE_BOILER] = State.FINE
-	return back
+	return T.FORGE[what][1]
 
 
 # --- Every step ---
@@ -416,10 +404,8 @@ func _move_heat(dt: float) -> void:
 	var power: float = got[2] / need[2] if need[2] > 0.0 else 1.0
 	propeller_power = lerpf(propeller_power, power, 1.0 - exp(-3.0 * dt))
 	if working and made >= cost_of(queue[0]) - 0.0001:
-		if queue.pop_front() == Make.PIPE:
-			stores.add("pipe")
-		else:
-			stores.add("part")
+		var what: int = queue.pop_front()
+		stores.add("pipe" if what == Make.PIPE else "part", T.FORGE[what][2])
 		made = 0.0
 
 
@@ -519,18 +505,42 @@ func _break_something(zone: int) -> void:
 	if how_many_broken() >= T.MOST_BROKEN:
 		return
 	var choices: Array = (ZONES[zone][1] as Array).duplicate()
-	if connected() and route == Route.OUTSIDE and zone == _boiler_zone():
+	var exposed: Pipes.Piece = _exposed_pipe(zone)
+	if exposed != null:
 		choices.push_front(Part.PIPE_BOILER)
 	for p: int in choices:
 		if parts[p] != State.BROKEN:
+			if p == Part.PIPE_BOILER:
+				exposed.broken = true
 			break_part(p)
 			beating = 0.0
 			safe_left = T.SAFE_TIME
 			return
 
 
-func _boiler_zone() -> int:
-	return [2, 3, 4][maxi(0, spot)]
+## A piece of the boiler's pipe that's outside, in this part of the ship. Pipe inside is safe from storms.
+func _exposed_pipe(zone: int) -> Pipes.Piece:
+	if not connected() or zone == SCOOP_ZONE:
+		return null
+	for p: Pipes.Piece in pipes.pieces:
+		if p.broken or Pipes.piece_inside(p.a, p.b):
+			continue
+		var mid: Vector2 = (Pipes.at(p.a) + Pipes.at(p.b)) * 0.5
+		var closest: int = 0
+		for z: int in SCOOP_ZONE:
+			if mid.distance_to(ZONES[z][0]) < mid.distance_to(ZONES[closest][0]):
+				closest = z
+		if closest == zone:
+			return p
+	return null
+
+
+## The broken piece of the boiler's pipe, or null.
+func broken_pipe() -> Pipes.Piece:
+	for p: Pipes.Piece in pipes.pieces:
+		if p.broken:
+			return p
+	return null
 
 
 func break_part(part: int) -> void:

@@ -3,26 +3,32 @@ extends RigidBody2D
 
 const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
+const Art := preload("res://art.gd")
 
 signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
-enum Kind { APPLES, BOTTLES, FISH, BOOKS, PUMPKIN, PIPE, PART }
+enum Kind { APPLES, BOTTLES, FISH, BOOKS, PUMPKIN, JUNK, PLANS, BOILER }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "books", "pumpkin", "crate of pipe", "crate with the spare part"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "books", "pumpkin", "junk", "plans", "boiler"]
 const SIZES: Array[Vector2] = [
-	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(42, 40), Vector2(52, 52), Vector2(52, 46), Vector2(48, 46),
+	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(42, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
+	Vector2(84, 90),
 ]
+## What's in each crate from the wreck.
+const INSIDE: Dictionary[Kind, Dictionary] = {
+	Kind.JUNK: {"scrap": T.JUNK_SCRAP}, Kind.PLANS: {"plans": 1, "scrap": T.PLANS_SCRAP}, Kind.BOILER: {"boiler": 1},
+}
 ## The everyday cargo. Salvage weighs what's inside it, plus the crate.
-const WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 1.3, 2.4, 0.0, 0.0]
+const WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 1.3, 2.4, 0.0, 0.0, 0.0]
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 10.0, 12.0, 13.0, 12.5]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 10.0, 12.0, 13.0, 12.5, 15.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
-	Color("6d8794"), Color("9a5f4a"), Color("8f6a3c"), Color("5c7a72"), Color("5c7a72"),
+	Color("6d8794"), Color("9a5f4a"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"),
 ]
 
 var kind: Kind = Kind.APPLES
@@ -68,7 +74,7 @@ func setup(new_kind: Kind, feet: Vector2) -> void:
 	size = SIZES[kind]
 	position = feet - Vector2(0, size.y * 0.5)
 	if is_salvage():
-		fill({"pipe": 3} if kind == Kind.PIPE else {"part": 1})
+		fill(INSIDE[kind])
 	else:
 		mass = WEIGHTS[kind]
 	can_sleep = false
@@ -123,6 +129,8 @@ func step(dt: float, gravity: Vector2) -> void:
 		return
 	var speed: float = linear_velocity.length()
 	var extra: float = lean_abs - T.SLIP_ANGLE
+	if never_slides():
+		extra = -1.0
 	if not loose:
 		if extra > 0.0:
 			strain += dt * (1.0 + extra * T.SLIP_HURRY) / HOLDS_FOR[kind]
@@ -148,7 +156,7 @@ func step(dt: float, gravity: Vector2) -> void:
 
 
 func is_salvage() -> bool:
-	return kind >= Kind.PIPE
+	return kind >= Kind.JUNK
 
 
 ## Salvage weighs what's inside it, plus the crate.
@@ -158,6 +166,11 @@ func fill(things: Dictionary) -> void:
 
 
 ## Lost overboard, or opened. Either way, it isn't a crate on the ship any more.
+## The boiler's crate is too heavy to slide, so it can never be lost. You need what's inside it.
+func never_slides() -> bool:
+	return kind == Kind.BOILER
+
+
 func gone() -> bool:
 	return lost or unpacked
 
@@ -221,7 +234,7 @@ func top() -> Vector2:
 
 
 func break_free() -> void:
-	if loose:
+	if loose or never_slides():
 		return
 	loose = true
 	_still = 0.0
@@ -291,7 +304,7 @@ func _draw() -> void:
 		var a: float = 0.3 + 0.7 * strain
 		shake = Vector2(sin(art_time * 61.0 + float(kind)), 0.0) * a * 1.8
 		rock = sin(art_time * 47.0 + float(kind) * 2.0) * a * 0.035
-	draw_box(self, kind, contents.get("pipe", contents.get("part", 0)), shake, rock)
+	draw_box(self, kind, contents.get("scrap", 0), shake, rock)
 	if tied and rings.size() == 2:
 		_draw_ropes()
 
@@ -311,11 +324,17 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 	ci.draw_rect(Rect2(-h - Vector2.ONE * 1.5, full + Vector2.ONE * 3.0), dark)
 	ci.draw_rect(Rect2(-h, full), wood.darkened(0.45))
 	var big: float = minf(h.x, h.y) * 0.62
-	if what == Kind.PIPE:
-		for k: int in count:
-			draw_symbol(ci, what, Vector2(0, 8.0 * float(count - 1) * 0.5 - 8.0 * float(k)), big)
-	elif what != Kind.PART or count > 0:
-		draw_symbol(ci, what, Vector2.ZERO, big)
+	match what:
+		Kind.JUNK:
+			for k: int in mini(count, 4):
+				Art.draw_scrap(ci, Vector2(-11.0 + 22.0 * float(k % 2), 8.0 - 14.0 * float(k >> 1)), 0.8)
+		Kind.PLANS:
+			Art.draw_plans(ci, Vector2.ZERO, 0.95)
+		Kind.BOILER:
+			Art.draw_boiler(ci, at + Vector2(0, h.y - 4.0).rotated(turn), turn, false, 0.0, 0.0, 0.92)
+			ci.draw_set_transform(at, turn, Vector2.ONE)
+		_:
+			draw_symbol(ci, what, Vector2.ZERO, big)
 	# Slats in front, with gaps so you can see what's inside.
 	var slat: float = full.y * 0.2
 	for i: int in 3:
@@ -395,16 +414,6 @@ static func draw_symbol(ci: CanvasItem, k: int, p: Vector2, s: float) -> void:
 			ci.draw_rect(Rect2(p + Vector2(-0.8, -0.75) * s, Vector2(0.45, 1.5) * s), Color("e0b54b"))
 			ci.draw_rect(Rect2(p + Vector2(-0.28, -0.6) * s, Vector2(0.45, 1.35) * s), Color("7aa7d9"))
 			ci.draw_rect(Rect2(p + Vector2(0.25, -0.8) * s, Vector2(0.5, 1.55) * s), Color("e8e0cf"))
-		Kind.PIPE:
-			ci.draw_line(p + Vector2(-1.0, 0) * s, p + Vector2(1.0, 0) * s, Color("231a26"), 0.5 * s)
-			ci.draw_line(p + Vector2(-0.95, 0) * s, p + Vector2(0.95, 0) * s, Color("d08a5c"), 0.32 * s)
-			for x: float in [-0.85, 0.85]:
-				ci.draw_line(p + Vector2(x, -0.28) * s, p + Vector2(x, 0.28) * s, Color("ffd98a"), 0.18 * s)
-		Kind.PART:
-			for i: int in 8:
-				ci.draw_line(p, p + Vector2.from_angle(TAU * float(i) / 8.0) * 0.95 * s, Color("ffd98a"), 0.34 * s)
-			ci.draw_circle(p, 0.66 * s, Color("ffd98a"))
-			ci.draw_circle(p, 0.28 * s, Color("231a26"))
 		Kind.PUMPKIN:
 			for x: float in [-0.45, 0.45, 0.0]:
 				ci.draw_circle(p + Vector2(x, 0.12) * s, 0.62 * s, Color("e8842f") if x != 0.0 else Color("f5a04a"))

@@ -5,6 +5,7 @@ const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
 const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
+const Art := preload("res://art.gd")
 
 signal restart_chosen
 signal steady_chosen(on: bool)
@@ -26,6 +27,7 @@ const LABELS: Dictionary[String, Array] = {
 	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
 	"grab": ["E", "Y", "Triangle"],
+	"build": ["B", "B", "Circle"],
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
@@ -57,6 +59,10 @@ var diving: float = 0.0
 ## The stores, shown for a moment when they change.
 var stores: Stores = null
 var _stores_left: float = 0.0
+## Keeps the stores on the screen, such as while you're at the forge.
+var stores_open: bool = false
+## The build list, while it's open: {"what", "name", "needs", "ready", "picked"} for each row.
+var build_rows: Array[Dictionary] = []
 ## What's broken: what it is, what it's doing and where to go.
 var cards: Array[Array] = []
 ## Rough patches off the screen: {"at": where on the screen, "seconds": how soon}.
@@ -217,9 +223,9 @@ func refresh_menu(new_steady: bool, new_sound: bool) -> void:
 func _update_menu() -> void:
 	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
 	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something\n%s  Zoom in and out at the wheel" % [
-		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump"),
-		"D-pad up and down" if device != Device.KEYS else "Scroll wheel"]
+	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something\n%s  Build, or stop building\n%s  Zoom in and out at the wheel\n%s  Start again" % [
+		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump"), word_for("build"),
+		"D-pad up and down" if device != Device.KEYS else "Scroll wheel", word_for("restart")]
 
 
 func word_for(action: String) -> String:
@@ -250,16 +256,16 @@ func _draw() -> void:
 		if not _menu.visible:
 			_draw_speed()
 			_draw_cards()
-			_draw_help()
+			_draw_bar()
 			_draw_message()
-			if _stores_left > 0.0 and stores != null:
-				draw_stores(stores, Vector2(8, size.y - 160.0))
+			if not build_rows.is_empty():
+				_draw_build_list()
+			elif (_stores_left > 0.0 or stores_open) and stores != null:
+				draw_stores(stores, Vector2(8, size.y - 170.0))
 			_draw_choice()
 			_draw_beacon()
 			for w: Dictionary in warnings:
 				_draw_warning(w)
-			for p: Prompt in prompts:
-				_draw_prompt(p)
 			if grab_at != Vector2.INF:
 				_draw_grab()
 	if _flash > 0.0:
@@ -660,22 +666,6 @@ func _draw_grab() -> void:
 	_draw_icon("grab", Vector2(box.position.x + 8.0, box.get_center().y))
 
 
-func _draw_prompt(p: Prompt) -> void:
-	var iw: float = _icon_width(p.action) - (APART if p.action == "" else 0.0)
-	var s: Vector2 = _text_size(p.text, 18)
-	var box_size: Vector2 = Vector2(SIDE + iw + APART + s.x + SIDE, maxf(s.y + TOP * 2.0, 48.0) + (8.0 if p.progress >= 0.0 else 0.0))
-	var want: Rect2 = Rect2(p.at - box_size * 0.5, box_size)
-	want.position.x = clampf(want.position.x, 140.0, maxf(140.0, size.x - box_size.x - 10.0))
-	var box: Rect2 = _make_room(want)
-	_round_box(box, Color(INK, 0.87), 12)
-	var y: float = box.get_center().y
-	if p.progress >= 0.0:
-		y -= 4.0
-		_round_box(Rect2(box.position.x + 6.0, box.end.y - 9.0, (box.size.x - 12.0) * clampf(p.progress, 0.0, 1.0), 6), Color("f2c230"), 3)
-	_draw_icon(p.action, Vector2(box.position.x + SIDE, y))
-	_text(p.text, Vector2(box.position.x + SIDE + iw + APART, y - s.y * 0.5), 18, PAPER, box)
-
-
 func _draw_message() -> void:
 	if _message_left <= 0.0:
 		return
@@ -696,27 +686,74 @@ func _draw_message() -> void:
 		y += line_h + APART
 
 
-## How to walk, or how to fly while you're at the wheel. Everything else shows its controls once you grab it.
-func _draw_help() -> void:
-	var items: Array[Array] = [["left_right", "Walk"], ["jump", "Jump"], ["grab", "Grab"]]
-	if at_wheel:
-		items = [["up_down", "Up and down"], ["left_right", "Speed"], ["zoom", "Zoom"], ["grab", "Let go"]]
-	elif holding:
-		items = [["grab", "Let go"]]
-	items.append_array([["restart", "Start again"], ["menu", "Menu"]])
-	var total: float = SIDE * 2.0 - 20.0
-	for item: Array in items:
-		total += 20.0 + _icon_width(item[0]) + APART + _text_width(item[1], 16)
-	var text_h: float = _text_size("A", 16).y
-	var box: Rect2 = Rect2(size.x - total - 8.0, size.y - 56.0, total, maxf(48.0, text_h + TOP * 2.0))
+## What the controls do for whatever you're holding, in one line at the bottom. It's only there while you're
+## holding something or building.
+func _draw_bar() -> void:
+	if prompts.is_empty():
+		return
+	var gap: float = 24.0
+	var total: float = SIDE * 2.0 - gap
+	for p: Prompt in prompts:
+		total += gap + (_icon_width(p.action) + APART if p.action != "" else 0.0) + _text_width(p.text, 17)
+	var text_h: float = _text_size("A", 17).y
+	var box: Rect2 = Rect2(size.x * 0.5 - total * 0.5, size.y - 58.0, total, maxf(50.0, text_h + TOP * 2.0))
+	box.position.x = clampf(box.position.x, 8.0, maxf(8.0, size.x - total - 8.0))
 	boxes.append(box)
-	_round_box(box, Color(INK, 0.78), 12)
+	_round_box(box, Color(INK, 0.88), 12)
 	var y: float = box.get_center().y
 	var x: float = box.position.x + SIDE
-	for item: Array in items:
-		_draw_icon(item[0], Vector2(x, y))
-		x += _icon_width(item[0]) + APART
-		_text(item[1], Vector2(x, y - text_h * 0.5), 16, PAPER, box)
+	for p: Prompt in prompts:
+		var start: float = x
+		if p.action != "":
+			_draw_icon(p.action, Vector2(x, y))
+			x += _icon_width(p.action) + APART
+		_text(p.text, Vector2(x, y - text_h * 0.5), 17, PAPER if p.action != "" else Color("d9cbb8"), box)
+		x += _text_width(p.text, 17)
+		if p.progress >= 0.0:
+			_round_box(Rect2(start, box.end.y - 8.0, (x - start) * clampf(p.progress, 0.0, 1.0), 5), Color("f2c230"), 2)
+		x += gap
+
+
+## The build list: what you've unlocked, what each one needs, and whether there's enough in the stores.
+func _draw_build_list() -> void:
+	var title: String = "Build"
+	var rows: int = build_rows.size()
+	var row_h: float = 50.0
+	var name_w: float = 0.0
+	for r: Dictionary in build_rows:
+		name_w = maxf(name_w, _text_width(r["name"], 20))
+	var w: float = SIDE * 2.0 + 44.0 + APART + name_w + 24.0 + 150.0
+	var ts: Vector2 = _text_size(title, 18)
+	var h: float = TOP * 2.0 + ts.y + APART + row_h * float(rows)
+	var box: Rect2 = _make_room(Rect2(Vector2(size.x * 0.5 - w - 12.0, size.y - 76.0 - h), Vector2(w, h)))
+	_round_box(box, Color(INK, 0.92), 14)
+	_text(title, box.position + Vector2(SIDE, TOP), 18, Color("ffd98a"), box)
+	var y: float = box.position.y + TOP + ts.y + APART
+	for i: int in rows:
+		var r: Dictionary = build_rows[i]
+		var ready: bool = r["ready"]
+		var row: Rect2 = Rect2(box.position.x + 6.0, y, box.size.x - 12.0, row_h - 4.0)
+		if r["picked"]:
+			_round_box(row, Color("5b4a3a"), 10)
+			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
+		var mid: float = row.get_center().y
+		Art.draw_thing(self, r["what"] if r["what"] != "room" else "plans", Vector2(box.position.x + SIDE + 20.0, mid), 0.85)
+		var fade: float = 1.0 if ready else 0.5
+		var name_x: float = box.position.x + SIDE + 44.0 + APART
+		_text(r["name"], Vector2(name_x, mid - _text_size("A", 20).y * 0.5), 20, Color(PAPER, fade), box)
+		# What it needs: a picture of each, and how many. Things you can't build yet say so in words, too.
+		var x: float = name_x + name_w + 24.0
+		var needs: Dictionary = r["needs"]
+		for k: String in needs:
+			Art.draw_thing(self, k, Vector2(x + 14.0, mid), 0.7)
+			var n: String = "%d" % int(needs[k])
+			_text(n, Vector2(x + 32.0, mid - _text_size(n, 18).y * 0.5), 18, Color(PAPER, fade), box)
+			x += 60.0
+		if not ready:
+			_text("Need more", Vector2(x, mid - _text_size("A", 16).y * 0.5), 16, Color("ff9c8a"), box)
+		y += row_h
+	if stores != null:
+		draw_stores(stores, Vector2(box.end.x + 16.0, box.position.y))
 
 
 ## Shows what's in the stores for a moment. The build list and the workshop show them too.
@@ -743,30 +780,9 @@ func draw_stores(s: Stores, at: Vector2, title: String = "In the stores") -> Rec
 		_text("Nothing", Vector2(box.position.x + SIDE, y - ts.y * 0.5), 16, PAPER, box)
 	for i: int in kinds.size():
 		var x: float = box.position.x + SIDE + each * float(i)
-		draw_thing(self, kinds[i], Vector2(x + 16.0, y), 0.8)
+		Art.draw_thing(self, kinds[i], Vector2(x + 16.0, y), 0.8)
 		var n: String = "%d" % s.count[kinds[i]]
 		_text(n, Vector2(x + 36.0, y - _text_size(n, 18).y * 0.5), 18, PAPER, box)
 	return box
 
 
-## A small picture of something in the stores.
-static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> void:
-	match what:
-		"pipe":
-			Ship.draw_item(ci, 0, at, s)
-		"part":
-			Ship.draw_item(ci, 1, at, s)
-		"scrap":
-			for p: Vector3 in [Vector3(-8, 4, 0.4), Vector3(6, 6, -0.6), Vector3(0, -5, 1.2)]:
-				var pts: PackedVector2Array = PackedVector2Array()
-				for k: int in 5:
-					pts.append(at + (Vector2(p.x, p.y) + Vector2.from_angle(p.z + TAU * float(k) / 5.0) * (9.0 + 3.0 * float(k % 2))) * s)
-				ci.draw_colored_polygon(pts, Color("231a26"))
-				ci.draw_colored_polygon(Geometry2D.offset_polygon(pts, -2.0 * s)[0] if not Geometry2D.offset_polygon(pts, -2.0 * s).is_empty() else pts, Color("8d97a3"))
-		"boiler":
-			Ship.draw_boiler(ci, at + Vector2(0, 16) * s, 0.0, false, 1.0, 0.0, s * 0.42)
-		"plans":
-			ci.draw_rect(Rect2(at + Vector2(-14, -10) * s, Vector2(28, 20) * s), Color("231a26"))
-			ci.draw_rect(Rect2(at + Vector2(-12, -8) * s, Vector2(24, 16) * s), Color("6d9fd1"))
-			for k: int in 3:
-				ci.draw_line(at + Vector2(-8, -4 + 4 * k) * s, at + Vector2(8, -4 + 4 * k) * s, Color("e8f1ff"), 1.5 * s)

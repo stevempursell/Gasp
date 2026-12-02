@@ -95,15 +95,22 @@ const PROPELLER_WASTE := 3.0    # ...and how many times more heat it uses.
 # With a broken pipe and a broken part at the end of it, the weaker one matters most. The other only makes it
 # this much worse. If both counted in full, a badly damaged ship could never recover.
 const BOTH_BROKEN := 0.95
-const FIT_TIME := 0.7
-const PIPE_PULL := 250.0        # How fast you can guide the pipe.
-const PIPE_COST := 1.6
-const PART_COST := 6.0
 const WORKSHOP_SPEED := 2.2
 const MOST_QUEUED := 4
-const MOST_CARRIED := 4
-# Pieces of pipe for each boiler spot (roof, middle, by the scoop): outside, then inside.
-const ROUTE_PIECES: Array[Array] = [[4, 6], [8, 10], [6, 9]]
+
+# --- The forge, in the workshop. It smelts scrap with heat. ---
+# What each thing takes: scrap, then heat. Then how many it makes.
+const FORGE: Array[Array] = [[1, 3.2, 2], [2, 6.0, 1]]   # Pipe, then a replacement part.
+const START_SCRAP := 8
+
+# --- Building. What each thing needs from the stores. ---
+const BUILD_NEEDS: Dictionary[String, Dictionary] = {
+	"pipe": {"pipe": 1}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
+}
+const LAY_REPEAT := 0.18        # Hold confirm, and another piece of pipe goes down this often.
+const ROOM_SIZE := Vector2(110, 100)
+const ROOM_WEIGHT := 3.0        # On the same scale as the cargo.
+const BOOST_FROM := 300.0       # A boiler built this far right is close enough to the scoop to help it.
 
 # --- The boiler ---
 const BOILER_WEIGHT := 9.0
@@ -126,9 +133,12 @@ const HOOK_REACH := 60.0        # How close the hook has to be to something.
 const ROPE_STIFFNESS := 20.0
 const ROPE_STRENGTH := 9000.0
 
-# --- Salvage on the wreck. Nobody needs it, but it saves heat at the workshop. ---
-# What's inside (0 is pipe, 1 is a spare part), where it is on the wreck, and how many there are.
-const SALVAGE: Array[Array] = [[0, -146.0, 3], [0, -4.0, 3], [1, 92.0, 1]]
+# --- The wreck. The boiler comes in a crate. The junk is scrap for the forge, and one crate has the plans for a
+# store room. Only the boiler is needed. What each one is, then where it is on the wreck.
+const SALVAGE: Array[Array] = [["junk", -150.0], ["boiler", -75.0], ["junk", 10.0], ["plans", 96.0]]
+const BOILER_CRATE := 1
+const JUNK_SCRAP := 4
+const PLANS_SCRAP := 2
 const EMPTY_CRATE := 1.2
 # How heavy each thing in the stores is, on the same scale as the cargo. The boiler is BOILER_WEIGHT / CARGO_WEIGHT.
 const SCRAP_WEIGHT := 1.2

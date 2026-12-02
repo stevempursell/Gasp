@@ -33,9 +33,9 @@ static func offset_to(flight_now: Flight, place: Vector2) -> Vector2:
 	return Vector2(place.x - flight_now.x, flight_now.height - place.y) * T.UNIT
 
 
-## Where the boiler sits on the wreck (its bottom edge).
+## Where the boiler's crate sits on the wreck (its bottom edge).
 static func boiler_spot(flight_now: Flight) -> Vector2:
-	return offset_to(flight_now, T.WRECK) + Vector2(-75, -14)
+	return salvage_spot(flight_now, T.BOILER_CRATE)
 
 
 ## Where a salvage crate sits on the wreck (its bottom edge).
@@ -54,12 +54,10 @@ func _draw() -> void:
 	if absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
 		draw_set_transform(w + Vector2(0, sin(_t * 0.7) * 4.0), sin(_t * 0.4) * 0.02, Vector2.ONE)
 		_draw_wreck()
-		if flight.boiler == Flight.Boiler.ON_WRECK:
+		if salvage_left.has(T.BOILER_CRATE):
 			var pulse: float = fmod(_t * 0.6, 1.0)
-			draw_arc(Vector2(-75, -52), 48.0 + 70.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, 1.0 - pulse), 5.0)
+			draw_arc(Vector2(T.SALVAGE[T.BOILER_CRATE][1], -59), 48.0 + 70.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, 1.0 - pulse), 5.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if flight.boiler == Flight.Boiler.ON_WRECK:
-			Ship.draw_boiler(self, boiler_spot(flight), 0.0, false, 0.0, _t)
 		for i: int in salvage_left:
 			_draw_salvage(i)
 	if show_winch_reach > 0.0:
@@ -176,15 +174,15 @@ func _draw_winch_reach() -> void:
 			draw_line(corner, corner + d * 120.0, Color(DARK, a * 0.8), 26.0)
 			draw_line(corner, corner + d * 120.0, col, 15.0)
 	if wreck_ready:
-		var ring: Vector2 = boiler_spot(flight) + Vector2(0, -39)
+		var ring: Vector2 = boiler_spot(flight) + Vector2(0, -45)
 		draw_arc(ring, 84.0, 0.0, TAU, 32, col, 9.0)
 
 
 ## The same crates you bring aboard.
 func _draw_salvage(i: int) -> void:
-	var kind: int = Crate.Kind.PIPE + T.SALVAGE[i][0]
+	var kind: int = Crate.Kind.get(String(T.SALVAGE[i][0]).to_upper())
 	var size: Vector2 = Crate.SIZES[kind]
-	Crate.draw_box(self, kind, T.SALVAGE[i][2], salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0)
+	Crate.draw_box(self, kind, int(Crate.INSIDE[kind].get("scrap", 0)), salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0)
 
 
 func _tint(c: Color, m: Color) -> Color:
