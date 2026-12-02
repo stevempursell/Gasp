@@ -1239,7 +1239,7 @@ const PLAN_GOOD := {"kind": 0, "heat": 112.0, "careful": true, "x": -352.0, "ins
 ## In the middle of the deck, with the apples moved out of its way.
 const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "x": 98.0, "clear": 4, "inside": true, "fix": true, "salvage": 2, "then": "dive"}
 ## By the scoop, where it gathers more, but tips you towards the gap.
-const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "x": 398.0, "inside": true, "level": true, "fix": true, "salvage": 1, "then": "dive"}
+const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "x": 398.0, "inside": true, "level": true, "fix": true, "salvage": 2, "then": "dive"}
 ## Up on the cabin roof.
 const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -412.0, "roof": true, "inside": true, "fix": true, "then": "go"}
 
