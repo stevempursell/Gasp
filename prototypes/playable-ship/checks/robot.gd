@@ -15,10 +15,10 @@ const Pipes := preload("res://pipes.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "grab_2": KEY_Q}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START}
+	"pause": JOY_BUTTON_START, "grab_2": JOY_BUTTON_X}
 
 var game: Node
 var mode: String = ""
@@ -1351,6 +1351,7 @@ func _check() -> void:
 	for pad: bool in [false, true]:
 		use_pad = pad
 		await _ladder_check()
+		await _prompt_check()
 		await _panel_check()
 		await _valve_check()
 		await _controls_check()
@@ -1518,6 +1519,64 @@ func _valve_check() -> void:
 	await wait(1.0)
 	await shot_once("valves-open")
 	say(heat_gap(base) < 0.01, with + "no heat appeared or went missing with the valves (%.4f)" % heat_gap(base))
+
+
+## Standing in front of something shows its button and name above it. With two things in reach, both show, each
+## with its own button. Only what you're using is teal.
+func _prompt_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard: "
+	await again()
+	_clear_crates([])
+	await wait(0.3)
+	await get_to(Ship.HELM)
+	await _face(Ship.HELM.x)
+	await wait(0.3)
+	var items: Array = game.hud.grab_items
+	say(items.size() == 1 and items[0]["action"] == "grab" and items[0]["name"] == "Wheel", with + "at the wheel, its button and name show above it (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and they don't cover you")
+	say(game.ship.using == "" and not game.crates.any(func(c: Crate) -> bool: return c.in_use), with + "nothing's teal while you're not using it")
+	await shot_once("prompt-one-thing")
+	await tap("grab")
+	await wait(0.3)
+	say(game.at_wheel and game.ship.using == "wheel" and game.hud.grab_items.is_empty(), with + "the wheel turns teal while you steer, and the button above it goes")
+	await shot_once("teal-while-steering")
+	await put_down()
+	say(game.ship.using == "", with + "and back to normal when you let go")
+	# A crate beside the wheel: both show, each with its own button.
+	var c: Crate = game.crates[1]
+	c.lost = false
+	c.freeze = false
+	c.collision_layer = 1
+	c.position = Ship.HELM + Vector2(46.0, -c.size.y * 0.5)
+	await wait(0.6)
+	await run_to(Ship.HELM.x + 8.0)
+	await wait(0.3)
+	items = game.hud.grab_items
+	var names: Array = items.map(func(i: Dictionary) -> String: return i["name"])
+	say(items.size() == 2 and items[0]["action"] == "grab" and items[1]["action"] == "grab_2" and names.has("Wheel") and names.has("Books"), with + "with a crate beside the wheel, both show, each with its own button (%s)" % [names])
+	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "in one line that doesn't cover you")
+	await shot_once("prompt-two-things")
+	var second: String = "crate" if names[1] == "Books" else "wheel"
+	await tap("grab_2")
+	await wait(0.3)
+	if second == "wheel":
+		say(game.at_wheel, with + "the second button takes the wheel")
+	else:
+		say(menu_open("crate") and c.in_use, with + "the second button opens the crate's menu, and the crate turns teal")
+		await shot_once("teal-crate-menu")
+		await pick("carry")
+		await wait(0.3)
+		say(c.carried and c.in_use, with + "carrying it, it stays teal")
+		await shot_once("teal-carrying-crate")
+	await put_down()
+	await wait(0.3)
+	say(game.hands.held == null and not c.in_use, with + "letting go puts everything back to normal")
+
+
+func _demo_prompts() -> void:
+	await _prompt_check()
+	use_pad = true
+	await _prompt_check()
 
 
 func _demo_panels() -> void:
@@ -2379,6 +2438,7 @@ func _demo_small() -> void:
 	for pad: bool in [false, true]:
 		use_pad = pad
 		await _ladder_check()
+		await _prompt_check()
 		await _panel_check()
 		await _valve_check()
 		await _controls_check()

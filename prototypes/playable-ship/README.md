@@ -8,9 +8,10 @@ play and change.
 **New in version 5:**
 - **Ladders just work.** Press up or down at a ladder and you climb it straight away. You step off at the top or the
   bottom by walking off, and running past one never grabs it.
-- **Everything you can use has teal trim.** The wheel, the winch, the cranks, the valves, the scoop's handle, the
-  forge, the boiler's door, the stores' ledger and the corners of every crate. The rigging, ropes and the ship's own
-  pipes stay plain. Whatever's close enough to use glows softly, and what you'd grab still has bright corners.
+- **The button and a name above what's in front of you,** such as "E Wheel". With two things in reach, both show in
+  one line, each with its own button: "E Wheel   Q Books". A thin line runs down to each one.
+- **Teal means you're using it.** Whatever you're steering, cranking, carrying or have a menu open on turns teal, and
+  goes back to its own colours when you let go.
 - **Valves for the heat.** The boiler takes heat from the tank all the time, so it costs you something now. Shut its
   door, or build a valve into your pipe and shut that, and it stops taking heat and slowly goes cold. The forge's
   valve works the same way.
@@ -25,7 +26,7 @@ play and change.
 - **The workshop is a forge.** It turns scrap and heat into pipe and new parts. Junk on wrecks gives you more scrap.
 - **A build button and a list.** Build the boiler where you want it, lay pipe anywhere, fit new parts, and build a
   small store room once you find its plans.
-- **Less clutter.** Only what you can use lights up, and the controls only show while you're holding or building
+- **Less clutter.** Only what you can use shows its button, and the controls only show while you're holding or building
   something.
 
 ## Play
@@ -40,13 +41,16 @@ folder. Screen sync is off because Godot runs at about 6 frames a second with it
 frames a second, so it doesn't run the graphics card flat out.
 
 ## Controls
-**Grab whatever's lit up, then see what it does.** Everything you can use has teal trim, and it glows softly when
-you're close enough. Bright corners show what you'd grab, with the button above them. Once you've grabbed something, a
-bar at the bottom shows what the controls do. **Press up or down at a ladder to climb it.**
+**Grab what's in front of you, then see what it does.** Standing in front of something you can use shows its button
+and name above it, such as "E Wheel". If two things are in reach, both show in one line, each with its own button, and
+pressing either one uses that thing. If there are three or more, the two closest show. Turn or step towards another
+one to bring it up. Whatever you're using turns teal. Once you've grabbed something, a bar at the bottom shows what the
+controls do. **Press up or down at a ladder to climb it.**
 
 | | Keyboard and mouse | Xbox controller | PlayStation controller |
 |---|---|---|---|
 | Grab, and let go | E | Y | Triangle |
+| Grab the second thing in reach | Q | X | Square |
 | Walk, and work whatever you're holding | W A S D | Left stick | Left stick |
 | Jump, or confirm while you're holding something | Space | A | Cross |
 | Build, or stop building | B | B | Circle |
@@ -74,9 +78,8 @@ until you press it again: P, Menu or Options, or click it.
 
 **To go faster:**
 - With a crank, the valve or the scoop, just **walk away** and you'll let go. They stay where you left them.
-- Press grab **while you're still running**. You'll lunge for whatever's lit up and hang on.
-- If a crate's right beside something, where you're standing decides what lights up. To choose the crate, **lean on it**
-  for a moment.
+- Press grab **while you're still running**. You'll lunge for whatever's in front of you and hang on.
+- If a crate's right beside something, both show above them, each with its own button.
 
 ## Crates
 - **Use a crate to open its menu:** carry it, tie it down where it is, untie it, or open it.
@@ -110,8 +113,9 @@ over the outline leans the same way. Confirm to build it. Press the build button
   to the boiler finishes the repair. Pipe inside the cabin or under the deck is safe, but it's usually longer. Pipe
   outside is shorter, but storms can break it. Pieces inside have a grey band.
 - **A valve:** once you've laid some pipe, it's on the build menu. It takes one piece of pipe. Walk along your pipe,
-  and the piece it'll go into lights up. Confirm to build it there. Then grab the valve to open or shut it. The boiler
-  only takes heat while every valve on its pipe is open, and its own door is open too.
+  and the piece it'll go into lights up. It only goes on pipe you can reach from the floor below it. Confirm to build
+  it there. Then grab the valve to open or shut it. The boiler only takes heat while every valve on its pipe is open,
+  and its own door is open too.
 - **A new part:** walk to a broken burner, propeller or scoop, and its outline appears. Confirm to fit it.
 - **The store room:** its plans are in a crate on the wreck. Open that, and it's on the list. Build it on the deck or
   the cabin roof where it fits. You can walk straight through it, but crates you put inside it can't slide out. Its
@@ -185,8 +189,8 @@ deck can be lost for good, but you can always finish the trip without it.
 ## Change how it feels
 Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also where you'll find:
 - **Grabbing:** `GRAB_REACH` is how close you need to be, `GRAB_EARLY` is how early you can press the button, and
-  `HANG_ON` is how hard you hang on. `_score` in `hands.gd` decides what lights up, and lower scores win. `RUN_SPEED` is
-  how fast you run between jobs.
+  `HANG_ON` is how hard you hang on. `_score` in `hands.gd` decides which of the things in reach comes first, and
+  lower scores win. `RUN_SPEED` is how fast you run between jobs.
 - **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. `OPEN_TIME`,
   `TIE_TIME` and `UNTIE_TIME` are how long you hold. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
 - **The forge and building:** `FORGE` has what pipe and new parts take and make. `START_SCRAP` is the scrap you start
@@ -194,6 +198,7 @@ Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also whe
   confirm, and `ROOM_SIZE` and `ROOM_WEIGHT` are for the store room. `BOOST_FROM` is how far right the boiler has to be
   to help the scoop.
 - **Ladders:** `LADDER_CATCH` is how close you need to be for up or down to climb one.
+- **Valves:** `VALVE_REACH` is how far above or below the floor a valve can go.
 - **The boiler's heat:** `BOILER_USE` is how much heat it takes from the tank each second while it's open, and
   `BOILER_COOLS` is how many seconds it takes to go cold once it's shut.
 - **The stores:** `SCRAP_WEIGHT`, `PIPE_WEIGHT` and `PART_WEIGHT` are how heavy each thing is. The boiler weighs
@@ -255,7 +260,7 @@ These commands use the `_console.exe` version of Godot:
   summary. Add `--verbose` to see everything.
 - `--disable-vsync --fixed-fps 60 --path prototypes\playable-ship -- --demo=good` plays one trip and saves pictures in
   `captures/`, which Git ignores. You can also use `middle`, `scoop`, `steady`, `burst`, `hold`, `salvage`, `build`,
-  `pipe`, `ladder`, `panels`, `valves`, `sky` or `pictures`.
+  `pipe`, `ladder`, `prompts`, `panels`, `valves`, `sky` or `pictures`.
 - `--disable-vsync --max-fps 120 --path prototypes\playable-ship -- --demo=speed` prints the frame rate in calm air and
   in the storm.
 
