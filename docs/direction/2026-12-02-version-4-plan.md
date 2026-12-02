@@ -22,4 +22,16 @@ The PM asked whether a fresh session should build it, with the choices "Yes, bui
 - **Later, missions will ask players to deliver crates instead of opening them.** That isn't part of version 4, but
   don't make it harder to add.
 
-Steve hasn't approved building version 4 yet.
+## Later that day: forging, scrap and a build action
+Before approving it, Steve added:
+
+> Making parts in the workshop should use heat to forge but also supplies (scrap metal?) obtained from junk at wrecks. The heat is basically smelting. Building should be a character action, then I can choose from a list of items/rooms I've unlocked and place them to expand or enhance my ship. Of course I'd have to have the required materials in the hold which means workshop time and recipes.
+
+**What this means:**
+- **The workshop forges parts from heat and scrap metal.** The heat smelts the scrap, and scrap comes from junk on
+  wrecks.
+- **Building is something the player does directly,** not something they get by grabbing the workbench. They choose
+  from a list of items and rooms they've unlocked, then place them to expand or improve the ship.
+- **Building needs the right materials in the hold.** That means spending time in the workshop and following recipes.
+
+Steve still hasn't approved building version 4.

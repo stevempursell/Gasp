@@ -28,8 +28,8 @@ appears, and the wreck it leads to has a bigger tank. Do you follow it, or dive 
 
 ## New in version 4
 Steve [looked at version 3](2026-12-02-third-play.md): it looks good, but it's still cluttered, and crates should go
-anywhere. Then Steve [changed the PM's plan](2026-12-02-version-4-plan.md). **This section comes first where it differs
-from the rest of the page.**
+anywhere. Then Steve [changed the PM's plan twice](2026-12-02-version-4-plan.md). **This section comes first where it
+differs from the rest of the page.**
 
 ### Crates go anywhere
 - **Grab a crate to pick it up and carry it.** Players can set it down anywhere it fits, on deck or in the hold, and tie
@@ -40,31 +40,46 @@ from the rest of the page.**
 - **Packed crates are real objects.** They slide when the ship tips, can fall overboard from the deck, and can be moved
   to help balance the ship.
 
-### Unpacking and the ship's stores
-- **Players can open a crate, and what's inside goes into the ship's stores.** The empty crate disappears. **Once
+### Unpacking into the hold's stores
+- **Players can open a crate, and what's inside goes into the stores in the hold.** The empty crate disappears. **Once
   something's in the stores, its weight counts at the ship's centre and isn't shown on the ship.** Players can't pack
   things back into crates yet.
-- **The stores appear briefly when they change, and in full when players grab the workbench.** There are still no
-  counters or goals on the screen.
+- **The stores appear briefly when they change, in the build list and at the forge.** There are still no counters or
+  goals on the screen.
 - **Later, missions will ask players to deliver crates instead of opening them.** Don't add missions, but don't make
   them harder to add.
 
-### Building from the stores
-- **Grab the workbench to see the stores and what heat can make.** Anything players make goes into the stores.
-- **Choose something in the stores to build, and its outline appears.** Players carry the outline to where they want
-  it. It sits in front of them and shows whether it fits there and how it will tip the ship. Players confirm to build
-  it, or grab again to put it back in the stores.
-- **The boiler arrives in a crate.** Unpacking it puts it in the stores. It can then be built anywhere it fits on deck,
-  with no set spots. Where it goes decides how it tips the ship and how much pipe it needs. Keep a reason to put it in
-  more than one place.
-- **To replace a broken part, grab it when the stores have a replacement.** Players don't have to carry the replacement.
+### Scrap and the forge
+- **Wrecks have junk.** Players winch it aboard in crates and unpack it into scrap metal. Scrap is heavy, so carrying
+  lots of it makes the ship harder to keep up.
+- **The workshop is now a forge.** It uses heat to smelt scrap into what players build. Each thing has a recipe: some
+  scrap and some heat. Players grab the forge, choose what to make, and it goes into the stores when it's done.
+- **Forging takes time and runs by itself,** using heat through the workshop's valve, so players can fly or fix things
+  while it works. With the valve shut, it waits. Show the forge glowing and working.
+- **The ship starts with some scrap.** Salvage crates now hold scrap, not ready-made pipe or parts. One also holds the
+  plans for a new room (see below).
+
+### Building
+- **Building is its own action, with its own button.** The PM suggests B on the keyboard, B on Xbox and Circle on
+  PlayStation, which are free in version 3. It opens a short list of what players have unlocked, showing what each
+  needs. Things they can build now stand out from things they still need materials for.
+- **Choose something, and its outline appears in front of the player.** They walk to where they want it. The outline
+  shows whether it fits there and how it will tip the ship. They confirm to build it, using up what it needs from the
+  stores. Pressing the build button again cancels it.
+- **Unlocked at the start:** pipe, replacement parts and the boiler. **The boiler arrives in a crate,** and unpacking it
+  unlocks it. It can then be built anywhere it fits on deck, with no set spots. Where it goes decides how it tips the
+  ship and how much pipe it needs. Keep a reason to put it in more than one place.
+- **One new room, to try out expanding the ship:** a small store room. Its plans are in a salvage crate on the wreck.
+  It adds space for packed crates. Players can build it onto the ship where it fits, and its weight counts where it's
+  built. Keep it small and simple. More rooms come later.
+- **To replace a broken part, build its replacement over it.**
 - **Built things stay where they are.** Players can't move them yet.
 
 ### Laying pipe anywhere
-- **Players still lay pipe themselves, piece by piece, but they can lay it anywhere.** It uses the same outlines as
-  building. They choose pipe in the stores, then start from the tank, a part that needs heat, or the open end of a pipe.
-  The next piece's outline shows where it can go. They confirm to lay it. Pieces come from the stores. **Pulling back
-  takes up the last piece and puts it back in the stores.**
+- **Players still lay pipe themselves, piece by piece, but they can lay it anywhere.** Choose pipe in the build list,
+  then start from the tank, a part that needs heat, or the open end of a pipe. The next piece's outline shows where it
+  can go. Confirm to lay it, using pipe from the stores. **Pulling back takes up the last piece and puts it back in the
+  stores.**
 - **Pipe can go inside or outside the ship.** Outside is usually shorter, but storms can break it. Inside is protected,
   but usually needs more pipe.
 - **To replace a broken piece, lay a new one where it is.**
@@ -72,10 +87,15 @@ from the rest of the page.**
   repair.** Laying its pipe should feel satisfying and fairly quick, and mustn't take over the trip.
 - The ship's other pipes stay where they are. Players can't move them yet.
 
+### Players can always recover
+- **Broken parts still work, just much worse,** so a ship with no scrap can still limp to the lowest clouds, gather heat
+  and climb out, as in version 3. Replacing parts makes it quicker, but players never need scrap to recover.
+
 ### Less clutter
-- **Only light up what players can use right now.** For example, while they're carrying a crate or an outline, only
-  light up places where it can go.
-- **Show one short line of help at a time.** Only show the button bar at the bottom while players are holding something.
+- **Only light up what players can use right now.** For example, while they're carrying a crate or placing an outline,
+  only light up places where it can go.
+- **Show one short line of help at a time.** Only show the button bar at the bottom while players are holding or
+  placing something.
 - **Leave more space between things,** so nothing sits on top of anything else. Steve hasn't said which places felt most
   crowded, so check the screenshots for overlaps.
 
@@ -216,7 +236,7 @@ from the rest of the page.**
   alone. Use pictures and short messages, not numbers. The pipe counts for each route are fine.
 
 **Not yet:** delivery missions; packing things back into crates; moving things after they're built; building anything
-except the boiler, pipe and replacement parts; finding, building or swapping tanks; changing the ship's other pipes;
+except pipe, replacement parts, the boiler and the store room; other rooms and unlocks; finding, building or swapping tanks; changing the ship's other pipes;
 **automated steering; more rooms inside;** a large map or random trips; working solar; trade; special gases; crew;
 skiffs; unlocking or upgrading steering; losing the ship; saving; new ship or character art, or any pixel-art tool; or
 playing the second trip. Better tanks and better steering are good things for players to earn later. So are helpers
@@ -228,7 +248,8 @@ that steer for them, so they can spend more time inside.
 Start from version 3 (`f44efa3` on `claude/playable-ship-v3-613256`).
 1. **Let crates go anywhere,** and add unpacking and the ship's stores. Play it, and make sure crates support the trip
    without taking it over.
-2. **Build from the stores:** the workbench, outlines, the boiler and replacement parts.
+2. **Add scrap, the forge and building:** recipes, the build button and list, outlines, the boiler, replacement parts
+   and the store room.
 3. **Lay pipe anywhere,** using outlines. Play the whole trip, and make sure laying the boiler's pipe feels good and
    doesn't take too long.
 4. **Clear the clutter.** Compare screenshots with version 3's, and fix anything that overlaps or is hard to read.
@@ -241,8 +262,8 @@ over, make it support the loop again.**
 **Keep tests small.** Make sure players can finish the trip with each kind of control, with and without salvage. Check
 that the cranks can level a heavy ship, the controls and restart work, and heat only leaves in ways players can see.
 Nobody should get stuck, including in the hold. Players mustn't be able to build or set something down where it traps
-them or blocks a ladder, a control or the way out. A boiler built anywhere must be possible to connect. Include the
-worst case: no heat and everything broken. Keep the frame rate near version 3's. Don't chase rare problems.
+them or blocks a ladder, a control or the way out. A boiler built anywhere must be possible to connect. Players can always recover, even with no scrap. Include the
+worst case: no heat, no scrap and everything broken. Keep the frame rate near version 3's. Don't chase rare problems.
 
 **Keep all three versions** (`61ba6cd`, `dfdac04` and `f44efa3`) so Steve can compare them. There are separate copies on
 this PC in `captures/first-play/`, `captures/second-play/` and `captures/third-play/`, which Git ignores. Don't change
@@ -251,7 +272,8 @@ them.
 ## After playing, ask Steve
 - Is it less cluttered? Which places still feel crowded?
 - Did carrying and setting down crates anywhere feel good? Did you keep some packed to balance the ship?
-- Did building from outlines feel natural? Where did you put the boiler, and why?
+- Did building from outlines feel natural? Where did you put the boiler and the store room, and why?
+- **Did forging feel worth the heat and scrap?** Did you go looking for junk?
 - **Was laying pipe anywhere fun,** or did it slow the trip down?
 - Did you zoom? Was it enough, or too much?
 - Were there too many repairs on deep dives?
