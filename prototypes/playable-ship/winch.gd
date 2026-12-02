@@ -117,7 +117,7 @@ func step(dt: float, move: Vector2, down: Vector2) -> void:
 	moving = _v.length() > 20.0
 	_snap = _snap.move_toward(Vector2.ZERO, 160.0 * dt)
 	if crate != null:
-		if crate.lost:
+		if crate.gone():
 			let_go()
 		else:
 			_pull(dt)
@@ -236,7 +236,7 @@ func _find_load() -> void:
 func loads() -> Array[Load]:
 	var out: Array[Load] = []
 	for c: Crate in crates:
-		if not c.lost and not c.tied and not c.held and not c.over_edge:
+		if not c.gone() and not c.tied and not c.held and not c.carried and not c.over_edge:
 			var l: Load = Load.new()
 			l.at = c.top()
 			l.box = c.size

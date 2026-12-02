@@ -6,6 +6,7 @@ extends RefCounted
 
 const T := preload("res://tuning.gd")
 const Storm := preload("res://storm.gd")
+const Stores := preload("res://stores.gd")
 
 enum Boiler { ON_WRECK, HAULING, HANGING, PLACED }
 enum Spot { NONE = -1, ROOF, MIDDLE, SCOOP }
@@ -64,8 +65,8 @@ var just_broke: Array[int] = []  # The game reads these, says what happened, the
 var scoop_knocked: bool = false
 var queue: Array[int] = []       # What the workshop is making. It works on the first one.
 var made: float = 0.0            # Heat that's gone into the first one so far.
-var rack_pipes: int = 0
-var rack_parts: int = 0
+## The ship's stores, in the hold. The workshop puts what it makes in here.
+var stores: Stores = Stores.new()
 
 # --- The boiler ---
 var boiler: Boiler = Boiler.ON_WRECK
@@ -416,9 +417,9 @@ func _move_heat(dt: float) -> void:
 	propeller_power = lerpf(propeller_power, power, 1.0 - exp(-3.0 * dt))
 	if working and made >= cost_of(queue[0]) - 0.0001:
 		if queue.pop_front() == Make.PIPE:
-			rack_pipes += 1
+			stores.add("pipe")
 		else:
-			rack_parts += 1
+			stores.add("part")
 		made = 0.0
 
 

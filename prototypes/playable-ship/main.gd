@@ -18,6 +18,7 @@ const Fx := preload("res://fx.gd")
 const Hud := preload("res://hud.gd")
 const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
+const Place := preload("res://place.gd")
 const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
 
@@ -26,7 +27,7 @@ const START: Array[Array] = [
 	[Crate.Kind.PUMPKIN, Vector2(-490, Ship.UPPER_Y)],
 	[Crate.Kind.BOOKS, Vector2(-244, 0)],
 	[Crate.Kind.FISH, Vector2(358, Ship.HOLD_FLOOR)],
-	[Crate.Kind.BOTTLES, Vector2(116, 0)],
+	[Crate.Kind.BOTTLES, Vector2(84, 0)],
 	[Crate.Kind.APPLES, Vector2(392, 0)],
 ]
 const SPOT_WORDS: Array[String] = [
@@ -107,7 +108,10 @@ var _ping_wait: float = 1.0
 var _hook_was: Vector2 = Vector2.ZERO
 var _trolley_was: Vector2 = Vector2.ZERO
 var _steered: bool = false
-var _rack_was: int = 0
+## What was in the stores last time, so changes can be shown.
+var _stores_was: String = ""
+## What the ship weighed at the start: its cargo and its stores.
+var _start_weight: float = 0.0
 var _warned: Dictionary[Storm.Patch, bool] = {}
 var _was_rough: bool = false
 var _first_break: bool = false
@@ -267,7 +271,7 @@ func restart() -> void:
 	_was_connected = false
 	_was_rough = false
 	_first_break = false
-	_rack_was = 0
+	_stores_was = flight.stores.describe()
 	_choice_time = 0.0
 	_lean_was = 0.0
 	_shake = 0.0
@@ -277,9 +281,11 @@ func restart() -> void:
 	_set_gravity(Vector2.DOWN)
 	_nudging = 0.0
 	_level_moment = 0.0
+	_start_weight = flight.stores.weight()
 	for item: Array in START:
 		var c: Crate = _add_crate(item[0], item[1])
 		_level_moment += c.mass * c.trim_x
+		_start_weight += c.mass
 	player = Player.new()
 	player.setup(Vector2(-60, 0))
 	player.crates = crates
@@ -305,6 +311,7 @@ func restart() -> void:
 	hands.hud = hud
 	hands.tip.connect(_tell)
 	hands.bumped.connect(_bump)
+	hands.opened.connect(_on_opened)
 	_place_boiler(0.0)
 	_boiler_was = _boiler_at
 	hud.new_run()
@@ -327,7 +334,7 @@ func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
 	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.SIZES[kind].y))
 	c.rotation = turn
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
-	c.pack(T.SALVAGE[i][2])
+	c.fill({"pipe" if T.SALVAGE[i][0] == 0 else "part": T.SALVAGE[i][2]})
 	c.reset_physics_interpolation()
 	_tell("salvage", "It's heavy, but you can open it and use what's inside. The hold will keep it aboard.", 6.0)
 	return c
@@ -496,7 +503,7 @@ func _physics_process(dt: float) -> void:
 	var rattle: float = 0.0
 	for c: Crate in crates:
 		c.step(dt, down)
-		if c.lost or c.tied:
+		if c.gone() or c.tied or c.carried:
 			continue
 		if c.trembling():
 			rattle = maxf(rattle, 0.4 + 0.6 * c.strain)
@@ -522,23 +529,22 @@ func _physics_process(dt: float) -> void:
 
 func _weigh_cargo() -> void:
 	var moment: float = -_level_moment
-	var gone: float = 0.0
+	var now: float = flight.stores.weight()
 	for c: Crate in crates:
-		# The ship is trimmed for its starting cargo. Once a crate goes, it's lighter and the trim is reset.
-		# Salvage is all extra weight, wherever it is. A swinging crate rocks the ship more.
+		# The ship is trimmed for its starting cargo. If a crate goes overboard, it's lighter and the trim is reset.
+		# Once a crate's opened, its weight is in the stores, in the middle. A swinging crate rocks the ship more.
+		if c.unpacked:
+			continue
 		var off: bool = c.lost or c.over_edge
 		if not off:
 			moment += c.mass * c.position.x * (T.HOOK_WEIGHT if c.hung else 1.0)
+			now += c.mass
 		elif not c.is_salvage():
 			moment += c.mass * c.trim_x
-		if c.is_salvage():
-			gone -= 0.0 if off else c.mass
-		else:
-			gone += c.mass if off else 0.0
 	if not player.overboard:
 		moment += player.position.x * T.PLAYER_WEIGHT
 	flight.cargo_moment = moment
-	flight.cargo_lost = gone
+	flight.cargo_lost = _start_weight - now
 	# The ship is trimmed for its first tank, so only the difference tips it.
 	var first: Dictionary = T.TANKS[T.START_TANK_KIND]
 	flight.tank_moment = (flight.tank_weight() - first["weight"] - first["gas_weight"] * T.START_TANK) * Ship.TANK_AT.x
@@ -573,7 +579,7 @@ func _nudge_crates(spot: int) -> bool:
 	var any: bool = false
 	for c: Crate in crates:
 		var half: float = c.size.x * 0.5 + 3.0
-		if (not c.lost and not c.tied and not c.hung and absf(c.position.y - room.get_center().y) < room.size.y * 0.5 + c.size.y * 0.5 - 3.0
+		if (not c.gone() and not c.tied and not c.hung and not c.carried and absf(c.position.y - room.get_center().y) < room.size.y * 0.5 + c.size.y * 0.5 - 3.0
 				and c.position.x + half > room.position.x and c.position.x - half < room.end.x):
 			any = true
 			c.break_free()
@@ -587,6 +593,8 @@ func _nudge_crates(spot: int) -> bool:
 
 
 func _check_overboard(c: Crate, down: Vector2) -> void:
+	if c.carried or c.gone():
+		return
 	# On the hook, it's safe wherever it is.
 	var outside: bool = not Ship.aboard(c.position) and not c.hung
 	if c.hung:
@@ -658,10 +666,11 @@ func _step_story(dt: float) -> void:
 		_tell("level", "The boiler's tipping the ship. Turning up the burner on the low side will level it.", 6.0)
 	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
 		_tell("hungry", "The propeller's using more heat than the scoop gathers. You can stop it at the wheel.", 6.0)
-	var rack: int = flight.rack_pipes + flight.rack_parts
-	if rack > _rack_was:
+	var stock: String = flight.stores.describe()
+	if stock != _stores_was:
+		hud.show_stores(flight.stores)
 		_sounds.play("bell", 0.3, 1.7)
-	_rack_was = rack
+		_stores_was = stock
 	var on: bool = flight.connected()
 	if on and not _was_connected:
 		_sounds.play("boom", 0.8)
@@ -789,6 +798,10 @@ func _update_held() -> void:
 		ship.lit = {"at": t.at, "size": t.size, "turn": t.turn}
 		if t.crate != null:
 			ship.lit = {"at": t.crate.position, "size": t.size, "turn": t.crate.rotation}
+	ship.outline = {}
+	var c: Crate = hands.carrying()
+	if c != null and not hands.spot.is_empty() and choice == "":
+		ship.outline = {"rect": Place.box(hands.spot["feet"], c.size), "fits": hands.spot["why"] == Place.OK}
 	ship.hook_lit = {}
 	if hands.is_holding("winch") and winch.can_hook != null:
 		var l: Winch.Load = winch.can_hook
@@ -902,8 +915,6 @@ func _update_hud() -> void:
 	hud.goal = beacon_place()
 	hud.going = going
 	hud.diving = diving
-	hud.pipes = player.pipes
-	hud.spares = player.spares
 	hud.cards.clear()
 	for p: int in Flight.Part.size():
 		if flight.parts[p] == Flight.State.BROKEN:
@@ -970,7 +981,7 @@ func _prompt_pipe(below: Vector2) -> void:
 		return
 	if flight.connected():
 		_prompt(below, "move_all", "Pull back to pick up the pipe")
-	elif player.pipes > 0:
+	elif flight.stores.has("pipe"):
 		_prompt(below, "move_all", "Guide the pipe, or pull it back")
 	elif flight.laid > 0:
 		_prompt(below, "move_all", "Pull back to pick up the pipe")
@@ -992,12 +1003,18 @@ func _prompt_winch(above: Vector2) -> void:
 
 func _prompt_crate(c: Crate, below: Vector2) -> void:
 	var at: Vector2 = below if player.in_hold else _screen(c.position) + Vector2(0, -c.size.y * 0.5 - 84.0)
+	var progress: float = player.tie_progress if player.tying() else -1.0
 	if c.tied:
-		_prompt(at, "down", "Untie it (hold)", player.tie_progress if player.tying() else -1.0)
+		_prompt(at, "down", "Untie it (hold)", progress)
 		return
-	if not player.tying():
-		if hands.can_open(c):
-			_prompt(at, "jump", "Take what's inside" if c.opened else "Open it")
-		_prompt(at, "left_right", "Push or pull")
-	if player.can_tie(c):
-		_prompt(at, "down", "Tie it down (hold)", player.tie_progress if player.tying() else -1.0)
+	var fits: bool = hands.spot.get("why", "x") == ""
+	_prompt(at, "jump", "Put it down" if fits else "No room here")
+	_prompt(at, "down", "Tie it down here (hold)", progress if hands._job == "tie" else -1.0)
+	_prompt(at, "up", "Open it (hold)", progress if hands._job == "open" else -1.0)
+
+
+func _on_opened(c: Crate) -> void:
+	if c.is_salvage():
+		hud.say("You opened the %s. It's in the stores now." % Crate.NAMES[c.kind], 3.5)
+	else:
+		hud.say("You opened the %s. It's in the stores, in the middle of the ship." % Crate.NAMES[c.kind], 3.5)

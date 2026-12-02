@@ -16,23 +16,21 @@ const HATCH_LEFT := -236.0
 const HATCH_RIGHT := -166.0
 const LADDER_X := -201.0
 ## The hold: a small room under the deck, to the right of the iron keel. Its hatch is open to the sky, so the
-## winch can reach in. A raised rim keeps crates on deck from sliding in, and a plank lets you walk across.
+## winch can reach in. You can walk across the grating over it, but crates fall through.
 const HOLD := Rect2(192, 24, 200, 92)
 const HOLD_FLOOR := 116.0
 const HOLD_HATCH_LEFT := 204.0
 const HOLD_HATCH_RIGHT := 304.0
-const RIM_H := 15.0
 ## Each ladder: where it is, its top and its bottom. The first goes to the cabin roof, and the second to the hold.
 const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(222, 0, HOLD_FLOOR)]
 const HOLD_LADDER := 1
-## What bumps into what. Crates stop at the hatch's rim, but players walk over it on the plank.
+## What bumps into what. Players walk across the grating over the hold, but crates fall through it.
 const L_WALL := 1
 const L_GRATING := 2
 const L_CRATE := 4
 const L_PLAYER := 8
 const L_BOILER := 16
 const L_PLANK := 32
-const L_RIM := 64
 const L_IN_HOLD := 128   # A player in the hold. Nothing bumps into them there, so they can't get stuck.
 const RAIL_H := 46.0
 const BENCH := Rect2(-520, -60, 74, 60)
@@ -116,6 +114,8 @@ var winch: Winch
 var lit: Dictionary = {}
 var is_held: bool = false
 var hook_lit: Dictionary = {}
+## The outline of something you're about to put down: {"rect", "fits"}, or empty.
+var outline: Dictionary = {}
 
 var _t: float = 0.0
 var _swing: float = 0.0
@@ -138,8 +138,6 @@ func _ready() -> void:
 	_solid(Rect2(HOLD.end.x, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
 	_solid(Rect2(HOLD.position.x - 12, HOLD_FLOOR, HOLD.size.x + 24, 14), L_WALL)
 	_solid(Rect2(HOLD_HATCH_LEFT - 2, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT + 4, 8), L_PLANK)
-	_rim(HOLD_HATCH_LEFT, -1.0)
-	_rim(HOLD_HATCH_RIGHT, 1.0)
 	_solid(Rect2(DECK_LEFT - 14, UPPER_Y, 14, -UPPER_Y), 1)
 	_solid(Rect2(DECK_LEFT, UPPER_Y, HATCH_LEFT - DECK_LEFT, UPPER_THICK), 1)
 	_solid(Rect2(HATCH_LEFT, UPPER_Y, HATCH_RIGHT - HATCH_LEFT, UPPER_THICK), 2)
@@ -170,20 +168,6 @@ func _ready() -> void:
 	_marks.z_index = 9
 	_marks.draw.connect(_draw_marks)
 	add_child(_marks)
-
-
-## The outside's straight, so it stops a sliding crate. The inside slopes, so one that's lowered onto it slides in.
-func _rim(x: float, way: float) -> void:
-	var body: StaticBody2D = StaticBody2D.new()
-	body.collision_layer = L_RIM
-	body.collision_mask = 0
-	var shape: CollisionPolygon2D = CollisionPolygon2D.new()
-	shape.polygon = PackedVector2Array([Vector2(x, 0), Vector2(x + way * 9.0, 0), Vector2(x + way * 9.0, -RIM_H - 3.0)])
-	var mat: PhysicsMaterial = PhysicsMaterial.new()
-	mat.friction = 0.0
-	body.physics_material_override = mat
-	body.add_child(shape)
-	add_child(body)
 
 
 func _solid(r: Rect2, layer: int) -> CollisionShape2D:
@@ -624,7 +608,7 @@ func _draw_hold() -> void:
 	_draw_rungs(LADDERS[HOLD_LADDER])
 
 
-## The hatch, with a rim that stops crates and a thin plank to walk on. You can see down past the plank.
+## The hatch, with an open grating over it. You can walk on it, and see and drop things through it.
 func _draw_hold_hatch() -> void:
 	draw_rect(Rect2(HOLD_HATCH_LEFT, -2, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT, DECK_THICK + 4), Color("241b28"))
 	draw_colored_polygon(PackedVector2Array([
@@ -633,18 +617,12 @@ func _draw_hold_hatch() -> void:
 	for x: float in [LADDERS[HOLD_LADDER].x - 13.0, LADDERS[HOLD_LADDER].x + 13.0]:
 		_beam(Vector2(x, DECK_THICK + 4), Vector2(x, -30), WOOD_HI, 4.0)
 	_beam(Vector2(LADDERS[HOLD_LADDER].x - 13, -14), Vector2(LADDERS[HOLD_LADDER].x + 13, -14), WOOD_HI.lightened(0.15), 3.0)
-	var x: float = HOLD_HATCH_LEFT + 3.0
-	while x < HOLD_HATCH_RIGHT - 8.0:
-		draw_rect(Rect2(x, 0, 12, 5), DARK)
-		draw_rect(Rect2(x + 1, 1, 10, 3), WOOD_HI)
-		x += 16.0
-	for way: float in [-1.0, 1.0]:
-		var at: float = HOLD_HATCH_LEFT if way < 0.0 else HOLD_HATCH_RIGHT
-		var rim: PackedVector2Array = PackedVector2Array([
-			Vector2(at, 10), Vector2(at + way * 9.0, 10), Vector2(at + way * 9.0, -RIM_H - 3.0), Vector2(at + way * 4.0, -RIM_H)])
-		draw_colored_polygon(rim, Color("c9a25a"))
-		rim.append(rim[0])
-		draw_polyline(rim, DARK, 2.5)
+	draw_rect(Rect2(HOLD_HATCH_LEFT, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT, 5).grow(1.0), Color(DARK, 0.6))
+	var x: float = HOLD_HATCH_LEFT + 4.0
+	while x < HOLD_HATCH_RIGHT - 4.0:
+		draw_rect(Rect2(x, 0, 5, 5), WOOD_HI.darkened(0.15))
+		x += 12.0
+	draw_line(Vector2(HOLD_HATCH_LEFT, 1), Vector2(HOLD_HATCH_RIGHT, 1), WOOD_HI, 2.0)
 
 
 func _draw_rungs(l: Vector3) -> void:
@@ -1132,11 +1110,7 @@ func _draw_bench() -> void:
 	draw_line(nest + Vector2(-17, 0), nest + Vector2(17, 0), DARK, 9.0)
 	draw_line(nest + Vector2(-16, 0), nest + Vector2(16, 0), Color("d9b25f"), 6.0)
 	Crate.draw_hen_head(self, nest + Vector2(0, -13 + bob), 0.8, scared)
-	# What's finished and waiting, then what's still to make. The first one fills up as it's made.
-	for i: int in mini(flight.rack_pipes, 8):
-		draw_item(self, Flight.Make.PIPE, Vector2(-486 + 2 * (i % 2), -84.0 - 9.0 * float(i)), 0.8)
-	for i: int in flight.rack_parts:
-		draw_item(self, Flight.Make.PART, Vector2(-510, -82.0 - 24.0 * float(i)), 0.8)
+	# What.s still to make. The first one fills up as it.s made.
 	if making >= 0:
 		# What you could make, and how much heat each one takes. The one you'd make has the frame and the arrow.
 		for i: int in 2:
@@ -1247,6 +1221,8 @@ func _draw_hook() -> void:
 # --- What you'd grab. The shape shows it, as well as the colour. ---
 
 func _draw_marks() -> void:
+	if not outline.is_empty():
+		_draw_outline(outline["rect"], outline["fits"])
 	if not lit.is_empty():
 		if is_held:
 			_draw_held(lit)
@@ -1282,8 +1258,8 @@ func _draw_held(what: Dictionary) -> void:
 	_marks.draw_rect(Rect2(-half, half * 2.0), Color("f2c230"), false, 2.5)
 	_marks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-static func draw_boiler(ci: CanvasItem, at: Vector2, turn: float, is_fixed: bool, mended: float, t: float) -> void:
-	ci.draw_set_transform(at, turn, Vector2.ONE)
+static func draw_boiler(ci: CanvasItem, at: Vector2, turn: float, is_fixed: bool, mended: float, t: float, s: float = 1.0) -> void:
+	ci.draw_set_transform(at, turn, Vector2.ONE * s)
 	var h: Vector2 = BOILER_SIZE
 	var shell: Color = Color("7a6a68").lerp(Color("d58a50"), 1.0 if is_fixed else clampf(mended, 0.0, 1.0) * 0.7)
 	for x: float in [-24.0, 18.0]:
@@ -1311,3 +1287,33 @@ static func draw_boiler(ci: CanvasItem, at: Vector2, turn: float, is_fixed: bool
 	for k: int in 3:
 		ci.draw_line(Vector2(-6 + 8 * k, -46), Vector2(-6 + 8 * k, -22), DARK, 2.5)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The space each thing that's been built takes up. Crates can't go there, and nor can anything else you build.
+func built_boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if flight.boiler == Flight.Boiler.PLACED:
+		out.append(boiler_room(flight.spot))
+	return out
+
+
+## Where something will go. If it fits, it has a bright, steady edge and a tick. If it doesn't, the edge is
+## broken, with a cross in the middle, so you can tell without the colours.
+func _draw_outline(r: Rect2, fits: bool) -> void:
+	var edge: Color = Color("fff4cf") if fits else Color("ff8a7a")
+	_marks.draw_rect(r, Color(edge, 0.16 + 0.06 * sin(_t * 6.0)))
+	var corners: PackedVector2Array = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position])
+	_marks.draw_polyline(corners, Color(DARK, 0.7), 6.0)
+	if fits:
+		_marks.draw_polyline(corners, edge, 3.0)
+		var c: Vector2 = r.get_center()
+		var tick: PackedVector2Array = PackedVector2Array([c + Vector2(-9, 0), c + Vector2(-2, 7), c + Vector2(10, -7)])
+		_marks.draw_polyline(tick, DARK, 7.0)
+		_marks.draw_polyline(tick, edge, 3.5)
+	else:
+		for i: int in 4:
+			_marks.draw_dashed_line(corners[i], corners[i + 1], edge, 3.0, 7.0)
+		var c: Vector2 = r.get_center()
+		for s: float in [-1.0, 1.0]:
+			_marks.draw_line(c + Vector2(-9, -9 * s), c + Vector2(9, 9 * s), DARK, 7.0)
+			_marks.draw_line(c + Vector2(-9, -9 * s), c + Vector2(9, 9 * s), edge, 3.5)

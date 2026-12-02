@@ -129,8 +129,15 @@ const ROPE_STRENGTH := 9000.0
 # --- Salvage on the wreck. Nobody needs it, but it saves heat at the workshop. ---
 # What's inside (0 is pipe, 1 is a spare part), where it is on the wreck, and how many there are.
 const SALVAGE: Array[Array] = [[0, -146.0, 3], [0, -4.0, 3], [1, 92.0, 1]]
-const SALVAGE_WEIGHT := 6.0     # Each crate. The boiler is BOILER_WEIGHT / CARGO_WEIGHT on the same scale.
 const EMPTY_CRATE := 1.2
+# How heavy each thing in the stores is, on the same scale as the cargo. The boiler is BOILER_WEIGHT / CARGO_WEIGHT.
+const SCRAP_WEIGHT := 1.2
+const PIPE_WEIGHT := 1.6
+const PART_WEIGHT := 4.8
+# Crates: how fast you carry the lightest and the heaviest, and how long you hold to open or tie one.
+const CARRY_LIGHT := 235.0
+const CARRY_HEAVY := 85.0
+const OPEN_TIME := 0.6
 
 # --- How the ship tips ---
 const MAX_LEAN := 26.0          # Weight and lift alone never tip it further than this.

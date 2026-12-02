@@ -1,0 +1,64 @@
+extends RefCounted
+## The ship's stores, in the hold. What's opened goes in here, and what you build comes out.
+## Their weight counts at the middle of the ship, so they never tip it. You can't see them on the ship.
+
+const T := preload("res://tuning.gd")
+
+## Everything that can be in the stores, in the order they're shown.
+const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans"]
+## How heavy one of each is, on the same scale as the cargo.
+const WEIGHT: Dictionary[String, float] = {
+	"scrap": T.SCRAP_WEIGHT, "pipe": T.PIPE_WEIGHT, "part": T.PART_WEIGHT,
+	"boiler": T.BOILER_WEIGHT / T.CARGO_WEIGHT, "plans": 0.0,
+}
+
+var count: Dictionary[String, int] = {}
+## Food and other supplies from the everyday cargo. They're only weight.
+var supplies: float = 0.0
+
+
+func _init() -> void:
+	for k: String in KINDS:
+		count[k] = 0
+
+
+static func weight_of(things: Dictionary) -> float:
+	var w: float = 0.0
+	for k: String in things:
+		w += WEIGHT[k] * float(things[k])
+	return w
+
+
+func has(k: String, n: int = 1) -> bool:
+	return count[k] >= n
+
+
+func add(k: String, n: int = 1) -> void:
+	count[k] += n
+
+
+func take(k: String, n: int = 1) -> bool:
+	if count[k] < n:
+		return false
+	count[k] -= n
+	return true
+
+
+func weight() -> float:
+	return weight_of(count) + supplies
+
+
+## Puts everything from a crate in the stores. Whatever isn't useful is supplies, so no weight goes missing.
+func unpack(contents: Dictionary, crate_weight: float) -> void:
+	for k: String in contents:
+		count[k] += contents[k]
+	supplies += maxf(0.0, crate_weight - weight_of(contents))
+
+
+## A short list of what's here, for checks and pictures.
+func describe() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for k: String in KINDS:
+		if count[k] > 0:
+			out.append("%s %d" % [k, count[k]])
+	return ", ".join(out) if not out.is_empty() else "nothing"

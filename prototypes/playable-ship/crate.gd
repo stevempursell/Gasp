@@ -2,18 +2,22 @@ extends RigidBody2D
 ## A crate of everyday things. It holds its place, trembles, breaks loose and slides.
 
 const T := preload("res://tuning.gd")
+const Stores := preload("res://stores.gd")
 
 signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
 
-## The last two are salvage from the wreck. They're heavy until you've used what's inside.
+## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
 enum Kind { APPLES, BOTTLES, FISH, BOOKS, PUMPKIN, PIPE, PART }
 
 const NAMES: Array[String] = ["apples", "bottles", "fish", "books", "pumpkin", "crate of pipe", "crate with the spare part"]
 const SIZES: Array[Vector2] = [
 	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(42, 40), Vector2(52, 52), Vector2(52, 46), Vector2(48, 46),
 ]
-const WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 1.3, 2.4, T.SALVAGE_WEIGHT, T.SALVAGE_WEIGHT]
+## The everyday cargo. Salvage weighs what's inside it, plus the crate.
+const WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 1.3, 2.4, 0.0, 0.0]
+## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
+const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
 const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 10.0, 12.0, 13.0, 12.5]
 const WOOD: Array[Color] = [
@@ -32,10 +36,11 @@ var held: bool = false
 var hung: bool = false
 ## Where it started, which the ship's already balanced for. Salvage isn't, so it's all extra weight.
 var trim_x: float = 0.0
-## Salvage only: how much is inside, and whether it's been opened.
-var inside: int = 0
-var packed: int = 0
-var opened: bool = false
+## What's inside. It goes into the stores when the crate's opened, and then the crate's gone.
+var contents: Dictionary[String, int] = {}
+var unpacked: bool = false
+## Being carried. It isn't solid then, and goes wherever the player's hands are.
+var carried: bool = false
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -61,15 +66,17 @@ var _mat: PhysicsMaterial = PhysicsMaterial.new()
 func setup(new_kind: Kind, feet: Vector2) -> void:
 	kind = new_kind
 	size = SIZES[kind]
-	mass = WEIGHTS[kind]
 	position = feet - Vector2(0, size.y * 0.5)
+	if is_salvage():
+		fill({"pipe": 3} if kind == Kind.PIPE else {"part": 1})
+	else:
+		mass = WEIGHTS[kind]
 	can_sleep = false
 	contact_monitor = true
 	max_contacts_reported = 10
 	trim_x = feet.x
 	collision_layer = 4
-	# Everything solid, the player, the boiler and the rim of the hold's hatch, but not the plank across it.
-	collision_mask = 1 | 2 | 4 | 8 | 16 | 64
+	collision_mask = MASK
 	_mat.friction = T.GRIP_HOLDING
 	_mat.bounce = T.CRATE_BOUNCE
 	physics_material_override = _mat
@@ -100,7 +107,7 @@ func step(dt: float, gravity: Vector2) -> void:
 	_thump_wait = maxf(0.0, _thump_wait - dt)
 	bumped = maxf(0.0, bumped - dt)
 	lean_abs = absf(rad_to_deg(atan2(gravity.x, gravity.y)))
-	if tied or lost:
+	if tied or carried or gone():
 		strain = 0.0
 		_last_v = Vector2.ZERO
 		before_hit = Vector2.ZERO
@@ -144,16 +151,56 @@ func is_salvage() -> bool:
 	return kind >= Kind.PIPE
 
 
-func pack(how_many: int) -> void:
-	packed = how_many
-	inside = how_many
+## Salvage weighs what's inside it, plus the crate.
+func fill(things: Dictionary) -> void:
+	contents.assign(things)
+	mass = T.EMPTY_CRATE + Stores.weight_of(things)
 
 
-## Takes something out. It gets lighter as it empties.
-func take_out(how_many: int) -> void:
-	opened = true
-	inside -= how_many
-	mass = lerpf(T.EMPTY_CRATE, T.SALVAGE_WEIGHT, float(inside) / float(packed))
+## Lost overboard, or opened. Either way, it isn't a crate on the ship any more.
+func gone() -> bool:
+	return lost or unpacked
+
+
+## Picked up. It isn't solid until it's put down again.
+func pick_up() -> void:
+	carried = true
+	held = false
+	tied = false
+	rings = PackedVector2Array()
+	loose = false
+	strain = 0.0
+	collision_layer = 0
+	collision_mask = 0
+	set_deferred("freeze", true)
+
+
+## Put down with its bottom edge here. It holds its place there.
+func put_down(feet: Vector2) -> void:
+	carried = false
+	position = feet - Vector2(0, size.y * 0.5)
+	rotation = 0.0
+	linear_velocity = Vector2.ZERO
+	angular_velocity = 0.0
+	loose = false
+	strain = 0.0
+	_last_v = Vector2.ZERO
+	_mat.friction = T.GRIP_HOLDING
+	collision_layer = 4
+	collision_mask = MASK
+	set_deferred("freeze", false)
+	reset_physics_interpolation()
+
+
+## Opened. What was inside is in the stores now, and the crate's gone.
+func unpack() -> void:
+	unpacked = true
+	carried = false
+	held = false
+	visible = false
+	collision_layer = 0
+	collision_mask = 0
+	set_deferred("freeze", true)
 
 
 func set_hung(on: bool) -> void:
@@ -194,10 +241,11 @@ func tie() -> void:
 	var half: float = 0.0
 	for c: Vector2 in corners():
 		half = maxf(half, absf((c - position).x))
-	var down_below: bool = floor_y > 50.0
+	var bottom: float = position.y + size.y * 0.5
+	var down_below: bool = bottom > 50.0
 	var left: float = maxf(position.x - half - 17.0, 196.0 if down_below else -516.0)
 	var right: float = minf(position.x + half + 17.0, 388.0 if down_below else 517.0)
-	rings = PackedVector2Array([Vector2(left, floor_y), Vector2(right, floor_y)])
+	rings = PackedVector2Array([Vector2(left, bottom), Vector2(right, bottom)])
 	set_deferred("freeze", true)
 
 
@@ -227,7 +275,7 @@ func closest(p: Vector2) -> Vector2:
 
 
 func trembling() -> bool:
-	return not loose and not tied and not lost and strain > 0.02
+	return not loose and not tied and not gone() and not carried and strain > 0.02
 
 
 func _process(dt: float) -> void:
@@ -243,7 +291,7 @@ func _draw() -> void:
 		var a: float = 0.3 + 0.7 * strain
 		shake = Vector2(sin(art_time * 61.0 + float(kind)), 0.0) * a * 1.8
 		rock = sin(art_time * 47.0 + float(kind) * 2.0) * a * 0.035
-	draw_box(self, kind, inside, shake, rock, opened)
+	draw_box(self, kind, contents.get("pipe", contents.get("part", 0)), shake, rock)
 	if tied and rings.size() == 2:
 		_draw_ropes()
 
