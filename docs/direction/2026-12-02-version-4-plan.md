@@ -34,4 +34,9 @@ Before approving it, Steve added:
   from a list of items and rooms they've unlocked, then place them to expand or improve the ship.
 - **Building needs the right materials in the hold.** That means spending time in the workshop and following recipes.
 
-Steve still hasn't approved building version 4.
+The PM asked whether a fresh session should build it, with the choices "Yes, build v4" or "Change the plan". Steve
+answered:
+
+> Yes build v4
+
+**Version 4 is approved,** as written in [the playable ship](playable.md).
