@@ -26,3 +26,23 @@ didn't open the key, change any settings or check that the connection works.
 read-only calls. **PixelLab answers. The account is on the free trial, with 35 of 40 generations left and no paid
 credits.** The check also found a daily bonus of up to 20 generations, which refills each night. Keep the test within
 those free generations, and check the balance before and after.
+
+## 2026-12-02: Steve starts the art test
+While version 4 was being built, Steve wrote:
+
+> Also would like to start an art or UI agent to get some assets built we've agreed on. The ship and player. Refer to concept art
+
+**What this means:** start an art session now, for **the ship and the player character**, using the concept art as the
+guide. This replaces the first idea of a character, a crate and a workshop corner. **The other limits stay the same:**
+- use free generations only;
+- keep the art out of the game Steve plays until Steve chooses a style;
+- delete nothing in PixelLab;
+- don't use the game's name or private details in requests;
+- don't upload the concept art unless Steve says so. "Refer to concept art" is read as looking at it on this PC and
+  describing it in writing.
+
+Match the concept art's look, but use our ship's layout: two balloons, the workshop, tank, wheel and hold. Don't add the
+concept art's name, sign, HUD or other text.
+
+**PixelLab is only set up for the main GASP folder,** so the art session works there, but only in a new `art/` folder.
+It doesn't commit. The PM reviews its work and commits it.

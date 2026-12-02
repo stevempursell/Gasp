@@ -55,7 +55,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   screenshots with the art and opened Steve's copy, but nobody has played it by hand. Steve's copy is in
   `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done. **Steve's first thoughts:** it looks good, but it's still cluttered, and crates and salvage should go anywhere (`docs/direction/2026-12-02-third-play.md`). Steve then changed the PM's plan (`docs/direction/2026-12-02-version-4-plan.md`). **Steve approved version 4:** crates go anywhere, scrap and a forge, a build button, laying pipe anywhere, one new room and less clutter. The brief is in `docs/direction/playable.md`. A fresh Dev session builds it from version 3.
   Steve approved a small
-  PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLab for GASP. A check found it works, on the free trial.
+  PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLab for GASP. A check found it works, on the free trial. On 2026-12-02, Steve started an art session for the ship and player (see the roster).
   GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
   version 1 is in `captures/first-play/`. Git ignores both. See the roster for who's running. Start each round in a fresh
