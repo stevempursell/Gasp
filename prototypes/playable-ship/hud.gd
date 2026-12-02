@@ -28,6 +28,7 @@ const LABELS: Dictionary[String, Array] = {
 	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
 	"grab": ["E", "Y", "Triangle"],
+	"grab_2": ["Q", "X", "Square"],
 	"build": ["B", "B", "Circle"],
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
@@ -55,6 +56,12 @@ var at_wheel: bool = false
 var holding: bool = false
 ## Where to show the grab button, above what's lit up. Vector2.INF if there's nothing to grab.
 var grab_at: Vector2 = Vector2.INF
+## What's in reach, best first: {"action", "name", "point"}. "point" is the top of it on the screen.
+var grab_items: Array[Dictionary] = []
+## Where you are on the screen, so the line above what's in reach never covers you.
+var grab_avoid: Rect2 = Rect2()
+## Where that line was drawn, so the checks can see it never covers you.
+var grab_box: Rect2 = Rect2()
 var next_seen: bool = false
 var goal: Vector2 = T.WRECK
 var going: float = 0.0
@@ -683,14 +690,43 @@ func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void
 
 
 ## Just the button, above the thing that's lit up. There's nothing to read.
+## What's in reach, in one line above it: the button and a short name for each, such as "E Valve   Q Wheel".
+## A thin line runs down to each one, and the line never covers you.
 func _draw_grab() -> void:
-	var iw: float = _icon_width("grab")
-	var box_size: Vector2 = Vector2(iw + 16.0, 46.0)
-	var bob: Vector2 = Vector2(0, -3.0 * absf(sin(_t * 5.0)))
-	var box: Rect2 = _make_room(Rect2(grab_at - box_size * 0.5 + bob, box_size))
+	var name_size: int = 17
+	var gap: float = 24.0
+	var text_h: float = _text_size("A", name_size).y
+	var w: float = 8.0 + SIDE - gap
+	for item: Dictionary in grab_items:
+		w += gap + _icon_width(item["action"]) + APART + _text_width(item["name"], name_size)
+	var h: float = maxf(46.0, text_h + TOP * 2.0)
+	var want: Rect2 = Rect2(grab_at.x - w * 0.5, grab_at.y - h, w, h)
+	if want.grow(6.0).intersects(grab_avoid):
+		want.position.y = grab_avoid.position.y - h - 8.0
+	boxes.append(grab_avoid)
+	var box: Rect2 = _make_room(want)
+	boxes.erase(grab_avoid)
+	grab_box = box
+	var x: float = box.position.x + 8.0
+	for item: Dictionary in grab_items:
+		var iw: float = _icon_width(item["action"])
+		var nw: float = _text_width(item["name"], name_size)
+		var mid: float = x + (iw + APART + nw) * 0.5
+		var p: Vector2 = item["point"]
+		if p.y - box.end.y > 10.0:
+			draw_line(Vector2(mid, box.end.y), p + Vector2(0, -4), Color(INK, 0.6), 5.0)
+			draw_line(Vector2(mid, box.end.y), p + Vector2(0, -4), Color("f2c230"), 2.0)
+			draw_circle(p + Vector2(0, -4), 4.0, Color("f2c230"))
+		x += iw + APART + nw + gap
 	_round_box(box.grow(2.0), Color("f2c230"), 14)
 	_round_box(box, Color(INK, 0.95), 12)
-	_draw_icon("grab", Vector2(box.position.x + 8.0, box.get_center().y))
+	x = box.position.x + 8.0
+	for item: Dictionary in grab_items:
+		var iw: float = _icon_width(item["action"])
+		_draw_icon(item["action"], Vector2(x, box.get_center().y))
+		x += iw + APART
+		_text(item["name"], Vector2(x, box.get_center().y - text_h * 0.5), name_size, PAPER, box)
+		x += _text_width(item["name"], name_size) + gap
 
 
 func _draw_message() -> void:
@@ -916,6 +952,8 @@ func _draw_needs(r: Dictionary, left_mid: Vector2, fade: float, box: Rect2) -> v
 func _panel_extra_size() -> Vector2:
 	match panel.kind:
 		"forge":
+			if flight.queue.is_empty():
+				return Vector2(_stores_strip_width(), 48.0)
 			var status: String = _forge_status()
 			return Vector2(maxf(_text_width(status, 17) + 44.0 * 4.0 + APART, _stores_strip_width()), 44.0 + APART + 48.0)
 		"build":
@@ -932,6 +970,10 @@ func _panel_extra_size() -> Vector2:
 func _draw_panel_extra(at: Vector2, box: Rect2) -> void:
 	match panel.kind:
 		"forge":
+			# With nothing being made, there's just what's in the stores.
+			if flight.queue.is_empty():
+				_draw_stores_strip(at, box)
+				return
 			# What's still to make. The first one fills up as it's made.
 			var mid: float = at.y + 22.0
 			for i: int in flight.queue.size():
@@ -976,8 +1018,6 @@ func _stores_words() -> String:
 
 
 func _forge_status() -> String:
-	if flight.queue.is_empty():
-		return "Nothing to make yet"
 	if not flight.open_workshop:
 		return "Waiting: the forge's valve is shut"
 	if flight.tank < 0.3:

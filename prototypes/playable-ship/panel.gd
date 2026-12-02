@@ -160,7 +160,7 @@ func _input(event: InputEvent) -> void:
 		handled = event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")
 	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		_choose()
-	elif event.is_action_pressed("grab") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+	elif event.is_action_pressed("grab") or event.is_action_pressed("grab_2") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		close()
 	else:
 		handled = false

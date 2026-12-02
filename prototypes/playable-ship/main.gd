@@ -187,6 +187,8 @@ func _add_controls() -> void:
 	_bind("climb_down", [KEY_S, KEY_DOWN], [], JOY_AXIS_LEFT_Y, 1.0)
 	_bind("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_bind("grab", [KEY_E], [JOY_BUTTON_Y])
+	# With two things in reach, the second one has its own button.
+	_bind("grab_2", [KEY_Q], [JOY_BUTTON_X])
 	_bind("build", [KEY_B], [JOY_BUTTON_B])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
@@ -750,11 +752,22 @@ func _update_held() -> void:
 	var t: Hands.Thing = hands.held if hands.held != null else hands.target
 	ship.is_held = hands.held != null
 	ship.lit = {}
-	ship.glows.clear()
-	if hands.held == null and choice == "":
-		for g: Hands.Thing in hands.reachable:
-			var at: Vector2 = g.crate.position if g.crate != null else g.at
-			ship.glows.append({"at": at, "size": g.size, "turn": g.turn})
+	# Whatever you're using turns teal.
+	var h: Hands.Thing = hands.held
+	ship.using = ""
+	ship.using_piece = null
+	var in_use: Crate = null
+	if h != null:
+		in_use = h.crate
+		if h.key == "menu":
+			ship.using = {"forge": "bench", "stores": "stores"}.get(h.menu, "")
+		else:
+			ship.using = h.key
+			ship.using_piece = h.piece
+	for c: Crate in crates:
+		if c.in_use != (c == in_use):
+			c.in_use = c == in_use
+			c.queue_redraw()
 	if t != null and choice == "" and not hands.is_building() and t.menu != "build":
 		ship.lit = {"at": t.at, "size": t.size, "turn": t.turn}
 		if t.crate != null:
@@ -904,18 +917,46 @@ func _update_hud() -> void:
 	hud.beacon_strength = beacon_strength()
 
 
+## What each thing you can grab is called, above it.
+const THING_NAMES: Dictionary[String, String] = {
+	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
+	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "stores": "Stores", "boiler": "Boiler door",
+	"pipe_valve": "Valve"}
+
+
+func _thing_name(t: Hands.Thing) -> String:
+	if t.crate != null:
+		return "Boiler crate" if t.crate.kind == Crate.Kind.BOILER else Crate.NAMES[t.crate.kind].capitalize()
+	return THING_NAMES.get(t.key, t.key.capitalize())
+
+
 ## Before you grab something, all you see is the button above it. Once you have, the bar at the bottom shows what
 ## the controls do, in one short line.
 func _update_prompts() -> void:
 	hud.prompts.clear()
 	hud.grab_at = Vector2.INF
+	hud.grab_items.clear()
 	if player.hauling or choice != "":
 		return
-	if hands.target != null:
-		var t: Hands.Thing = hands.target
-		var up: Vector2 = Vector2.UP.rotated(-ship.lean if steady else 0.0)
-		var tall: float = maxf(absf((t.size * 0.5).rotated(t.turn).y), absf((t.size * Vector2(-0.5, 0.5)).rotated(t.turn).y))
-		hud.grab_at = _screen((ship.lit["at"] as Vector2) + Vector2(0, -tall) if ship.lit.has("at") else t.at) + up * 36.0
+	# What's in reach: one or two things, each with its own button, in one line above them.
+	var top: float = INF
+	var across: float = 0.0
+	for i: int in 2:
+		var t: Hands.Thing = hands.target if i == 0 else hands.second
+		if t == null:
+			continue
+		var at: Vector2 = t.crate.position if t.crate != null else t.at
+		var turn: float = t.crate.rotation if t.crate != null else t.turn
+		var tall: float = maxf(absf((t.size * 0.5).rotated(turn).y), absf((t.size * Vector2(-0.5, 0.5)).rotated(turn).y))
+		var p: Vector2 = _screen(at + Vector2(0, -tall))
+		hud.grab_items.append({"action": "grab" if i == 0 else "grab_2", "name": _thing_name(t), "point": p})
+		top = minf(top, p.y)
+		across += p.x
+	if not hud.grab_items.is_empty():
+		hud.grab_at = Vector2(across / float(hud.grab_items.size()), top - 14.0)
+		var a: Vector2 = _screen(player.position + Vector2(-18, -36))
+		var b: Vector2 = _screen(player.position + Vector2(18, 30))
+		hud.grab_avoid = Rect2(a, Vector2.ZERO).expand(b)
 	if hands.held == null:
 		return
 	var h: Hands.Thing = hands.held
@@ -944,7 +985,7 @@ func _update_prompts() -> void:
 			if hands.valve_on != null:
 				_prompt("jump", "Build the valve here")
 			else:
-				_prompt("", "Walk to some pipe you've laid")
+				_prompt("", "Walk to some pipe you've laid that you can reach")
 			_prompt("build", "Cancel")
 			return
 		"place":

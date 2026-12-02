@@ -59,8 +59,10 @@ var panel: MenuPanel
 
 ## What you'd grab now, or null.
 var target: Thing = null
-## Everything you could grab from where you are now. Each one glows softly.
+## Everything you could grab from where you are now, best first.
 var reachable: Array[Thing] = []
+## The next best thing in reach, which the second grab button (Q, X or Square) uses. Null if there's only one.
+var second: Thing = null
 ## What you're holding, or null. A menu is "menu". Building uses "place", "pipe", "fit_valve" and "mend".
 var held: Thing = null
 ## The wheel: which way you're steering, with up and right positive. The game reads these.
@@ -214,18 +216,17 @@ func is_open(t: Thing) -> bool:
 
 
 func _find_target() -> void:
-	var best: Thing = null
-	var best_score: float = INF
 	reachable.clear()
+	var scores: Dictionary[Thing, float] = {}
 	if not player.hauling and not player.overboard and not player.stunned() and player.ladder < 0:
 		for t: Thing in things():
 			var score: float = _score(t)
 			if score < INF:
+				scores[t] = score
 				reachable.append(t)
-			if score < best_score:
-				best_score = score
-				best = t
-	target = best
+	reachable.sort_custom(func(a: Thing, b: Thing) -> bool: return scores[a] < scores[b])
+	target = reachable[0] if reachable.size() > 0 else null
+	second = reachable[1] if reachable.size() > 1 else null
 
 
 # --- Grabbing and letting go ---
@@ -239,9 +240,11 @@ func step(dt: float, locked: bool) -> void:
 	# So the press that confirms something never makes you jump too.
 	player.no_jump = held != null or _quiet > 0.0
 	var pressed: bool = Input.is_action_just_pressed("grab") and _quiet <= 0.0
+	var pressed_second: bool = Input.is_action_just_pressed("grab_2") and _quiet <= 0.0
 	var build: bool = Input.is_action_just_pressed("build") and _quiet <= 0.0
 	if locked:
 		target = null
+		second = null
 		if in_menu():
 			panel.close()
 		if is_building():
@@ -250,6 +253,7 @@ func step(dt: float, locked: bool) -> void:
 	if in_menu():
 		# The menu reads its own controls. It closes if you're knocked away, or the crate gets away from you.
 		target = null
+		second = null
 		var c: Crate = held.crate
 		if player.overboard or player.hauling or player.stunned() or c != null and (c.gone() or c.hung or c.over_edge or player.distance_to(c) > T.REACH + 40.0):
 			panel.close()
@@ -260,13 +264,19 @@ func step(dt: float, locked: bool) -> void:
 		return
 	if held != null:
 		target = null
-		if pressed:
+		second = null
+		if pressed or pressed_second:
 			_release()
 			_find_target()
 			return
 		_use(dt)
 		return
 	_find_target()
+	if pressed_second and second != null:
+		# The second thing in reach has its own button.
+		_wanted = 0.0
+		_grab(second)
+		return
 	if pressed:
 		# Press a little early on the way to something, and you'll grab it when you get there.
 		_wanted = T.GRAB_EARLY
@@ -742,6 +752,11 @@ func _use_place(confirm: bool) -> void:
 
 ## A valve: walk to a piece of pipe you've laid, and confirm to build a valve into it. Then grab the valve to open
 ## or shut it. The boiler only draws heat while every valve on its way from the tank is open.
+## Whether you could reach a valve here from the floor below it. Valves only go where you can reach them.
+static func valve_reachable(mid: Vector2) -> bool:
+	return absf(Ship.stand_for(mid).y - mid.y) <= T.VALVE_REACH
+
+
 func _use_valve(confirm: bool) -> void:
 	valve_on = null
 	var best: float = INF
@@ -749,7 +764,7 @@ func _use_valve(confirm: bool) -> void:
 		if p.valve:
 			continue
 		var mid: Vector2 = (Pipes.at(p.a) + Pipes.at(p.b)) * 0.5
-		if not near(Ship.stand_for(mid), 110.0):
+		if not near(Ship.stand_for(mid), 110.0) or not valve_reachable(mid):
 			continue
 		var gap: float = absf(mid.x - player.position.x) + absf(mid.y - player.position.y) * 0.3
 		if gap < best:
@@ -758,7 +773,7 @@ func _use_valve(confirm: bool) -> void:
 	if not confirm:
 		return
 	if valve_on == null:
-		hud.say("Walk to some pipe you've laid, then build the valve into it.", 3.0)
+		hud.say("Walk to some pipe you've laid that you can reach, then build the valve into it.", 3.0)
 		return
 	if not can_build("valve"):
 		hud.say(_still_needs("valve"), 3.0)

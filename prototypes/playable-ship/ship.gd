@@ -82,10 +82,9 @@ const COPPER := Color("b36a43")
 const PAPER := Color("fff4dc")
 const HOT := Color("ffb347")
 const HOTTER := Color("ffe9a0")
-## Everything you can use has this teal trim, so it stands out from the rigging, ropes and the ship's own pipes,
-## which you can't. It glows softly when you're close enough to use it.
+## Whatever you're using right now turns teal: steering, cranking, a menu open on it, a crate you're carrying.
+## At rest, everything has its own colours.
 const USE := Color("4fe0c8")
-const USE_DEEP := Color("1c6b62")
 const USE_PALE := Color("d2fff6")
 ## The stores' ledger, on the wall of the hold until the store room's built.
 const LEDGER := Rect2(292, 40, 34, 50)
@@ -108,8 +107,10 @@ var winch: Winch
 var lit: Dictionary = {}
 var is_held: bool = false
 var hook_lit: Dictionary = {}
-## Everything you're close enough to use: {"at", "size", "turn"}. Each one glows softly.
-var glows: Array[Dictionary] = []
+## What you're using now, such as "wheel", "bench" or "stores", or "". It's drawn in teal.
+var using: String = ""
+## The piece of pipe whose valve you're using, if it's one of those.
+var using_piece: Pipes.Piece = null
 ## The outline of something you're about to put down: {"rect", "fits"}, or empty.
 var outline: Dictionary = {}
 
@@ -122,7 +123,6 @@ var _flow: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _prop_turn: float = 0.0
 var _wheel_turn: float = 0.0
 var _glow: GradientTexture2D
-var _soft: GradientTexture2D
 var _lights: Node2D
 var _marks: Node2D
 var _boiler_shape: CollisionShape2D
@@ -159,16 +159,6 @@ func _ready() -> void:
 	_glow.fill_to = Vector2(1.0, 0.5)
 	_glow.width = 256
 	_glow.height = 256
-	var soft: Gradient = Gradient.new()
-	soft.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	soft.colors = PackedColorArray([Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.3), Color(1, 1, 1, 0.0)])
-	_soft = GradientTexture2D.new()
-	_soft.gradient = soft
-	_soft.fill = GradientTexture2D.FILL_RADIAL
-	_soft.fill_from = Vector2(0.5, 0.5)
-	_soft.fill_to = Vector2(1.0, 0.5)
-	_soft.width = 128
-	_soft.height = 128
 	_lights = Node2D.new()
 	_lights.z_index = 8
 	var mat: CanvasItemMaterial = CanvasItemMaterial.new()
@@ -328,15 +318,15 @@ func _draw_lights() -> void:
 			_light(part_point(p), 110.0, Color(1, 0.75, 0.45, 0.7 + 0.2 * sin(_t * 19.0)))
 	if flight.flow_workshop > 0.01:
 		_light(BENCH.get_center(), 130.0, Color(1, 0.7, 0.5, 0.8 + 0.2 * sin(_t * 17.0)))
-	# A soft teal glow on everything you're close enough to use.
-	for g: Dictionary in glows:
-		var half: Vector2 = (g["size"] as Vector2) * 0.5 + Vector2(26, 26)
-		var r: float = maxf(half.x, half.y)
-		_lights.draw_texture_rect(_soft, Rect2(g["at"] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(USE, 0.32 + 0.06 * sin(_t * 3.0)))
 	if flight.warmth > 0.01:
 		_light(flight.boiler_at + Vector2(0, -35), 250.0, Color(1, 0.85, 0.6, home_glow * (0.85 + 0.08 * sin(_t * 5.0))))
 		for i: int in 14:
 			_light(_fairy_light(i), 26.0, Color(1, 0.9, 0.7, home_glow * (0.7 + 0.3 * sin(_t * 2.0 + float(i)))))
+
+
+## Teal while you're using this, and its own colour the rest of the time.
+func _trim(key: String, own: Color) -> Color:
+	return USE if using == key else own
 
 
 func _box(r: Rect2, col: Color, edge: float = 2.0) -> void:
@@ -576,7 +566,7 @@ func _draw_hold() -> void:
 ## The stores' ledger: a board with a list pinned to it. Use it to see what's in the stores.
 func _draw_ledger(r: Rect2) -> void:
 	draw_rect(r.grow(3.0), DARK)
-	draw_rect(r, USE)
+	draw_rect(r, _trim("stores", WOOD_HI))
 	var page: Rect2 = r.grow(-5.0)
 	draw_rect(page, PAPER)
 	var y: float = page.position.y + 8.0
@@ -697,7 +687,7 @@ func _draw_scoop_handle() -> void:
 	_box(Rect2(SCOOP_HANDLE.x - 17, -18, 34, 18), Color("8d97a3"))
 	draw_line(c, Vector2(SCOOP_HANDLE.x, 24), DARK, 5.0)
 	draw_circle(c, 18.0, DARK)
-	draw_circle(c, 14.5, USE)
+	draw_circle(c, 14.5, _trim("scoop", COPPER.lightened(0.15)))
 	draw_circle(c, 10.0, COPPER)
 	for k: int in 2:
 		draw_arc(c, 4.0 + 3.0 * float(k), 0.0, TAU, 16, DARK, 1.5)
@@ -848,7 +838,7 @@ func _draw_crank(at: Vector2, setting: float, now: float) -> void:
 	var c: Vector2 = at + Vector2(0, -40)
 	var turn: float = setting * 0.7
 	draw_circle(c, 19.0, DARK)
-	draw_arc(c, 15.0, 0.0, TAU, 20, USE, 5.0)
+	draw_arc(c, 15.0, 0.0, TAU, 20, _trim("crank_left" if at == CRANK_LEFT else "crank_right", Color("d4453c")), 5.0)
 	for k: int in 4:
 		var d: Vector2 = Vector2.from_angle(turn + TAU * float(k) / 4.0)
 		draw_line(c, c + d * 14.0, Color("f3ead2"), 3.0)
@@ -904,7 +894,8 @@ func _draw_valve(at: Vector2, open: bool) -> void:
 	var p: Vector2 = at + Vector2(0, -42)
 	_beam(at, p, Color("8d97a3"), 5.0)
 	draw_circle(p, 17.0, DARK)
-	draw_arc(p, 14.0, 0.0, TAU, 22, USE, 4.0)
+	if using == "valve":
+		draw_arc(p, 14.0, 0.0, TAU, 22, USE, 4.0)
 	draw_circle(p, 11.0, HOT if open else Color("5d5560"))
 	var d: Vector2 = Vector2(0, 21) if open else Vector2(21, 0)
 	_beam(p - d, p + d, Color("f3ead2"), 6.0, 4.0)
@@ -1018,10 +1009,10 @@ func _draw_bench() -> void:
 	# The workshop: a stove, tools, and the hen, who likes the warm spot on top.
 	var working: bool = flight.flow_workshop > 0.01
 	_box(BENCH, Color("56707a"))
-	draw_rect(Rect2(BENCH.position, Vector2(BENCH.size.x, 10)), USE)
-	draw_line(BENCH.position + Vector2(0, 10), BENCH.position + Vector2(BENCH.size.x, 10), USE_DEEP, 2.0)
+	draw_rect(Rect2(BENCH.position, Vector2(BENCH.size.x, 10)), _trim("bench", Color("7f9ba3")))
 	var fire: Vector2 = BENCH.position + Vector2(26, 35)
-	draw_circle(fire, 19.0, USE)
+	if using == "bench":
+		draw_circle(fire, 19.0, USE)
 	draw_circle(fire, 17.0, DARK)
 	draw_circle(fire, 13.0, Color("ffb347") if working else Color("5b3a3a"))
 	for k: int in 3:
@@ -1057,7 +1048,7 @@ func _draw_helm() -> void:
 	_box(Rect2(HELM.x - 9, -32, 18, 32), WOOD)
 	var c: Vector2 = HELM + Vector2(0, -46)
 	draw_circle(c, 25.0, DARK)
-	draw_arc(c, 20.0, 0.0, TAU, 28, USE, 6.0)
+	draw_arc(c, 20.0, 0.0, TAU, 28, _trim("wheel", WOOD_HI), 6.0)
 	for k: int in 8:
 		var d: Vector2 = Vector2.from_angle(_wheel_turn + TAU * float(k) / 8.0 - PI * 0.5)
 		draw_line(c + d * 4.0, c + d * 32.0, DARK, 6.0)
@@ -1071,8 +1062,7 @@ func _draw_winch() -> void:
 	_box(Rect2(WINCH.x - 20, -16, 40, 16), Color("8d97a3"))
 	var c: Vector2 = WINCH + Vector2(0, -30)
 	draw_circle(c, 20.0, DARK)
-	draw_circle(c, 16.5, USE)
-	draw_circle(c, 12.0, USE_DEEP)
+	draw_circle(c, 16.5, _trim("winch", Color("c9a25a")))
 	draw_circle(c, 7.0, DARK)
 	var arm: Vector2 = Vector2(22, 0).rotated(turn)
 	_beam(c, c + arm, Color("c9d1d6"), 4.0)
@@ -1116,11 +1106,9 @@ func _draw_marks() -> void:
 		if outline.has("tip"):
 			_draw_tip(Vector2(r.get_center().x, r.position.y - 22.0), outline["tip"])
 	_draw_pipe_aim()
-	if not lit.is_empty():
-		if is_held:
-			_draw_held(lit)
-		else:
-			_draw_lit(lit)
+	# Only what you're using is marked. What's in reach just has its key above it.
+	if not lit.is_empty() and is_held:
+		_draw_held(lit)
 	if not hook_lit.is_empty():
 		_draw_lit(hook_lit)
 
@@ -1148,7 +1136,7 @@ func _draw_held(what: Dictionary) -> void:
 	var half: Vector2 = (what["size"] as Vector2) * 0.5 + Vector2.ONE * 4.0
 	_marks.draw_set_transform(what["at"], what["turn"], Vector2.ONE)
 	_marks.draw_rect(Rect2(-half, half * 2.0), Color(DARK, 0.7), false, 5.0)
-	_marks.draw_rect(Rect2(-half, half * 2.0), Color("f2c230"), false, 2.5)
+	_marks.draw_rect(Rect2(-half, half * 2.0), USE, false, 2.5)
 	_marks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -1186,7 +1174,7 @@ func _draw_laid() -> void:
 			draw_circle(e, 8.0, DARK)
 			draw_circle(e, 5.5, Color("c9a25a"))
 		if p.valve:
-			_draw_pipe_valve((a + b) * 0.5, b - a, not p.shut)
+			_draw_pipe_valve((a + b) * 0.5, b - a, not p.shut, using == "pipe_valve" and using_piece == p)
 		elif Pipes.piece_inside(p.a, p.b):
 			var m: Vector2 = (a + b) * 0.5
 			var across: Vector2 = (b - a).normalized().orthogonal() * 8.0
@@ -1195,10 +1183,10 @@ func _draw_laid() -> void:
 
 
 ## A valve you've built into your pipe. Open, its handle runs along the pipe; shut, it crosses it.
-func _draw_pipe_valve(m: Vector2, along: Vector2, open: bool) -> void:
+func _draw_pipe_valve(m: Vector2, along: Vector2, open: bool, active: bool) -> void:
 	var d: Vector2 = along.normalized()
 	draw_circle(m, 15.0, DARK)
-	draw_arc(m, 12.0, 0.0, TAU, 20, USE, 4.0)
+	draw_arc(m, 12.0, 0.0, TAU, 20, USE if active else Color("c9a25a"), 4.0)
 	draw_circle(m, 9.0, HOT if open else Color("5d5560"))
 	var h: Vector2 = (d if open else d.orthogonal()) * 17.0
 	_beam(m - h, m + h, Color("f3ead2"), 5.0, 3.0)
@@ -1207,7 +1195,8 @@ func _draw_pipe_valve(m: Vector2, along: Vector2, open: bool) -> void:
 ## The boiler's fire door. Open, it takes heat from the pipe; shut, it doesn't, and slowly goes cold.
 func _draw_boiler_door() -> void:
 	var c: Vector2 = boiler_door()
-	draw_arc(c, 18.5, 0.0, TAU, 24, USE, 4.0)
+	if using == "boiler":
+		draw_arc(c, 18.5, 0.0, TAU, 24, USE, 4.0)
 	if not flight.boiler_door_open:
 		draw_circle(c, 15.0, Color("5d5560"))
 		draw_line(c + Vector2(-12, 0), c + Vector2(12, 0), DARK, 4.0)
@@ -1235,7 +1224,7 @@ func _draw_room(r: Rect2) -> void:
 		Vector2(r.end.x - 8.0, r.position.y - 3.0), r.position + Vector2(8, -3)]), Color("8f5a4f"))
 	# The desk, with the ledger open on it.
 	var desk: Rect2 = stores_spot()
-	_box(Rect2(desk.position + Vector2(0, 18), Vector2(desk.size.x, 8)), USE, 2.0)
+	_box(Rect2(desk.position + Vector2(0, 18), Vector2(desk.size.x, 8)), _trim("stores", WOOD_HI), 2.0)
 	for x: float in [desk.position.x + 4.0, desk.end.x - 8.0]:
 		_box(Rect2(x, desk.position.y + 26.0, 4, desk.size.y - 26.0), WOOD_HI, 1.5)
 	_box(Rect2(desk.position + Vector2(5, 6), Vector2(desk.size.x - 10.0, 12)), PAPER, 2.0)

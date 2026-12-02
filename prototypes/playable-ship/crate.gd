@@ -47,6 +47,8 @@ var contents: Dictionary[String, int] = {}
 var unpacked: bool = false
 ## Being carried. It isn't solid then, and goes wherever the player's hands are.
 var carried: bool = false
+## You're using it: carrying it, or its menu's open. It has teal corners then.
+var in_use: bool = false
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -304,14 +306,14 @@ func _draw() -> void:
 		var a: float = 0.3 + 0.7 * strain
 		shake = Vector2(sin(art_time * 61.0 + float(kind)), 0.0) * a * 1.8
 		rock = sin(art_time * 47.0 + float(kind) * 2.0) * a * 0.035
-	draw_box(self, kind, contents.get("scrap", 0), shake, rock)
+	draw_box(self, kind, contents.get("scrap", 0), shake, rock, false, in_use)
 	if tied and rings.size() == 2:
 		_draw_ropes()
 
 
 ## A crate with its middle at "at". The ones on the wreck use this too. "count" is how many pieces of pipe are
 ## left in a salvage crate.
-static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false) -> void:
+static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false, teal: bool = false) -> void:
 	var full: Vector2 = SIZES[what]
 	var h: Vector2 = full * 0.5
 	ci.draw_set_transform(at, turn, Vector2.ONE)
@@ -350,7 +352,10 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		ci.draw_line(Vector2(x + (9.0 if sx < 0.0 else 0.0), -h.y), Vector2(x + (9.0 if sx < 0.0 else 0.0), h.y), dark, 1.5)
 		for sy: float in [-1.0, 1.0]:
 			ci.draw_circle(Vector2(sx * (h.x - 4.5), sy * (h.y - 5.0)), 1.7, dark)
-	# Teal metal corners, like everything else you can use.
+	# Teal metal corners while you're using it.
+	if not teal:
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var arm: float = minf(11.0, minf(h.x, h.y) * 0.6)
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
