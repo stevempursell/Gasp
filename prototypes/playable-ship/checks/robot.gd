@@ -596,6 +596,10 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 			var was: int = net.pieces.size()
 			press(key, true)
 			await wait(0.05)
+			# Never take up a piece by mistake. Start again from somewhere else instead.
+			if game.hands.pipe_next().get("take", false):
+				press(key, false)
+				break
 			await tap("jump")
 			press(key, false)
 			await wait(0.05)
@@ -1178,6 +1182,8 @@ func trip(title: String, plan: Dictionary) -> void:
 		say(absf(rad_to_deg(f.lean)) < 5.0, "levelled the ship with the cranks (%.1f)" % rad_to_deg(f.lean))
 		await shot_once("levelled")
 	await lay_pipe(o.get("inside", false))
+	if not f.connected():
+		await lay_pipe(o.get("inside", false))
 	await wait(2.0)
 	await shot_once("boiler-alight")
 	say(await until(func() -> bool: return game.next_seen, 60.0), "a new beacon appeared (connected %s, warmth %.2f, helps %.2f, %d pieces, broken %s)" % [f.connected(), f.warmth, f.boiler_helps(), f.pipes.pieces.size(), f.parts])
