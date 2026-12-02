@@ -22,3 +22,29 @@ The PM asked whether to close the Art A session, with the choices "Yes, close Ar
 - **Close the Art A session.**
 - **Put the first-pass art (`art/first-pass/`) into the playable ship.** That covers the player, hull, workshop,
   balloons and deck pieces. The second pass isn't used.
+
+## Steve on why the second pass went wrong (for information)
+> See for info only: I didn't ask for a single non modular image. I asked for it to match the prototype and art went too literal. In fact my ask was to deviate from the reference art if it served gameplay. There should have been a conversation about making it a single sprite.
+
+**What this means:**
+- **"Match the concept art" means its look, not a literal copy.** Wherever gameplay needs it, the art should differ
+  from the concept art.
+- **The ship has to stay modular,** so rooms, pipe and parts can be built, added and swapped.
+- **Big choices about how the art is put together need a conversation with Steve first.** That includes one picture
+  versus pieces.
+
+## Later that day: Aseprite is the art tool
+Steve set up two more tools: Aseprite AI Artist, where Claude draws in Steve's open Aseprite, and OpenPixel, where
+Claude writes pixel art as files. Both run on this PC. Steve asked for one boiler made in each, to compare
+(`art/tool-test/boiler/`). The two looked almost the same. Art A recommended Aseprite, because it makes real Aseprite
+files with named layers that anyone can fix by hand, and it handles animation and sprite sheets for Godot. The PM asked
+which tool to use for the ship's pieces, with the choices "Aseprite AI Artist", "OpenPixel" or "Not sure yet". Steve
+answered:
+
+> Use Asperite
+
+**What this means:**
+- **New art for the ship's pieces is made with Aseprite AI Artist.** OpenPixel stays installed but isn't used. PixelLab
+  is still paused.
+- **Aseprite must be open** before an art session starts, so its tools connect.
+- The plan to put the first-pass art into the playable ship after Steve plays version 4 hasn't changed.
