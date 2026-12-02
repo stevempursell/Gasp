@@ -55,7 +55,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   screenshots with the art and opened Steve's copy, but nobody has played it by hand. Steve's copy is in
   `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done.
   Steve approved a small
-  PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`).
+  PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLabfor GASP, and a check found it works, on the free trial.
   GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
   version 1 is in `captures/first-play/`. Git ignores both. See the roster for who's running. Start each round in a fresh
