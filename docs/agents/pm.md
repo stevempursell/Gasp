@@ -53,7 +53,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   `docs/direction/playable.md`. **Version 3 is built and waiting for Steve to play it:** `f44efa3` on
   `claude/playable-ship-v3-613256`, not merged or pushed. All 237 checks passed in the Dev's run. The PM compared the
   screenshots with the art and opened Steve's copy, but nobody has played it by hand. Steve's copy is in
-  `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done. **Steve's first thoughts:** it looks good, but it's still cluttered, and crates and salvage should go anywhere (`docs/direction/2026-12-02-third-play.md`). Steve wants design suggestions.
+  `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done. **Steve's first thoughts:** it looks good, but it's still cluttered, and crates and salvage should go anywhere (`docs/direction/2026-12-02-third-play.md`). Steve then changed the PM's plan (`docs/direction/2026-12-02-version-4-plan.md`). The version 4 brief is in `docs/direction/playable.md`, but Steve hasn't approved building it yet.
   Steve approved a small
   PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLab for GASP. A check found it works, on the free trial.
   GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
