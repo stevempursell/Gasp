@@ -185,6 +185,7 @@ const LEG_PUSH := 2900.0        # How hard you can push.
 const AIR_PUSH := 1300.0
 const JUMP_SPEED := 500.0
 const CLIMB_SPEED := 215.0
+const LADDER_CATCH := 22.0      # How close to a ladder you have to be for up or down to climb it.
 const COYOTE := 0.1             # You can still jump just after leaving an edge.
 const JUMP_BUFFER := 0.12       # A jump pressed just before landing still counts.
 const BONK_SPEED := 230.0

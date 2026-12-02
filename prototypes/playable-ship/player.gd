@@ -15,6 +15,7 @@ signal tied_down(crate: Crate)
 signal untied(crate: Crate)
 signal line_caught
 signal hauled_in
+signal climbed_on
 
 const HALF := 28.0
 const RADIUS := 13.0
@@ -163,19 +164,48 @@ func leave_ladder() -> void:
 	ladder = -1
 
 
+## Which ladder pressing up or down would climb from here, or -1. You have to be right at it, with your hands
+## free, and pushing more up or down than sideways, so running past one never grabs it.
+func ladder_here(climb: float, move: float) -> int:
+	if busy or held != null or hauling or overboard or _bonk > 0.0:
+		return -1
+	if absf(climb) < 0.5 or absf(climb) < absf(move) * 1.2:
+		return -1
+	var f: float = feet().y
+	for i: int in Ship.LADDERS.size():
+		var l: Vector3 = Ship.LADDERS[i]
+		if absf(position.x - l.x) > T.LADDER_CATCH:
+			continue
+		if climb < 0.0 and f > l.y + 2.0 and f <= l.z + 6.0:
+			return i
+		if climb > 0.0 and f < l.z - 2.0 and f >= l.y - 6.0:
+			return i
+	return -1
+
+
 func _step_ladder() -> void:
 	var f: float = feet().y
 	# Landing can push you a few pixels into the grating, and that shouldn't drop you back through it.
 	var in_hatch: bool = (f > Ship.UPPER_Y + 5.0 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
 		and position.x + RADIUS > Ship.HATCH_LEFT and position.x - RADIUS < Ship.HATCH_RIGHT)
+	if ladder < 0:
+		# Standing at a ladder, up or down climbs it straight away.
+		var start: int = ladder_here(_climb, _move)
+		if start >= 0:
+			take_ladder(start)
+			climbed_on.emit()
 	if ladder >= 0:
 		var l: Vector3 = Ship.LADDERS[ladder]
+		var at_end: bool = f <= l.y + 4.0 or f >= l.z - 8.0
 		if absf(position.x - l.x) > 70.0 or _bonk > 0.0:
 			leave_ladder()
 		elif f <= l.y - 1.5 and _climb < -0.1:
 			leave_ladder()
 			linear_velocity = Vector2.ZERO
 		elif f >= l.z - 1.0 and _climb > 0.1:
+			leave_ladder()
+		elif at_end and absf(_move) > 0.5 and absf(_move) > absf(_climb):
+			# Step off sideways at the top or the bottom.
 			leave_ladder()
 	# You only leave the hold by its ladder, so a hard landing on the plank can't drop you through it.
 	if ladder == Ship.HOLD_LADDER:

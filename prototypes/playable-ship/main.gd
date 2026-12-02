@@ -356,6 +356,7 @@ func _connect_player() -> void:
 		_fx.splinters(player.position, 4, Color("fff1a8"))
 		_bump(0.35))
 	player.grabbed.connect(func(_c: Crate) -> void: _sounds.play("knock", 0.25, 1.5))
+	player.climbed_on.connect(func() -> void: _sounds.play("knock", 0.2, 1.6))
 	player.tie_started.connect(func() -> void: _sounds.play("rope", 0.35))
 	player.tied_down.connect(func(c: Crate) -> void:
 		_sounds.play("rope", 0.6, 1.3)
@@ -913,8 +914,6 @@ func _update_prompts() -> void:
 			_prompt("up_down", "Open or shut")
 		"scoop":
 			_prompt("up_down", "Reel in or lower")
-		"ladder":
-			_prompt("up_down", "Climb")
 		"bench":
 			_prompt("left_right", "Choose")
 			_prompt("jump", "Make it")

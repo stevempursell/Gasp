@@ -29,7 +29,6 @@ class Thing:
 	var size: Vector2
 	var turn: float = 0.0
 	var crate: Crate = null
-	var ladder: int = -1
 
 ## What you can build, and what each one's called.
 const BUILDS: Array[String] = ["pipe", "part", "boiler", "room"]
@@ -140,12 +139,6 @@ func things() -> Array[Thing]:
 		_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)),
 		_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)),
 	]
-	for i: int in Ship.LADDERS.size():
-		var l: Vector3 = Ship.LADDERS[i]
-		var from_top: bool = absf(player.feet().y - l.y) < absf(player.feet().y - l.z)
-		var t: Thing = _thing("ladder", Vector2(l.x, l.y if from_top else l.z), Vector2(l.x, (l.y + l.z) * 0.5 - 17.0), Vector2(36, l.z - l.y + 34.0))
-		t.ladder = i
-		out.append(t)
 	for c: Crate in crates:
 		if not c.gone() and not c.hung and not c.over_edge and not c.carried:
 			var t: Thing = _thing("crate", c.position, c.position, c.size + Vector2(6, 6))
@@ -181,10 +174,7 @@ func _score(t: Thing) -> float:
 		score -= 14.0
 	if t.crate != null:
 		score += -60.0 if t.crate == player.leaned else (0.0 if player.in_hold else 10.0)
-	elif t.ladder >= 0 and player.in_hold:
-		# A crate can be right at the ladder too. Stand in the middle of the ladder to choose it.
-		score += -40.0 if absf(across) < 9.0 else 6.0
-	if target != null and t.key == target.key and t.crate == target.crate and t.ladder == target.ladder:
+	if target != null and t.key == target.key and t.crate == target.crate:
 		score -= 6.0
 	return score
 
@@ -192,7 +182,7 @@ func _score(t: Thing) -> float:
 func _find_target() -> void:
 	var best: Thing = null
 	var best_score: float = INF
-	if not player.hauling and not player.overboard and not player.stunned():
+	if not player.hauling and not player.overboard and not player.stunned() and player.ladder < 0:
 		for t: Thing in things():
 			var score: float = _score(t)
 			if score < best_score:
@@ -253,12 +243,9 @@ func _grab(t: Thing) -> void:
 	_side_free = false
 	_ran_in = signf(Input.get_axis("move_left", "move_right"))
 	_away = 0.0
-	player.busy = t.crate == null and t.ladder < 0
+	player.busy = t.crate == null
 	if t.crate != null:
 		player.take_crate(t.crate)
-	elif t.ladder >= 0:
-		player.take_ladder(t.ladder)
-		sounds.play("knock", 0.2, 1.6)
 	else:
 		player.hold_at = t.at
 		player.anchor_x = clampf(player.position.x, t.stand.x - 26.0, t.stand.x + 26.0)
@@ -274,8 +261,6 @@ func let_go() -> void:
 		tip.emit("keeps_going", "The ship keeps its speed while you're away.", 4.0)
 	if held.crate != null:
 		player.let_go()
-	elif held.ladder >= 0:
-		player.leave_ladder()
 	elif not is_building():
 		sounds.play("clunk", 0.3, 0.9)
 	held = null
@@ -307,13 +292,6 @@ func _use(dt: float) -> void:
 		_side_free = true
 	if held.crate != null:
 		_use_crate(dt, move, confirm)
-		return
-	if held.ladder >= 0:
-		var l: Vector3 = Ship.LADDERS[held.ladder]
-		var at_end: bool = player.feet().y < l.y + 4.0 or player.feet().y > l.z - 8.0
-		var walked: bool = _walked_off(dt, move)
-		if player.ladder < 0 or at_end and walked:
-			let_go()
 		return
 	if player.overboard or player.hauling:
 		let_go()

@@ -235,21 +235,20 @@ func put_down() -> void:
 		await tap("grab")
 
 
-## Grabs a ladder and climbs it.
+## Walks to a ladder and climbs it, just by pushing up or down.
 func climb(which: int, up: bool) -> bool:
 	var l: Vector3 = Ship.LADDERS[which]
+	var goal: float = l.y if up else l.z
 	await put_down()
 	for attempt: int in 4:
 		await run_to(l.x)
-		if lit() != "ladder":
+		if absf(float(game.player.position.x) - l.x) > T.LADDER_CATCH - 2.0:
 			await _face(l.x)
-		if lit() == "ladder":
-			await tap("grab")
-			press("up" if up else "down", true)
-			await until(func() -> bool: return game.hands.held == null, 2.5)
-			press("up" if up else "down", false)
-			await wait(0.2)
-		if absf(float(game.player.feet().y) - (l.y if up else l.z)) < 12.0 and game.hands.held == null:
+		press("up" if up else "down", true)
+		await until(func() -> bool: return game.player.ladder < 0 and absf(float(game.player.feet().y) - goal) < 12.0 and game.player.grounded, 3.0)
+		press("up" if up else "down", false)
+		await wait(0.2)
+		if absf(float(game.player.feet().y) - goal) < 12.0 and game.player.ladder < 0:
 			return true
 		await put_down()
 	return false
@@ -1258,6 +1257,7 @@ func _check() -> void:
 	await _menu_check()
 	for pad: bool in [false, true]:
 		use_pad = pad
+		await _ladder_check()
 		await _controls_check()
 		await _repair_check()
 		await _zoom_check()
@@ -1275,6 +1275,67 @@ func _check() -> void:
 	say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
 	say(_late.is_empty(), "every rough patch could be seen at least %.0f seconds before it hit: %s" % [SEEN_FOR, _late])
 	say(_odd_breaks == 0, "nothing broke outside rough weather")
+
+
+## Up or down at a ladder climbs it, and stepping off at either end just works. Running past one, even pushing
+## a little up or down, never grabs it.
+func _ladder_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard: "
+	await put_down()
+	await get_to(Vector2(-60, 0))
+	var l: Vector3 = Ship.LADDERS[0]
+	await run_to(l.x)
+	if absf(float(game.player.position.x) - l.x) > T.LADDER_CATCH - 2.0:
+		await _face(l.x)
+	press("up", true)
+	await wait(0.25)
+	say(game.player.ladder == 0, with + "pressing up at the ladder climbs it straight away")
+	await until(func() -> bool: return game.player.ladder < 0, 3.0)
+	press("up", false)
+	await wait(0.3)
+	say(on_roof() and game.player.grounded, with + "climbing to the top steps off onto the cabin roof")
+	await shot_once("ladder-up-top")
+	press("down", true)
+	await wait(0.2)
+	say(game.player.ladder == 0, with + "pressing down at the top climbs back down")
+	await until(func() -> bool: return game.player.ladder < 0, 3.0)
+	press("down", false)
+	await wait(0.3)
+	say(not on_roof() and game.player.grounded and game.player.ladder < 0, with + "at the bottom, you're back on the deck")
+	# Halfway down, sideways does nothing, then step off at the bottom.
+	await run_to(-60)
+	var grabbed: Array[bool] = [false]
+	var watch: Callable = func() -> void: grabbed[0] = grabbed[0] or game.player.ladder >= 0
+	# Run past it, pushing a little up as you go.
+	for way: String in ["left", "right"]:
+		if use_pad:
+			_axis(JOY_AXIS_LEFT_X, -1.0 if way == "left" else 1.0)
+			_axis(JOY_AXIS_LEFT_Y, -0.45)
+		else:
+			press(way, true)
+			press("up", true)
+		var t: float = 0.0
+		while t < 1.4:
+			await wait(0.05)
+			watch.call()
+			t += 0.05
+		if use_pad:
+			_axis(JOY_AXIS_LEFT_X, 0.0)
+			_axis(JOY_AXIS_LEFT_Y, 0.0)
+		else:
+			press(way, false)
+			press("up", false)
+		await wait(0.2)
+	say(not grabbed[0], with + "running past the ladder, pushing a little up, never grabs it")
+	say(await climb(Ship.HOLD_LADDER, false) and game.player.in_hold, with + "pressing down at the hold's hatch climbs down into the hold")
+	await shot_once("ladder-in-hold")
+	say(await climb(Ship.HOLD_LADDER, true) and not game.player.in_hold, with + "pressing up climbs back out of the hold")
+
+
+func _demo_ladder() -> void:
+	await _ladder_check()
+	use_pad = true
+	await _ladder_check()
 
 
 func _menu_check() -> void:
@@ -2049,6 +2110,7 @@ func _demo_worst() -> void:
 func _demo_small() -> void:
 	for pad: bool in [false, true]:
 		use_pad = pad
+		await _ladder_check()
 		await _controls_check()
 		await _repair_check()
 	use_pad = false
