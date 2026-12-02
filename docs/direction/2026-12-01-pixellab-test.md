@@ -51,3 +51,11 @@ It doesn't commit. The PM reviews its work and commits it.
 a railing, the tank, the wheel and a crate, plus a preview in `art/`. It used 16 free generations, leaving 19, with no
 paid credits. Nothing was uploaded. The PM opened the preview and committed the art in `92b710a`. Steve hasn't chosen
 painted or pixel art yet, so none of it is in the game.
+
+## Steve's view of the first art
+The PM asked how the pixel art looks, with the choices "Looks right" or "Change something". Steve wrote:
+
+> The art is close enough for now but is not polished enough to be final. I literally want more 1:1 with the concept art unless there's a game mechanic reason to justify the change.
+
+**What this means:** the first art is good enough for now, but it isn't final. **The final art should match the concept
+art as closely as possible.** Only change something when a game mechanic needs it, and say what that mechanic is.
