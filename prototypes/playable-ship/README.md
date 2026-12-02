@@ -1,11 +1,18 @@
 # The playable ship: fly it yourself
 
-This is the third version of [the playable ship](../../docs/direction/playable.md). **Spot** a wreck, **dive** for
-heat, **get out** before the storm wrecks the ship, **climb** and bring the boiler home, then **connect** it with pipe.
-After that, **choose** where to go next. It's a rough version to play and change.
+This is the fourth version of [the playable ship](../../docs/direction/playable.md). **Spot** a wreck, **dive** for
+heat, **get out** before the storm wrecks the ship, **climb** to the wreck and bring the boiler home in its crate,
+**build** it wherever you like and **lay pipe** to it. After that, **choose** where to go next. It's a rough version to
+play and change.
 
-**New in this version:** one grab button for everything, a little zoom while flying, a small hold, crates you can move
-with the winch, optional salvage on the wreck, and a new sky.
+**New in this version:**
+- **Crates go anywhere.** Pick one up, carry it, and put it down wherever its outline fits.
+- **Open crates into the ship's stores.** What's inside counts at the middle of the ship, so it no longer tips the ship.
+- **The workshop is a forge.** It turns scrap and heat into pipe and new parts. Junk on wrecks gives you more scrap.
+- **A build button and a list.** Build the boiler where you want it, lay pipe anywhere, fit new parts, and build a
+  small store room once you find its plans.
+- **Less clutter.** Only what you can use lights up, and the controls only show while you're holding or building
+  something.
 
 ## Play
 Run this in PowerShell from the main project folder:
@@ -20,13 +27,14 @@ frames a second, so it doesn't run the graphics card flat out.
 
 ## Controls
 **Grab whatever's lit up, then see what it does.** Bright corners show what you'd grab, with the button above
-them. Only one thing lights up at a time.
+them. Only one thing lights up at a time. Once you've grabbed something, a bar at the bottom shows what the controls do.
 
 | | Keyboard and mouse | Xbox controller | PlayStation controller |
 |---|---|---|---|
 | Grab, and let go | E | Y | Triangle |
 | Walk, and work whatever you're holding | W A S D | Left stick | Left stick |
 | Jump, or confirm while you're holding something | Space | A | Cross |
+| Build, or stop building | B | B | Circle |
 | Zoom in and out at the wheel | Scroll wheel | D-pad up and down | D-pad up and down |
 | Start again | R | View | Create |
 | Menu | Esc | Menu | Options |
@@ -42,16 +50,58 @@ view**, which keeps the ship level while the sky tips. You can also turn the sou
 | Scoop | Down lowers it, up reels it in (hold) | |
 | Ladder | Up and down | |
 | Winch | Move the hook | Hook something, or put it down |
-| Workbench | Left or right to choose | Make it |
-| Boiler's pipe | Left or right to choose a route. Then follow the arrow to lay pipe, or go back to pick it up. | Choose the route |
-| Crate | Walk to push or pull it. Hold down to tie or untie it. | Open it, if it's salvage |
-| Something broken | Nothing. It's fitted as soon as you grab it, if you're carrying the right replacement. | |
+| Forge | Left or right to choose pipe or a new part | Make it |
+| Crate | Walk to carry it. Hold down to put it down and tie it there. Hold up to open it. | Put it down |
 
 **To go faster:**
 - With a crank, the valve or the scoop, just **walk away** and you'll let go. They stay where you left them.
 - Press grab **while you're still running**. You'll lunge for whatever's lit up and hang on.
 - If a crate's right beside something, where you're standing decides what lights up. To choose the crate, **lean on it**
-  for a moment. In the hold, stand in front of the crate, or in the middle of the ladder to climb out.
+  for a moment.
+
+## Crates
+- **Grab a crate to pick it up.** An outline shows where it'll go. A bright edge with a tick means it fits there. A
+  broken edge with a cross means it doesn't, such as over a ladder, a control or something that's been built. Confirm,
+  or press grab again, to put it down. If it doesn't fit, you keep hold of it.
+- **Heavy crates slow you down,** and you can't climb a ladder while you're carrying one. Use the winch to get crates
+  into and out of the hold.
+- **Hold down to tie it down where it goes.** Grab a crate that's tied down and hold down to untie it, and you'll pick
+  it up.
+- **Hold up to open it.** What's inside goes into the stores, and the empty crate's gone. Once it's in the stores, its
+  weight counts at the middle of the ship, so it doesn't tip the ship any more. You can't pack anything back into a
+  crate yet. The stores show for a moment whenever they change, and in the build list and at the forge.
+- **Crates still slide** when the ship tips, and ones on deck can fall overboard. The hatch over the hold has a grating
+  you can walk across, but crates fall through it into the hold, where they're safe. You can also carry a crate over
+  the hatch and put it down, and it drops in.
+- **The boiler's crate is too heavy to slide,** so you can never lose it. It tips the ship a lot until you open it.
+
+## Building
+Press the build button for a short list of what you've unlocked. Each one shows what it needs from the stores, and the
+ones you haven't got enough for are dimmer and say "Need more". Choose one, and its outline appears in front of you.
+Walk to where you want it. The bar at the bottom says whether it fits, and which way it'll tip the ship. A small beam
+over the outline leans the same way. Confirm to build it. Press the build button again to stop.
+
+- **The boiler:** bring its crate aboard and open it. Then build it anywhere it fits on the deck or the cabin roof. The
+  outline says about how much pipe it'll need. In the middle it keeps you level. Near the tank, it needs very little
+  pipe. Close to the scoop, it helps the scoop gather more heat once it's connected, but it tips you towards the gap.
+- **Pipe:** walk to the tank, the boiler or the open end of a pipe. Its circle lights up. Confirm to start there. Then
+  aim with the movement controls, and the next piece's outline shows where it'll go. Confirm to lay it, or hold confirm
+  to keep going. Aim back along the last piece to take it up again, and it goes back in the stores. Connecting the tank
+  to the boiler finishes the repair. Pipe inside the cabin or under the deck is safe, but it's usually longer. Pipe
+  outside is shorter, but storms can break it. Pieces inside have a grey band.
+- **A new part:** walk to a broken burner, propeller or scoop, and its outline appears. Confirm to fit it.
+- **The store room:** its plans are in a crate on the wreck. Open that, and it's on the list. Build it on the deck or
+  the cabin roof where it fits. You can walk straight through it, but crates you put inside it can't slide out. Its
+  weight counts where you build it.
+
+Built things stay where they are. Nothing can be built where it would cover a ladder or a control, or trap you.
+
+## The forge
+Grab the workshop to use the forge. Left and right choose pipe or a new part. Each shows what it makes, the scrap it
+takes and how much heat. Confirm to start, and it uses the scrap straight away. Then it works by itself, using heat
+through the workshop's valve, so you can go and fly or fix things. With the valve shut, it waits. The fire and the
+metal on the anvil glow while it's working. What it makes goes into the stores. The ship starts with some scrap, and
+junk on the wreck has more. Scrap is heavy, so lots of it makes the ship harder to keep up.
 
 ## What you can do
 - **The wheel:** the ship keeps its speed when you let go. The bar at the top shows how fast it's going and which way.
@@ -61,7 +111,7 @@ view**, which keeps the ship level while the sky tips. You can also turn the sou
 - **The cranks:** there's one for each balloon's burner. On each dial, the needle is where you've set it, and the orange
   part is how hot the balloon is now. If one side's heavy, turn that side up, or turn the other side down. That also
   makes the whole ship rise or sink.
-- **The tank:** this is where the scoop puts heat. Pipes take the heat from here to the burners, propeller and workshop.
+- **The tank:** this is where the scoop puts heat. Pipes take the heat from here to the burners, propeller and forge.
   If there isn't enough for all of them, they share it. When the tank's full, extra heat goes out of the vent. The
   workshop's valve is beside the tank.
 - **The scoop:** lower it, then go back to the wheel and fly it through a glowing current. It slows the ship and makes it
@@ -69,47 +119,29 @@ view**, which keeps the ship level while the sky tips. You can also turn the sou
   heat, and rough patches stay above the very bottom.
 - **Rough patches:** these are the dark, spinning clouds. A pale rim marks their edge. An arrow points to any you might
   hit that are off the screen. Going faster, going deeper or leaving the scoop out makes a hit worse. If you stay in one
-  too long, something breaks. At most two things can be broken at once. After something breaks or
-  you fit a new part, nothing else can break for a little while. More hits don't make broken parts worse. The thin
-  violet lightning far away is just part of the sky. It can't hurt you.
+  too long, something breaks. At most two things can be broken at once. After something breaks or you fit a new part,
+  nothing else can break for a little while. More hits don't make broken parts worse. The thin violet lightning far
+  away is just part of the sky. It can't hurt you.
 - **Broken parts:** they still work, but much worse, until you replace them. A spanner marks each one. A card says what
-  it's doing to the ship and where to fit a new one.
+  broke and what it's doing to the ship.
   - **Pipe:** only about a third of the heat sent through it arrives. The rest sprays out, but only while heat's moving.
-    That includes heat S sends back to the tank. If the boiler's outside pipe breaks, the boiler only helps a little,
-    and a bit of the heat going to the balloons sprays out.
+    If a piece of the boiler's pipe breaks, the boiler only helps a little, and a bit of the heat going to the balloons
+    sprays out.
   - **Burner:** it uses about three times the heat for the same lift. The crank still works.
   - **Propeller:** it's about a third as fast and uses three times the heat.
   - **Scoop:** it gathers about a quarter as much.
-- **Fixing things:** make pipe or a new part at the workbench, or find them in salvage. Then grab the broken part. You
-  pick up finished pieces when you're at the bench, and they go on your back. With one thing broken, you may be able to
-  limp through a trip. With two, you may not reach the wreck. If damage is the only thing stopping you, the note by the
-  ghost ship tells you. If the boiler's pipe breaks, replace the broken piece before you take any of it apart.
-- **Finding the wreck:** follow the beacon. Its bars fill up and its pulses speed up as you get closer. Stop with the wreck
-  between the corner marks on the right side of the ship, then use the winch. If you drift away, go back and try again.
-- **The winch:** the hook hangs from the beam, and slides out on a boom to reach the wreck. Whatever it can pick up
-  lights up. Loads swing and tip the ship, so give them time to settle. The boiler goes in one of three marked places,
-  and nudges loose crates out of its way. A crate has to be resting on something before you can unhook it, so you can't
-  drop it by accident. If you let go of the winch, the load stays on the hook.
-- **The hold:** it's a small room below deck, with space for about three crates. Lower crates in through its open hatch.
-  The hatch's rim stops crates that are sliding around on deck, and you can walk across on the plank. Crates down there
-  can slide, but can't fall overboard. It's off to the right, so a full hold tips the ship that way until you use the
-  cranks. Climb down to push crates along and make room, or to pull them back under the hatch. You walk in front of
+- **Fixing things:** build a new part over a broken burner, propeller or scoop, or lay a new piece of pipe over burst
+  pipe. Taking up a broken piece of pipe gives you nothing back, so you can't fix it that way for free.
+- **Finding the wreck:** follow the beacon. Its bars fill up and its pulses speed up as you get closer. Stop with the
+  boiler's crate between the corner marks on the right side of the ship, then use the winch. If you drift away, go
+  back and try again.
+- **The winch:** the hook hangs from the beam, and slides out on a boom to reach the wreck. It can lift any crate, on
+  the wreck, on deck or in the hold, and whatever it can lift lights up. Loads swing and tip the ship, so give them
+  time to settle. A crate has to be resting on something before you can unhook it, so you can't drop it by accident.
+  If you let go of the winch, the load stays on the hook.
+- **The hold:** a small room below deck, with space for about three crates. Climb down to carry crates along and make
+  room. It's off to the right, so a full hold tips the ship that way until you use the cranks. You walk in front of
   crates down there, so they can't trap you.
-- **Salvage:** there are three optional crates on the wreck. Two have pipe inside, and one has a spare part. They're
-  heavy, so each one pulls the ship down and tips it. Once one's aboard, grab it and open it. You take as much as you
-  can carry, and the rest stays inside. Crates get lighter as they empty. Salvage saves heat at the workshop, but you
-  never need it.
-- **The boiler:** choose where it goes, then grab the tank to choose its pipe's route. Each route shows how many pieces it
-  needs. The outside route is shorter, but storms can break it. Grab the pipe's open end to lay more pipe or pull some
-  back. Until it's connected, you can pull it all the way back to the tank and choose again. You won't lose any pipe. Once
-  you've laid some pipe, the boiler can't be moved.
-
-  | Boiler spot | Outside | Inside | What it does |
-  |---|---|---|---|
-  | Workshop roof | 4 | 6 | Needs the least pipe, but tips you left |
-  | Middle | 8 | 10 | Keeps you level, but needs the most pipe, because it has to go around the iron keel |
-  | By the scoop | 6 | 9 | Gathers more heat, but tips you towards the gap |
-
 - **What's next:** once the boiler's working, take the wheel and fly towards the new beacon, or dive. Whichever way you
   fly fills up its bar, and the trip ends when one is full.
 
@@ -118,38 +150,45 @@ close to your height. The ghost ship shows how high your heat could take you by 
 for the balloons cooling, the propeller and broken parts, but not for storms. You want the ghost above the
 wreck's mark.
 
-**You can always recover.** Even with no heat and everything broken, the ship slowly gains heat. Steer down to the
-glowing clouds at the bottom, lower the scoop and turn both balloons down so the tank can fill. If the propeller's
-running, stop it. The quickest fix is to open the workshop's valve, then replace its pipe, the scoop's pipe and the
-scoop. If you don't replace anything, fill the balloons until you're near the top of those clouds, fill the tank again,
-then climb out. Your safety line pulls you back if you fall. Cargo on deck can be
-lost for good, but you can always finish the trip without it.
+**You can always recover.** Even with no heat, no scrap and everything broken, the ship slowly gains heat. Steer down to
+the glowing clouds at the bottom, lower the scoop and turn both balloons down so the tank can fill. If the propeller's
+running, stop it. Fill the balloons until you're near the top of those clouds, fill the tank again, then climb out.
+New parts make it quicker, but you never need scrap to get out. Your safety line pulls you back if you fall. Cargo on
+deck can be lost for good, but you can always finish the trip without it.
 
 ## Change how it feels
 Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also where you'll find:
 - **Grabbing:** `GRAB_REACH` is how close you need to be, `GRAB_EARLY` is how early you can press the button, and
   `HANG_ON` is how hard you hang on. `_score` in `hands.gd` decides what lights up, and lower scores win. `RUN_SPEED` is
   how fast you run between jobs.
+- **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. `OPEN_TIME`,
+  `TIE_TIME` and `UNTIE_TIME` are how long you hold. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
+- **The forge and building:** `FORGE` has what pipe and new parts take and make. `START_SCRAP` is the scrap you start
+  with. `BUILD_NEEDS` is what each thing needs from the stores, `LAY_REPEAT` is how quickly pipe goes down while you hold
+  confirm, and `ROOM_SIZE` and `ROOM_WEIGHT` are for the store room. `BOOST_FROM` is how far right the boiler has to be
+  to help the scoop.
+- **The stores:** `SCRAP_WEIGHT`, `PIPE_WEIGHT` and `PART_WEIGHT` are how heavy each thing is. The boiler weighs
+  `BOILER_WEIGHT`.
+- **The wreck:** `SALVAGE` lists the crates on it and where they are. `JUNK_SCRAP` and `PLANS_SCRAP` are how much scrap
+  is in them.
 - **Zoom:** `ZOOM_OUT` and `ZOOM_IN` set how far it goes, and `ZOOM_STEP` is one click of the scroll wheel.
-- **The winch:** `HOOK_SPEED`, `CRATE_SPEED` and `TROLLEY_SPEED` are for the empty hook, crates and the boiler.
-  `LOAD_PUSH` and `HOOK_SETTLE` set how much loads swing, and `HOOK_WEIGHT` sets how much swinging crates rock the ship.
-- **Salvage:** `SALVAGE` lists what's in each crate and where it is on the wreck. Use `SALVAGE_WEIGHT` and `EMPTY_CRATE`
-  to change how heavy they are. To change the hold, start with the constants for it near the top of `ship.gd`.
+- **The winch:** `HOOK_SPEED` and `CRATE_SPEED` are for the empty hook and crates. Heavy crates go slower. `LOAD_PUSH`
+  and `HOOK_SETTLE` set how much loads swing, and `HOOK_WEIGHT` sets how much swinging crates rock the ship.
 - **The tanks:** `TANKS` has the ship's tank and the bigger one on the next wreck. `START_TANK_KIND` is the one the ship
   starts with.
 - **The weather:** `CURRENTS` and `PATCHES` list where each one starts and how it drifts. Nothing's random, so the weather
   is always the same when a trip starts.
 - **Damage and repairs:** `BROKEN_PIPE`, `BROKEN_BURNER`, `BROKEN_SCOOP`, `BROKEN_PROPELLER` and `PROPELLER_WASTE` set how
   bad each broken part is. `BROKEN_BOILER_PIPE` and `BOILER_SPRAY` do the same for the boiler's pipe. `BOTH_BROKEN` is for
-  a broken pipe that leads to another broken part: the weaker one counts in full, and the other only makes it slightly
-  worse. If both counted in full, a badly damaged ship could never recover. The other settings are `MOST_BROKEN` (0 turns
-  damage off), `SAFE_TIME`, `BREAKS_AT`, and the costs of pipe and parts.
-- **Pipe routes:** `ROUTE_PIECES` sets how many pieces each route needs. The routes are drawn in `ROUTES` in `ship.gd`.
+  a broken pipe that leads to another broken part. The other settings are `MOST_BROKEN` (0 turns damage off),
+  `SAFE_TIME` and `BREAKS_AT`.
 
-`hands.gd` decides what you'd grab and what it does. `player.gd` moves the sailor, and `winch.gd` moves the hook.
-`storm.gd` moves the weather, and `storm_view.gd` draws it and the wrecks. `flight.gd` works out heat, speed, height,
-lean and damage. `ZONES` there sets what each part of the ship can lose in a hit. Each kind of crate is at the top of
-`crate.gd`, and the starting cargo is at the top of `main.gd`.
+`hands.gd` decides what you'd grab, what it does, and how building works. `player.gd` moves the sailor, and
+`winch.gd` moves the hook. `place.gd` decides where things fit, `pipes.gd` is the grid that pipe is laid on, and
+`stores.gd` keeps what's in the stores. `art.gd` draws the small pictures of things. `storm.gd` moves the weather, and
+`storm_view.gd` draws it and the wrecks. `flight.gd` works out heat, speed, height, lean and damage. `ZONES` there sets
+what each part of the ship can lose in a hit. Each kind of crate is at the top of `crate.gd`, and the starting cargo is
+at the top of `main.gd`.
 
 ### The sky
 The sky is all in the `sky` folder. Godot paints it once, when the game starts, so there are no picture files. At the top
@@ -174,16 +213,19 @@ their colours later.
 ## Quick checks
 These commands use the `_console.exe` version of Godot:
 - `--headless --fixed-fps 60 --path prototypes\playable-ship -- --check` plays four whole trips: two with the keyboard
-  and mouse, and two with a controller, each with and without salvage. With each kind of control, it tries grabbing,
-  using and letting go of things, zooming, tying down crates, replacing parts, and laying pipe and taking it back. It
-  puts a crate beside every control, and makes sure you can still choose either one. It winches crates into the hold,
-  tips the ship as far as it goes, then gets everything out again. It levels the ship with a full hold and the boiler in
-  each place. It also recovers with no heat and every part broken, both with and without making replacements. It makes
-  sure heat only leaves in ways the game shows, rough patches can be seen before they hit, nothing breaks in calm air
-  and text fits. It takes about 15–20 minutes, and only prints failures and a summary. Add `--verbose` to see everything.
+  and mouse, and two with a controller, each with and without junk from the wreck. Each trip builds the boiler in a
+  different place and lays its pipe inside or outside. With each kind of control, it tries grabbing, using and letting
+  go of things, zooming, carrying, tying and opening crates, forging and fitting new parts, and laying pipe and taking
+  it up. It puts a crate beside every control, and makes sure you can still choose either one. It winches crates into
+  the hold, tips the ship as far as it goes, then gets everything out again. It checks where things can and can't be
+  built, that pipe can reach the boiler wherever it fits, and that the store room keeps crates in. It levels the ship
+  with a full hold and the boiler in three places. It also recovers with no heat and every part broken, both with and
+  without making new parts. It makes sure heat only leaves in ways the game shows, rough patches can be seen before
+  they hit, nothing breaks in calm air and text fits. It takes about half an hour, and only prints failures and a
+  summary. Add `--verbose` to see everything.
 - `--disable-vsync --fixed-fps 60 --path prototypes\playable-ship -- --demo=good` plays one trip and saves pictures in
-  `captures/`, which Git ignores. You can also use `middle`, `scoop`, `steady`, `burst`, `hold`, `salvage`, `sky` or
-  `pictures`.
+  `captures/`, which Git ignores. You can also use `middle`, `scoop`, `steady`, `burst`, `hold`, `salvage`, `build`,
+  `pipe`, `sky` or `pictures`.
 - `--disable-vsync --max-fps 120 --path prototypes\playable-ship -- --demo=speed` prints the frame rate in calm air and
   in the storm.
 

@@ -1145,6 +1145,9 @@ func _draw_laid() -> void:
 		var a: Vector2 = Pipes.at(p.a)
 		var b: Vector2 = Pipes.at(p.b)
 		_draw_pipe(PackedVector2Array([a, b]), _flow[5], minf(2.5, flight.flow_boiler * 4.0) if lit_up else 0.0, not p.broken)
+		if not p.broken:
+			# A brass stripe, so pipe you've laid stands out from the ship's own.
+			draw_line(a, b, Color("e8b86a", 0.9), 3.0)
 		# A collar at each joint, and a band on pieces that are inside, so you can tell them apart.
 		for e: Vector2 in [a, b]:
 			draw_circle(e, 8.0, DARK)

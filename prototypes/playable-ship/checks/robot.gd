@@ -34,6 +34,8 @@ var _held: Dictionary[String, bool] = {}
 var _text_problems: Dictionary[String, bool] = {}
 ## Whether it replaces broken parts on the way, or limps along.
 var _fixes: bool = false
+## At the very bottom with the scoop down, just wait for heat at the forge, instead of flying off for more.
+var _waits_for_heat: bool = false
 var _snapped: Dictionary[String, bool] = {}
 
 
@@ -440,7 +442,7 @@ func forge(what: int, how_many: int) -> bool:
 	var kind: String = "pipe" if what == 0 else "part"
 	var want: int = f.stores.count[kind] + how_many
 	var started: float = _time
-	while f.stores.count[kind] < want and _time - started < 120.0:
+	while f.stores.count[kind] < want and _time - started < (300.0 if _waits_for_heat else 120.0):
 		var coming: int = f.queue.filter(func(q: int) -> bool: return q == what).size() * int(T.FORGE[what][2])
 		if f.stores.count[kind] + coming < want:
 			if not f.stores.has("scrap", T.FORGE[what][0]):
@@ -459,7 +461,7 @@ func forge(what: int, how_many: int) -> bool:
 			await take("valve")
 			await tap("up")
 			await put_down()
-		if not await until(func() -> bool: return f.stores.count[kind] >= want, 20.0) and f.tank < 1.0:
+		if not await until(func() -> bool: return f.stores.count[kind] >= want, 20.0) and f.tank < 1.0 and not _waits_for_heat:
 			note("out of heat for the forge, so getting more")
 			await gather(1, f.stored() + 35.0, true)
 			await reel_scoop()
@@ -882,6 +884,17 @@ func open_crate(c: Crate) -> bool:
 	return c.unpacked
 
 
+## Gets a crate out of the hold: carries it under the hatch if it isn't already, then winches it up to x.
+func winch_out(c: Crate, x: float) -> bool:
+	if c.position.x > Ship.HOLD_HATCH_RIGHT - 34.0 or c.position.x < Ship.HOLD_HATCH_LEFT + 22.0:
+		await get_to(Ship.WINCH)
+		await climb(Ship.HOLD_LADDER, false)
+		if not await carry_crate(c, HATCH_MIDDLE):
+			note("couldn't carry the %s under the hatch (%s)" % [Crate.NAMES[c.kind], c.position.round()])
+		await climb(Ship.HOLD_LADDER, true)
+	return await move_crate(lid(c), x) and not Ship.in_hold(c.position) and not c.lost
+
+
 ## Loads the hold, rocks the ship as hard as it goes, then gets the crates and the player out again.
 func _hold_check() -> void:
 	await again()
@@ -916,37 +929,28 @@ func _hold_check() -> void:
 	await run_to(150.0)
 	await run_to(330.0)
 	say(absf(game.player.position.x - 330.0) < 40.0 and not game.player.in_hold, "you can run across the hatch")
-	# A crate sliding across the deck falls through the grating, into the hold, where it's safe.
+	# Take one out again, then carry another across the deck and put it down over the hatch. It drops in.
+	say(await winch_out(apples, 400.0), "winched one back out")
+	var books: Crate = game.crates[1]
+	say(await carry_crate(books, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
+	await wait(1.5)
+	say(Ship.in_hold(books.position) and not books.lost, "and it dropped through the grating into the hold (%s)" % books.position.round())
+	# A crate sliding across the deck falls through the grating too, into the hold, where it's safe.
 	var pumpkin: Crate = game.crates[0]
 	pumpkin.position = Vector2(150.0, -30.0)
 	pumpkin.break_free()
 	pumpkin.linear_velocity = Vector2(260.0, 0.0)
 	await wait(2.5)
 	say(Ship.in_hold(pumpkin.position) and not pumpkin.lost, "a crate sliding over the hatch falls into the hold (%s)" % pumpkin.position.round())
-	# Carry one across the deck and put it down over the hatch, and it drops in too.
-	var books: Crate = game.crates[1]
-	books.position = Vector2(60.0, -21.0)
-	await wait(0.5)
-	await climb(Ship.HOLD_LADDER, false)
-	say(await carry_crate(pumpkin, 330.0), "made room in the hold")
-	await climb(Ship.HOLD_LADDER, true)
-	say(await carry_crate(books, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
-	await wait(1.5)
-	say(Ship.in_hold(books.position) and not books.lost, "and it dropped through the grating into the hold (%s)" % books.position.round())
 	# Then get everything out with the winch. Whatever's under the hatch comes up first, and the rest gets carried under it.
-	for x: float in [60.0, 400.0, 44.0, 410.0, 30.0]:
+	for x: float in [60.0, -380.0, -440.0, 112.0, -330.0]:
 		var best: Crate = null
 		for c: Crate in game.crates:
 			if Ship.in_hold(c.position) and not c.gone() and (best == null or absf(c.position.x - HATCH_MIDDLE) < absf(best.position.x - HATCH_MIDDLE)):
 				best = c
 		if best == null:
 			break
-		if best.position.x > Ship.HOLD_HATCH_RIGHT - 34.0 or best.position.x < Ship.HOLD_HATCH_LEFT + 22.0:
-			await get_to(Ship.WINCH)
-			await climb(Ship.HOLD_LADDER, false)
-			say(await carry_crate(best, HATCH_MIDDLE), "carried a crate back under the hatch (%s)" % best.position.round())
-			await climb(Ship.HOLD_LADDER, true)
-		say(await move_crate(lid(best), x) and not Ship.in_hold(best.position) and not best.lost, "winched it back out (%s)" % best.position.round())
+		say(await winch_out(best, x), "winched it back out (%s)" % best.position.round())
 	say(not game.crates.any(func(c: Crate) -> bool: return Ship.in_hold(c.position) and not c.gone()), "the hold's empty again")
 
 
@@ -1177,7 +1181,7 @@ func trip(title: String, plan: Dictionary) -> void:
 	await lay_pipe(o.get("inside", false))
 	await wait(2.0)
 	await shot_once("boiler-alight")
-	say(await until(func() -> bool: return game.next_seen, 20.0), "a new beacon appeared")
+	say(await until(func() -> bool: return game.next_seen, 30.0), "a new beacon appeared")
 	note("new beacon")
 	await wait(1.0)
 	await shot_once("next-wreck")
@@ -1818,6 +1822,7 @@ func _start_worst() -> void:
 	var f: Flight = game.flight
 	_place_for_check(398.0, false)
 	f.tank = 0.0
+	f.stores.count["scrap"] = 0
 	f.left = 0.0
 	f.right = 0.0
 	f.open_workshop = false
@@ -1828,7 +1833,7 @@ func _start_worst() -> void:
 	_forced = false
 	await wait(40.0)
 	note("the worst we could leave it")
-	say(f.stored() < 0.01 and f.how_many_broken() == Flight.Part.size() and f.height < T.STORM_TOP - 60.0, "started from the worst case")
+	say(f.stored() < 0.01 and f.how_many_broken() == Flight.Part.size() and f.height < T.STORM_TOP - 60.0 and not f.stores.has("scrap"), "started from the worst case: no heat, no scrap and everything broken")
 	# Turn the balloons down, so the tank can fill.
 	await take_wheel()
 	hold("down", true)
@@ -1886,15 +1891,19 @@ func _worst_check() -> void:
 	f = game.flight
 	began = f.stored() - f.total_in + f.total_out()
 	t = _time
+	# This time there's scrap from the wreck's junk to forge with.
+	f.stores.count["scrap"] = 12
 	await take("valve")
 	await tap("up")
+	_waits_for_heat = true
 	for p: int in [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]:
-		say(await repair(p, 90.0), "with everything broken, made and fitted a new %s" % Flight.Part.keys()[p])
+		say(await repair(p, 200.0), "with everything broken, made and fitted a new %s" % Flight.Part.keys()[p])
 	print("  worst case, replacing parts: %.0f seconds until the scoop works properly" % (_time - t))
 	for p: int in Flight.Part.size():
 		if f.broken(p):
-			await repair(p, 90.0)
+			await repair(p, 200.0)
 	say(f.how_many_broken() == 0, "then replaced everything else")
+	_waits_for_heat = false
 	await until(func() -> bool: return f.stored() > 75.0, 120.0)
 	await reel_scoop()
 	await _climb_out(150.0)

@@ -308,7 +308,7 @@ func restart() -> void:
 	hands.opened.connect(_on_opened)
 	hands.built.connect(_on_built)
 	hud.new_run()
-	hud.say("Wreck detected! There isn't enough heat to reach it, but there's plenty down in the storm.", 8.0)
+	hud.say("Wreck detected! There's not enough heat to reach it. Dive into the storm for more.", 8.0)
 
 
 func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
@@ -575,7 +575,7 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
-		_tell("broken", "Broken parts still work, but badly. Make a replacement in the workshop, then fit it.", 6.0)
+		_tell("broken", "Broken parts still work, but badly. Build a new one over it to fix it.", 6.0)
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
@@ -584,7 +584,7 @@ func _step_story(dt: float) -> void:
 	if hit and not _was_rough:
 		_sounds.play("boom", 0.5 + 0.4 * flight.rough, 0.7)
 		_bump(0.5)
-		_tell("rough", "You've hit a rough patch! If you stay in it too long, something will break.", 5.0)
+		_tell("rough", "A rough patch! Stay in it too long, and something will break.", 5.0)
 	_was_rough = hit
 	if hit:
 		_bump(flight.rough * dt * 4.0)
@@ -592,24 +592,24 @@ func _step_story(dt: float) -> void:
 		_tell("gathering", "The scoop's in a hot current. Fly along with it to fill the tank.", 4.5)
 		gathered = true
 	elif flight.scoop_out >= 1.0 and not flight.scoop_shut and not gathered and flight.height > T.STORM_TOP:
-		_tell("too_high", "There's no hot air up here. The glowing currents are down in the storm.", 5.0)
+		_tell("too_high", "No hot air up here. The glowing currents are down in the storm.", 5.0)
 	if flight.flow_vent > 0.05 and flight.tank > flight.tank_holds() - 0.5:
 		_tell("vent", "The tank's full, so the extra heat is going out of the vent.", 4.5)
 	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(T.WRECK.x) > T.WRECK.y + 2.0:
-		_tell("enough", "There's enough heat to reach the wreck now. You can use any extra to make pipe and parts.", 5.5)
+		_tell("enough", "There's enough heat to reach the wreck now.", 5.5)
 	if boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0:
-		_tell("wreck", "There's the wreck! Slow down with it between the corner marks, then use the winch.", 6.0)
+		_tell("wreck", "The wreck! Stop with it between the corner marks, then use the winch.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
 		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
 	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
 			and flight.parts.has(Flight.State.BROKEN) and absf(beacon_place().x - flight.x) > 110.0):
-		_tell("time", "The ship will keep going without you. You've got time to make new parts on the way.", 5.5)
+		_tell("time", "The ship keeps going without you, so there's time to fix things.", 5.5)
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
-		_tell("floor", "The tank's empty. The glowing clouds at the very bottom always have heat for the scoop.", 6.0)
+		_tell("floor", "Tank empty. The glowing clouds at the very bottom always have heat.", 6.0)
 	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.boiler_built:
-		_tell("level", "The boiler's tipping the ship. Turning up the burner on the low side will level it.", 6.0)
+		_tell("level", "The ship's tipping. Turn up the burner on the low side to level it.", 6.0)
 	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
-		_tell("hungry", "The propeller's using more heat than the scoop gathers. You can stop it at the wheel.", 6.0)
+		_tell("hungry", "The propeller uses more heat than you're gathering. Stop it at the wheel.", 6.0)
 	var stock: String = flight.stores.describe()
 	if stock != _stores_was:
 		hud.show_stores(flight.stores)
@@ -628,7 +628,7 @@ func _step_story(dt: float) -> void:
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
-		hud.say("A new wreck, with a bigger tank! Take the wheel and head there, or dive for more heat.", 8.0)
+		hud.say("A new wreck, with a bigger tank! Head there, or dive for more heat.", 8.0)
 
 
 func _step_mood(dt: float, storm: float) -> void:

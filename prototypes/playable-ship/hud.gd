@@ -443,12 +443,12 @@ func _draw_cards() -> void:
 	var y: float = 8.0
 	# Two is the most the storm can break at once. If there are ever more, the spanners still show where they are.
 	for c: Array in cards.slice(0, 2):
-		var go: String = "Fit a new one " + String(c[2])
-		var rows: Array[String] = [c[0], c[1], go]
-		var sizes: Array[int] = [19, 16, 16]
+		# What broke, and what it's doing. A spanner on the ship shows where it is.
+		var rows: Array[String] = [c[0], c[1]]
+		var sizes: Array[int] = [19, 16]
 		var w: float = 0.0
-		var h: float = TOP * 2.0 + APART * 2.0
-		for i: int in 3:
+		var h: float = TOP * 2.0 + APART
+		for i: int in 2:
 			w = maxf(w, _text_width(rows[i], sizes[i]))
 			h += _text_size(rows[i], sizes[i]).y
 		var box: Rect2 = Rect2(0, y, w + SIDE * 2.0 + 44.0, h)
@@ -459,7 +459,7 @@ func _draw_cards() -> void:
 		draw_circle(mark, 18.0, Color("f2c230"))
 		Ship.draw_mark(self, "fix", mark, 11.0, INK)
 		var ty: float = box.position.y + TOP
-		for i: int in 3:
+		for i: int in 2:
 			_text(rows[i], Vector2(box.position.x + SIDE + 44.0, ty), sizes[i], Color("ffd98a") if i == 0 else PAPER, box)
 			ty += _text_size(rows[i], sizes[i]).y + APART
 		y = box.end.y + 8.0
@@ -671,18 +671,18 @@ func _draw_message() -> void:
 		return
 	var fade: float = minf(1.0, _message_left * 3.0)
 	var pop: float = 1.0 - exp(-_message_age * 12.0)
-	var rows: Array[String] = _lines(_message, 24, minf(860.0, size.x - 340.0))
+	var rows: Array[String] = _lines(_message, 22, size.x - 420.0)
 	var w: float = 0.0
 	for row: String in rows:
-		w = maxf(w, _text_width(row, 24))
-	var line_h: float = _text_size("A", 24).y
+		w = maxf(w, _text_width(row, 22))
+	var line_h: float = _text_size("A", 22).y
 	var h: float = line_h * float(rows.size()) + APART * float(rows.size() - 1) + TOP * 2.0
 	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - SIDE - 4.0, size.y - 70.0 - h, w + SIDE * 2.0 + 8.0, h)
 	boxes.append(box)
 	_round_box(box, Color(INK, 0.88 * fade * pop), 14)
 	var y: float = box.position.y + TOP
 	for row: String in rows:
-		_text(row, Vector2(size.x * 0.5 - _text_width(row, 24) * 0.5, y), 24, Color(PAPER, fade * pop), box)
+		_text(row, Vector2(size.x * 0.5 - _text_width(row, 22) * 0.5, y), 22, Color(PAPER, fade * pop), box)
 		y += line_h + APART
 
 
