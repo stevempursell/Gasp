@@ -9,7 +9,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 |---|---|---|---|
 | PM | 1 | Steve | The main checkout. Owns `main`, the backlog, the roster, the release log and the rulebooks |
 | Dev | 2 | the PM | Its own worktree and branch, one task each, one lane each (Sim or Play) |
-| Art (3D, Blender) | 1 | a Dev or the PM | Its own worktree and branch |
+| Art (2D pixel art: PixelLab, Aseprite, OpenPixel) | 1 | a Dev or the PM | Its own worktree and branch, or one art folder in the main checkout if it commits nothing |
 | UX | 1 | a Dev or the PM | Its own worktree and branch |
 | Playtest | 1 | a Dev or the PM | Its own worktree; plays builds and writes reports |
 | Content | 0 for now | the PM | `site/` and `docs/store/` only, once the demo and store page need it |
