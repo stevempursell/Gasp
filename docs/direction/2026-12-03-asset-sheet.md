@@ -27,3 +27,12 @@ style (`reference-7-asset-sheet.jpg`) and wrote:
   Steve).
 - **It shows each item on a plain background,** which is the kind of picture the PM said would make cutting pieces
   out work much better.
+
+## Later the same day: reference only
+
+The PM suggested cutting the character frames out of the sheet by hand. Steve answered:
+
+> Concept art shouldn't be used directly it's too grainy. That one is just reference for new art.
+
+**What this means:** no pixels from the asset sheet, or any of Steve's concept art, go into the game. Art agents use it
+only as the design and look to follow when making new art, including as an uploaded style picture in PixelLab.

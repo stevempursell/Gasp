@@ -1,8 +1,8 @@
 # Art references: what Art agents may use, and how
 
 **Every Art agent reads this, plus [the style guide](style-guide.md), before starting.** Steve asked on 2026-12-03 that
-all of these be marked as available to Art agents. They may crop pieces directly from them, or use them as reference
-when making new art. Each row says what's allowed.
+all of these be marked as available to Art agents. Each row says what's allowed. **Steve's concept art is reference
+only:** never put its pixels in the game (Steve, 2026-12-03: it's too grainy). Make new art from it instead.
 
 Rules for everything below:
 - **Never put the game's name, or Steve's name or email, in prompts or uploads.**
@@ -11,8 +11,10 @@ Rules for everything below:
 - **Record anything that ends up in the game** in [`docs/licenses.md`](../licenses.md).
 
 ## Steve's own concept art (Steve made and owns these)
-**Allowed:** crop directly, trace, recolour and clean up. Use as references, and upload to an image or pixel-art
-tool (PixelLab or Steve's own image tool) when making new art.
+**Allowed:** look at them, crop them as reference pictures, and upload them (or crops) to an image or pixel-art tool
+(PixelLab or Steve's own image tool) as the style or design to follow when making new art.
+**Not allowed:** cutting, tracing or cleaning up pieces of them for use in the game. Steve said they're too grainy to
+use directly; they're only reference for new art.
 
 | File | What's in it |
 |---|---|
@@ -22,8 +24,8 @@ tool (PixelLab or Steve's own image tool) when making new art.
 | `docs/direction/reference-4-menu.jpg` | Menu concept |
 | `docs/direction/reference-5-chemistry.jpg` | The ship with the chemistry lab: flasks, coils, intake horns |
 | `docs/direction/reference-6-salvage.jpg` | Salvage concept |
-| `docs/direction/reference-7-asset-sheet.jpg` | **The asset sheet**, each item on a plain background (see [its note](../direction/2026-12-03-asset-sheet.md)):<ul><li>the main character in idle, walk, run, climb, hang, weld and crouch-weld poses;</li><li>drones, the crane and winch, cargo, gas bottles and hull plates;</li><li>consoles, the forge and workbench, the wheel;</li><li>canvas, ladders, stairs, scaffolding and pipe;</li><li>a ship section and a mossy wreck.</li></ul>**The best source for cutting pieces out.** |
-| `art/references/vessel-*-crop.png` | Clean crops of reference 1 (the ship, the figure, the sails), already made |
+| `docs/direction/reference-7-asset-sheet.jpg` | **The asset sheet**, each item on a plain background (see [its note](../direction/2026-12-03-asset-sheet.md)):<ul><li>the main character in idle, walk, run, climb, hang, weld and crouch-weld poses;</li><li>drones, the crane and winch, cargo, gas bottles and hull plates;</li><li>consoles, the forge and workbench, the wheel;</li><li>canvas, ladders, stairs, scaffolding and pipe;</li><li>a ship section and a mossy wreck.</li></ul>**The best reference for how characters and props should look.** Not for cutting pieces out |
+| `art/references/vessel-*-crop.png` | Crops of reference 1 (the ship, the figure, the sails), for use as reference pictures only |
 
 The original brief that produced these is in the [style guide](style-guide.md). Steve uses it, together with earlier
 images as references, to make more concept art. Ask the PM if a missing piece needs a new image from Steve.
