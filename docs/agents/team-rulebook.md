@@ -17,7 +17,7 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
 - **Source:** Square One lessons, 2026-11.
 
 ### Every message stands on its own
-- **Why:** Steve often reads from his phone through Remote Control. "See above" means nothing there.
+- **Why:** Steve often reads from a phone through Remote Control. "See above" means nothing there.
 - **How to apply:** say what's done, what isn't, and what wasn't checked. Write any question out in full with its
   choices. One question at a time, three or four options, your recommendation first.
 - **Source:** Square One lessons, 2026-11.
@@ -41,8 +41,8 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
 
 ### Never handle Steve's passwords
 - **Why:** sign-ins belong to Steve.
-- **How to apply:** never sign in for Steve. If a password turns up in chat, don't use it or store it, and tell him.
-  Steamworks, Apple, Fab and GitHub sign-ins are his to do.
+- **How to apply:** never sign in for Steve. If a password turns up in chat, don't use it or store it, and tell Steve.
+  Steamworks, Apple, Fab and GitHub sign-ins are Steve's to do.
 - **Source:** PM brief, 2026-11-24.
 
 ### Get facts about Steve from Steve
@@ -71,7 +71,7 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
 - **Source:** Square One lessons, 2026-11.
 
 ### Device and console steps come first
-- **Why:** Steve bought Square One's unlock in TestFlight with his own Apple ID because nobody warned him, and
+- **Why:** Steve bought Square One's unlock in TestFlight with Steve's own Apple ID because nobody gave a warning, and
   couldn't show the purchase to App Review later.
 - **How to apply:** before asking Steve to test on a device or in a console (Steam Deck, Steamworks), say which
   account, which build, which menus only appear after what, and what can't be undone.

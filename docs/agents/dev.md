@@ -27,9 +27,9 @@ Art files (Art's), UX specs (UX's), site and store copy (Content's), `main` (the
   - Run it with `--disable-vsync --max-fps 120`.
   - Import with `--headless --path . --import`.
 - **The prototype lives on branches, not `main`.** Each version's branch is cut from the one before:
-  - version 4 is `claude/playable-ship-v4-4fb0be` (pushed);
-  - version 5 was folded into version 6 (its local branch was removed on 2026-12-03);
-  - version 6 is `claude/playable-ship-v6-2aad30` (pushed, so Steve can play it on the Mac).
+  - version 6 is `claude/playable-ship-v6-2aad30`, and it holds every earlier version's commits;
+  - **only the newest playable branch is kept on GitHub** (Steve, 2026-12-03). When the PM pushes a new version, the
+    older one is removed from GitHub and locally, after checking it's fully inside the new one.
 - **Checks:** the `checks` folder runs headless. A robot plays scripted trips with simulated input. Every change keeps
   them passing, and new features add checks.
 - **Screenshots** go in the prototype's git-ignored `captures/` folder.

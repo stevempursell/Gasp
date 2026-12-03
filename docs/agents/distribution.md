@@ -8,7 +8,7 @@ time it's done on the Windows PC; the Mac isn't needed.
 
 - Work in a separate build folder outside the main checkout. Check out the tag, export the game from Godot, and upload with
   SteamCMD.
-- Steve signs in to Steamworks and SteamCMD himself. Never handle his credentials.
+- Steve signs in to Steamworks and SteamCMD personally. Never handle Steve's credentials.
 - Commit nothing. Report the build to the PM, who logs it in `docs/RELEASES.md`.
 
 ## Owns

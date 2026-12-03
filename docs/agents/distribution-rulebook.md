@@ -19,7 +19,7 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   shows the licences. Upload to a private branch first; Steve sets it live.
 - **Source:** Square One lessons, 2026-11 (adapted for Steam).
 
-### Steve signs in himself
+### Steve signs in personally
 - **Why:** sign-ins and approvals are Steve's.
 - **How to apply:** ask Steve to sign in to SteamCMD and Steamworks; never type or store credentials.
 - **Source:** PM brief, 2026-11-24.
