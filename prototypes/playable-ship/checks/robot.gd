@@ -272,15 +272,22 @@ func climb(which: int, up: bool) -> bool:
 	var l: Vector3 = Ship.LADDERS[which]
 	var goal: float = l.y if up else l.z
 	await put_down()
+	if which == Ship.HOLD_LADDER and not up and not game.player.in_hold:
+		# A crate that's rolled onto the top of the ladder is in the way, so carry it off first, as you would.
+		for c: Crate in game.crates:
+			if not c.gone() and not Ship.in_hold(c.position) and absf(c.position.x - l.x) < c.size.x * 0.5 + T.LADDER_CATCH \
+					and absf(c.position.y + c.size.y * 0.5 - l.y) < 8.0:
+				note("carrying the %s off the top of the ladder" % Crate.NAMES[c.kind])
+				await carry_crate(c, l.x - 132.0)
 	for attempt: int in 4:
 		await run_to(l.x)
 		if absf(float(game.player.position.x) - l.x) > T.LADDER_CATCH - 2.0:
 			await _face(l.x)
 		press("up" if up else "down", true)
-		await until(func() -> bool: return game.player.ladder < 0 and absf(float(game.player.feet().y) - goal) < 12.0 and game.player.grounded, 3.0)
+		await until(func() -> bool: return game.player.ladder < 0 and (absf(float(game.player.feet().y) - goal) < 12.0 or not up and game.player.in_hold) and game.player.grounded, 3.0)
 		press("up" if up else "down", false)
 		await wait(0.2)
-		if absf(float(game.player.feet().y) - goal) < 12.0 and game.player.ladder < 0:
+		if (absf(float(game.player.feet().y) - goal) < 12.0 or not up and game.player.in_hold and game.player.grounded) and game.player.ladder < 0:
 			return true
 		await put_down()
 	return false
@@ -548,7 +555,15 @@ func open_junk() -> bool:
 		if Ship.in_hold(c.position):
 			await get_to(Ship.WINCH)
 			await climb(Ship.HOLD_LADDER, false)
-		any = await open_crate(c) or any
+		var opened: bool = await open_crate(c)
+		if not opened and Ship.in_hold(c.position) and c.position.x > Ship.HOLD_HATCH_LEFT and c.position.x < Ship.HOLD_HATCH_RIGHT:
+			# It's stacked where it can't be reached, but it's under the hatch, so winch it out and open it on deck.
+			note("winching the junk out to open it on deck")
+			if game.player.in_hold:
+				await climb(Ship.HOLD_LADDER, true)
+			if await move_crate(lid(c), 44.0):
+				opened = await open_crate(c)
+		any = opened or any
 		await put_down()
 		if game.player.in_hold:
 			await climb(Ship.HOLD_LADDER, true)
@@ -929,7 +944,7 @@ func carry_crate(c: Crate, to_x: float) -> bool:
 	return false
 
 
-## Walks up to a crate and picks it up, by holding the use key on it. A crate that's tied down is untied first.
+## Walks up to a crate and picks it up, with a tap of the use key. A crate that's tied down is untied first.
 func pick_up(c: Crate) -> bool:
 	if not await use_crate(c, "carry"):
 		return false
@@ -937,7 +952,7 @@ func pick_up(c: Crate) -> bool:
 	return game.player.held == c
 
 
-## Walks up to a crate until it's highlighted, then: "open" taps the use key, "carry" holds it, "untie" holds it and
+## Walks up to a crate until it's highlighted, then: "open" holds the use key to unpack it, "carry" taps it, "untie" taps it and
 ## puts the crate straight back down, and "tie" picks it up and puts it down tied with jump. Returns whether it worked.
 func use_crate(c: Crate, key: String) -> bool:
 	await put_down()
@@ -950,10 +965,10 @@ func use_crate(c: Crate, key: String) -> bool:
 		return false
 	match key:
 		"open":
-			await tap("grab")
+			await hold_use(T.UNPACK_TIME + 0.15)
 			return true
 		"carry", "untie", "tie":
-			await hold_use(T.HOLD_TIME + 0.15)
+			await tap("grab")
 			if game.player.held != c:
 				return false
 			if key == "carry":
@@ -968,7 +983,7 @@ func use_crate(c: Crate, key: String) -> bool:
 	return false
 
 
-## Opens a crate with a tap of the use key, so what's inside goes into the stores.
+## Unpacks a crate by holding the use key on it, so what's inside goes into the stores.
 func open_crate(c: Crate) -> bool:
 	if not await use_crate(c, "open"):
 		note("couldn't open the %s at %s, from %s: lit %s" % [Crate.NAMES[c.kind], c.position.round(), game.player.position.round(), game.hands.target.key if game.hands.target else "nothing"])
@@ -1672,7 +1687,7 @@ func _prompt_check() -> void:
 		await mouse_to(game._screen(c.position))
 		await wait(0.2)
 		items = game.hud.grab_items
-		say(game.hands.by_mouse and game.hands.target != null and game.hands.target.crate == c and items.size() == 1 and items[0]["name"] == "Open crate", "mouse: over the crate, the crate's highlighted (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+		say(game.hands.by_mouse and game.hands.target != null and game.hands.target.crate == c and items.size() == 1 and items[0]["name"] == "Pick up", "mouse: over the crate, the crate's highlighted (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
 		say(c.in_use and game.ship.using == "crate", "mouse: and it's teal")
 		await shot_once("mouse-picks-the-crate")
 		await mouse_to(game._screen(Ship.HELM + Vector2(0, -60)))
@@ -1694,22 +1709,24 @@ func _prompt_check() -> void:
 	hold("labels", false)
 	await wait(0.2)
 	say(game.hud.labels.is_empty(), with + "and letting go hides them")
-	# Hold to pick a crate up. It's teal while you carry it.
-	say(await use_crate(c, "carry"), with + "holding the use key on a crate picks it up")
+	# Tap to pick a crate up. It's teal while you carry it, and its prompt says the use key drops it.
+	say(await use_crate(c, "carry"), with + "a tap of the use key on a crate picks it up")
 	await wait(0.3)
-	say(c.carried and c.in_use, with + "carrying it, it's teal")
+	items = game.hud.grab_items
+	say(c.carried and c.in_use and items.size() == 1 and items[0]["name"] == "Drop", with + "carrying it, it's teal, and the prompt says Drop (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and the prompt doesn't cover you")
 	await shot_once("teal-carrying-crate")
 	await put_down()
 	await wait(0.3)
-	say(game.hands.held == null and not c.carried, with + "the use key puts it down")
-	# Tap a crate of junk, and the scrap goes to the stores with a "+4 scrap" that rises out of it.
+	say(game.hands.held == null and not c.carried, with + "another tap drops it")
+	# Hold on a crate of junk, and the scrap goes to the stores with a "+4 scrap" that rises out of it.
 	var junk: Crate = game._add_crate(Crate.Kind.JUNK, Vector2(-200.0, 0.0))
 	await wait(0.4)
 	var scrap: int = game.flight.stores.count["scrap"]
-	say(await use_crate(junk, "open"), with + "taps the junk")
+	say(await use_crate(junk, "open"), with + "holds the use key on the junk")
 	await wait(0.3)
 	var pops: Array = game.hud.pops.map(func(p: Dictionary) -> String: return ", ".join(p["words"]))
-	say(junk.unpacked and game.flight.stores.count["scrap"] == scrap + T.JUNK_SCRAP and pops.has("+%d scrap" % T.JUNK_SCRAP), with + "a tap opens it straight into the stores, and +%d scrap rises from it (%s)" % [T.JUNK_SCRAP, pops])
+	say(junk.unpacked and game.flight.stores.count["scrap"] == scrap + T.JUNK_SCRAP and pops.has("+%d scrap" % T.JUNK_SCRAP), with + "holding unpacks it straight into the stores, and +%d scrap rises from it (%s)" % [T.JUNK_SCRAP, pops])
 	await shot_once("crate-pop-up")
 	await wait(2.5)
 	say(game.hud.pops.is_empty(), with + "the words fade away")
@@ -2014,21 +2031,22 @@ func _crate_controls(with: String) -> void:
 	await get_to(Vector2(books.position.x + 60.0, 0))
 	await lean_on(books)
 	var items: Array = game.hud.grab_items
-	say(items.size() == 1 and items[0]["name"] == "Open crate" and items[0]["hold"] == "Hold: carry", with + "a crate's prompt says a tap opens it and holding carries it (%s)" % [items])
+	say(items.size() == 1 and items[0]["name"] == "Pick up" and items[0]["hold"] == "Hold: unpack", with + "a crate's prompt says a tap picks it up and holding unpacks it (%s)" % [items])
+	# Start holding, and a bar fills. Let go before it's full, and it's picked up, not unpacked.
 	press("grab", true)
-	await wait(T.HOLD_TIME * 0.6)
+	await wait(T.UNPACK_TIME * 0.5)
 	var fill: float = game.hud.grab_items[0]["fill"] if game.hud.grab_items.size() == 1 else -1.0
-	await wait(T.HOLD_TIME * 0.4 + 0.15)
+	var words: String = game.hud.grab_items[0]["name"] if game.hud.grab_items.size() == 1 else ""
 	press("grab", false)
 	await wait(0.1)
-	say(fill > 0.0 and fill < 1.0, with + "a bar fills while you hold (%.2f)" % fill)
-	say(not menu_open() and game.player.held == books and books.carried and not get_tree().paused, with + "holding the use key picks it up, with no menu")
+	say(fill > 0.0 and fill < 1.0 and words == "Unpacking", with + "a bar fills while you hold, and the prompt says Unpacking (%.2f, %s)" % [fill, words])
+	say(not books.unpacked and not menu_open() and game.player.held == books and books.carried and not get_tree().paused, with + "letting go before it's full picks it up instead, with no menu")
 	var was: float = books.position.x
 	press("right", true)
 	await wait(0.5)
 	press("right", false)
 	say(books.position.x > was + 40.0 and books.carried, with + "carries it along (%.0f)" % (books.position.x - was))
-	say(game.hands.things().is_empty() and game.hud.grab_at == Vector2.INF, with + "while you carry it, nothing else lights up")
+	say(game.hands.things().is_empty() and game.hud.grab_items.size() == 1 and game.hud.grab_items[0]["name"] in ["Drop", game.hands.spot.get("why", "")], with + "while you carry it, nothing else lights up, and its one prompt says Drop, or why it can't go here (%s)" % [game.hud.grab_items])
 	# The bottom of the ladder isn't somewhere it can go.
 	await run_to(Ship.LADDER_X - 50.0)
 	await _face(Ship.LADDER_X)
@@ -2049,8 +2067,8 @@ func _crate_controls(with: String) -> void:
 	say(books.tied and not books.carried and game.hands.held == null, with + "jump puts it down and ties it, and you let go")
 	await lean_on(books)
 	items = game.hud.grab_items
-	say(items.size() == 1 and items[0]["hold"] == "Hold: untie and carry", with + "a crate that's tied down says holding unties it (%s)" % [items])
-	say(await use_crate(books, "untie"), with + "holding unties and lifts it, and the use key puts it back down")
+	say(items.size() == 1 and items[0]["name"] == "Pick up", with + "a crate that's tied down can still be picked up (%s)" % [items])
+	say(await use_crate(books, "untie"), with + "a tap unties and lifts it, and another puts it back down")
 	say(not books.tied and not books.carried and game.hands.held == null, with + "so it's untied where it was")
 	await pick_up(books)
 	await tap("grab")
@@ -2066,12 +2084,27 @@ func _crate_controls(with: String) -> void:
 	press("up", true)
 	await wait(0.5)
 	press("up", false)
-	say(game.player.ladder < 0 and heavy.carried, with + "you can't climb a ladder while you're carrying a crate")
+	say(game.player.ladder < 0 and heavy.carried, with + "you can't climb a ladder while you're carrying a heavy crate")
 	await put_down()
 	await wait(0.3)
 	say(not heavy.carried, with + "letting go puts it down, if there's room")
-	# A tap opens it into the stores.
-	say(await open_crate(books), with + "a tap opens the books into the stores")
+	# A light one goes up the ladder over your head, and down again.
+	await pick_up(books)
+	await run_to(Ship.LADDER_X)
+	press("up", true)
+	await until(func() -> bool: return game.player.ladder < 0 and on_roof() and game.player.grounded, 4.0)
+	press("up", false)
+	await wait(0.2)
+	say(on_roof() and books.carried and game.player.held == books, with + "you can carry a light crate up a ladder")
+	press("down", true)
+	await until(func() -> bool: return game.player.ladder < 0 and not on_roof() and game.player.grounded, 4.0)
+	press("down", false)
+	await wait(0.2)
+	say(not on_roof() and books.carried, with + "and down again")
+	await put_down()
+	await wait(0.3)
+	# Holding the use key unpacks it into the stores.
+	say(await open_crate(books), with + "holding the use key unpacks the books into the stores")
 
 
 ## Lays pipe a piece at a time, takes it back up, and finds out where it can't go. None of it goes missing.

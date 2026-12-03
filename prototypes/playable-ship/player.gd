@@ -165,9 +165,9 @@ func leave_ladder() -> void:
 
 
 ## Which ladder pressing up or down would climb from here, or -1. You have to be right at it, with your hands
-## free, and pushing more up or down than sideways, so running past one never grabs it.
+## free (or carrying a light crate), and pushing more up or down than sideways, so running past one never grabs it.
 func ladder_here(climb: float, move: float) -> int:
-	if busy or held != null or hauling or overboard or _bonk > 0.0:
+	if busy or held != null and not can_climb_with(held) or hauling or overboard or _bonk > 0.0:
 		return -1
 	if absf(climb) < 0.5 or absf(climb) < absf(move) * 1.2:
 		return -1
@@ -267,8 +267,16 @@ static func carry_speed(c: Crate) -> float:
 	return clampf(T.CARRY_LIGHT * sqrt(1.2 / maxf(0.5, c.mass)), T.CARRY_HEAVY, T.CARRY_LIGHT)
 
 
-## Where a carried crate goes: held up in front of you. It never goes through the ship's walls.
+## Whether you can climb a ladder carrying this crate. Light ones go up over your head, and heavy ones need the winch.
+func can_climb_with(c: Crate) -> bool:
+	return c.carried and c.mass <= T.CLIMB_CARRY
+
+
+## Where a carried crate goes: held up in front of you, or over your head on a ladder. It never goes through the
+## ship's walls.
 func carry_at(c: Crate) -> Vector2:
+	if ladder >= 0:
+		return Vector2(position.x, position.y - HALF - c.size.y * 0.5 - 2.0)
 	var x: float = position.x + facing * (RADIUS + c.size.x * 0.5 + 3.0)
 	var half: float = c.size.x * 0.5 + 2.0
 	if in_hold:

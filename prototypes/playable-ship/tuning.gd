@@ -199,6 +199,8 @@ const GRAB_REACH := 78.0        # How far to either side you can reach the ship'
 const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbed.
 const REACH := 34.0             # How close you need to be to a crate.
 const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
+const CLIMB_CARRY := 2.5        # Crates this light or lighter can be carried up and down ladders. Heavier ones need the winch.
+const UNPACK_TIME := 0.6        # Hold the use key on a crate this long to unpack it into the stores.
 # --- One use key (version 6) ---
 const HOLD_TIME := 0.3          # Hold the use key this long and it counts as a hold, not a tap: a valve turns bit by bit, a crate's picked up.
 const TURN_SPEED := 0.45        # How much of a full turn a valve makes each second while you hold the use key.

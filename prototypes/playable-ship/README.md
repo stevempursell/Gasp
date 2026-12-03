@@ -11,12 +11,12 @@ play and change.
 - **One thing is highlighted at a time.** It has a teal outline and one prompt above it. With the mouse, it's whatever
   the mouse is over, as long as you can reach it. Otherwise, and always on a controller, it's the nearest thing in front
   of you. Turn round to pick something behind you.
-- **The prompt says what will happen,** such as "E Close valve", "E Open crate" or "E Take wheel". Underneath, smaller,
-  it says what holding the key does, such as "Hold: carry".
+- **The prompt says what will happen,** such as "E Close valve", "E Pick up" or "E Take wheel". Underneath, smaller,
+  it says what holding the key does, such as "Hold: unpack".
 - **Simple things just happen, with no menu.** Tap a valve and you see its wheel spin open or shut, and a puff of
   steam. Hold the key and it turns bit by bit, so you can leave it part open; a bar under the prompt shows how far. Tap
-  a crate and it's opened straight into the stores, with "+4 scrap" rising out of it. Hold on a crate to pick it up. Tap
-  the boiler's door to open or shut it. Tap the wheel to take it, and tap again or jump to step away.
+  a crate to pick it up, and tap again to drop it. Hold on a crate to unpack it straight into the stores, with "+4
+  scrap" rising out of it. Light crates go up ladders with you. Tap the boiler's door to open or shut it. Tap the wheel to take it, and tap again or jump to step away.
 - **The forge and the stores open a small panel beside them,** not in the middle of the screen, and never over you.
   The game keeps going. Walk away, or press the use key or Esc, and it closes. The pause button's still in its corner.
 - **Hold Alt** (X on an Xbox controller, Square on a PlayStation one) to see the name of everything you can use nearby.
@@ -55,7 +55,7 @@ frames a second, so it doesn't run the graphics card flat out.
 
 ## Controls
 **One key uses what's highlighted.** Walk up to something and it's highlighted in teal, with one prompt above it that
-says what the use key will do: "E Take wheel", "E Close valve", "E Open crate". With the mouse, whatever the mouse is
+says what the use key will do: "E Take wheel", "E Close valve", "E Pick up". With the mouse, whatever the mouse is
 over is highlighted instead, if you can reach it, and clicking it is the same as the use key. Otherwise, it's the
 nearest thing in front of you, so turn round to pick something behind you. Hold Alt to see the name of everything
 nearby. **Press up or down at a ladder to climb it.**
@@ -81,7 +81,7 @@ The arrow keys also walk and work things. The D-pad only zooms, and moves throug
 |---|---|---|
 | A valve (the forge's, or one in your pipe) | Opens it or shuts it all the way. Its wheel spins and lets off steam. | Turns it bit by bit, the other way from how it is. Let go to leave it part open. |
 | The boiler's door | Opens or shuts it | |
-| A crate | Opens it into the stores, with "+4 scrap" rising out of it | Picks it up. A crate that's tied down is untied first. |
+| A crate | Picks it up. A crate that's tied down is untied first. | Unpacks it into the stores once the bar fills, with "+4 scrap" rising out of it |
 | The wheel, a burner crank, the scoop or the winch | Takes hold of it. Tap again, or walk off, to let go. | |
 | The forge or the stores | Opens a small panel beside it | |
 
@@ -94,7 +94,7 @@ at half speed.
 | Burner crank | Up for more heat, down for less | |
 | Scoop | Down lowers it, up reels it in (hold) | |
 | Winch | Move the hook | Hook something, or put it down |
-| A crate you're carrying | Walk to carry it. The use key puts it down. | Put it down and tie it there |
+| A crate you're carrying | Walk to carry it, and climb ladders with a light one. The use key drops it. | Drop it and tie it there |
 
 **Panels.** The forge and the stores' ledger each open a small panel beside them, and the build button opens the
 build list beside you. The game keeps going. Move through it with up and down (W S, the arrow keys, the D-pad or the
@@ -108,19 +108,23 @@ press it again: P, Menu or Options, or click it.
 - If a crate's right beside something, lean on the crate for a moment to highlight it, or point at it with the mouse.
 
 ## Crates
-- **Hold the use key on a crate to pick it up.** A bar under its prompt fills while you hold. An outline shows where
-  it'll go. A bright edge with a tick means it fits there. A broken edge with a cross means it doesn't, such as over a
-  ladder, a control or something that's been built. Press the use key to put it down. If it doesn't fit, you keep hold
-  of it.
-- **Heavy crates slow you down,** and you can't climb a ladder while you're carrying one. Use the winch to get crates
-  into and out of the hold.
-- **Jump while you're carrying it to put it down and tie it there.** A crate that's tied down doesn't slide. Holding
-  the use key on it unties it and picks it up.
-- **Tap the use key on a crate to open it.** What's inside goes into the stores, and "+4 scrap" or the like rises out
-  of it as the empty crate goes. Once it's in the stores, its weight counts at the middle of the ship, so it doesn't
-  tip the ship any more. You can't pack anything back into a crate yet. The stores show for a moment whenever they
-  change, and in the build list and at the forge. To see everything in them, use the ledger on the wall of the hold, or
-  the desk in the store room once it's built.
+- **Tap the use key on a crate to pick it up.** Its prompt says "E Pick up", and underneath, "Hold: unpack". A crate
+  that's tied down is untied as you lift it. While you carry it, an outline shows where it'll go and the prompt above
+  it says "E Drop". A bright edge with a tick means it fits there. A broken edge with a cross means it doesn't, such as
+  over a ladder, a control or something that's been built, and the prompt says why. Tap the use key again to drop it
+  where you stand. If it doesn't fit, you keep hold of it.
+- **While you're carrying a crate, nothing else lights up,** so the use key can only drop it. Drop it first to use
+  something else. This keeps the one key from ever doing the wrong thing with your hands full.
+- **Light crates go up and down ladders** with you, held over your head: the apples, bottles, fish, books and pumpkin.
+  **Heavy crates slow you down,** and you can't climb a ladder with one: use the winch to get junk, the plans and the boiler's
+  crate into and out of the hold. You can't drop a crate while you're on a ladder.
+- **Jump while you're carrying it to drop it and tie it there.** A crate that's tied down doesn't slide.
+- **Hold the use key on a crate to unpack it.** A bar under its prompt fills, and when it's full, what's inside goes
+  into the stores, and "+4 scrap" or the like rises out of it as the empty crate goes. Let go before the bar's full, and
+  you pick it up instead. Once it's in the stores, its weight counts at the middle of the ship, so it doesn't tip the
+  ship any more. You can't pack anything back into a crate yet. The stores show for a moment whenever they change, and
+  in the build list and at the forge. To see everything in them, use the ledger on the wall of the hold, or the desk in
+  the store room once it's built.
 - **Crates still slide** when the ship tips, and ones on deck can fall overboard. The hatch over the hold has a grating
   you can walk across, but crates fall through it into the hold, where they're safe. You can also carry a crate over
   the hatch and put it down, and it drops in.
@@ -223,7 +227,8 @@ Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also whe
   `TURN_SPEED` is how quickly a valve turns while you hold, and `SWING_SPEED` how quickly a tapped one turns all the way.
   `LABEL_REACH` is how near things have to be to get a label while you hold Alt, and `MOUSE_SLACK` is how close to
   something's edge the mouse can be and still pick it. `RUN_SPEED` is how fast you run between jobs.
-- **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
+- **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. `UNPACK_TIME` is
+  how long you hold to unpack one, and `CLIMB_CARRY` is the heaviest you can carry up a ladder. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
 - **The forge and building:** `FORGE` has what pipe and new parts take and make. `START_SCRAP` is the scrap you start
   with. `BUILD_NEEDS` is what each thing needs from the stores, `LAY_REPEAT` is how quickly pipe goes down while you hold
   confirm, and `ROOM_SIZE` and `ROOM_WEIGHT` are for the store room. `BOOST_FROM` is how far right the boiler has to be
@@ -284,7 +289,7 @@ These commands use the `_console.exe` version of Godot:
   opens every panel, checks it sits beside its machine and off the player, and pauses it. It builds a valve, taps it
   shut and open, holds it to leave it part open and checks the boiler gets that much heat, and taps the boiler's door.
   It checks there's only ever one prompt, that it names the action, that the mouse picks what it's over, that Alt
-  labels everything nearby and that a tapped crate sends "+4 scrap" up. It tries using and letting go of things,
+  labels everything nearby and that a held crate unpacks and sends "+4 scrap" up, and that light crates go up ladders. It tries using and letting go of things,
   zooming, carrying, tying and opening crates, forging and fitting new parts, and laying pipe and taking
   it up. It puts a crate beside every control, and makes sure you can still highlight either one. It winches crates into
   the hold, tips the ship as far as it goes, then gets everything out again. It checks where things can and can't be

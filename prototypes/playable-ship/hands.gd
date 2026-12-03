@@ -289,7 +289,9 @@ func action_words(t: Thing) -> String:
 		"boiler":
 			return "Close boiler door" if is_open(t) else "Open boiler door"
 		"crate":
-			return "Open boiler crate" if t.crate.kind == Crate.Kind.BOILER else "Open crate"
+			if pressing != null and pressing.same(t) and press_time > 0.08:
+				return "Unpacking"
+			return "Pick up"
 	return "Use"
 
 
@@ -299,7 +301,7 @@ func hold_words(t: Thing) -> String:
 		"valve", "pipe_valve":
 			return "Hold: turn bit by bit"
 		"crate":
-			return "Hold: untie and carry" if t.crate.tied else "Hold: carry"
+			return "Hold: unpack"
 	return ""
 
 
@@ -310,7 +312,9 @@ func press_fill() -> float:
 		return -1.0
 	if turning != 0:
 		return amount_of(pressing)
-	if pressing.key == "crate" or pressing.key in VALVES:
+	if pressing.key == "crate":
+		return clampf((press_time - 0.08) / (T.UNPACK_TIME - 0.08), 0.0, 1.0) if press_time > 0.08 else -1.0
+	if pressing.key in VALVES:
 		return clampf((press_time - 0.08) / (T.HOLD_TIME - 0.08), 0.0, 1.0) if press_time > 0.08 else -1.0
 	return -1.0
 
@@ -442,15 +446,17 @@ func _step_press(dt: float, down: bool) -> void:
 		_end_press()
 		return
 	if not down:
-		if press_time < T.HOLD_TIME and turning == 0:
+		if (press_time < T.HOLD_TIME or t.crate != null) and turning == 0:
 			_tap(t)
 		_end_press()
 		return
-	if press_time < T.HOLD_TIME:
-		return
 	if t.crate != null:
-		_end_press()
-		_carry(t.crate)
+		# Holding on a crate unpacks it once the bar's full. Let go sooner, and it's picked up instead.
+		if press_time >= T.UNPACK_TIME:
+			_end_press()
+			_open(t.crate)
+		return
+	if press_time < T.HOLD_TIME:
 		return
 	# Holding a valve turns it bit by bit, the other way from how it is now.
 	if turning == 0:
@@ -473,10 +479,10 @@ func _end_press() -> void:
 	turning = 0
 
 
-## A quick press: a valve swings all the way open or shut, and a crate opens into the stores.
+## A quick press: a valve swings all the way open or shut, and a crate's picked up.
 func _tap(t: Thing) -> void:
 	if t.crate != null:
-		_open(t.crate)
+		_carry(t.crate)
 		return
 	_swing = t
 	_swing_to = 0.0 if is_open(t) else 1.0
@@ -1160,6 +1166,8 @@ func carrying() -> Crate:
 
 ## Where the crate you're carrying would go: {"feet", "why"}. "why" is "" if it fits.
 func crate_spot(c: Crate) -> Dictionary:
+	if player.ladder >= 0:
+		return {"feet": player.feet(), "why": "Climb off the ladder first."}
 	var want: Vector2 = Vector2(player.carry_at(c).x, Place.floor_of(player.feet().y))
 	return Place.near_spot(want, c.size, Place.crate_boxes(crates, c) + ship.built_boxes())
 

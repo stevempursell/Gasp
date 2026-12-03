@@ -1061,13 +1061,15 @@ func _prompt(action: String, text: String, progress: float = -1.0) -> void:
 	hud.prompts.append(p)
 
 
-func _prompt_crate(_c: Crate) -> void:
-	var fits: bool = hands.spot.get("why", "x") == ""
-	if fits:
-		_prompt("grab", "Put it down")
-		_prompt("jump", "Put it down and tie it")
+## Carrying a crate: the prompt above it says the use key drops it, and jump drops it and ties it there.
+func _prompt_crate(c: Crate) -> void:
+	var why: String = hands.spot.get("why", "x")
+	var p: Vector2 = _screen(c.position + Vector2(0, -c.size.y * 0.5))
+	if why == "":
+		hud.grab_items.append({"action": "grab", "name": "Drop", "hold": "%s: drop and tie it" % hud.word_for("jump"), "fill": -1.0, "point": p})
 	else:
-		_prompt("", "No room here")
+		hud.grab_items.append({"action": "", "name": why if why != "x" else "No room here", "hold": "", "fill": -1.0, "point": p})
+	hud.grab_at = Vector2(p.x, p.y - 14.0)
 
 
 func _prompt_place() -> void:
