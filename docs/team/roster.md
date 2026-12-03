@@ -29,7 +29,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
 | Dev C: playable ship v6 | Dev | [Version 6](../direction/2026-12-03-controls.md): Barotrauma-style controls (one use key, mouse or nearest target, simple things act directly, small panels by machines, Alt labels) | the PM, asked by Steve | 2026-12-03 | Its own worktree, from `claude/playable-ship-v5-bedbce` |
-| Art D: concept main character in PixelLab | Art | The main character at 48 px, drawn new from the asset sheet's design. The OpenPixel take is the base; one free PixelLab take when credits refill | the PM, asked by Steve | 2026-12-03 | The main checkout, only in `art/pixellab-character/`. Commits nothing |
+| Art D: concept main character in PixelLab | Art | Long-term (Steve, 2026-12-03): makes game assets with PixelLab's free daily generations. Steve reminds the PM once a day; the PM sends Art D "daily check". Queue: three portraits, player idle and walk, deck scale test (shown to Steve), pipe, then the rest of "Draw these first" in `docs/art/asset-list.md` | the PM, asked by Steve | 2026-12-03 | The main checkout, only in `art/pixellab-character/`. Commits nothing |
 
 ## Queue
 
