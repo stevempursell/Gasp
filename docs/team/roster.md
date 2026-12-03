@@ -29,6 +29,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
 | Dev B: playable ship v5 | Dev | [Version 5](../direction/2026-12-02-fourth-play.md): ladders, a shared look for usable things, heat valves, centred menus with pause | the PM, asked by Steve | 2026-12-02 | Its own worktree, from `claude/playable-ship-v4-4fb0be` |
+| Art D: concept main character in PixelLab | Art | The concept welder at the best quality free PixelLab credits allow | the PM, asked by Steve | 2026-12-03 | The main checkout, only in `art/pixellab-character/`. Commits nothing |
 
 ## Queue
 
