@@ -1,0 +1,57 @@
+# Art references: what Art agents may use, and how
+
+**Every Art agent reads this, plus [the style guide](style-guide.md), before starting.** Steve asked on 2026-12-03 that
+all of these be marked as available to Art agents. They may crop pieces directly from them, or use them as reference
+when making new art. Each row says what's allowed.
+
+Rules for everything below:
+- **Never put the game's name, or Steve's name or email, in prompts or uploads.**
+- **Keep the name sign blank and leave the HUD out of game art,** unless Steve says otherwise.
+- **Gameplay comes first:** keep pieces modular, and keep usable things readable.
+- **Record anything that ends up in the game** in [`docs/licenses.md`](../licenses.md).
+
+## Steve's own concept art (Steve made and owns these)
+**Allowed:** crop directly, trace, recolour and clean up. Use as references, and upload to an image or pixel-art
+tool (PixelLab or Steve's own image tool) when making new art.
+
+| File | What's in it |
+|---|---|
+| `docs/direction/reference-1-vessel.jpg` | The ship in cutaway: wheelhouse, engine room, hammock bedroom, hold, workshop, the welder on deck, drone, sails, storm sky |
+| `docs/direction/reference-2-seal.jpg` | Concept piece |
+| `docs/direction/reference-3-style-board.jpg` | Style board |
+| `docs/direction/reference-4-menu.jpg` | Menu concept |
+| `docs/direction/reference-5-chemistry.jpg` | The ship with the chemistry lab: flasks, coils, intake horns |
+| `docs/direction/reference-6-salvage.jpg` | Salvage concept |
+| `docs/direction/reference-7-asset-sheet.jpg` | **The asset sheet**, each item on a plain background (see [its note](../direction/2026-12-03-asset-sheet.md)):<ul><li>the main character in idle, walk, run, climb, hang, weld and crouch-weld poses;</li><li>drones, the crane and winch, cargo, gas bottles and hull plates;</li><li>consoles, the forge and workbench, the wheel;</li><li>canvas, ladders, stairs, scaffolding and pipe;</li><li>a ship section and a mossy wreck.</li></ul>**The best source for cutting pieces out.** |
+| `art/references/vessel-*-crop.png` | Clean crops of reference 1 (the ship, the figure, the sails), already made |
+
+The original brief that produced these is in the [style guide](style-guide.md). Steve uses it, together with earlier
+images as references, to make more concept art. Ask the PM if a missing piece needs a new image from Steve.
+
+## Pirate Cove v1.0 by bubbabba (bought by Steve)
+`art/third-party/pirate-cove/`: four zips (day, sunset, night and cursed palettes). Unzip them into a scratch folder
+to use them, and don't commit the unzipped files. It's a 16 px side-scroller pack with tiles, ship props, characters,
+skies and light pools.
+
+**Allowed:** crop, edit, recolour and combine its pieces, and put them in the game.
+**Not allowed, by its licence:**
+- **Don't upload it to AI tools** (PixelLab, image generators or similar). The licence bans using it to train AI
+  models, and an upload could be used that way.
+- **Don't share or commit the pack itself** outside this private repo, and don't sell it.
+
+Use it as a look reference by eye, and copy or edit its pieces by hand or with Aseprite.
+
+## Earlier art made for GASP (ours to reuse)
+**Allowed:** crop, edit and reuse freely, and upload to PixelLab as a style reference.
+
+| Folder | What it is |
+|---|---|
+| `art/first-pass/` | The first PixelLab pass: aviator player, hull pieces, balloons, deck props. Steve called it "close enough for now" |
+| `art/ship/`, `art/player/`, `art/deck/` | The second PixelLab pass. Steve rejected it as grainy, so use it only for parts |
+| `art/tool-test/boiler/` | The boiler made in Aseprite and in OpenPixel |
+| `art/collection/` | Art C's Aseprite tests. **Style pass 2 is the current art** (`test/scale-test-style2.png`, and `style2/`). The cut tests are kept for reference only |
+| `art/pixellab-character/` | Art D's main character from PixelLab (in progress) |
+
+## Effects
+[Sprite Fusion's free pixel-art effects](https://www.spritefusion.com/pixel-art-vfx) (MIT licence, according to its
+FAQ) are code, not pictures. A Dev ports them to Godot. Check each download's licence text first.

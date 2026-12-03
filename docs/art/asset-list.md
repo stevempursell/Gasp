@@ -1,5 +1,7 @@
 # Art pieces the game needs, made modular
 
+> Art agents: read [the style guide](style-guide.md) and [the references you may use](references.md) first.
+
 **This is a list, not art.** It covers every picture GASP needs, so Steve can start building the collection in
 Aseprite. Nothing here has been drawn. It was written by Art B on 2026-12-02 from version 4 of the playable ship
 (`claude/playable-ship-v4-4fb0be`), the design pages in `docs/direction/` and Steve's concept art.

@@ -2,7 +2,7 @@
 
 # GASP art style guide
 
-**Every art session reads this first.** Steve wrote it as the brief that produced the concept art
+**Every art session reads this first, then [what references may be used and how](references.md).** Steve wrote it as the brief that produced the concept art
 (`docs/direction/reference-*.jpg`). It's the target look for all game art.
 
 ## Steve's original brief, word for word (shared 2026-12-02)
