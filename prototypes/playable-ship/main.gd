@@ -145,6 +145,7 @@ func _ready() -> void:
 	add_child(layer)
 	hud = Hud.new()
 	hud.flight = ship.flight
+	hud.to_screen = _screen
 	layer.add_child(hud)
 	hud.restart_chosen.connect(restart)
 	hud.steady_chosen.connect(set_steady)
@@ -180,15 +181,15 @@ func _near_clouds() -> ColorRect:
 
 
 func _add_controls() -> void:
-	# One button grabs and lets go. The movement controls do the rest, and jump confirms.
+	# One use key uses whatever is highlighted. The movement controls work what you hold, and jump confirms.
 	_bind("move_left", [KEY_A, KEY_LEFT], [], JOY_AXIS_LEFT_X, -1.0)
 	_bind("move_right", [KEY_D, KEY_RIGHT], [], JOY_AXIS_LEFT_X, 1.0)
 	_bind("climb_up", [KEY_W, KEY_UP], [], JOY_AXIS_LEFT_Y, -1.0)
 	_bind("climb_down", [KEY_S, KEY_DOWN], [], JOY_AXIS_LEFT_Y, 1.0)
 	_bind("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_bind("grab", [KEY_E], [JOY_BUTTON_Y])
-	# With two things in reach, the second one has its own button.
-	_bind("grab_2", [KEY_Q], [JOY_BUTTON_X])
+	# Hold to see the name of everything you can use nearby.
+	_bind("labels", [KEY_ALT], [JOY_BUTTON_X])
 	_bind("build", [KEY_B], [JOY_BUTTON_B])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
@@ -208,15 +209,46 @@ func _add_controls() -> void:
 		InputMap.action_add_event(pair[0], e)
 
 
-## The scroll wheel zooms a little at the wheel. Godot sends each click of it as a press.
+## Where the mouse is on the screen, once it's been moved. The thing under it is highlighted, if you can reach it.
+var _mouse_screen: Vector2 = Vector2.INF
+
+
+func _input(event: InputEvent) -> void:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		_mouse_screen = motion.position
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+		_mouse_screen = click.position
+		if not click.pressed and hands != null:
+			hands.mouse_down = false
+
+
+## The scroll wheel zooms a little at the wheel. Godot sends each click of it as a press. A left click on what's
+## highlighted under the mouse uses it, like the use key: tap or hold.
 func _unhandled_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
-	if click == null or not click.pressed or not at_wheel:
+	if click == null or not click.pressed:
+		return
+	if click.button_index == MOUSE_BUTTON_LEFT:
+		if hands.by_mouse and hands.target != null or hands.held != null and hands.held.key not in ["menu", "place", "pipe", "fit_valve", "mend"]:
+			hands.mouse_down = true
+		return
+	if not at_wheel:
 		return
 	if click.button_index == MOUSE_BUTTON_WHEEL_UP:
 		_change_zoom(T.ZOOM_STEP)
 	elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_change_zoom(-T.ZOOM_STEP)
+
+
+## Tells the hands where the mouse is on the ship, while the keyboard and mouse are what's being used.
+func _update_mouse() -> void:
+	var view: Rect2 = get_viewport_rect()
+	if hud.device == Hud.Device.KEYS and _mouse_screen != Vector2.INF and view.has_point(_mouse_screen) and not hud.is_menu_open():
+		hands.mouse_at = get_viewport().get_canvas_transform().affine_inverse() * _mouse_screen
+	else:
+		hands.mouse_at = Vector2.INF
 
 
 func _change_zoom(by: float) -> void:
@@ -318,6 +350,7 @@ func restart() -> void:
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
 	hands.built.connect(_on_built)
+	hands.gained.connect(hud.pop)
 	hud.new_run()
 	hud.say("Wreck detected! There's not enough heat to reach it. Dive into the storm for more.", 8.0)
 
@@ -717,6 +750,7 @@ func _process(dt: float) -> void:
 	ship.hook_at = _hook_was.lerp(winch.hook(), part)
 	ship.hook_from = _trolley_was.lerp(winch.at, part)
 	ship.home_glow = move_toward(ship.home_glow, flight.warmth, dt / 2.5)
+	_update_mouse()
 	_update_held()
 	_view.rotation = -lean_now
 	_view.next_seen = move_toward(_view.next_seen, 1.0 if next_seen else 0.0, dt)
@@ -749,21 +783,22 @@ func _process(dt: float) -> void:
 
 ## Shows what's lit up, and what's happening to whatever's being held.
 func _update_held() -> void:
-	var t: Hands.Thing = hands.held if hands.held != null else hands.target
-	ship.is_held = hands.held != null
+	var t: Hands.Thing = hands.held
+	if t == null:
+		t = hands.pressing if hands.pressing != null else hands.target
+	ship.is_held = t != null
 	ship.lit = {}
-	# Whatever you're using turns teal.
-	var h: Hands.Thing = hands.held
+	# Whatever you're using, or is highlighted for the use key, turns teal. Only one thing at a time.
 	ship.using = ""
 	ship.using_piece = null
 	var in_use: Crate = null
-	if h != null:
-		in_use = h.crate
-		if h.key == "menu":
-			ship.using = {"forge": "bench", "stores": "stores"}.get(h.menu, "")
+	if t != null and choice == "":
+		in_use = t.crate
+		if t.key == "menu":
+			ship.using = {"forge": "bench", "stores": "stores"}.get(t.menu, "")
 		else:
-			ship.using = h.key
-			ship.using_piece = h.piece
+			ship.using = t.key
+			ship.using_piece = t.piece
 	for c: Crate in crates:
 		if c.in_use != (c == in_use):
 			c.in_use = c == in_use
@@ -917,7 +952,7 @@ func _update_hud() -> void:
 	hud.beacon_strength = beacon_strength()
 
 
-## What each thing you can grab is called, above it.
+## What each thing you can use is called, for the labels you see while holding Alt.
 const THING_NAMES: Dictionary[String, String] = {
 	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
 	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "stores": "Stores", "boiler": "Boiler door",
@@ -930,33 +965,46 @@ func _thing_name(t: Hands.Thing) -> String:
 	return THING_NAMES.get(t.key, t.key.capitalize())
 
 
-## Before you grab something, all you see is the button above it. Once you have, the bar at the bottom shows what
-## the controls do, in one short line.
+## The top of something on the screen, where its prompt or label goes.
+func _top_of(t: Hands.Thing) -> Vector2:
+	var at: Vector2 = t.crate.position if t.crate != null else t.at
+	var turn: float = t.crate.rotation if t.crate != null else t.turn
+	var tall: float = maxf(absf((t.size * 0.5).rotated(turn).y), absf((t.size * Vector2(-0.5, 0.5)).rotated(turn).y))
+	return _screen(at + Vector2(0, -tall))
+
+
+## One prompt above what's highlighted, naming what the use key does: "E Close valve". Once you're holding something,
+## the bar at the bottom shows what the controls do, in one short line. Holding Alt labels everything nearby.
 func _update_prompts() -> void:
 	hud.prompts.clear()
 	hud.grab_at = Vector2.INF
 	hud.grab_items.clear()
+	hud.labels.clear()
 	if player.hauling or choice != "":
 		return
-	# What's in reach: one or two things, each with its own button, in one line above them.
-	var top: float = INF
-	var across: float = 0.0
-	for i: int in 2:
-		var t: Hands.Thing = hands.target if i == 0 else hands.second
-		if t == null:
-			continue
-		var at: Vector2 = t.crate.position if t.crate != null else t.at
-		var turn: float = t.crate.rotation if t.crate != null else t.turn
-		var tall: float = maxf(absf((t.size * 0.5).rotated(turn).y), absf((t.size * Vector2(-0.5, 0.5)).rotated(turn).y))
-		var p: Vector2 = _screen(at + Vector2(0, -tall))
-		hud.grab_items.append({"action": "grab" if i == 0 else "grab_2", "name": _thing_name(t), "point": p})
-		top = minf(top, p.y)
-		across += p.x
-	if not hud.grab_items.is_empty():
-		hud.grab_at = Vector2(across / float(hud.grab_items.size()), top - 14.0)
-		var a: Vector2 = _screen(player.position + Vector2(-18, -36))
-		var b: Vector2 = _screen(player.position + Vector2(18, 30))
-		hud.grab_avoid = Rect2(a, Vector2.ZERO).expand(b)
+	var a: Vector2 = _screen(player.position + Vector2(-18, -36))
+	var b: Vector2 = _screen(player.position + Vector2(18, 30))
+	hud.grab_avoid = Rect2(a, Vector2.ZERO).expand(b)
+	# A panel goes beside the machine it's for. The build list goes beside you.
+	hud.panel_near = Rect2()
+	if hands.in_menu() and hands.held.menu != "build":
+		var m: Hands.Thing = hands.held
+		var half: Vector2 = m.size * 0.5
+		hud.panel_near = Rect2(_screen(m.at - half), Vector2.ZERO).expand(_screen(m.at + half)).expand(
+			_screen(m.at + Vector2(half.x, -half.y))).expand(_screen(m.at + Vector2(-half.x, half.y)))
+	var t: Hands.Thing = hands.pressing if hands.pressing != null else hands.target
+	if t != null and hands.held == null:
+		var p: Vector2 = _top_of(t)
+		hud.grab_items.append({"action": "grab", "name": hands.action_words(t), "hold": hands.hold_words(t),
+			"fill": hands.press_fill(), "point": p})
+		hud.grab_at = Vector2(p.x, p.y - 14.0)
+	if Input.is_action_pressed("labels") and not hud.is_menu_open():
+		for o: Hands.Thing in hands.things(true):
+			if t != null and o.same(t) or hands.held != null and o.same(hands.held):
+				continue
+			var at: Vector2 = o.crate.position if o.crate != null else o.at
+			if at.distance_to(player.position) < T.LABEL_REACH:
+				hud.labels.append({"name": _thing_name(o), "point": _top_of(o)})
 	if hands.held == null:
 		return
 	var h: Hands.Thing = hands.held
@@ -967,8 +1015,6 @@ func _update_prompts() -> void:
 			_prompt("zoom", "Zoom")
 		"crank_left", "crank_right":
 			_prompt("up_down", "More or less heat")
-		"valve", "pipe_valve", "boiler":
-			_prompt("up_down", "Shut it" if hands.is_open(h) else "Open it")
 		"menu":
 			return
 		"scoop":
@@ -981,6 +1027,7 @@ func _update_prompts() -> void:
 				_prompt("jump", "Hook it")
 		"crate":
 			_prompt_crate(h.crate)
+			return
 		"fit_valve":
 			if hands.valve_on != null:
 				_prompt("jump", "Build the valve here")
@@ -1017,7 +1064,8 @@ func _prompt(action: String, text: String, progress: float = -1.0) -> void:
 func _prompt_crate(_c: Crate) -> void:
 	var fits: bool = hands.spot.get("why", "x") == ""
 	if fits:
-		_prompt("jump", "Put it down")
+		_prompt("grab", "Put it down")
+		_prompt("jump", "Put it down and tie it")
 	else:
 		_prompt("", "No room here")
 
@@ -1070,7 +1118,7 @@ func _on_opened(c: Crate) -> void:
 
 func _on_built(what: String) -> void:
 	if what == "valve":
-		hud.say("A valve! Grab it: up opens it, and down shuts it. The boiler only burns heat while it's open.", 6.0)
+		hud.say("A valve! Tap %s to open or shut it, or hold to turn it bit by bit. The boiler only burns heat while it's open." % hud.word_for("grab"), 6.0)
 	elif what == "boiler":
 		hud.say("Now lay pipe from the tank to it. Press %s and choose pipe." % hud.word_for("build"), 5.5)
 	else:

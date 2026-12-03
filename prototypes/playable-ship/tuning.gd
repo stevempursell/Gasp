@@ -199,6 +199,12 @@ const GRAB_REACH := 78.0        # How far to either side you can reach the ship'
 const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbed.
 const REACH := 34.0             # How close you need to be to a crate.
 const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
+# --- One use key (version 6) ---
+const HOLD_TIME := 0.3          # Hold the use key this long and it counts as a hold, not a tap: a valve turns bit by bit, a crate's picked up.
+const TURN_SPEED := 0.45        # How much of a full turn a valve makes each second while you hold the use key.
+const SWING_SPEED := 2.6        # How quickly a tapped valve turns all the way open or shut.
+const LABEL_REACH := 620.0      # Hold Alt, and everything usable this close to you is labelled.
+const MOUSE_SLACK := 8.0        # The mouse picks something if it's this close to its edge.
 const ARM_STIFFNESS := 24.0
 const ARM_STRENGTH := 4300.0
 const ARM_SLIPS_AT := 120.0

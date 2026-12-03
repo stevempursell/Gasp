@@ -28,7 +28,7 @@ const LABELS: Dictionary[String, Array] = {
 	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
 	"grab": ["E", "Y", "Triangle"],
-	"grab_2": ["Q", "X", "Square"],
+	"labels": ["Alt", "X", "Square"],
 	"build": ["B", "B", "Circle"],
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
@@ -54,10 +54,20 @@ var prompts: Array[Prompt] = []
 var flight: Flight
 var at_wheel: bool = false
 var holding: bool = false
-## Where to show the grab button, above what's lit up. Vector2.INF if there's nothing to grab.
+## Where to show the prompt, above what's highlighted. Vector2.INF if nothing is.
 var grab_at: Vector2 = Vector2.INF
-## What's in reach, best first: {"action", "name", "point"}. "point" is the top of it on the screen.
+## What's highlighted (just one): {"action", "name", "hold", "fill", "point"}. "name" is what the use key does, such
+## as "Close valve", "hold" what holding it does, "fill" how far through a hold you are (-1 for none), and "point" the
+## top of it on the screen.
 var grab_items: Array[Dictionary] = []
+## While Alt is held: the name of everything usable nearby, {"name", "point"}.
+var labels: Array[Dictionary] = []
+## "+3 scrap" and the like, rising from where they happened: {"at" on the ship, "words", "age"}.
+var pops: Array[Dictionary] = []
+## Turns a place on the ship into a place on the screen.
+var to_screen: Callable
+## The machine a panel is open beside, on the screen. The panel goes next to it.
+var panel_near: Rect2 = Rect2()
 ## Where you are on the screen, so the line above what's in reach never covers you.
 var grab_avoid: Rect2 = Rect2()
 ## Where that line was drawn, so the checks can see it never covers you.
@@ -116,6 +126,11 @@ func _ready() -> void:
 	add_child(panel)
 
 
+## Words that rise from a place on the ship and fade, such as "+3 scrap" when a crate opens.
+func pop(at: Vector2, words: Array[String]) -> void:
+	pops.append({"at": at, "words": words, "age": 0.0})
+
+
 ## For something that needs a reaction now. Tips wait until it's gone.
 func alert(text: String, seconds: float = 5.0) -> void:
 	say(text, seconds)
@@ -134,6 +149,7 @@ func say(text: String, seconds: float = 4.0) -> void:
 
 func new_run() -> void:
 	_flash = 1.0
+	pops.clear()
 	_alert_left = 0.0
 	_end_title = ""
 
@@ -265,6 +281,9 @@ func _process(dt: float) -> void:
 	_message_age += real
 	_end_age += real
 	_flash = maxf(0.0, _flash - real * 3.5)
+	for p: Dictionary in pops:
+		p["age"] = float(p["age"]) + real
+	pops = pops.filter(func(p: Dictionary) -> bool: return float(p["age"]) < POP_TIME)
 	queue_redraw()
 
 
@@ -292,8 +311,14 @@ func _draw() -> void:
 			_draw_beacon()
 			for w: Dictionary in warnings:
 				_draw_warning(w)
+			# What's around you, then what's highlighted, then anything rising out of a crate. None of it covers you.
+			boxes.append(grab_avoid)
+			if not panel.is_open():
+				_draw_labels()
 			if grab_at != Vector2.INF and not panel.is_open():
 				_draw_grab()
+			_draw_pops()
+			boxes.erase(grab_avoid)
 	if get_tree().paused and not _menu.visible and not panel.is_open():
 		# Stopped with P, or the pause button at the end of the trip.
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
@@ -689,44 +714,86 @@ func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void
 	draw_string(_font, mid + Vector2(-w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
-## Just the button, above the thing that's lit up. There's nothing to read.
-## What's in reach, in one line above it: the button and a short name for each, such as "E Valve   Q Wheel".
-## A thin line runs down to each one, and the line never covers you.
+## One prompt above what's highlighted: the use key and what it does, such as "E  Close valve". Underneath, smaller,
+## what holding it does instead. A bar fills while you hold, or shows how far open a valve is while you turn it.
+## A thin line runs down to the thing, and the prompt never covers you.
 func _draw_grab() -> void:
-	var name_size: int = 17
-	var gap: float = 24.0
-	var text_h: float = _text_size("A", name_size).y
-	var w: float = 8.0 + SIDE - gap
-	for item: Dictionary in grab_items:
-		w += gap + _icon_width(item["action"]) + APART + _text_width(item["name"], name_size)
-	var h: float = maxf(46.0, text_h + TOP * 2.0)
+	var item: Dictionary = grab_items[0]
+	var name_size: int = 18
+	var hold_size: int = 14
+	var name: String = item["name"]
+	var hold: String = item.get("hold", "")
+	var fill: float = item.get("fill", -1.0)
+	var iw: float = _icon_width(item["action"])
+	var name_h: float = _text_size(name, name_size).y
+	var hold_h: float = _text_size(hold, hold_size).y if hold != "" else 0.0
+	var top_h: float = maxf(30.0, name_h)
+	var w: float = SIDE * 2.0 + maxf(iw + APART + _text_width(name, name_size), _text_width(hold, hold_size) if hold != "" else 0.0)
+	var h: float = TOP * 2.0 + top_h + (APART + hold_h if hold != "" else 0.0)
 	var want: Rect2 = Rect2(grab_at.x - w * 0.5, grab_at.y - h, w, h)
 	if want.grow(6.0).intersects(grab_avoid):
 		want.position.y = grab_avoid.position.y - h - 8.0
-	boxes.append(grab_avoid)
 	var box: Rect2 = _make_room(want)
-	boxes.erase(grab_avoid)
 	grab_box = box
-	var x: float = box.position.x + 8.0
-	for item: Dictionary in grab_items:
-		var iw: float = _icon_width(item["action"])
-		var nw: float = _text_width(item["name"], name_size)
-		var mid: float = x + (iw + APART + nw) * 0.5
-		var p: Vector2 = item["point"]
-		if p.y - box.end.y > 10.0:
-			draw_line(Vector2(mid, box.end.y), p + Vector2(0, -4), Color(INK, 0.6), 5.0)
-			draw_line(Vector2(mid, box.end.y), p + Vector2(0, -4), Color("f2c230"), 2.0)
-			draw_circle(p + Vector2(0, -4), 4.0, Color("f2c230"))
-		x += iw + APART + nw + gap
-	_round_box(box.grow(2.0), Color("f2c230"), 14)
+	var p: Vector2 = item["point"]
+	if p.y - box.end.y > 10.0:
+		draw_line(Vector2(box.get_center().x, box.end.y), p + Vector2(0, -4), Color(INK, 0.6), 5.0)
+		draw_line(Vector2(box.get_center().x, box.end.y), p + Vector2(0, -4), Color("4fe0c8"), 2.0)
+		draw_circle(p + Vector2(0, -4), 4.0, Color("4fe0c8"))
+	_round_box(box.grow(2.0), Color("4fe0c8"), 14)
 	_round_box(box, Color(INK, 0.95), 12)
-	x = box.position.x + 8.0
-	for item: Dictionary in grab_items:
-		var iw: float = _icon_width(item["action"])
-		_draw_icon(item["action"], Vector2(x, box.get_center().y))
-		x += iw + APART
-		_text(item["name"], Vector2(x, box.get_center().y - text_h * 0.5), name_size, PAPER, box)
-		x += _text_width(item["name"], name_size) + gap
+	var mid: float = box.position.y + TOP + top_h * 0.5
+	_draw_icon(item["action"], Vector2(box.position.x + SIDE, mid))
+	_text(name, Vector2(box.position.x + SIDE + iw + APART, mid - name_h * 0.5), name_size, PAPER, box)
+	if hold != "":
+		_text(hold, Vector2(box.position.x + SIDE, box.position.y + TOP + top_h + APART), hold_size, Color("bfb3a3"), box)
+	if fill >= 0.0:
+		var bar: Rect2 = Rect2(box.position.x + SIDE, box.end.y - 7.0, box.size.x - SIDE * 2.0, 4.0)
+		_round_box(bar, Color("3b3346"), 2)
+		_round_box(Rect2(bar.position, Vector2(bar.size.x * clampf(fill, 0.0, 1.0), bar.size.y)), Color("4fe0c8"), 2)
+
+
+## While Alt is held: the name of everything usable nearby, in a small tag above each one.
+func _draw_labels() -> void:
+	var size_px: int = 15
+	for l: Dictionary in labels:
+		var words: String = l["name"]
+		var ts: Vector2 = _text_size(words, size_px)
+		var p: Vector2 = l["point"]
+		var want: Rect2 = Rect2(p.x - ts.x * 0.5 - SIDE, p.y - 8.0 - ts.y - TOP * 2.0, ts.x + SIDE * 2.0, ts.y + TOP * 2.0)
+		if not Rect2(Vector2.ZERO, size).intersects(want):
+			continue
+		var box: Rect2 = _make_room(want)
+		if p.y - box.end.y > 6.0:
+			draw_line(Vector2(box.get_center().x, box.end.y), p, Color(PAPER, 0.5), 1.5)
+		_round_box(box, Color(INK, 0.8), 9)
+		_text(words, box.position + Vector2(SIDE, TOP), size_px, Color("ffd98a"), box)
+
+
+const POP_TIME := 2.2
+
+
+## "+3 scrap" and the like: they rise from the crate and fade.
+func _draw_pops() -> void:
+	if not to_screen.is_valid():
+		return
+	var size_px: int = 18
+	for pop_item: Dictionary in pops:
+		var age: float = pop_item["age"]
+		var fade: float = clampf((POP_TIME - age) / 0.6, 0.0, 1.0)
+		var base: Vector2 = to_screen.call(pop_item["at"]) + Vector2(0, -24.0 - 34.0 * (1.0 - exp(-age * 2.0)))
+		var words: Array = pop_item["words"]
+		var line_h: float = _text_size("A", size_px).y
+		var w: float = 0.0
+		for line: String in words:
+			w = maxf(w, _text_width(line, size_px))
+		var h: float = TOP * 2.0 + line_h * float(words.size()) + APART * float(words.size() - 1)
+		var box: Rect2 = _make_room(Rect2(base.x - w * 0.5 - SIDE, base.y - h, w + SIDE * 2.0, h))
+		_round_box(box, Color("2e6b4f", 0.9 * fade), 12)
+		var y: float = box.position.y + TOP
+		for line: String in words:
+			_text(line, Vector2(box.get_center().x - _text_width(line, size_px) * 0.5, y), size_px, Color(Color("e9ffd9"), fade), box)
+			y += line_h + APART
 
 
 func _draw_message() -> void:
@@ -811,8 +878,8 @@ func draw_stores(s: Stores, at: Vector2, title: String = "In the stores") -> Rec
 
 # --- The menu in the middle of the screen ---
 
-const ROW_H := 54.0
-const PICTURE := 44.0
+const ROW_H := 46.0
+const PICTURE := 38.0
 
 ## What each kind of thing in the stores is called, for the stores screen.
 const STORE_NAMES: Dictionary[String, String] = {
@@ -823,9 +890,9 @@ const STORE_NAMES: Dictionary[String, String] = {
 ## keeps running behind it, so it's see-through at the edges.
 func _draw_panel() -> void:
 	var rows: Array[Dictionary] = panel.rows
-	var title_size: int = 22
-	var name_size: int = 20
-	var small: int = 17
+	var title_size: int = 20
+	var name_size: int = 18
+	var small: int = 16
 	var ts: Vector2 = _text_size(panel.title, title_size)
 	var line_h: float = _text_size("A", name_size).y
 	# How wide each part of a row is.
@@ -840,7 +907,7 @@ func _draw_panel() -> void:
 	var row_w: float = PICTURE + APART + name_w + (24.0 + needs_w if needs_w > 0.0 else 0.0) + (24.0 + note_w if note_w > 0.0 else 0.0)
 	var pause_w: float = _pause_size().x
 	var extra: Vector2 = _panel_extra_size()
-	var footer: Array[Array] = [["choose", "Choose"], ["jump", "OK"], ["grab", "Back"]]
+	var footer: Array[Array] = [["choose", "Choose"], ["jump", "OK"], ["grab", "Close"]]
 	var footer_w: float = _hints_width(footer)
 	var message: Array[String] = []
 	var w: float = maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0
@@ -850,15 +917,7 @@ func _draw_panel() -> void:
 	if not message.is_empty():
 		msg_h = float(message.size()) * _text_size("A", small).y + float(message.size() - 1) * APART + APART
 	var h: float = TOP + maxf(ts.y, 44.0) + APART + ROW_H * float(rows.size()) + (APART + extra.y if extra.y > 0.0 else 0.0) + msg_h + APART + 34.0 + TOP
-	# In the middle of the space that's free: right of the height chart, and left of any cards about damage.
-	var left: float = CHART.end.x + 70.0
-	var right: float = size.x - 8.0
-	for b: Rect2 in boxes:
-		if b.position.x > size.x * 0.6 and b.position.y < 260.0:
-			right = minf(right, b.position.x - 12.0)
-	var x: float = clampf((left + right) * 0.5 - w * 0.5, 8.0, maxf(8.0, size.x - w - 8.0))
-	var y: float = clampf(size.y * 0.47 - h * 0.5, 92.0, maxf(92.0, size.y - h - 8.0))
-	var box: Rect2 = Rect2(x, y, w, h)
+	var box: Rect2 = _panel_place(Vector2(w, h))
 	boxes.append(box)
 	panel.panel_rect = box
 	if panel.paused:
@@ -915,9 +974,43 @@ func _draw_panel() -> void:
 		var words: String = "Paused"
 		var ps: Vector2 = _text_size(words, 22)
 		var pb: Rect2 = Rect2(box.get_center().x - ps.x * 0.5 - SIDE, box.position.y - ps.y - TOP * 2.0 - 12.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
-		boxes.append(pb)
+		boxes.append(grab_avoid)
+		pb = _make_room(pb)
+		boxes.erase(grab_avoid)
 		_round_box(pb, Color("f2c230"), 10)
 		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+
+
+## Where a panel goes: beside the machine it's for, level with it, on the side away from you. If you're standing on
+## that side, it goes past you. It never covers you or anything else on the screen, and it stays on the screen.
+func _panel_place(s: Vector2) -> Rect2:
+	var near: Rect2 = panel_near if panel_near.size != Vector2.ZERO else grab_avoid
+	var lowest: Vector2 = Vector2(CHART.end.x + 20.0, 60.0)
+	var highest: Vector2 = size - s - Vector2(8, 8)
+	var keep_off: Array[Rect2] = [grab_avoid.grow(10.0)]
+	for b: Rect2 in boxes:
+		keep_off.append(b.grow(6.0))
+	var both: Rect2 = near.merge(grab_avoid)
+	var first: float = -1.0 if near.get_center().x < grab_avoid.get_center().x else 1.0
+	var tries: Array[Rect2] = []
+	for way: float in [first, -first]:
+		var x: float = both.end.x + 24.0 if way > 0.0 else both.position.x - 24.0 - s.x
+		for k: int in 61:
+			var dy: float = 16.0 * float((k + 1) / 2) * (-1.0 if k % 2 == 1 else 1.0)
+			tries.append(Rect2(Vector2(x, near.get_center().y - s.y * 0.5 + dy), s))
+	for strict: bool in [true, false]:
+		for r: Rect2 in tries:
+			var c: Rect2 = Rect2(r.position.clamp(lowest, highest), s)
+			if strict and (absf(c.position.x - r.position.x) > 4.0 or c.position.y > near.end.y or c.end.y < near.position.y):
+				continue
+			var hit: bool = false
+			for k: Rect2 in keep_off:
+				if c.intersects(k):
+					hit = true
+					break
+			if not hit:
+				return c
+	return Rect2(tries[0].position.clamp(lowest, highest), s)
 
 
 ## How wide the pictures of what a row needs are: a picture and a number for each, then dots for heat.

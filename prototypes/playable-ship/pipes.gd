@@ -35,9 +35,15 @@ class Piece:
 	var a: Vector2i
 	var b: Vector2i
 	var broken: bool = false
-	## A valve you've built into it, and whether it's shut.
+	## A valve you've built into it, and how far open it is, from 0 (shut) to 1 (wide open).
 	var valve: bool = false
-	var shut: bool = false
+	var amount: float = 1.0
+	## Shut means turned all the way closed. Setting it turns the valve all the way one way or the other.
+	var shut: bool:
+		get:
+			return amount <= 0.01
+		set(v):
+			amount = 0.0 if v else 1.0
 
 	func has(n: Vector2i) -> bool:
 		return a == n or b == n
@@ -162,6 +168,33 @@ func joined(whole_only: bool = false, open_only: bool = false) -> bool:
 				seen[m] = true
 				todo.append(m)
 	return false
+
+
+## How far open the way from the tank to the boiler is, from 0 to 1: the best way through, where each way is only
+## as open as its most closed valve. 1 with no valves, and 0 if they aren't joined.
+func throttle() -> float:
+	if tank.is_empty() or boiler.is_empty():
+		return 0.0
+	var best: Dictionary[Vector2i, float] = {}
+	var todo: Array[Vector2i] = tank.duplicate()
+	for n: Vector2i in todo:
+		best[n] = 1.0
+	var out: float = 0.0
+	while not todo.is_empty():
+		var n: Vector2i = todo.pop_back()
+		var here: float = best[n]
+		if boiler.has(n):
+			out = maxf(out, here)
+			continue
+		for p: Piece in pieces_at(n):
+			var through: float = minf(here, p.amount if p.valve else 1.0)
+			if through <= 0.01:
+				continue
+			var m: Vector2i = p.other(n)
+			if through > best.get(m, 0.0) + 0.0001:
+				best[m] = through
+				todo.append(m)
+	return out
 
 
 ## The shortest way to lay pipe from one set of places to another, around anything solid. Pieces outside cost

@@ -385,7 +385,7 @@ func _draw() -> void:
 	_draw_winch()
 	_draw_crank(CRANK_LEFT, flight.set_left, flight.left)
 	_draw_crank(CRANK_RIGHT, flight.set_right, flight.right)
-	_draw_valve(VALVE_WORKSHOP, flight.open_workshop)
+	_draw_valve(VALVE_WORKSHOP, flight.workshop_amount)
 	_draw_scoop_handle()
 	_draw_damage()
 	for i: int in LAMPS.size():
@@ -889,20 +889,31 @@ func _draw_damage() -> void:
 			draw_mark(self, "fix", mark, 11.0 * big, DARK)
 
 
-func _draw_valve(at: Vector2, open: bool) -> void:
-	# Open: the handle follows the pipe. Shut: it crosses the pipe, with a cross above it.
+## A hand wheel on the pipe. Its spokes turn as you open or shut it, and its middle glows as hot as it's open. Wide
+## open, the bar follows the pipe; shut, it crosses it, with a cross above.
+func _draw_valve(at: Vector2, amount: float) -> void:
 	var p: Vector2 = at + Vector2(0, -42)
 	_beam(at, p, Color("8d97a3"), 5.0)
-	draw_circle(p, 17.0, DARK)
-	if using == "valve":
-		draw_arc(p, 14.0, 0.0, TAU, 22, USE, 4.0)
-	draw_circle(p, 11.0, HOT if open else Color("5d5560"))
-	var d: Vector2 = Vector2(0, 21) if open else Vector2(21, 0)
-	_beam(p - d, p + d, Color("f3ead2"), 6.0, 4.0)
-	if not open:
+	_hand_wheel(p, Vector2.DOWN, amount, using == "valve", 17.0)
+	if amount <= 0.01:
 		for k: float in [-1.0, 1.0]:
 			draw_line(p + Vector2(-6, -28 - 6 * k), p + Vector2(6, -28 + 6 * k), DARK, 6.0)
 			draw_line(p + Vector2(-6, -28 - 6 * k), p + Vector2(6, -28 + 6 * k), Color("fff4dc"), 3.0)
+
+
+## A valve's hand wheel: a rim, spokes that turn with how far open it is, and a bar that swings from across the pipe
+## (shut) to along it (open).
+func _hand_wheel(m: Vector2, along: Vector2, amount: float, active: bool, r: float) -> void:
+	draw_circle(m, r, DARK)
+	draw_arc(m, r - 3.0, 0.0, TAU, 22, USE if active else Color("c9a25a"), 4.0)
+	draw_circle(m, r - 7.0, Color("5d5560").lerp(HOT, clampf(amount, 0.0, 1.0)))
+	var spin: float = amount * PI * 1.5
+	for k: int in 3:
+		var spoke: Vector2 = Vector2.from_angle(spin + TAU * float(k) / 3.0) * (r - 4.0)
+		draw_line(m, m + spoke, Color("c9a25a", 0.8), 2.0)
+	var d: Vector2 = along.normalized()
+	var h: Vector2 = d.orthogonal().rotated(-PI * 0.5 * clampf(amount, 0.0, 1.0)) * (r + 2.0)
+	_beam(m - h, m + h, Color("f3ead2"), 5.0, 3.0)
 
 
 # --- Rooms ---
@@ -1174,7 +1185,7 @@ func _draw_laid() -> void:
 			draw_circle(e, 8.0, DARK)
 			draw_circle(e, 5.5, Color("c9a25a"))
 		if p.valve:
-			_draw_pipe_valve((a + b) * 0.5, b - a, not p.shut, using == "pipe_valve" and using_piece == p)
+			_draw_pipe_valve((a + b) * 0.5, b - a, p.amount, using == "pipe_valve" and using_piece == p)
 		elif Pipes.piece_inside(p.a, p.b):
 			var m: Vector2 = (a + b) * 0.5
 			var across: Vector2 = (b - a).normalized().orthogonal() * 8.0
@@ -1182,14 +1193,9 @@ func _draw_laid() -> void:
 			draw_line(m - across, m + across, Color("8d97a3"), 3.0)
 
 
-## A valve you've built into your pipe. Open, its handle runs along the pipe; shut, it crosses it.
-func _draw_pipe_valve(m: Vector2, along: Vector2, open: bool, active: bool) -> void:
-	var d: Vector2 = along.normalized()
-	draw_circle(m, 15.0, DARK)
-	draw_arc(m, 12.0, 0.0, TAU, 20, USE if active else Color("c9a25a"), 4.0)
-	draw_circle(m, 9.0, HOT if open else Color("5d5560"))
-	var h: Vector2 = (d if open else d.orthogonal()) * 17.0
-	_beam(m - h, m + h, Color("f3ead2"), 5.0, 3.0)
+## A valve you've built into your pipe. Wide open, its bar runs along the pipe; shut, it crosses it.
+func _draw_pipe_valve(m: Vector2, along: Vector2, amount: float, active: bool) -> void:
+	_hand_wheel(m, along, amount, active, 15.0)
 
 
 ## The boiler's fire door. Open, it takes heat from the pipe; shut, it doesn't, and slowly goes cold.

@@ -1,10 +1,10 @@
 extends Node
-## A menu in the middle of the screen. Using the forge, a crate or the stores, or pressing build, opens one.
-## The game keeps running behind it. Up and down (or left and right) move through it, confirm chooses, and back
-## closes it. The pause button in its corner stops the game until it's pressed again. It works with the mouse,
-## the keyboard and a controller.
+## A small panel beside a machine with real settings: the forge and the stores, and the build list beside you. The
+## game keeps running. Up and down move through it, confirm or a click chooses, and the use key, Esc or B closes it.
+## Walking left or right closes it too, because you've walked away. The pause button in its corner stops the game
+## until it's pressed again. It works with the mouse, the keyboard and a controller.
 ##
-## This only keeps track of the menu and reads the controls. hud.gd draws it, and hands.gd decides what each
+## This only keeps track of the panel and reads the controls. hud.gd draws it, and hands.gd decides what each
 ## choice does.
 
 ## Somebody chose a row. "kind" is which menu, and "key" is the row.
@@ -108,12 +108,10 @@ func _process(dt: float) -> void:
 	_ignore = maxf(0.0, _ignore - real)
 	# Hold a direction and it keeps going, a little quicker after the first step.
 	var v: float = Input.get_axis("climb_up", "climb_down") + Input.get_axis("ui_up", "ui_down")
-	var h: float = Input.get_axis("move_left", "move_right") + Input.get_axis("ui_left", "ui_right")
+	# Left and right walk away from it instead, which closes it.
 	var way: int = 0
-	if absf(v) > 0.5 and absf(v) >= absf(h):
+	if absf(v) > 0.5:
 		way = 1 if v > 0.0 else -1
-	elif absf(h) > 0.5:
-		way = 1 if h > 0.0 else -1
 	if way == 0 or _ignore > 0.0:
 		_held_way = 0
 		return
@@ -160,7 +158,7 @@ func _input(event: InputEvent) -> void:
 		handled = event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")
 	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		_choose()
-	elif event.is_action_pressed("grab") or event.is_action_pressed("grab_2") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+	elif event.is_action_pressed("grab") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		close()
 	else:
 		handled = false

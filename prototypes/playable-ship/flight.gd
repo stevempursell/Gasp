@@ -47,7 +47,13 @@ var left: float = T.START_BALLOON
 var right: float = T.START_BALLOON
 var set_left: float = T.START_BALLOON
 var set_right: float = T.START_BALLOON
-var open_workshop: bool = true
+## How far open the forge's valve is, from 0 (shut) to 1 (wide open). The forge works that much of its full speed.
+var workshop_amount: float = 1.0
+var open_workshop: bool:
+	get:
+		return workshop_amount > 0.01
+	set(v):
+		workshop_amount = 1.0 if v else 0.0
 ## The boiler's fire door. Shut, the boiler takes no heat from the pipe and slowly goes cold.
 var boiler_door_open: bool = true
 
@@ -205,7 +211,14 @@ func boiler_open() -> bool:
 
 ## How warm the boiler is trying to get: as warm as its pipe lets it, if it's getting the heat it needs.
 func warmth_wanted() -> float:
-	return boiler_helps() * boiler_fed
+	return boiler_helps() * boiler_fed * boiler_throttle()
+
+
+## How far open the boiler's way is: its door and every valve on its pipe. A half-open valve lets half through.
+func boiler_throttle() -> float:
+	if not connected() or not boiler_door_open:
+		return 0.0
+	return pipes.throttle()
 
 
 ## Turns a point on the ship into a place in the sky: how far across, then how high.
@@ -383,12 +396,13 @@ func _move_heat(dt: float) -> void:
 	var shop_gets: float = gets_through(Part.PIPE_WORKSHOP)
 	var propeller: float = T.PROPELLER_USE * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
 	var feeding: bool = boiler_open()
+	var throttle: float = boiler_throttle()
 	var need: Array[float] = [
 		clampf((set_left - left) / burner_gets(0), 0.0, most),
 		clampf((set_right - right) / burner_gets(1), 0.0, most),
 		propeller * absf(set_speed) * dt,
-		minf(T.WORKSHOP_SPEED * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0,
-		T.BOILER_USE * dt if feeding else 0.0]
+		minf(T.WORKSHOP_SPEED * workshop_amount * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0,
+		T.BOILER_USE * throttle * dt if feeding else 0.0]
 	var got: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	var supply: float = minf(T.PIPE_SPEED * dt, tank)
 	for pass_number: int in 5:
@@ -587,7 +601,7 @@ func reach(goal_x: float) -> float:
 	var slow: float = T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0
 	var hungry: float = T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0
 	var crossing: float = absf(goal_x - x) / (T.FULL_SPEED * slow)
-	var boiler: float = T.BOILER_USE * crossing if boiler_open() else 0.0
+	var boiler: float = T.BOILER_USE * boiler_throttle() * crossing if boiler_open() else 0.0
 	var spare: float = maxf(0.0, tank - T.PROPELLER_USE * hungry * crossing - boiler)
 	var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
 	var top: float = height_with(minf(usable(), T.BALLOON_FULL * 2.0))
