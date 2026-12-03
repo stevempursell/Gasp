@@ -145,6 +145,10 @@ Pipe is an **auto-joining set**: the game picks the right piece from which neigh
 Things players grab need to **stand out from the ship behind them**: a clear outline and a brighter handle. Each one
 has the part players grab as its own layer, so the game can light it up.
 
+**The targeted-thing highlight (Steve, 2026-12-03, not decided yet):** version 6 shows a teal outline round whatever
+you're about to use. In the long run Steve wants something brighter: a brighter outline piece, or a **sparkle** on the
+thing. Make a sample of each when the machines are drawn, for Steve to choose.
+
 | Piece | What players do with it | Size | States and frames | Layers or pieces, and why | Joins | When |
 |---|---|---|---|---|---|---|
 | **Tank** | Holds the gathered heat. Pipes go in and out. Must be swappable for better tanks | About 72 × 96 (version 4: 84 × 116 units). First pass: 64 × 64 | **Fill level** (empty to full, 6 steps, or a fill layer the game crops); vent open | Shell; **window** showing the gas; gas fill layer; glow; pipe ports at fixed heights; vent. The gas swirling in the window is made in code from the library's Fog (section 9) | Stands on the floor. Pipe ports at the standard pipe height | Now |
