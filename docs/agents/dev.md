@@ -34,7 +34,10 @@ Art files (Art's), UX specs (UX's), site and store copy (Content's), `main` (the
   them passing, and new features add checks.
 - **Screenshots** go in the prototype's git-ignored `captures/` folder.
 - **Steve plays a copy** the PM makes with `git archive`, started with `play.ps1`.
-- **Controls:** keyboard and mouse, and gamepad. Both must fully work (`docs/direction/playable.md`). Version 6 uses
+- **Controls:** keyboard and mouse, and gamepad. Both must fully work (`docs/direction/playable.md`); the mouse can
+  help but never be needed.
+- **The Steam Deck stays a target** ([Steve, 2026-12-03](../direction/2026-12-03-steam-deck.md)): text and prompts must
+  read at 1280 × 800. Version 6 uses
   [Barotrauma-style controls](../direction/2026-12-03-controls.md).
 - **Text fits its shape:** measure it, don't eyeball it. Leave at least 16 px at the sides, 10 px at the top and
   bottom, and 12 px between pieces of text.

@@ -18,6 +18,8 @@ Deliver specs with exact numbers and finished frames, on your own worktree and b
 ## Targets
 - **Keyboard and mouse, and gamepad, both fully supported.** Version 6 uses the mouse to pick targets, like Barotrauma.
   A controller falls back to the nearest thing in front of the player.
+- **The Steam Deck stays a target** ([Steve, 2026-12-03](../direction/2026-12-03-steam-deck.md)): everything works on a
+  gamepad alone, and text reads at 1280 × 800.
 - **Show it on the ship first:** balloons swell and sag, valves turn, steam stops, lamps glow. Keep screen text small.
 - **Screens are rooms you walk to** ([Steve's note](../direction/2026-12-02-rooms-not-menus.md)). Panels open beside
   the thing you use, never in the middle of the screen.
