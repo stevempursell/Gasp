@@ -38,7 +38,7 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Item | Source and how it was made | Licence | Status |
 |---|---|---|---|
-| | | | None yet |
+| Pirate Cove v1.0 by bubbabba (16 px side-scroller pack, with day, sunset, night and cursed palettes) | Bought or downloaded by Steve. Zips kept in `art/third-party/pirate-cove/`, which Git ignores | Pack licence: use and edit in free and commercial games. You may not resell or redistribute the assets themselves (edited or not) as, or inside, another asset pack, tileset or template, use them to train AI models, or mint them as NFTs. Credit (bubbabba) appreciated but not required. Keep the pack out of any public repo | Kept in case it is useful, not used in the game yet |
 
 ## Sound and music
 
