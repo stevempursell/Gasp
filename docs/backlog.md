@@ -1,5 +1,9 @@
 # Backlog
 
+> **Mostly a record (2026-12-03).** The numbered tasks below are from the old Unreal game. Since the Godot move
+> (2026-11-30), the work is the playable ship, built one version at a time: Steve's feedback and each version's plan are
+> in the dated notes in `docs/direction/`, and who is working on what is in `docs/team/roster.md`.
+
 The PM owns this file. Steve sets the priorities. Check items against the game before calling them done or open.
 
 Status: `open`, `in progress (<agent>)`, `blocked (<why>)`, `done (<date>)`.

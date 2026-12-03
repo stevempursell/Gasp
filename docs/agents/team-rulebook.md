@@ -87,7 +87,8 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
 - **Why:** cache files and stray files cluttered Square One's history; multi-line replacements failed silently on
   CRLF files.
 - **How to apply:** never `git add .`; add files by name. Never rewrite pushed history; revert with a new commit and
-  keep unrelated work. Leave Unreal's `Intermediate/`, `Saved/`, `DerivedDataCache/` and `Binaries/` out of git.
+  keep unrelated work. Leave engine caches out of git (Godot's `.godot/`; for the old Unreal project, `Intermediate/`,
+  `Saved/`, `DerivedDataCache/` and `Binaries/`).
   Check every search-and-replace actually happened.
 - **Source:** Square One lessons, 2026-11.
 

@@ -1,5 +1,9 @@
 # Performance and the Steam Deck
 
+> **Out of date (2026-11-30).** This is from the old Unreal first-person game, kept as a record. GASP is now a Godot
+> side-view game: follow [Steve's Godot direction](direction/2026-11-30-godot-direction.md) and the newest notes in
+> `docs/direction/`.
+
 Backlog F14. This page holds the Deck graphics profile, the benchmark, and the frame times measured so far.
 
 **The Deck holds 40 fps** on every scene of the benchmark (Steve's run, 2026-11-27; see "Steam Deck" below). The

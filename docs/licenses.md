@@ -17,8 +17,8 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Item | Licence | What it asks of us | Status |
 |---|---|---|---|
-| Unreal Engine 5.8 (Epic Games) | Unreal Engine EULA | Royalty on gross revenue over a lifetime threshold per product (check the current EULA terms). A credit notice naming Unreal Engine and Epic Games' copyright in the credits or documentation (check the exact wording in the current EULA). Engine third-party components carry their own notices (check Epic's list for what ships in a packaged game) | In use, check before demo |
-| Blender | GPL | Nothing for what we make with it: models and renders are ours. Blender itself is never shipped | In use |
+| Unreal Engine 5.8 (Epic Games) | Unreal Engine EULA | Royalty on gross revenue over a lifetime threshold per product (check the current EULA terms). A credit notice naming Unreal Engine and Epic Games' copyright in the credits or documentation (check the exact wording in the current EULA). Engine third-party components carry their own notices (check Epic's list for what ships in a packaged game) | Not in the Godot game. Only the old Unreal project on `main`, kept as a record |
+| Blender | GPL | Nothing for what we make with it: models and renders are ours. Blender itself is never shipped | Not in use since the Godot move |
 | Visual Studio 2022 Community | Microsoft licence terms | Check the terms for commercial use by an individual developer | To install |
 | Steamworks SDK | Steamworks SDK Access Agreement | Steam integration terms; check for credit requirements | Not yet used |
 
@@ -32,7 +32,7 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Font | Licence | What it asks of us | Status |
 |---|---|---|---|
-| Roboto (Regular, Medium, Bold), Google, the copy that ships with Unreal in `Engine/Content/Slate/Fonts` | Apache License 2.0 | Keep the licence notice with the shipped fonts and credit it on the credits screen | In use (F12 HUD, 2026-11-26) |
+| Roboto (Regular, Medium, Bold), Google, the copy that ships with Unreal in `Engine/Content/Slate/Fonts` | Apache License 2.0 | Keep the licence notice with the shipped fonts and credit it on the credits screen | Old Unreal HUD only (F12, 2026-11-26); not in the Godot game |
 
 ## Art, models and textures
 

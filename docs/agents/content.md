@@ -1,6 +1,6 @@
 # Content brief
 
-**First, read `docs/agents/team-rulebook.md` and `docs/agents/content-rulebook.md`.** Then `docs/brief.md`.
+**First, read `docs/agents/team-rulebook.md` and `docs/agents/content-rulebook.md`.** Then [Steve's Godot direction](../direction/2026-11-30-godot-direction.md) and [how it plays](../direction/how-it-plays.md). `docs/brief.md` is a record of the old Unreal plan only.
 
 ## The job
 The Steam store page, the demo page, store art briefs, release notes, and the website if Steve wants one. Not started

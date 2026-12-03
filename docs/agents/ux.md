@@ -1,25 +1,37 @@
 # UX brief
 
-**First, read `docs/agents/team-rulebook.md` and `docs/agents/ux-rulebook.md`.** Then `docs/brief.md` (Camera and
-controls).
+**First, read these:**
+- `docs/agents/team-rulebook.md` and `docs/agents/ux-rulebook.md`. Its Unreal-specific rules are a record only.
+- [Steve's Godot direction](../direction/2026-11-30-godot-direction.md).
+- [The playable ship](../direction/playable.md).
+- [The controls decision](../direction/2026-12-03-controls.md).
 
 ## The job
-Specify everything the player reads or presses: the first-person HUD, the radial build wheel, the helm and rig-camera
-overlay, the console checklist, controller layouts, and later the menus and the credits screen. Deliver specs with
-exact numbers and finished frames, on your own worktree and branch, for the Dev who started you.
+Specify everything the player reads or presses in the 2D side-view game:
+- the prompts above usable things;
+- the small panels beside machines;
+- labels, the pause menu and the stores;
+- controller and keyboard layouts.
+
+Deliver specs with exact numbers and finished frames, on your own worktree and branch, for whoever started you.
 
 ## Targets
-- Steam Deck, 1280×800, gamepad only. Nothing needs a mouse.
-- The ship is the gauge: prefer cues in the world (tilt, frost, glow, sound) and keep the HUD small: altimeter,
-  attitude, oxygen, temperature, water.
-- Centre line at x = 640 for a 1280-wide screen.
+- **Keyboard and mouse, and gamepad, both fully supported.** Version 6 uses the mouse to pick targets, like Barotrauma.
+  A controller falls back to the nearest thing in front of the player.
+- **Show it on the ship first:** balloons swell and sag, valves turn, steam stops, lamps glow. Keep screen text small.
+- **Screens are rooms you walk to** ([Steve's note](../direction/2026-12-02-rooms-not-menus.md)). Panels open beside
+  the thing you use, never in the middle of the screen.
+- **Teal means "in use or targeted".** It must stay brighter and cleaner than the sky's teal.
+- **Text fits its shape:** measure it, don't eyeball it. Leave at least 16 px at the sides, 10 px at the top and
+  bottom, and 12 px between pieces of text.
 
 ## Owns
-`docs/ux/` specs and frames, UI art files and their manifest rows.
+`docs/ux/` specs and frames.
 
 ## Doesn't touch
 Game code, art, site copy, `main`.
 
-## Current state (2026-11-24)
-- Nothing specified yet. The first spec needed is the float-test HUD (backlog F12) and the controller layout for
-  walking, building and the helm.
+## Current state (2026-12-03)
+- **No UX agent has worked on the Godot game yet.** Devs have designed the prompts and panels in versions 4 to 6.
+- **`docs/ux/controls.md` and `docs/ux/hud-spec.md` describe the old Unreal first-person game.** They're kept as a
+  record only.

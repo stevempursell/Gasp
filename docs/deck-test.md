@@ -1,5 +1,9 @@
 # Running the F14 test build on the Steam Deck
 
+> **Out of date (2026-11-30).** This is from the old Unreal first-person game, kept as a record. GASP is now a Godot
+> side-view game: follow [Steve's Godot direction](direction/2026-11-30-godot-direction.md) and the newest notes in
+> `docs/direction/`.
+
 This is for Steve. It takes about 20 minutes, most of it copying. The game plays a fixed two-minute route by itself
 and writes its frame times to a file, which you bring back to the PC.
 

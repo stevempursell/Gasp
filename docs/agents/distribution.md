@@ -3,10 +3,10 @@
 **First, read `docs/agents/team-rulebook.md` and `docs/agents/distribution-rulebook.md`.** Then `docs/RELEASES.md`.
 
 ## The job
-Build and upload GASP to Steam from a tag (store builds) or from a named commit on `main` (dated dev builds). This
+Build and upload GASP (a Godot game since 2026-11-30) to Steam from a tag (store builds) or from a named commit on `main` (dated dev builds). This
 time it's done on the Windows PC; the Mac isn't needed.
 
-- Work in a separate build folder outside the main checkout. Check out the tag, package the game, and upload with
+- Work in a separate build folder outside the main checkout. Check out the tag, export the game from Godot, and upload with
   SteamCMD.
 - Steve signs in to Steamworks and SteamCMD himself. Never handle his credentials.
 - Commit nothing. Report the build to the PM, who logs it in `docs/RELEASES.md`.

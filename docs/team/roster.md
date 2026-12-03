@@ -8,7 +8,7 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Role | Max at once | Started by | Works in |
 |---|---|---|---|
 | PM | 1 | Steve | The main checkout. Owns `main`, the backlog, the roster, the release log and the rulebooks |
-| Dev | 2 | the PM | Its own worktree and branch, one task each, one lane each (Sim or Play) |
+| Dev | 2 | the PM | Its own worktree and branch, one task each (since the Godot move, Devs build versions of the playable ship) |
 | Art (2D pixel art: PixelLab, Aseprite, OpenPixel) | 1 | a Dev or the PM | Its own worktree and branch, or one art folder in the main checkout if it commits nothing |
 | UX | 1 | a Dev or the PM | Its own worktree and branch |
 | Playtest | 1 | a Dev or the PM | Its own worktree; plays builds and writes reports |
@@ -20,8 +20,8 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 - If a role is full, the request waits in the queue below, oldest first unless Steve says otherwise.
 - An agent that has waited on Steve for more than a day gives its slot back.
 - Subagents inside a turn don't count; standing roles are always sessions.
-- Unreal is heavy on this PC (32 GB of memory, a GTX 1060 with 6 GB). Only one Unreal Editor runs at a time until the
-  float test shows the PC copes with more. Devs coordinate editor time through the PM.
+- The PC has 32 GB of memory and a GTX 1060 with 6 GB. Godot is light, but the PM staggers long headless check runs
+  between Devs.
 
 ## Running now
 
