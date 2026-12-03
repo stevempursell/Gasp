@@ -33,3 +33,33 @@ Steve added:
 **What this means:** the scale and grid are fine, but the look isn't the concept art's yet. Before drawing the rest,
 Art C redoes the scale test's pieces in the concept art's style: muted, earthy colours, dark broken outlines, a
 grown-up player, worn and patched surfaces, warm lamp light, and lots of small detail. Steve then judges it again.
+
+## Later: style pass 2
+After Art C's second style pass (`art/collection/test/scale-test-style2.png`), Steve wrote:
+
+> Much closer artwork but the characters are too stick like and the background too grid like. Just feels less organic and more toy/lego like.
+
+**What this means:**
+- **It's much closer,** but not there yet.
+- **The characters are too thin and stiff,** like stick figures. They need more body, clothing and life.
+- **The background is too grid-like,** and the whole thing feels like toy bricks instead of something organic and
+  hand-made.
+
+## Later: cut the pieces out of the concept art
+Steve wrote:
+
+> I don't see how it's so hard to just recreate the concept art but as individual items and assets.
+
+The PM explained that redrawing by hand, pixel by pixel, keeps coming out simpler and stiffer than the concept art.
+The PM suggested cutting each piece out of Steve's own concept pictures: shrink them so the figure is 48 px tall,
+then clean each piece up in Aseprite and split it into layers. Pieces the pictures don't show would come from new
+concept images, made with Steve's original prompt and the earlier images as references. The PM asked whether to
+switch Art C to that method, and Steve answered:
+
+> Yes
+
+**What this means:**
+- **Art C stops drawing by hand** and cuts the pieces out of the concept art instead. It cleans them up and keeps
+  them modular.
+- **Test first:** the welder as the player, the engine-room and bedroom walls, the deck with its railing, pipe, and
+  the wheel, a gauge and a valve. Then Steve judges it.
