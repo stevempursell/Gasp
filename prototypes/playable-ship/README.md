@@ -1,22 +1,35 @@
 # The playable ship: fly it yourself
 
-This is the fifth version of [the playable ship](../../docs/direction/playable.md). **Spot** a wreck, **dive** for
+This is the sixth version of [the playable ship](../../docs/direction/playable.md). **Spot** a wreck, **dive** for
 heat, **get out** before the storm wrecks the ship, **climb** to the wreck and bring the boiler home in its crate,
 **build** it wherever you like and **lay pipe** to it. After that, **choose** where to go next. It's a rough version to
 play and change.
 
+**New in version 6: one key, and things work where they are.**
+- **One use key.** E (Y on an Xbox controller, Triangle on a PlayStation one) uses whatever's highlighted. The second
+  key is gone.
+- **One thing is highlighted at a time.** It has a teal outline and one prompt above it. With the mouse, it's whatever
+  the mouse is over, as long as you can reach it. Otherwise, and always on a controller, it's the nearest thing in front
+  of you. Turn round to pick something behind you.
+- **The prompt says what will happen,** such as "E Close valve", "E Open crate" or "E Take wheel". Underneath, smaller,
+  it says what holding the key does, such as "Hold: carry".
+- **Simple things just happen, with no menu.** Tap a valve and you see its wheel spin open or shut, and a puff of
+  steam. Hold the key and it turns bit by bit, so you can leave it part open; a bar under the prompt shows how far. Tap
+  a crate and it's opened straight into the stores, with "+4 scrap" rising out of it. Hold on a crate to pick it up. Tap
+  the boiler's door to open or shut it. Tap the wheel to take it, and tap again or jump to step away.
+- **The forge and the stores open a small panel beside them,** not in the middle of the screen, and never over you.
+  The game keeps going. Walk away, or press the use key or Esc, and it closes. The pause button's still in its corner.
+- **Hold Alt** (X on an Xbox controller, Square on a PlayStation one) to see the name of everything you can use nearby.
+- **You can click too.** Clicking what's under the mouse is the same as the use key: click to tap, or hold the button
+  down.
+
 **New in version 5:**
 - **Ladders just work.** Press up or down at a ladder and you climb it straight away. You step off at the top or the
   bottom by walking off, and running past one never grabs it.
-- **The button and a name above what's in front of you,** such as "E Wheel". With two things in reach, both show in
-  one line, each with its own button: "E Wheel   Q Books". A thin line runs down to each one.
-- **Teal means you're using it.** Whatever you're steering, cranking, carrying or have a menu open on turns teal, and
-  goes back to its own colours when you let go.
+- **Teal means you're using it,** or that it's what the use key will use.
 - **Valves for the heat.** The boiler takes heat from the tank all the time, so it costs you something now. Shut its
   door, or build a valve into your pipe and shut that, and it stops taking heat and slowly goes cold. The forge's
   valve works the same way.
-- **Menus in the middle of the screen.** The forge, the build button, crates and the stores each open one. The game
-  keeps going behind it. Every menu has a pause button in its corner.
 - **The stores are in the ship.** Use the ledger on the wall of the hold to see them, or the desk in the store room
   once you've built it.
 
@@ -41,65 +54,80 @@ folder. Screen sync is off because Godot runs at about 6 frames a second with it
 frames a second, so it doesn't run the graphics card flat out.
 
 ## Controls
-**Grab what's in front of you, then see what it does.** Standing in front of something you can use shows its button
-and name above it, such as "E Wheel". If two things are in reach, both show in one line, each with its own button, and
-pressing either one uses that thing. If there are three or more, the two closest show. Turn or step towards another
-one to bring it up. Whatever you're using turns teal. Once you've grabbed something, a bar at the bottom shows what the
-controls do. **Press up or down at a ladder to climb it.**
+**One key uses what's highlighted.** Walk up to something and it's highlighted in teal, with one prompt above it that
+says what the use key will do: "E Take wheel", "E Close valve", "E Open crate". With the mouse, whatever the mouse is
+over is highlighted instead, if you can reach it, and clicking it is the same as the use key. Otherwise, it's the
+nearest thing in front of you, so turn round to pick something behind you. Hold Alt to see the name of everything
+nearby. **Press up or down at a ladder to climb it.**
 
 | | Keyboard and mouse | Xbox controller | PlayStation controller |
 |---|---|---|---|
-| Grab, and let go | E | Y | Triangle |
-| Grab the second thing in reach | Q | X | Square |
+| Use what's highlighted, or let go | E, or click it | Y | Triangle |
+| See the names of everything nearby (hold) | Alt | X | Square |
 | Walk, and work whatever you're holding | W A S D | Left stick | Left stick |
 | Jump, or confirm while you're holding something | Space | A | Cross |
 | Build, or stop building | B | B | Circle |
 | Zoom in and out at the wheel | Scroll wheel | D-pad up and down | D-pad up and down |
 | Start again | R | View | Create |
 | Menu | Esc | Menu | Options |
-| Pause | P | Menu, while a menu's open | Options, while a menu's open |
+| Pause | P | Menu, while a panel's open | Options, while a panel's open |
 
-The arrow keys also walk and work things. The D-pad only zooms, and moves through the menus. The menu has the **steady
-view**, which keeps the ship level while the sky tips. You can also turn the sound off there.
+The arrow keys also walk and work things. The D-pad only zooms, and moves through the panels. The menu has the
+**steady view**, which keeps the ship level while the sky tips. You can also turn the sound off there.
 
-| What you grab | What the movement controls do | Confirm |
+**What a tap and a hold do:**
+
+| What's highlighted | Tap the use key | Hold the use key |
 |---|---|---|
-| Wheel | Up and down send the ship up or down, and keep the balance you've set. Left and right change its speed. | |
+| A valve (the forge's, or one in your pipe) | Opens it or shuts it all the way. Its wheel spins and lets off steam. | Turns it bit by bit, the other way from how it is. Let go to leave it part open. |
+| The boiler's door | Opens or shuts it | |
+| A crate | Opens it into the stores, with "+4 scrap" rising out of it | Picks it up. A crate that's tied down is untied first. |
+| The wheel, a burner crank, the scoop or the winch | Takes hold of it. Tap again, or walk off, to let go. | |
+| The forge or the stores | Opens a small panel beside it | |
+
+A part-open valve lets that much heat through: half open, the boiler gets half the heat it wants, and the forge works
+at half speed.
+
+| What you're holding | What the movement controls do | Confirm |
+|---|---|---|
+| Wheel | Up and down send the ship up or down, and keep the balance you've set. Left and right change its speed. | Step away |
 | Burner crank | Up for more heat, down for less | |
-| Workshop valve, a valve in your pipe, or the boiler's door | Up opens it, down shuts it | |
 | Scoop | Down lowers it, up reels it in (hold) | |
 | Winch | Move the hook | Hook something, or put it down |
-| A crate you're carrying | Walk to carry it | Put it down |
+| A crate you're carrying | Walk to carry it. The use key puts it down. | Put it down and tie it there |
 
-**Menus.** The forge, a crate, the stores' ledger and the build button each open a menu in the middle of the screen.
-The game keeps going behind it. Move through it with up and down (W S, the arrow keys, the D-pad or the stick).
-Confirm chooses. Grab, build, Esc or B on a controller closes it. The pause button in its top corner stops the game
-until you press it again: P, Menu or Options, or click it.
+**Panels.** The forge and the stores' ledger each open a small panel beside them, and the build button opens the
+build list beside you. The game keeps going. Move through it with up and down (W S, the arrow keys, the D-pad or the
+stick), or point at a row with the mouse. Confirm or a click chooses. The use key, build, Esc or B on a controller
+closes it, and so does walking away to the left or right. The pause button in its top corner stops the game until you
+press it again: P, Menu or Options, or click it.
 
 **To go faster:**
-- With a crank, the valve or the scoop, just **walk away** and you'll let go. They stay where you left them.
-- Press grab **while you're still running**. You'll lunge for whatever's in front of you and hang on.
-- If a crate's right beside something, both show above them, each with its own button.
+- With a crank or the scoop, just **walk away** and you'll let go. They stay where you left them.
+- Press the use key **while you're still running**. You'll lunge for whatever's in front of you.
+- If a crate's right beside something, lean on the crate for a moment to highlight it, or point at it with the mouse.
 
 ## Crates
-- **Use a crate to open its menu:** carry it, tie it down where it is, untie it, or open it.
-- **Choose carry to pick it up.** An outline shows where it'll go. A bright edge with a tick means it fits there. A
-  broken edge with a cross means it doesn't, such as over a ladder, a control or something that's been built. Confirm,
-  or press grab again, to put it down. If it doesn't fit, you keep hold of it.
+- **Hold the use key on a crate to pick it up.** A bar under its prompt fills while you hold. An outline shows where
+  it'll go. A bright edge with a tick means it fits there. A broken edge with a cross means it doesn't, such as over a
+  ladder, a control or something that's been built. Press the use key to put it down. If it doesn't fit, you keep hold
+  of it.
 - **Heavy crates slow you down,** and you can't climb a ladder while you're carrying one. Use the winch to get crates
   into and out of the hold.
-- **Tie it down** from its menu, wherever it is. A crate that's tied down has to be untied before you can carry it.
-- **Open it** from its menu. What's inside goes into the stores, and the empty crate's gone. Once it's in the stores, its
-  weight counts at the middle of the ship, so it doesn't tip the ship any more. You can't pack anything back into a
-  crate yet. The stores show for a moment whenever they change, and in the build menu and at the forge. To see
-  everything in them, use the ledger on the wall of the hold, or the desk in the store room once it's built.
+- **Jump while you're carrying it to put it down and tie it there.** A crate that's tied down doesn't slide. Holding
+  the use key on it unties it and picks it up.
+- **Tap the use key on a crate to open it.** What's inside goes into the stores, and "+4 scrap" or the like rises out
+  of it as the empty crate goes. Once it's in the stores, its weight counts at the middle of the ship, so it doesn't
+  tip the ship any more. You can't pack anything back into a crate yet. The stores show for a moment whenever they
+  change, and in the build list and at the forge. To see everything in them, use the ledger on the wall of the hold, or
+  the desk in the store room once it's built.
 - **Crates still slide** when the ship tips, and ones on deck can fall overboard. The hatch over the hold has a grating
   you can walk across, but crates fall through it into the hold, where they're safe. You can also carry a crate over
   the hatch and put it down, and it drops in.
 - **The boiler's crate is too heavy to slide,** so you can never lose it. It tips the ship a lot until you open it.
 
 ## Building
-Press the build button for a menu of what you've unlocked. Each one shows what it needs from the stores, and the
+Press the build button for a list of what you've unlocked, beside you. Each one shows what it needs from the stores, and the
 ones you haven't got enough for are dimmer and say "Need more". Choose one, and its outline appears in front of you.
 Walk to where you want it. The bar at the bottom says whether it fits, and which way it'll tip the ship. A small beam
 over the outline leans the same way. Confirm to build it. Press the build button again to stop.
@@ -112,10 +140,11 @@ over the outline leans the same way. Confirm to build it. Press the build button
   to keep going. Aim back along the last piece to take it up again, and it goes back in the stores. Connecting the tank
   to the boiler finishes the repair. Pipe inside the cabin or under the deck is safe, but it's usually longer. Pipe
   outside is shorter, but storms can break it. Pieces inside have a grey band.
-- **A valve:** once you've laid some pipe, it's on the build menu. It takes one piece of pipe. Walk along your pipe,
+- **A valve:** once you've laid some pipe, it's on the build list. It takes one piece of pipe. Walk along your pipe,
   and the piece it'll go into lights up. It only goes on pipe you can reach from the floor below it. Confirm to build
-  it there. Then grab the valve to open or shut it. The boiler only takes heat while every valve on its pipe is open,
-  and its own door is open too.
+  it there. Then tap the use key on the valve to open or shut it, or hold it to turn it bit by bit. The boiler only
+  takes heat while every valve on its pipe is open and its own door is open too, and it only takes as much as the most
+  closed valve on its way lets through.
 - **A new part:** walk to a broken burner, propeller or scoop, and its outline appears. Confirm to fit it.
 - **The store room:** its plans are in a crate on the wreck. Open that, and it's on the list. Build it on the deck or
   the cabin roof where it fits. You can walk straight through it, but crates you put inside it can't slide out. Its
@@ -124,7 +153,7 @@ over the outline leans the same way. Confirm to build it. Press the build button
 Built things stay where they are. Nothing can be built where it would cover a ladder or a control, or trap you.
 
 ## The forge
-Use the workshop to open the forge's menu. Choose pipe or a new part. Each shows what it makes, the scrap it
+Use the workshop to open the forge's panel, beside it. Choose pipe or a new part. Each shows what it makes, the scrap it
 takes and how much heat. Confirm to start, and it uses the scrap straight away. Then it works by itself, using heat
 through the workshop's valve, so you can go and fly or fix things. With the valve shut, it waits. The fire and the
 metal on the anvil glow while it's working. What it makes goes into the stores. The ship starts with some scrap, and
@@ -170,7 +199,7 @@ junk on the wreck has more. Scrap is heavy, so lots of it makes the ship harder 
   room. It's off to the right, so a full hold tips the ship that way until you use the cranks. You walk in front of
   crates down there, so they can't trap you.
 - **The boiler's heat:** once it's connected, the boiler takes a little heat from the tank all the time, and warms up
-  the ship. Shut its door, or a valve you've built into its pipe, and it stops taking heat and slowly goes cold. Open it
+  the ship. Shut its door, or a valve you've built into its pipe, and it stops taking heat and slowly goes cold. Leave a valve part open, and it takes part of the heat and warms the ship part of the way. Open it
   again when you've got heat to spare. The forge's valve, by the tank, works the same way for the forge.
 - **What's next:** once the boiler's working, take the wheel and fly towards the new beacon, or dive. Whichever way you
   fly fills up its bar, and the trip ends when one is full.
@@ -188,11 +217,13 @@ deck can be lost for good, but you can always finish the trip without it.
 
 ## Change how it feels
 Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also where you'll find:
-- **Grabbing:** `GRAB_REACH` is how close you need to be, `GRAB_EARLY` is how early you can press the button, and
-  `HANG_ON` is how hard you hang on. `_score` in `hands.gd` decides which of the things in reach comes first, and
-  lower scores win. `RUN_SPEED` is how fast you run between jobs.
-- **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. `OPEN_TIME`,
-  `TIE_TIME` and `UNTIE_TIME` are how long you hold. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
+- **Using things:** `GRAB_REACH` is how close you need to be, `GRAB_EARLY` is how early you can press the use key,
+  and `HANG_ON` is how hard you hang on. `_score` in `hands.gd` decides which of the things in reach is highlighted when
+  the mouse isn't over one, and lower scores win. `HOLD_TIME` is how long a press has to be to count as a hold.
+  `TURN_SPEED` is how quickly a valve turns while you hold, and `SWING_SPEED` how quickly a tapped one turns all the way.
+  `LABEL_REACH` is how near things have to be to get a label while you hold Alt, and `MOUSE_SLACK` is how close to
+  something's edge the mouse can be and still pick it. `RUN_SPEED` is how fast you run between jobs.
+- **Crates:** `CARRY_LIGHT` and `CARRY_HEAVY` are how fast you carry the lightest and heaviest ones. Where crates and buildings can't go is `KEEP_CLEAR` in `place.gd`.
 - **The forge and building:** `FORGE` has what pipe and new parts take and make. `START_SCRAP` is the scrap you start
   with. `BUILD_NEEDS` is what each thing needs from the stores, `LAY_REPEAT` is how quickly pipe goes down while you hold
   confirm, and `ROOM_SIZE` and `ROOM_WEIGHT` are for the store room. `BOOST_FROM` is how far right the boiler has to be
@@ -217,7 +248,8 @@ Most speeds, weights, heat amounts and timings are in `tuning.gd`. It's also whe
   a broken pipe that leads to another broken part. The other settings are `MOST_BROKEN` (0 turns damage off),
   `SAFE_TIME` and `BREAKS_AT`.
 
-`hands.gd` decides what you'd grab, what it does, and how building works. `player.gd` moves the sailor, and
+`hands.gd` decides what's highlighted, what the use key does to it, and how building works. `panel.gd` keeps track of
+the small panels, and `hud.gd` draws them, the prompt, the labels and the "+4 scrap" that rises from opened crates. `player.gd` moves the sailor, and
 `winch.gd` moves the hook. `place.gd` decides where things fit, `pipes.gd` is the grid that pipe is laid on, and
 `stores.gd` keeps what's in the stores. `art.gd` draws the small pictures of things. `storm.gd` moves the weather, and
 `storm_view.gd` draws it and the wrecks. `flight.gd` works out heat, speed, height, lean and damage. `ZONES` there sets
@@ -249,9 +281,12 @@ These commands use the `_console.exe` version of Godot:
 - `--headless --fixed-fps 60 --path prototypes\playable-ship -- --check` plays four whole trips: two with the keyboard
   and mouse, and two with a controller, each with and without junk from the wreck. Each trip builds the boiler in a
   different place and lays its pipe inside or outside. With each kind of control, it climbs the ladders by pressing up and down,
-  opens every menu and pauses it, builds a valve and uses it and the boiler's door, tries grabbing, using and letting
-  go of things, zooming, carrying, tying and opening crates, forging and fitting new parts, and laying pipe and taking
-  it up. It puts a crate beside every control, and makes sure you can still choose either one. It winches crates into
+  opens every panel, checks it sits beside its machine and off the player, and pauses it. It builds a valve, taps it
+  shut and open, holds it to leave it part open and checks the boiler gets that much heat, and taps the boiler's door.
+  It checks there's only ever one prompt, that it names the action, that the mouse picks what it's over, that Alt
+  labels everything nearby and that a tapped crate sends "+4 scrap" up. It tries using and letting go of things,
+  zooming, carrying, tying and opening crates, forging and fitting new parts, and laying pipe and taking
+  it up. It puts a crate beside every control, and makes sure you can still highlight either one. It winches crates into
   the hold, tips the ship as far as it goes, then gets everything out again. It checks where things can and can't be
   built, that pipe can reach the boiler wherever it fits, and that the store room keeps crates in. It levels the ship
   with a full hold and the boiler in three places. It also recovers with no heat and every part broken, both with and

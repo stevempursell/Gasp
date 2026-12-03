@@ -15,10 +15,10 @@ const Pipes := preload("res://pipes.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "grab_2": KEY_Q}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "grab_2": JOY_BUTTON_X}
+	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X}
 
 var game: Node
 var mode: String = ""
@@ -323,7 +323,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open():
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS:
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -335,6 +335,36 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 
 func take(key: String) -> bool:
 	return await grab(key, PLACES[key])
+
+
+const VALVE_KEYS: Array[String] = ["valve", "pipe_valve", "boiler"]
+
+## Goes to a valve or the boiler's door and taps the use key, if it needs to, so it ends up open or shut. A tapped
+## valve takes a moment to turn all the way.
+func set_valve(key: String, place: Vector2, open: bool, piece: Object = null) -> bool:
+	for attempt: int in 5:
+		await put_down()
+		await get_to(place)
+		await lean_off()
+		if lit() != key:
+			await _face(place.x)
+		if lit() == key and (piece == null or game.hands.target.piece == piece):
+			var t: Object = game.hands.target
+			# A tap on a part-open valve shuts it, so it can take two to open it all the way.
+			for k: int in 2:
+				if game.hands.is_open(t) != open or open and game.hands.amount_of(t) < 1.0:
+					await tap("grab")
+					await wait(0.6)
+			return game.hands.is_open(t) == open and game.hands.amount_of(t) in [0.0, 1.0]
+	return false
+
+
+## Holds the use key down for a while, then lets go.
+func hold_use(seconds: float) -> void:
+	press("grab", true)
+	await wait(seconds)
+	press("grab", false)
+	await wait(0.06)
 
 
 func shot(label: String) -> void:
@@ -494,9 +524,7 @@ func forge(what: int, how_many: int) -> bool:
 			await shot_once("the-forge")
 			await put_down()
 		if not f.open_workshop:
-			await take("valve")
-			await tap("up")
-			await put_down()
+			await set_valve("valve", Ship.VALVE_WORKSHOP, true)
 		if not await until(func() -> bool: return f.stores.count[kind] >= want, 20.0) and f.tank < 1.0 and not _waits_for_heat:
 			note("out of heat for the forge, so getting more")
 			await gather(1, f.stored() + 35.0, true)
@@ -901,17 +929,16 @@ func carry_crate(c: Crate, to_x: float) -> bool:
 	return false
 
 
-## Walks up to a crate and picks it up.
+## Walks up to a crate and picks it up, by holding the use key on it. A crate that's tied down is untied first.
 func pick_up(c: Crate) -> bool:
-	if c.tied and not await use_crate(c, "untie"):
-		return false
 	if not await use_crate(c, "carry"):
 		return false
 	await wait(0.1)
 	return game.player.held == c
 
 
-## Walks up to a crate, uses it, and chooses something from its menu. Returns whether that was chosen.
+## Walks up to a crate until it's highlighted, then: "open" taps the use key, "carry" holds it, "untie" holds it and
+## puts the crate straight back down, and "tie" picks it up and puts it down tied with jump. Returns whether it worked.
 func use_crate(c: Crate, key: String) -> bool:
 	await put_down()
 	await run_to(c.position.x - signf(c.position.x - float(game.player.position.x)) * (c.size.x * 0.5 + 20.0))
@@ -921,20 +948,30 @@ func use_crate(c: Crate, key: String) -> bool:
 		await _face(c.position.x)
 	if game.hands.target == null or game.hands.target.crate != c:
 		return false
-	await tap("grab")
-	await wait(0.1)
-	if not menu_open("crate"):
-		return false
-	if key == "open":
-		await shot_once("crate-menu-" + Crate.NAMES[c.kind].replace(" ", "-"))
-	return await pick(key)
+	match key:
+		"open":
+			await tap("grab")
+			return true
+		"carry", "untie", "tie":
+			await hold_use(T.HOLD_TIME + 0.15)
+			if game.player.held != c:
+				return false
+			if key == "carry":
+				return true
+			await wait(0.1)
+			if key == "tie":
+				await tap("jump")
+			else:
+				await tap("grab")
+			await wait(0.1)
+			return not c.carried and c.tied == (key == "tie")
+	return false
 
 
-## Opens a crate from its menu, so what's inside goes into the stores.
+## Opens a crate with a tap of the use key, so what's inside goes into the stores.
 func open_crate(c: Crate) -> bool:
 	if not await use_crate(c, "open"):
 		note("couldn't open the %s at %s, from %s: lit %s" % [Crate.NAMES[c.kind], c.position.round(), game.player.position.round(), game.hands.target.key if game.hands.target else "nothing"])
-		await close_menu()
 		return false
 	await until(func() -> bool: return c.unpacked, 2.0)
 	await wait(0.2)
@@ -1280,9 +1317,7 @@ func trip(title: String, plan: Dictionary) -> void:
 func shut_boiler(with_valve: bool) -> void:
 	var f: Flight = game.flight
 	if not with_valve:
-		if await grab("boiler", f.boiler_at):
-			await tap("down")
-		await put_down()
+		await set_valve("boiler", f.boiler_at, false)
 		return
 	var stand: Vector2 = Vector2.INF
 	for p: Object in f.pipes.pieces:
@@ -1306,8 +1341,7 @@ func shut_boiler(with_valve: bool) -> void:
 	for p: Object in f.pipes.pieces:
 		if p.get("valve"):
 			var mid: Vector2 = (Pipes.at(p.get("a")) + Pipes.at(p.get("b"))) * 0.5
-			if await grab("pipe_valve", Ship.stand_for(mid)):
-				await tap("down")
+			if await set_valve("pipe_valve", Ship.stand_for(mid), false, p):
 				await shot_once("valve-shut")
 			break
 	await put_down()
@@ -1392,8 +1426,31 @@ func click(at: Vector2) -> void:
 		await frames(3)
 
 
+## Moves the mouse to somewhere on the screen. The window can be a different size, so it works out where that is on it.
+func mouse_to(at: Vector2) -> void:
+	var e: InputEventMouseMotion = InputEventMouseMotion.new()
+	e.position = get_viewport().get_final_transform() * at
+	e.global_position = e.position
+	e.relative = Vector2(12, 0)
+	Input.parse_input_event(e)
+	await frames(3)
+
+
+## Whether the open panel is right beside the machine it's for, and off the player.
+func _panel_beside() -> bool:
+	var p: Node = game.hud.panel
+	var near: Rect2 = game.hud.panel_near
+	var r: Rect2 = p.panel_rect
+	# Beside the machine, or just past you if you're on that side of it.
+	var both: Rect2 = near.merge(game.hud.grab_avoid)
+	var gap: float = maxf(r.position.x - both.end.x, both.position.x - r.end.x)
+	var level: bool = r.position.y < near.end.y + 40.0 and r.end.y > near.position.y - 40.0
+	return near.size != Vector2.ZERO and gap > -1.0 and gap < 60.0 and level and not r.intersects(game.hud.grab_avoid)
+
+
 ## The stores open from the ledger on the wall of the hold, then from the desk in the store room once it's built.
-## Every menu has a pause button in its corner, for the keyboard, a controller and the mouse.
+## Each panel opens beside its machine, not in the middle, and never covers you. Every panel has a pause button in
+## its corner, for the keyboard, a controller and the mouse. Walking away closes it.
 func _panel_check() -> void:
 	var with: String = "controller: " if use_pad else "keyboard: "
 	await again()
@@ -1410,13 +1467,14 @@ func _panel_check() -> void:
 	var t_was: float = game.ship._t
 	await wait(0.3)
 	say(menu_open("stores") and game.ship._t > t_was and not get_tree().paused, with + "using it opens the stores, and the game keeps going")
+	say(_panel_beside(), with + "the stores open beside the ledger, and don't cover you (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
 	await shot_once("stores-in-the-hold")
 	say(p.pause_rect.size.x > 20.0 and p.panel_rect.encloses(p.pause_rect), with + "the stores have a pause button in their corner")
 	tap("pause")
 	await frames(12)
 	t_was = game.ship._t
 	await frames(10)
-	say(get_tree().paused and p.paused and game.ship._t == t_was and menu_open("stores"), with + "pause stops the game behind the menu")
+	say(get_tree().paused and p.paused and game.ship._t == t_was and menu_open("stores"), with + "pause stops the game behind the panel")
 	await shot_once("stores-paused")
 	tap("pause")
 	await frames(12)
@@ -1433,28 +1491,44 @@ func _panel_check() -> void:
 		await tap("build")
 		await wait(0.3)
 		say(not menu_open() and game.hands.held == null, "controller: B closes the stores")
-	# Each menu has its pause button: the forge, building and a crate.
+	# Walking away closes it too.
+	await _face(spot.get_center().x)
+	await tap("grab")
+	await wait(0.3)
+	var opened: bool = menu_open("stores")
+	press("left", true)
+	await wait(0.4)
+	press("left", false)
+	await wait(0.2)
+	say(opened and not menu_open() and game.hands.held == null, with + "walking away from the stores closes them")
+	# The forge and the build list have their pause buttons too.
 	await climb(Ship.HOLD_LADDER, true)
-	for kind: String in ["forge", "build", "crate"]:
+	for kind: String in ["forge", "build"]:
 		match kind:
 			"forge":
 				await take("bench")
 			"build":
 				await get_to(Vector2(40, 0))
 				await tap("build")
-			"crate":
-				var c: Crate = game.crates[4]
-				await use_crate(c, "none")
 		await wait(0.3)
-		say(menu_open(kind) and p.panel_rect.encloses(p.pause_rect) and p.pause_rect.size.x > 20.0, with + "the %s menu has a pause button in its corner" % kind)
+		say(menu_open(kind) and p.panel_rect.encloses(p.pause_rect) and p.pause_rect.size.x > 20.0, with + "the %s panel has a pause button in its corner" % kind)
+		say(not p.panel_rect.intersects(game.hud.grab_avoid), with + "the %s panel doesn't cover you" % kind)
+		if kind == "forge":
+			say(_panel_beside(), with + "the forge's panel opens beside the forge (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
+			await shot_once("panel-beside-the-forge")
+			if not use_pad:
+				var queued: int = f.queue.size()
+				await click(p.row_rects[0].get_center())
+				await wait(0.2)
+				say(f.queue.size() == queued + 1 and menu_open("forge"), "mouse: clicking a row in the forge's panel makes it")
 		tap("pause")
 		await frames(12)
-		await shot_once("%s-menu-paused" % kind)
+		await shot_once("%s-panel-paused" % kind)
 		say(get_tree().paused and menu_open(kind), with + "and it pauses the game")
 		tap("pause")
 		await frames(12)
 		await close_menu()
-		say(not menu_open() and not get_tree().paused, with + "back closes the %s menu" % kind)
+		say(not menu_open() and not get_tree().paused, with + "back closes the %s panel" % kind)
 	# Once the store room's built, the stores open from its desk instead.
 	# Where the trips build it, with the apples out of the way.
 	var apples: Crate = game.crates[4]
@@ -1470,11 +1544,13 @@ func _panel_check() -> void:
 	await shot_once("store-room-desk")
 	say(await grab("stores", Vector2(spot.get_center().x, 0.0)) and menu_open("stores"), with + "the stores open from the desk in the store room")
 	await wait(0.3)
+	say(_panel_beside(), with + "beside the desk")
 	await shot_once("stores-in-the-store-room")
 	await close_menu()
 
 
-## Valves you build into your pipe, and the boiler's door, decide whether the boiler takes heat from the tank.
+## Valves you build into your pipe, and the boiler's door, decide whether the boiler takes heat from the tank. A tap
+## opens or shuts a valve all the way. Holding turns it bit by bit, and a half-open valve lets half the heat through.
 func _valve_check() -> void:
 	var with: String = "controller: " if use_pad else "keyboard: "
 	await again()
@@ -1489,7 +1565,7 @@ func _valve_check() -> void:
 	var piece: Object = f.pipes.pieces[1]
 	var mid: Vector2 = (Pipes.at(piece.get("a")) + Pipes.at(piece.get("b"))) * 0.5
 	await get_to(Ship.stand_for(mid))
-	say(await open_build("valve"), with + "valves are on the build menu once there's pipe")
+	say(await open_build("valve"), with + "valves are on the build list once there's pipe")
 	await wait(0.2)
 	var on: Object = game.hands.valve_on
 	await shot_once("fitting-a-valve")
@@ -1499,30 +1575,53 @@ func _valve_check() -> void:
 	if on == null:
 		return
 	mid = (Pipes.at(on.get("a")) + Pipes.at(on.get("b"))) * 0.5
-	say(await grab("pipe_valve", Ship.stand_for(mid)), with + "grabs the valve")
-	await tap("down")
-	say(on.get("shut") and not f.boiler_open(), with + "down shuts it, and the boiler's cut off")
+	var stand: Vector2 = Ship.stand_for(mid)
+	await get_to(stand)
+	await _face(mid.x)
+	var items: Array = game.hud.grab_items
+	say(lit() == "pipe_valve" and items.size() == 1 and items[0]["name"] == "Close valve", with + "the valve has one prompt: %s %s (%s)" % [game.hud.word_for("grab"), "Close valve", items.map(func(i: Dictionary) -> String: return i["name"])])
+	await shot_once("prompt-over-a-valve")
+	say(await set_valve("pipe_valve", stand, false, on), with + "a tap shuts the valve, with no menu")
+	say(on.get("shut") and not f.boiler_open() and game.hands.held == null, with + "the boiler's cut off, and your hands are free")
 	used = f.outs[Flight.Out.BOILER]
 	await wait(T.BOILER_COOLS * 0.5)
 	say(f.outs[Flight.Out.BOILER] - used < 0.01 and f.warmth < 0.75, with + "shut, the boiler takes no heat and starts to cool (%.2f)" % f.warmth)
 	await shot_once("valve-shut")
-	await tap("up")
-	say(not on.get("shut") and f.boiler_open(), with + "up opens it again")
-	await put_down()
-	say(await grab("boiler", f.boiler_at), with + "grabs the boiler's door")
-	await tap("down")
-	say(not f.boiler_door_open and not f.boiler_open(), with + "down shuts the boiler's door, and it takes no heat")
+	say(await set_valve("pipe_valve", stand, true, on), with + "another tap opens it all the way")
+	say(f.boiler_open() and on.get("amount") == 1.0, with + "and the boiler takes heat again")
+	# Holding turns it bit by bit, the other way from how it is.
+	await lean_off()
+	await _face(mid.x)
+	press("grab", true)
+	await wait(T.HOLD_TIME + 0.5)
+	items = game.hud.grab_items
+	var words: String = items[0]["name"] if items.size() == 1 else ""
+	var fill: float = items[0]["fill"] if items.size() == 1 else -1.0
+	await shot_once("turning-a-valve")
+	await wait(0.6)
+	press("grab", false)
+	await wait(0.2)
+	var amount: float = on.get("amount")
+	say(words == "Closing valve" and fill > 0.0 and fill < 1.0, with + "holding the use key turns it, and the prompt says so with a fill (%s, %.2f)" % [words, fill])
+	say(amount > 0.15 and amount < 0.85, with + "letting go leaves it part open (%.2f)" % amount)
+	say(absf(f.boiler_throttle() - amount) < 0.01 and f.boiler_open(), with + "a part-open valve lets that much through to the boiler (%.2f)" % f.boiler_throttle())
+	await wait(2.0)
+	var part_used: float = f.outs[Flight.Out.BOILER]
+	await wait(2.0)
+	var rate: float = (f.outs[Flight.Out.BOILER] - part_used) / 2.0
+	say(absf(rate - T.BOILER_USE * amount) < T.BOILER_USE * 0.15, with + "it takes about that much heat (%.3f a second, wide open %.3f)" % [rate, T.BOILER_USE])
+	say(await set_valve("pipe_valve", stand, true, on), with + "a tap shuts a part-open valve, and another opens it all the way")
+	say(await set_valve("boiler", f.boiler_at, false), with + "a tap shuts the boiler's door")
+	say(not f.boiler_door_open and not f.boiler_open() and game.hands.held == null, with + "and it takes no heat")
 	await shot_once("boiler-door-shut")
-	await tap("up")
-	say(f.boiler_door_open and f.boiler_open(), with + "up opens it")
-	await put_down()
+	say(await set_valve("boiler", f.boiler_at, true) and f.boiler_open(), with + "another tap opens it")
 	await wait(1.0)
 	await shot_once("valves-open")
 	say(heat_gap(base) < 0.01, with + "no heat appeared or went missing with the valves (%.4f)" % heat_gap(base))
 
 
-## Standing in front of something shows its button and name above it. With two things in reach, both show, each
-## with its own button. Only what you're using is teal.
+## One prompt, above the one thing that's highlighted, naming what the use key does. The mouse picks what it's over,
+## if you can reach it. Holding Alt labels everything nearby. What's highlighted or in use is teal.
 func _prompt_check() -> void:
 	var with: String = "controller: " if use_pad else "keyboard: "
 	await again()
@@ -1532,17 +1631,32 @@ func _prompt_check() -> void:
 	await _face(Ship.HELM.x)
 	await wait(0.3)
 	var items: Array = game.hud.grab_items
-	say(items.size() == 1 and items[0]["action"] == "grab" and items[0]["name"] == "Wheel", with + "at the wheel, its button and name show above it (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
-	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and they don't cover you")
-	say(game.ship.using == "" and not game.crates.any(func(c: Crate) -> bool: return c.in_use), with + "nothing's teal while you're not using it")
+	var names: Array = items.map(func(i: Dictionary) -> String: return i["name"])
+	say(items.size() == 1 and items[0]["action"] == "grab" and items[0]["name"] == "Take wheel", with + "at the wheel, one prompt says what the use key does (%s)" % [names])
+	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and it doesn't cover you")
+	say(game.ship.using == "wheel", with + "the wheel's teal while it's highlighted")
 	await shot_once("prompt-one-thing")
 	await tap("grab")
 	await wait(0.3)
-	say(game.at_wheel and game.ship.using == "wheel" and game.hud.grab_items.is_empty(), with + "the wheel turns teal while you steer, and the button above it goes")
+	say(game.at_wheel and game.ship.using == "wheel" and game.hud.grab_items.is_empty(), with + "a tap takes the wheel, it stays teal, and the prompt goes")
 	await shot_once("teal-while-steering")
-	await put_down()
-	say(game.ship.using == "", with + "and back to normal when you let go")
-	# A crate beside the wheel: both show, each with its own button.
+	await tap("jump")
+	await wait(0.2)
+	say(not game.at_wheel and game.hands.held == null, with + "jump steps away from the wheel")
+	# The forge's valve: one prompt, and a tap shuts it with no menu.
+	await get_to(Ship.VALVE_WORKSHOP)
+	await _face(Ship.VALVE_WORKSHOP.x)
+	items = game.hud.grab_items
+	say(lit() == "valve" and items.size() == 1 and items[0]["name"] == "Close valve" and items[0]["hold"] != "", with + "at the forge's valve, the prompt says Close valve, and what holding does (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	await shot_once("prompt-over-the-forge-valve")
+	await tap("grab")
+	await wait(0.6)
+	say(not game.flight.open_workshop and not menu_open() and game.hands.held == null, with + "a tap shuts it, with no menu")
+	say(game.hud.grab_items.size() == 1 and game.hud.grab_items[0]["name"] == "Open valve", with + "and the prompt says Open valve")
+	await tap("grab")
+	await wait(0.6)
+	say(game.flight.open_workshop, with + "another tap opens it")
+	# A crate beside the wheel: still just one prompt.
 	var c: Crate = game.crates[1]
 	c.lost = false
 	c.freeze = false
@@ -1552,25 +1666,53 @@ func _prompt_check() -> void:
 	await run_to(Ship.HELM.x + 8.0)
 	await wait(0.3)
 	items = game.hud.grab_items
-	var names: Array = items.map(func(i: Dictionary) -> String: return i["name"])
-	say(items.size() == 2 and items[0]["action"] == "grab" and items[1]["action"] == "grab_2" and names.has("Wheel") and names.has("Books"), with + "with a crate beside the wheel, both show, each with its own button (%s)" % [names])
-	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "in one line that doesn't cover you")
-	await shot_once("prompt-two-things")
-	var second: String = "crate" if names[1] == "Books" else "wheel"
-	await tap("grab_2")
-	await wait(0.3)
-	if second == "wheel":
-		say(game.at_wheel, with + "the second button takes the wheel")
+	say(items.size() == 1 and not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "with a crate beside the wheel, there's still one prompt, off you (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	if not use_pad:
+		# The mouse picks whichever one it's over.
+		await mouse_to(game._screen(c.position))
+		await wait(0.2)
+		items = game.hud.grab_items
+		say(game.hands.by_mouse and game.hands.target != null and game.hands.target.crate == c and items.size() == 1 and items[0]["name"] == "Open crate", "mouse: over the crate, the crate's highlighted (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+		say(c.in_use and game.ship.using == "crate", "mouse: and it's teal")
+		await shot_once("mouse-picks-the-crate")
+		await mouse_to(game._screen(Ship.HELM + Vector2(0, -60)))
+		await wait(0.2)
+		say(game.hands.by_mouse and lit() == "wheel", "mouse: over the wheel, the wheel's highlighted")
+		await mouse_to(game._screen(Ship.HELM + Vector2(0, -900)))
+		await wait(0.2)
+		say(not game.hands.by_mouse and lit() != "", "mouse: over nothing, it's whatever's nearest in front of you again")
+		await mouse_to(Vector2(-200, -200))
+		await wait(0.1)
 	else:
-		say(menu_open("crate") and c.in_use, with + "the second button opens the crate's menu, and the crate turns teal")
-		await shot_once("teal-crate-menu")
-		await pick("carry")
-		await wait(0.3)
-		say(c.carried and c.in_use, with + "carrying it, it stays teal")
-		await shot_once("teal-carrying-crate")
+		say(game.hands.mouse_at == Vector2.INF, "controller: the mouse doesn't pick anything")
+	# Hold Alt (or X, or Square) to see the name of everything nearby.
+	hold("labels", true)
+	await wait(0.3)
+	var labels: Array = game.hud.labels.map(func(l: Dictionary) -> String: return l["name"])
+	say(labels.size() >= 3 and labels.has("Books"), with + "holding %s labels everything nearby (%s)" % [game.hud.word_for("labels"), labels])
+	await shot_once("alt-labels")
+	hold("labels", false)
+	await wait(0.2)
+	say(game.hud.labels.is_empty(), with + "and letting go hides them")
+	# Hold to pick a crate up. It's teal while you carry it.
+	say(await use_crate(c, "carry"), with + "holding the use key on a crate picks it up")
+	await wait(0.3)
+	say(c.carried and c.in_use, with + "carrying it, it's teal")
+	await shot_once("teal-carrying-crate")
 	await put_down()
 	await wait(0.3)
-	say(game.hands.held == null and not c.in_use, with + "letting go puts everything back to normal")
+	say(game.hands.held == null and not c.carried, with + "the use key puts it down")
+	# Tap a crate of junk, and the scrap goes to the stores with a "+4 scrap" that rises out of it.
+	var junk: Crate = game._add_crate(Crate.Kind.JUNK, Vector2(-200.0, 0.0))
+	await wait(0.4)
+	var scrap: int = game.flight.stores.count["scrap"]
+	say(await use_crate(junk, "open"), with + "taps the junk")
+	await wait(0.3)
+	var pops: Array = game.hud.pops.map(func(p: Dictionary) -> String: return ", ".join(p["words"]))
+	say(junk.unpacked and game.flight.stores.count["scrap"] == scrap + T.JUNK_SCRAP and pops.has("+%d scrap" % T.JUNK_SCRAP), with + "a tap opens it straight into the stores, and +%d scrap rises from it (%s)" % [T.JUNK_SCRAP, pops])
+	await shot_once("crate-pop-up")
+	await wait(2.5)
+	say(game.hud.pops.is_empty(), with + "the words fade away")
 
 
 func _demo_prompts() -> void:
@@ -1703,7 +1845,8 @@ func _crowded_check() -> void:
 		await run_to(place.x)
 		say(first == key and got_crate and lit() == key, "with a crate beside the %s, you can choose either one (%s, %s, %s)" % [key, first, got_crate, lit()])
 		await tap("grab")
-		say(holding(key) or key == "bench" and menu_open("forge"), "and grab the %s" % key)
+		await wait(0.6 if key == "valve" else 0.1)
+		say(holding(key) or key == "bench" and menu_open("forge") or key == "valve" and not game.flight.open_workshop, "and use the %s" % key)
 		await put_down()
 
 
@@ -1834,12 +1977,9 @@ func _controls_check() -> void:
 	await put_down()
 	await wait(0.3)
 	say(f.set_left < left_was - 2.0 and f.set_right == set_was, with + "the left crank only turns down the left burner, and stays there (%.1f from %.1f, right %.1f from %.1f)" % [f.set_left, left_was, f.set_right, set_was])
-	await take("valve")
 	var valve_was: bool = f.open_workshop
-	await tap("down")
-	var shut: bool = not f.open_workshop
-	await tap("up")
-	say(valve_was and shut and f.open_workshop, with + "down shuts the workshop's valve and up opens it")
+	var shut: bool = await set_valve("valve", Ship.VALVE_WORKSHOP, false)
+	say(valve_was and shut and await set_valve("valve", Ship.VALVE_WORKSHOP, true), with + "a tap shuts the workshop's valve and another opens it")
 	await take("scoop")
 	f.height = 60.0
 	await tap("down")
@@ -1851,11 +1991,11 @@ func _controls_check() -> void:
 	# Nothing you hold makes you jump, and letting go doesn't either.
 	await take("bench")
 	await wait(0.2)
-	say(menu_open("forge") and game.hud.panel.rows[0]["key"] == "pipe", with + "using the forge opens its menu")
+	say(menu_open("forge") and game.hud.panel.rows[0]["key"] == "pipe", with + "using the forge opens its panel")
 	var queued: int = f.queue.size()
 	var feet: float = game.player.feet().y
 	await tap("jump")
-	say(f.queue.size() == queued + 1 and absf(feet - float(game.player.feet().y)) < 2.0 and menu_open("forge"), with + "confirming makes something without jumping, and the menu stays open")
+	say(f.queue.size() == queued + 1 and absf(feet - float(game.player.feet().y)) < 2.0 and menu_open("forge"), with + "confirming makes something without jumping, and the panel stays open")
 	await tap("grab")
 	await wait(0.3)
 	await tap("jump")
@@ -1873,13 +2013,16 @@ func _crate_controls(with: String) -> void:
 	await wait(0.4)
 	await get_to(Vector2(books.position.x + 60.0, 0))
 	await lean_on(books)
-	await tap("grab")
+	var items: Array = game.hud.grab_items
+	say(items.size() == 1 and items[0]["name"] == "Open crate" and items[0]["hold"] == "Hold: carry", with + "a crate's prompt says a tap opens it and holding carries it (%s)" % [items])
+	press("grab", true)
+	await wait(T.HOLD_TIME * 0.6)
+	var fill: float = game.hud.grab_items[0]["fill"] if game.hud.grab_items.size() == 1 else -1.0
+	await wait(T.HOLD_TIME * 0.4 + 0.15)
+	press("grab", false)
 	await wait(0.1)
-	var keys: Array = game.hud.panel.rows.map(func(r: Dictionary) -> String: return r["key"])
-	say(menu_open("crate") and keys == ["carry", "tie", "open", "close"] and not get_tree().paused, with + "using a crate opens its menu, and the game keeps going (%s)" % [keys])
-	say(game.hands.things().is_empty() and game.hud.grab_at == Vector2.INF, with + "while the menu's open, nothing else lights up")
-	await pick("carry")
-	say(not menu_open() and game.player.held == books and books.carried, with + "choosing carry picks it up")
+	say(fill > 0.0 and fill < 1.0, with + "a bar fills while you hold (%.2f)" % fill)
+	say(not menu_open() and game.player.held == books and books.carried and not get_tree().paused, with + "holding the use key picks it up, with no menu")
 	var was: float = books.position.x
 	press("right", true)
 	await wait(0.5)
@@ -1897,31 +2040,22 @@ func _crate_controls(with: String) -> void:
 	await run_to(-330.0)
 	await _face(-400.0)
 	say(game.hands.spot["why"] == "" and game.ship.outline["fits"], with + "away from the ladder, it fits")
-	await tap("jump")
-	await wait(0.3)
-	say(not books.carried and game.hands.held == null and books.position.y > -30.0 and books.position.y < 0.0, with + "confirming puts it down (%s)" % books.position.round())
-	# Tie it down where it is, from its menu.
-	await use_crate(books, "tie")
-	await wait(0.2)
-	say(books.tied and not books.carried and game.hands.held == null, with + "choosing tie ties it down where it is, and you let go")
-	await use_crate(books, "close")
-	await wait(0.1)
-	keys = game.hud.panel.rows.map(func(r: Dictionary) -> String: return r["key"])
-	say(keys.is_empty() and books.tied and game.hands.held == null, with + "choosing close closes the menu")
-	await lean_on(books)
 	await tap("grab")
-	await wait(0.1)
-	keys = game.hud.panel.rows.map(func(r: Dictionary) -> String: return r["key"])
-	say(menu_open("crate") and keys[0] == "untie" and not keys.has("carry"), with + "a crate that's tied down can only be untied or opened (%s)" % [keys])
-	await tap("build")
 	await wait(0.3)
-	say(not menu_open() and game.hands.held == null and books.tied, with + "back closes the menu")
-	await use_crate(books, "untie")
-	say(not books.tied and not books.carried and game.hands.held == null, with + "choosing untie unties it")
+	say(not books.carried and not books.tied and game.hands.held == null and books.position.y > -30.0 and books.position.y < 0.0, with + "the use key puts it down (%s)" % books.position.round())
+	# Jump puts it down and ties it there.
+	say(await use_crate(books, "tie"), with + "picks it up again")
+	await wait(0.2)
+	say(books.tied and not books.carried and game.hands.held == null, with + "jump puts it down and ties it, and you let go")
+	await lean_on(books)
+	items = game.hud.grab_items
+	say(items.size() == 1 and items[0]["hold"] == "Hold: untie and carry", with + "a crate that's tied down says holding unties it (%s)" % [items])
+	say(await use_crate(books, "untie"), with + "holding unties and lifts it, and the use key puts it back down")
+	say(not books.tied and not books.carried and game.hands.held == null, with + "so it's untied where it was")
 	await pick_up(books)
 	await tap("grab")
 	await wait(0.2)
-	say(game.player.held == null and not books.held and not books.carried, with + "grab puts it down")
+	say(game.player.held == null and not books.held and not books.carried, with + "the use key puts it down")
 	# A heavy one is slow to carry, and you can't climb with it.
 	var heavy: Crate = game._add_crate(Crate.Kind.JUNK, Vector2(-300.0, 0.0))
 	heavy.fill({"scrap": 8})
@@ -1936,6 +2070,8 @@ func _crate_controls(with: String) -> void:
 	await put_down()
 	await wait(0.3)
 	say(not heavy.carried, with + "letting go puts it down, if there's room")
+	# A tap opens it into the stores.
+	say(await open_crate(books), with + "a tap opens the books into the stores")
 
 
 ## Lays pipe a piece at a time, takes it back up, and finds out where it can't go. None of it goes missing.
@@ -2289,8 +2425,7 @@ func _worst_check() -> void:
 	t = _time
 	# This time there's scrap from the wreck's junk to forge with.
 	f.stores.count["scrap"] = 12
-	await take("valve")
-	await tap("up")
+	await set_valve("valve", Ship.VALVE_WORKSHOP, true)
 	_waits_for_heat = true
 	for p: int in [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]:
 		say(await repair(p, 200.0), "with everything broken, made and fitted a new %s" % Flight.Part.keys()[p])
