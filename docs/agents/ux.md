@@ -18,7 +18,7 @@ exact numbers and finished frames, on your own worktree and branch, for the Dev 
 `docs/ux/` specs and frames, UI art files and their manifest rows.
 
 ## Doesn't touch
-Game code, 3D art, site copy, `main`.
+Game code, art, site copy, `main`.
 
 ## Current state (2026-11-24)
 - Nothing specified yet. The first spec needed is the float-test HUD (backlog F12) and the controller layout for

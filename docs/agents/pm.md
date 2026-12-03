@@ -29,8 +29,10 @@ Game code and art on Devs' or Art's branches, except by merging.
 ## Steve's setup
 - Windows 11 PC, the source of truth: 32 GB memory, GTX 1060 6 GB. PowerShell and Git Bash; no Python (use Perl or
   the engine's own scripting). `gh` is not installed; use `git` directly.
-- Unreal Engine 5.8 at `C:\Program Files\Epic Games\UE_5.8`. The Unreal MCP is connected when the editor runs.
-- Blender MCP for 3D work.
+- Godot 4.7.2 at `C:\Users\Steve\Downloads\Godot_v4.7.2-stable_win64.exe\` (the game's engine since 2026-11-30).
+- Art tools: PixelLab (MCP, free plan), Aseprite with the AI Artist plugin, and OpenPixel.
+- From the earlier Unreal plan, kept as a record: Unreal Engine 5.8 at `C:\Program Files\Epic Games\UE_5.8` (the
+  Unreal MCP connects when the editor runs) and the Blender MCP.
 - GitHub `stevempursell`; repo `https://github.com/stevempursell/Gasp` (private).
 - Steam Deck for testing. Steamworks sign-ins are Steve's.
 - A private itch.io page exists for test builds (never linked or called a demo). The Mac isn't needed for Steam.

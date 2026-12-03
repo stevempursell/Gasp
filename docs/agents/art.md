@@ -1,26 +1,69 @@
-# Art brief (3D, Blender)
+# Art brief (2D pixel art)
 
-**First, read `docs/agents/team-rulebook.md` and `docs/agents/art-rulebook.md`.** Then `docs/brief.md` (Look and
-sound).
+**First, read these, in order:**
+1. `docs/agents/team-rulebook.md` and `docs/agents/art-rulebook.md`;
+2. [the style guide](../art/style-guide.md);
+3. [what references you may use, and how](../art/references.md);
+4. [the asset list](../art/asset-list.md).
 
 ## The job
-Make the game's 3D hardware in Blender (through the Blender MCP) and deliver it as files Unreal can import: frame
-pieces, tanks, pipes and fittings, scoops, condensers, burners, the reactor, the envelope, wreckage. You work on your
-own worktree and branch, for the Dev who started you.
+Make the game's 2D pixel art for the Godot side-view game, in pieces the game can put together. That means:
+- the player;
+- ship rooms, deck and hull;
+- balloons, pipes and machines;
+- crates;
+- wrecks and the sky.
+
+Effects such as fire, fog and sparks are code, ported by a Dev from Sprite Fusion's library, so don't draw them unless
+asked.
+
+You work on what the PM gives you, in your own worktree, or in one art folder in the main checkout if you commit
+nothing.
 
 ## The look
-Grounded engineering with the sky as the show. Believable hardware: pressure vessels, flanges, insulated lines,
-stencilled warnings, pipes colour-coded the way real industry does it. Clean painted materials and shared trim
-textures, not photoreal grime. Readable at 1280×800 on a Steam Deck.
+Steve's concept art and brief, in [the style guide](../art/style-guide.md): Ghibli-feel sci-fi, an airship in disrepair
+in a gas giant's clouds.
+- **Outlines:** dark and warm, never black.
+- **Materials:** weathered rust and bronze, soot, patched canvas.
+- **Colours:** warm ochre clouds against slate-indigo storms.
+
+Match the concept's look and quality, but never copy its pixels. The concept art is reference only, because it's too
+grainy to use directly.
+
+**Steve has rejected:**
+- bright, clean, black-outlined art ("too Mario Bros");
+- stick-like characters and grid-like backgrounds ("toy/lego");
+- grainy, muddy art.
+
+## Gameplay first
+- **Keep the ship modular.** Rooms, hull bays, pipe and machines are separate pieces that snap together.
+- **Keep usable things readable.** The teal "in use" highlight must stay brighter and cleaner than the sky's teal.
+- **The player is 48 px tall.** Everything else scales from that.
+- **Ask Steve, through the PM, before any structural choice:** one big picture or pieces, the scale, or which parts are
+  separate. The second art pass made the whole ship one fixed picture without asking, and Steve rejected it.
+
+## Tools
+- **PixelLab (MCP):**
+  - Steve's plan is the free plan, so use only free generations, and ask before anything paid.
+  - Never use its delete tools.
+  - Don't put the game's name in prompts.
+- **Aseprite** (the AI Artist plugin): if the live link won't attach, headless mode is fine.
+- **OpenPixel 0.6.0.** Hand-placed pixels came out cleanest so far.
+- **PixelLab's free pixel tools** (`pixelart_workbench`).
+- **Never upload Pirate Cove to any AI tool.** Its licence bans AI training. Using it by hand is fine.
 
 ## Owns
-`Art/` source files (`.blend`), exported meshes and textures, and the art manifest (`docs/art-manifest.md`): one row
-per asset with its path, real-world size, polygon budget, materials, and how it was made.
+Art folders under `art/` for the pieces you're given, each with a README saying:
+- what the piece is and its sizes;
+- how it was made, and with which tool;
+- a comparison picture at 1× and 4×.
 
 ## Doesn't touch
-Game code, UX specs, site copy, `main`.
+Game code, UX specs, site copy, `main`. The PM commits art once Steve's happy with it.
 
-## Current state (2026-11-24)
-- No art yet. The float test is greybox (plain boxes), so the first Art work is a pipeline check: one test piece
-  modelled in Blender, exported, and imported into Unreal at the right scale with the right pivot.
-- The Blender MCP is connected.
+## Current state (2026-12-03)
+- **Style pass 2** (Art C's Aseprite test, `art/collection/`) is the art for now. Steve may draw their own.
+- **Art D is the standing PixelLab asset maker.** Each day it spends the free generations on the next item in its
+  queue (see `docs/team/roster.md`).
+- **The record of the earlier plan,** 3D hardware modelled in Blender for Unreal, is in Git history. It was dropped
+  when the game moved to Godot on 2026-11-30.
