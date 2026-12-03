@@ -63,3 +63,15 @@ switch Art C to that method, and Steve answered:
   them modular.
 - **Test first:** the welder as the player, the engine-room and bedroom walls, the deck with its railing, pipe, and
   the wheel, a gauge and a valve. Then Steve judges it.
+
+## Later: back to style pass 2
+After cut test 2 (`art/collection/test/scale-test-cut2.png`), Steve wrote:
+
+> Close and archive art C. It's still bad. Let's keep on with the second style pass art for now and I'll just drawn my own if I want more.
+
+**What this means:**
+- **Cutting pieces out of the concept art is dropped.** Steve finds it still bad.
+- **Use style pass 2 for now** (`art/collection/test/scale-test-style2.png` and its pieces). Steve's earlier notes on it
+  still stand: the characters are too stick-like, and the background is too grid-like.
+- **Steve may draw their own art** if they want more. Don't start more AI art work unless Steve asks.
+- Art C is closed.

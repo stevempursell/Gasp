@@ -29,10 +29,9 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
 | Dev B: playable ship v5 | Dev | [Version 5](../direction/2026-12-02-fourth-play.md): ladders, a shared look for usable things, heat valves, centred menus with pause | the PM, asked by Steve | 2026-12-02 | Its own worktree, from `claude/playable-ship-v4-4fb0be` |
-| Art C: Aseprite art collection | Art | [The art list](../art/asset-list.md) in Aseprite, starting with a scale test for Steve | the PM, asked by Steve | 2026-12-02 | The main checkout, only in `art/collection/`. Commits nothing |
 
 ## Queue
 
 | Requested | By | Role needed | For task |
 |---|---|---|---|
-| 2026-12-02 | Steve | Dev | Put Art C's finished art into the playable ship, with haze clouds when zoomed out and effects ported from Sprite Fusion's library |
+| 2026-12-02 | Steve | Dev | (On hold until Steve asks) Put the style pass 2 art, or Steve's own art, into the playable ship, with haze clouds when zoomed out and effects ported from Sprite Fusion's library |
