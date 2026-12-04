@@ -24,8 +24,8 @@ After playing version 6 on the PC, Steve wrote:
 > I'd like anything to be able to be set down anywhere, the crates keep telling me "no room". I also don't like that I can open a crate for food to do, what, just make me heavier? Crate items should be useful and I should be able to see what I have in the hold. I continue to advocate for a screen inventory screen. Build is semi awkward because I started from anywhere which means it didn't line up with the existing pipes. We need some sort of overall grid that things like pipes and rooms can align to so that we don't have a pipe be just a hair short.
 
 **What this means:**
-- **Anything can be set down anywhere.** Putting a crate down keeps saying "no room", and that has to stop. Things
-  should find a spot near where you are, not refuse.
+- **Anything can be set down anywhere.** Putting a crate down keeps saying "no room", and that has to stop. Steve
+  later clarified this (below): you let go, and the physics drops it where it falls.
 - **Every item in a crate must be useful.** Unpacking a food crate today only adds weight. Food, and everything else
   that comes out of crates, needs a real use in play.
 - **You can see what's in the hold.**
@@ -35,6 +35,20 @@ After playing version 6 on the PC, Steve wrote:
   size of the art pieces, so Art follows the same grid.
 - **Not built yet.** Steve said more notes are coming.
 
-**Open question:** [screens are rooms you walk to](2026-12-02-rooms-not-menus.md) said the stores screen belongs to
-the store room. Steve now asks for an inventory screen. The PM has asked whether it opens from anywhere with a key, or
-at the store room.
+**The PM's question:** [screens are rooms you walk to](2026-12-02-rooms-not-menus.md) said the stores screen belongs
+to the store room, so should the inventory screen open from anywhere with a key, or only at the store room?
+
+## Steve's answers (2026-12-04)
+
+> It doesn't "find a spot" but we use the physics engine to just drop it down. Building things is allowed to be slightly different.
+>
+> For the question: 1 for now.
+
+**What this means:**
+- **Setting things down uses the physics.** When you let go of a crate or anything you're carrying, it simply drops
+  where you are and lands wherever it falls: on the deck, on another crate, or rolling into a corner. There's no "no
+  room" and no searching for a spot.
+- **Building can work differently.** Built things, like pipes, rooms and machines, snap to the shared grid and may
+  still refuse a spot that doesn't fit.
+- **The inventory screen opens from anywhere with a key** (and a controller button), for now. It shows what you carry,
+  the stores and the hold. Other screens, like the map, stay as rooms you walk to.

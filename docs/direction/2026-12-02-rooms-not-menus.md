@@ -12,3 +12,7 @@ stores screen. Steve answered:
   store room and use something there. To see the map, you walk to a chart table, and so on.
 - **The stores screen belongs to the store room.** You build the room, then use it to see what's in the stores.
 - **New work is on hold while Steve plays version 4.** Nothing is built from this yet.
+
+**Change (Steve, 2026-12-04):** the inventory screen opens from anywhere with a key, "for now". It shows what you
+carry, the stores and the hold. Other screens, like the map, stay as rooms you walk to. See
+[the version 6 notes](2026-12-03-sixth-play.md).
