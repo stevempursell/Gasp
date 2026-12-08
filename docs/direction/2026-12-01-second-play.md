@@ -19,4 +19,4 @@ Steve played version 2 (`dfdac04` on `claude/playable-ship-v2-f7ab61`), then wro
 Steve didn't mention repairs, laying pipe, finding the wreck or the bigger tank, so we don't know how those felt.
 
 **Later that day,** Steve explained how the concept art was made, said how they want the sky to look, and
-[approved version 3](2026-12-01-sky-and-pixel-art.md).
+[approved version 3](../archive/2026-12-08-art-rules/direction/2026-12-01-sky-and-pixel-art.md).

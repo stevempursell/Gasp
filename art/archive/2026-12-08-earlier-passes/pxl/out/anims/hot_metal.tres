@@ -1,0 +1,32 @@
+[gd_resource type="SpriteFrames" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="hot_metal.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="f0"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 16, 8)
+
+[sub_resource type="AtlasTexture" id="f1"]
+atlas = ExtResource("1")
+region = Rect2(16, 0, 16, 8)
+
+[sub_resource type="AtlasTexture" id="f2"]
+atlas = ExtResource("1")
+region = Rect2(32, 0, 16, 8)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1,
+"texture": SubResource("f0")
+}, {
+"duration": 1,
+"texture": SubResource("f1")
+}, {
+"duration": 1,
+"texture": SubResource("f2")
+}],
+"loop": true,
+"name": &"hot_metal",
+"speed": 1
+}]

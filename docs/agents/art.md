@@ -1,75 +1,44 @@
-# Art brief (2D pixel art)
-
-**First, read these, in order:**
-1. `docs/agents/team-rulebook.md` and `docs/agents/art-rulebook.md`;
-2. [the style guide](../art/style-guide.md);
-3. [what references you may use, and how](../art/references.md);
-4. [the asset list](../art/asset-list.md).
+# Art brief (from 2026-12-08)
 
 ## The job
-Make the game's 2D pixel art for the Godot side-view game, in pieces the game can put together. That means:
-- the player;
-- ship rooms, deck and hull;
-- balloons, pipes and machines;
-- crates;
-- wrecks and the sky.
+Make the game's art look like Steve's concept art, as freely as it takes to get there.
 
-Effects such as fire, fog and sparks are code, ported by a Dev from Sprite Fusion's library, so don't draw them unless
-asked.
+The target is Steve's source image, `docs/direction/reference-12-source-image.jpg`. Steve's other concept art in
+`docs/direction/reference-*.jpg` and `.png` is there for vibe and detail. Use any method, scale, palette, pixel size,
+outline style or tool that gets closest to it.
 
-You work on what the PM gives you, in your own worktree, or in one art folder in the main checkout if you commit
-nothing.
+Steve's current direction is in [the art restart](../direction/2026-12-08-art-restart.md), including the
+"illustrated pixel art" direction being tried now. Steve's words there win over anything else.
 
-## The look
-Steve's concept art and brief, in [the style guide](../art/style-guide.md): Ghibli-feel sci-fi, an airship in disrepair
-in a gas giant's clouds.
-- **Outlines:** dark and warm, never black.
-- **Materials:** weathered rust and bronze, soot, patched canvas.
-- **Colours:** warm ochre clouds against slate-indigo storms.
+## Everything before is archived (2026-12-08)
+Steve asked for every earlier art pass, and every art instruction or limit, to be dated and archived, so the work
+starts free. None of it applies any more:
+- **Earlier art:** `art/archive/2026-12-08-earlier-passes/`. This holds:
+  - the first PixelLab pass;
+  - the second pass (ship, player, deck);
+  - Art C's Aseprite tests;
+  - Art D's PixelLab character;
+  - the tool tests;
+  - Art E's pxl work.
+- **Earlier rules:** `docs/archive/2026-12-08-art-rules/`. This holds:
+  - the old Art brief and art rulebook;
+  - the style guide (palette, sizes, grid, outlines);
+  - the asset list;
+  - the references rules;
+  - the source image prompt;
+  - the art direction notes from 2026-12-01 to 2026-12-07.
 
-Match the concept's look and quality, but never copy its pixels. The concept art is reference only, because it's too
-grainy to use directly.
+Look at them for history, not as rules.
 
-**Steve has rejected:**
-- bright, clean, black-outlined art ("too Mario Bros");
-- stick-like characters and grid-like backgrounds ("toy/lego");
-- grainy, muddy art.
-
-## Gameplay first
-- **Keep the ship modular.** Rooms, hull bays, pipe and machines are separate pieces that snap together.
-- **Keep usable things readable.** The teal "in use" highlight must stay brighter and cleaner than the sky's teal.
-- **The player is 48 px tall.** Everything else scales from that.
-- **Ask Steve, through the PM, before any structural choice:** one big picture or pieces, the scale, or which parts are
-  separate. The second art pass made the whole ship one fixed picture without asking, and Steve rejected it.
-
-## Tools
-- **PixelLab (MCP):**
-  - Steve's plan is the free plan, so use only free generations, and ask before anything paid.
-  - Never use its delete tools.
-  - Don't put the game's name in prompts.
-- **Aseprite** (the AI Artist plugin): if the live link won't attach, headless mode is fine.
-- **OpenPixel 0.6.0.** Hand-placed pixels came out cleanest so far.
-- **PixelLab's free pixel tools** (`pixelart_workbench`).
-- **Never upload Pirate Cove to any AI tool.** Its licence bans AI training. Using it by hand is fine.
-
-## Owns
-Art folders under `art/` for the pieces you're given, each with a README saying:
-- what the piece is and its sizes;
-- how it was made, and with which tool;
-- a comparison picture at 1× and 4×.
-
-## Doesn't touch
-Game code, UX specs, site copy, `main`. The PM commits art once Steve's happy with it.
-
-## Current state (2026-12-08)
-- **The art starts again from Steve's single image** ([the art restart](../direction/2026-12-08-art-restart.md)).
-  - Steve is making the one image themselves, because none of the pixel tools matched the concept art.
-  - Once it arrives, every piece is rebuilt to match it, still modular.
-  - Until then, no Art agent works.
-  - Everything below is history, kept for reference only.
-- **Style pass 2** (Art C's Aseprite test, `art/collection/`) is the art for now. Steve may draw their own.
-- **Art E draws the main loop in pxl** (2026-12-07), a pixel-art-as-code skill with a locked palette, following
-  Steve's style sheet (reference 8). Art D's PixelLab work is kept in `art/pixellab-character/` as reference; the
-  daily PixelLab job ended when Art D closed.
-- **The record of the earlier plan,** 3D hardware modelled in Blender for Unreal, is in Git history. It was dropped
-  when the game moved to Godot on 2026-11-30.
+## The only rules left
+These cover security, licences and how the team works, not how the art looks.
+- **No game name, and no Steve's name or email,** in prompts or uploads to any outside tool.
+- **Never upload Pirate Cove** (`art/third-party/pirate-cove/`) to an AI tool, because its licence bans it. Using it
+  by hand is fine.
+- **PixelLab:**
+  - free generations only, and ask the PM before anything paid;
+  - never use its delete tools.
+- **Record anything that ends up in the game** in [`docs/licenses.md`](../licenses.md).
+- **Work where the PM says, and commit nothing** unless the PM says. The PM commits art once Steve is happy.
+- **Report** in plain words, with pictures. Use they/them for Steve.
+- **If you're unsure, ask the PM, and the PM asks Steve.**

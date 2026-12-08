@@ -1,0 +1,106 @@
+{
+ "frames": {
+  "propeller_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 34,
+    "h": 50
+   },
+   "duration": 63
+  },
+  "propeller_1": {
+   "frame": {
+    "x": 34,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 34,
+    "h": 50
+   },
+   "duration": 63
+  },
+  "propeller_2": {
+   "frame": {
+    "x": 68,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 34,
+    "h": 50
+   },
+   "duration": 63
+  },
+  "propeller_3": {
+   "frame": {
+    "x": 102,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 34,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 34,
+    "h": 50
+   },
+   "duration": 63
+  }
+ },
+ "meta": {
+  "app": "pxl",
+  "image": "propeller.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 136,
+   "h": 50
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "propeller",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ]
+ }
+}

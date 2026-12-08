@@ -52,3 +52,13 @@ to the store room, so should the inventory screen open from anywhere with a key,
   still refuse a spot that doesn't fit.
 - **The inventory screen opens from anywhere with a key** (and a controller button), for now. It shows what you carry,
   the stores and the hold. Other screens, like the map, stay as rooms you walk to.
+
+## Crate item uses (2026-12-08)
+
+Dev E proposed: food (apples, fish, pumpkin) makes you "well fed" (faster, steadier, crates barely slow you); bottles
+are lamp oil, a burst of heat for the tank; books are ship's manuals that speed up the forge. Steve wrote:
+
+> 2: Drop books for now.
+
+**What this means:** food and lamp oil are built as proposed. Books come out of the game for now, so no crate item is
+left without a use.

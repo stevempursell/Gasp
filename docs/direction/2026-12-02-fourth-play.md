@@ -22,7 +22,7 @@ After playing version 4 (`598cfea` on `claude/playable-ship-v4-4fb0be`), Steve w
 - **The scoop on a rope is interesting.** Steve first imagined a scoop on the ship's front that you fly into the heat,
   but the storms prevent that. This is an observation, not a change to make.
 - **Next:**
-  - Art makes the pieces on [the art list](../art/asset-list.md).
+  - Art makes the pieces on [the art list](../archive/2026-12-08-art-rules/asset-list.md).
   - A Dev builds version 5 from this feedback.
   - Once the art is finished, another Dev puts it into the game. That replaces the earlier plan to put the first-pass
     art in after this play.

@@ -5,7 +5,7 @@ whether you'd finish one trip and want to start another.
 
 **This is version 4, and Steve approved building it.** Version 3 is `f44efa3` on `claude/playable-ship-v3-613256`. Steve played [version 1](2026-12-01-first-play.md), then
 [version 2](2026-12-01-second-play.md), which was "a LOT more fun." **The loop seems to work, so keep it.** Steve
-[approved version 3 and said how the sky should look](2026-12-01-sky-and-pixel-art.md). **"New in version 4" comes first, then "New in version 3".** The rest of this page describes what version 2 already does. The earlier briefs are in
+[approved version 3 and said how the sky should look](../archive/2026-12-08-art-rules/direction/2026-12-01-sky-and-pixel-art.md). **"New in version 4" comes first, then "New in version 3".** The rest of this page describes what version 2 already does. The earlier briefs are in
 Git: `d1efab2` for version 1, `5e102e2` for version 2 and `fbf3b97` for version 3.
 
 **The whole loop is the game:** spot something, dive for heat, choose how to use it, climb and find what you spotted,
