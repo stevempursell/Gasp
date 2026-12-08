@@ -1,0 +1,86 @@
+{
+ "frames": {
+  "crate_big_lid_open_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 62,
+    "h": 62
+   },
+   "duration": 250
+  },
+  "crate_big_lid_open_1": {
+   "frame": {
+    "x": 62,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 62,
+    "h": 62
+   },
+   "duration": 250
+  },
+  "crate_big_lid_open_2": {
+   "frame": {
+    "x": 124,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 62,
+    "h": 62
+   },
+   "duration": 250
+  }
+ },
+ "meta": {
+  "app": "pxl",
+  "image": "crate_big_lid_open.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 186,
+   "h": 62
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "crate_big_lid_open",
+    "from": 0,
+    "to": 2,
+    "direction": "forward",
+    "repeat": "1"
+   }
+  ]
+ }
+}

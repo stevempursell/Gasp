@@ -1,0 +1,127 @@
+{
+ "frames": {
+  "balloon_stripes_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 176
+   },
+   "duration": 500
+  },
+  "balloon_stripes_1": {
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 176
+   },
+   "duration": 500
+  },
+  "balloon_stripes_2": {
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 176
+   },
+   "duration": 500
+  },
+  "balloon_stripes_3": {
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 176
+   },
+   "duration": 500
+  },
+  "balloon_stripes_4": {
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 176
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 176
+   },
+   "duration": 500
+  }
+ },
+ "meta": {
+  "app": "pxl",
+  "image": "balloon_stripes.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 800,
+   "h": 176
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "balloon_stripes",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ]
+ }
+}

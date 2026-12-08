@@ -1,0 +1,85 @@
+{
+ "frames": {
+  "scoop_lever_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 50
+   },
+   "duration": 500
+  },
+  "scoop_lever_1": {
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 50
+   },
+   "duration": 500
+  },
+  "scoop_lever_2": {
+   "frame": {
+    "x": 52,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 50
+   },
+   "duration": 500
+  }
+ },
+ "meta": {
+  "app": "pxl",
+  "image": "scoop_lever.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 78,
+   "h": 50
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "scoop_lever",
+    "from": 0,
+    "to": 2,
+    "direction": "forward"
+   }
+  ]
+ }
+}
