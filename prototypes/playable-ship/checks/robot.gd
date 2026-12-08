@@ -689,6 +689,15 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 		if at > 0:
 			await _face(net.at(from).x)
 		var first: Vector2i = game.hands.starts[0].get("node", Vector2i(99, 99)) if not game.hands.starts.is_empty() else Vector2i(99, 99)
+		# Something else close by can light up first, such as the edge of the boiler. Step to one side, as a person
+		# would, until it's this one.
+		var stand: Vector2 = Ship.stand_for(net.at(from))
+		for step: float in [-40.0, 40.0, -70.0, 70.0]:
+			if first == from or net.tank.has(from) and net.tank.has(first):
+				break
+			await get_to_keeping(stand + Vector2(step, 0.0))
+			await wait(0.1)
+			first = game.hands.starts[0].get("node", Vector2i(99, 99)) if not game.hands.starts.is_empty() else Vector2i(99, 99)
 		if first != from and not (net.tank.has(from) and net.tank.has(first)):
 			note("the closest place to start is %s, not %s" % [first, from])
 			await tap("build")
@@ -1287,9 +1296,10 @@ func trip(title: String, plan: Dictionary) -> void:
 			continue
 		note("beside the wreck")
 		for i: int in o.get("salvage", 0):
-			# Junk: the first goes in the hold, and the next stays on deck. Each one pulls the ship down a bit.
+			# Junk: the first goes in the hold, and the next stays on the open deck, not under the cabin roof, where it would
+			# land on the roof and slide off. Each one pulls the ship down a bit.
 			var which: int = [0, 2, 3][i]
-			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [44.0, -380.0, -440.0][i], "salvage"), "brought some salvage aboard")
+			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [44.0, -60.0, -440.0][i], "salvage"), "brought some salvage aboard")
 			note("salvage aboard")
 			await fly_to_wreck()
 		o.erase("salvage")
