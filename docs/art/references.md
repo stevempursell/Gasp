@@ -25,6 +25,8 @@ use directly; they're only reference for new art.
 | `docs/direction/reference-5-chemistry.jpg` | The ship with the chemistry lab: flasks, coils, intake horns |
 | `docs/direction/reference-6-salvage.jpg` | Salvage concept |
 | `docs/direction/reference-7-asset-sheet.jpg` | **The asset sheet**, each item on a plain background (see [its note](../direction/2026-12-03-asset-sheet.md)):<ul><li>the main character in idle, walk, run, climb, hang, weld and crouch-weld poses;</li><li>drones, the crane and winch, cargo, gas bottles and hull plates;</li><li>consoles, the forge and workbench, the wheel;</li><li>canvas, ladders, stairs, scaffolding and pipe;</li><li>a ship section and a mossy wreck.</li></ul>**The best reference for how characters and props should look.** Not for cutting pieces out |
+| `docs/direction/reference-8-style-sheet.jpg` | **Steve's style sheet** (2026-12-07): the palette with hex codes, the player and drone sizes, the 16 px grid, the outline colour, and sample props. Its numbers are written out in [the style guide](style-guide.md). **The spec for all new art** |
+| `docs/direction/reference-9-gameplay-mock.jpg` | **An in-game mock** (2026-12-07): the cutaway ship in play, the welder, a drone, clouds and storm. The look to aim for. Its HUD, name sign and glass dome aren't decided |
 | `art/references/vessel-*-crop.png` | Crops of reference 1 (the ship, the figure, the sails), for use as reference pictures only |
 
 The original brief that produced these is in the [style guide](style-guide.md). Steve uses it, together with earlier

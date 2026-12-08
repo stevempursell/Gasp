@@ -36,3 +36,31 @@
   [why the second pass was rejected](../direction/2026-12-02-art-second-pass.md).
 - **Watch the teal:** the atmosphere is muted teal, and the "in use" highlight is teal, so the highlight must be
   brighter and cleaner than the sky's teal to read.
+
+## Steve's style sheet (reference 8, shared 2026-12-07)
+
+Steve shared a one-page style sheet (`docs/direction/reference-8-style-sheet.jpg`) and an in-game mock
+(`docs/direction/reference-9-gameplay-mock.jpg`), and asked for the main gameplay loop's art "with one cohesive art
+style". The sheet's numbers are the spec for all new art:
+
+**Palette** (use these colours; add in-between shades only when a ramp needs one):
+
+| Group | Colours |
+|---|---|
+| Rust and wood | Deep bark `#3B2421`, rich rust `#5D3A29`, warm timber `#8C5333`, sunlit wood `#B8784E`, weathered oak `#D99B6A` |
+| Brass and copper | Dark iron `#2B231D`, oxidised copper `#4E3B2C`, raw brass `#7A5C3D`, tarnished bronze `#A8814F`, gilded brass `#CFA668` |
+| Skies and clouds | Deep indigo storm `#1A2238`, cloud shadow `#2D3D5A`, muted slate `#4A637A`, overcast sky `#8E9BA8`, sunset ember `#C79E83`, dawn horizon `#E8B48D` |
+| Canvas and salvage | Dirty hemp `#40362C`, weathered canvas `#78644A`, sunbleached sail `#A68F70` |
+| Signals | Health red `#E85040`, steam yellow `#F2A83B` |
+
+**Sizes and drawing rules:**
+- **Player:** about 32 × 48 px. That matches the 48 px player height already chosen.
+- **Drones:** about 16 × 16 px.
+- **One 16 × 16 px modular grid** for tiles, rooms and pipe. It's the same grid Steve asked for in building
+  ([version 6 notes](../direction/2026-12-03-sixth-play.md)), so art and building share it.
+- **Outlines:** 1 px, dark (`#211717`), never pure black.
+- **No automatic smoothing.** Use selective clusters and dither, never blur or filtered scaling.
+
+**The mock** shows the look of the game in play: the cutaway ship with rooms, the welder on deck, a drone, and warm
+clouds against a storm. Its HUD, name sign and glass dome are not decided. Keep the sign blank, and leave the HUD and the
+dome out of game art unless Steve says otherwise.
