@@ -28,7 +28,6 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| Dev C: playable ship v6 | Dev | [Version 6](../direction/2026-12-03-controls.md): done (`4948385`, pushed). Idle; Steve hasn't been asked about closing it | the PM, asked by Steve | 2026-12-03 | Its own worktree, `claude/playable-ship-v6-2aad30` |
 | Dev D: pxl art into the playable ship | Dev | Put Art E's pxl art into version 6: sync script, pixel-crisp display, art states wired, three heads swapped by air, parallax storm sky, lights and effects. Gameplay unchanged | the PM, asked by Steve | 2026-12-07 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
 | Art E: main loop assets in pxl | Art | The main loop in pxl from Steve's style sheet and end goal: done and committed (`db7a53f`). Now polishing the clouds, the hull, the salvage scene and the player's colour count | the PM, asked by Steve | 2026-12-07 | The main checkout, only in `art/pxl/`. Commits nothing |
 
