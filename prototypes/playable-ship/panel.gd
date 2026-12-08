@@ -12,12 +12,16 @@ signal chosen(kind: String, key: String)
 ## The menu closed, by back, by choosing "Close", or because the game closed it.
 signal closed(kind: String)
 
-## Which menu is open: "forge", "build", "crate" or "stores". "" when none is.
+## Which menu is open: "forge", "build", "stores" or "inventory". "" when none is.
 var kind: String = ""
 var title: String = ""
-## Each row: {"key", "name", "picture", "needs", "makes", "ready", "note"}. Only "key" and "name" are needed.
+## Each row: {"key", "name", "picture", "needs", "makes", "ready", "note", "skip"}. Only "key" and "name" are needed.
+## Rows with "skip" are only shown: up and down pass over them.
 var rows: Array[Dictionary] = []
 var pick: int = 0
+## Anything else the panel shows. The inventory screen has "hands" (what you're carrying) and "hold" (a line for each
+## crate in the hold).
+var info: Dictionary = {}
 ## The game's stopped behind the menu.
 var paused: bool = false
 ## Where hud.gd drew each row, and the pause button, so the mouse can use them.
@@ -48,7 +52,7 @@ func open(new_kind: String, new_title: String, new_rows: Array[Dictionary], keep
 		pick = 0
 		# Start on the first row you can use.
 		for i: int in rows.size():
-			if rows[i].get("ready", true):
+			if rows[i].get("ready", true) and not rows[i].get("skip", false):
 				pick = i
 				break
 	pick = clampi(pick, 0, rows.size() - 1)
@@ -96,7 +100,10 @@ func _choose() -> void:
 func _move(way: int) -> void:
 	if rows.is_empty():
 		return
-	pick = wrapi(pick + way, 0, rows.size())
+	for i: int in rows.size():
+		pick = wrapi(pick + way, 0, rows.size())
+		if not rows[pick].get("skip", false):
+			return
 
 
 # --- The controls ---
@@ -158,7 +165,7 @@ func _input(event: InputEvent) -> void:
 		handled = event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")
 	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		_choose()
-	elif event.is_action_pressed("grab") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+	elif event.is_action_pressed("grab") or event.is_action_pressed("inventory") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		close()
 	else:
 		handled = false

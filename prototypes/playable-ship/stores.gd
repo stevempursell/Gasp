@@ -1,19 +1,21 @@
 extends RefCounted
 ## The ship's stores, in the hold. What's opened goes in here, and what you build comes out.
-## Their weight counts at the middle of the ship, so they never tip it. You can't see them on the ship.
+## Their weight counts at the middle of the ship, so they never tip it. The inventory screen shows them.
 
 const T := preload("res://tuning.gd")
 
+## The everyday cargo, in the same order as the crates' kinds, so a crate of apples unpacks into "apples".
+const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
 ## Everything that can be in the stores, in the order they're shown.
-const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans"]
-## How heavy one of each is, on the same scale as the cargo.
+const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans", "apples", "fish", "pumpkin", "bottles"]
+## How heavy one of each is, on the same scale as the cargo. The everyday cargo is added below.
 const WEIGHT: Dictionary[String, float] = {
 	"scrap": T.SCRAP_WEIGHT, "pipe": T.PIPE_WEIGHT, "part": T.PART_WEIGHT,
 	"boiler": T.BOILER_WEIGHT / T.CARGO_WEIGHT, "plans": 0.0,
 }
 
 var count: Dictionary[String, int] = {}
-## Food and other supplies from the everyday cargo. They're only weight.
+## Anything else from a crate that isn't counted, such as the wood of the crate. It's only weight.
 var supplies: float = 0.0
 
 
@@ -22,10 +24,23 @@ func _init() -> void:
 		count[k] = 0
 
 
+## How heavy one of these is.
+static func each(k: String) -> float:
+	var i: int = GOODS.find(k)
+	if i >= 0:
+		return T.CARGO_CRATE_WEIGHTS[i] / float(T.CARGO_COUNTS[i])
+	return WEIGHT[k]
+
+
+## What comes out of an everyday crate of this kind (its place in GOODS), such as {"apples": 6}.
+static func goods_in(i: int) -> Dictionary[String, int]:
+	return {GOODS[i]: T.CARGO_COUNTS[i]}
+
+
 static func weight_of(things: Dictionary) -> float:
 	var w: float = 0.0
 	for k: String in things:
-		w += WEIGHT[k] * float(things[k])
+		w += each(k) * float(things[k])
 	return w
 
 
@@ -48,7 +63,7 @@ func weight() -> float:
 	return weight_of(count) + supplies
 
 
-## Puts everything from a crate in the stores. Whatever isn't useful is supplies, so no weight goes missing.
+## Puts everything from a crate in the stores. Whatever isn't counted is supplies, so no weight goes missing.
 func unpack(contents: Dictionary, crate_weight: float) -> void:
 	for k: String in contents:
 		count[k] += contents[k]

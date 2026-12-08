@@ -1,7 +1,9 @@
 extends RefCounted
-## Where things can go. Crates, and everything you build, use this, so an outline that fits really fits.
+## Where things you build can go, so an outline that fits really fits. Crates don't use this: you let go of them and
+## they land wherever they fall.
 ## Everything here is in the ship's frame, with the deck at 0 and down positive.
 
+const T := preload("res://tuning.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
 
@@ -47,14 +49,6 @@ static func box(feet: Vector2, size: Vector2) -> Rect2:
 	return Rect2(feet - Vector2(size.x * 0.5, size.y), size)
 
 
-## Where a box would end up if it were let go here: on the deck, or down in the hold if it's over the hatch.
-static func settle(feet: Vector2, size: Vector2) -> Vector2:
-	var half: float = size.x * 0.5
-	if feet.y == 0.0 and feet.x - half >= Ship.HOLD_HATCH_LEFT and feet.x + half <= Ship.HOLD_HATCH_RIGHT:
-		return Vector2(feet.x, Ship.HOLD_FLOOR)
-	return feet
-
-
 ## Whether a box fits with its bottom edge on a floor. "others" are the other boxes already there.
 static func why_not(r: Rect2, others: Array[Rect2]) -> String:
 	var on: bool = false
@@ -87,15 +81,8 @@ static func crate_boxes(crates: Array[Crate], except: Crate = null) -> Array[Rec
 	return out
 
 
-## Finds the closest place near "want" that fits, looking a little to either side. Returns where its bottom
-## edge would be, and why it doesn't fit if nothing nearby does.
-static func near_spot(want: Vector2, size: Vector2, others: Array[Rect2]) -> Dictionary:
-	var first: String = ""
-	for step: float in [0.0, -6.0, 6.0, -12.0, 12.0, -18.0, 18.0]:
-		var feet: Vector2 = settle(want + Vector2(step, 0.0), size)
-		var why: String = why_not(box(feet, size), others)
-		if step == 0.0:
-			first = why
-		if why == OK:
-			return {"feet": feet, "why": OK}
-	return {"feet": settle(want, size), "why": first}
+
+
+## The nearest line of the ship's building grid. Everything you build lines up on it: its left edge sits on a line.
+static func snap(x: float) -> float:
+	return roundf(x / T.GRID) * T.GRID

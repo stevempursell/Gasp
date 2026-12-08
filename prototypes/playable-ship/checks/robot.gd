@@ -12,13 +12,14 @@ const Storm := preload("res://storm.gd")
 const StormView := preload("res://storm_view.gd")
 const Place := preload("res://place.gd")
 const Pipes := preload("res://pipes.gd")
+const Player := preload("res://player.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X}
+	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER}
 
 var game: Node
 var mode: String = ""
@@ -50,8 +51,16 @@ func _ready() -> void:
 
 func _go() -> void:
 	await wait(0.6)
-	if mode == "--check":
-		await _check()
+	if mode.begins_with("--check"):
+		if mode == "--check":
+			await _check()
+		else:
+			# --check=controls,pad:controls runs only those parts, such as _controls_check(). "pad:" uses a controller.
+			for part: String in mode.get_slice("=", 1).split(","):
+				use_pad = part.begins_with("pad:")
+				await again()
+				await call("_%s_check" % part.trim_prefix("pad:"))
+			say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
 		print("%d checks, %d failed" % [_checks, _fails])
 		print("FAILED" if _fails > 0 else "ALL GOOD")
 	else:
@@ -256,15 +265,10 @@ func put_down() -> void:
 	let_go()
 	if game.hands.held != null:
 		await tap("grab")
-	# A crate you're carrying needs somewhere to go. Walk on a bit until it fits.
-	for way: String in ["left" if game.player.position.x > 0.0 else "right", "right" if game.player.position.x > 0.0 else "left"]:
-		if game.hands.carrying() == null:
-			return
-		press(way, true)
-		await until(func() -> bool: return game.hands.spot.get("why", "x") == "", 3.0)
-		press(way, false)
-		await wait(0.1)
+	# A crate you're carrying is let go of where you are, and it falls. Give it a moment to land.
+	if game.hands.carrying() != null:
 		await tap("grab")
+		await wait(0.3)
 
 
 ## Walks to a ladder and climbs it, just by pushing up or down.
@@ -290,6 +294,9 @@ func climb(which: int, up: bool) -> bool:
 		if (absf(float(game.player.feet().y) - goal) < 12.0 or not up and game.player.in_hold and game.player.grounded) and game.player.ladder < 0:
 			return true
 		await put_down()
+	var near: Array = game.crates.filter(func(c: Crate) -> bool: return not c.gone() and absf(c.position.x - l.x) < 90.0).map(
+			func(c: Crate) -> String: return "%s at %s" % [Crate.NAMES[c.kind], c.position.round()])
+	note("couldn't climb %s the ladder at %.0f (at %s, ladder %d, crates near: %s)" % ["up" if up else "down", l.x, game.player.position.round(), game.player.ladder, near])
 	return false
 
 
@@ -330,7 +337,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS:
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop":
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -478,9 +485,13 @@ func repair(p: int, limit: float = 60.0) -> bool:
 	var pipe: bool = f.is_pipe(p)
 	var started: float = _time
 	note("replacing %s" % Flight.Part.keys()[p])
+	# The ship's own pipe takes MEND_PIPE to mend. A burst in pipe you laid takes one piece.
+	var need: int = (1 if p == Flight.Part.PIPE_BOILER else T.MEND_PIPE) if pipe else 1
+	var kind: String = "pipe" if pipe else "part"
 	while f.broken(p) and _time - started < limit:
-		if not f.stores.has("pipe" if pipe else "part"):
-			if not await forge(0 if pipe else 1, 1):
+		await wait(0.05)
+		if not f.stores.has(kind, need):
+			if not await forge(0 if pipe else 1, need - f.stores.count[kind]):
 				return false
 			continue
 		if pipe and f.leaks[p] > 0.15:
@@ -595,6 +606,8 @@ func get_to_keeping(place: Vector2) -> void:
 ## Builds the boiler or the store room with its middle at x, on the deck or the cabin roof.
 func build_at(what: String, x: float, roof: bool = false) -> bool:
 	var size: Vector2 = Ship.BOILER_SIZE if what == "boiler" else T.ROOM_SIZE
+	# Built things snap to the ship's grid, with their left edge on one of its lines.
+	x = Place.snap(x - size.x * 0.5) + size.x * 0.5
 	await get_to(Vector2(x - (13.0 + size.x * 0.5 + 10.0) - 12.0, Ship.UPPER_Y if roof else 0.0))
 	if not await open_build(what):
 		return false
@@ -624,6 +637,9 @@ func build_at(what: String, x: float, roof: bool = false) -> bool:
 		return false
 	await tap("jump")
 	await wait(0.3)
+	var built: Rect2 = game.ship.boiler_box() if what == "boiler" else game.ship.room_box()
+	if game.flight.boiler_built if what == "boiler" else game.flight.room_built:
+		say(is_zero_approx(fposmod(built.position.x, T.GRID)), "the %s's left edge is on the ship's grid (%s)" % [what, built])
 	return game.flight.boiler_built if what == "boiler" else game.flight.room_built
 
 
@@ -635,20 +651,31 @@ func lay_pipe(inside: bool, limit: float = 300.0) -> bool:
 	var started: float = _time
 	var cost: float = 4.0 if inside else 1.0
 	while not f.connected() and _time - started < limit:
+		# Every pass waits a little, so a pass that can't do anything never spins without the clock moving.
+		await wait(0.1)
 		var path: Array[Vector2i] = net.shortest(net.tank, net.boiler, cost)
 		var from: Vector2i = path[0]
 		# Carry on from the end that's closest to the boiler, if some is laid already.
-		for n: Vector2i in path:
-			if net.pieces_at(n).size() > 0:
-				from = n
+		# Only an open end of the pipe will do: a cell in the middle of a run has nowhere to start from.
+		var best: int = 1 << 30
+		for p: Pipes.Piece in net.pieces:
+			for n: Vector2i in [p.a, p.b]:
+				if net.is_end(n) or net.pieces_at(n).size() != 1:
+					continue
+				var to_go: int = net.shortest([n] as Array[Vector2i], net.boiler, cost).size()
+				if to_go > 0 and to_go < best:
+					best = to_go
+					from = n
 		var rest: Array[Vector2i] = net.shortest([from] as Array[Vector2i], net.boiler, cost)
 		if not f.stores.has("pipe", rest.size() - 1):
-			if not await forge(0, mini(8, rest.size() - 1 - f.stores.count["pipe"])) and not f.stores.has("pipe"):
+			if not await forge(0, mini(24, rest.size() - 1 - f.stores.count["pipe"])) and not f.stores.has("pipe"):
 				# Short of scrap or heat: go the shorter way, outside, and keep trying.
 				note("couldn't forge enough pipe (%s), so going the short way" % f.stores.describe())
 				cost = 1.0
 				continue
 		if not await open_build("pipe"):
+			note("couldn't choose pipe from the build list: %s (%s)" % [game.hud._message, f.stores.describe()])
+			await wait(1.0)
 			continue
 		await get_to_keeping(Ship.stand_for(net.at(from)))
 		await wait(0.1)
@@ -712,26 +739,30 @@ func repair_what_it_can(spare: float) -> void:
 			await repair(p)
 
 
+## Taps the scoop so it goes all the way down. One knocked shut has to come all the way in first.
 func lower_scoop() -> void:
 	var f: Flight = game.flight
 	if f.scoop_out >= 1.0 and not f.scoop_shut:
 		return
-	await reel_scoop()
-	if await take("scoop"):
-		await tap("down")
-		await wait(T.SCOOP_DROP_TIME + 0.2)
-		await put_down()
+	if f.scoop_shut or f.scoop_reeling:
+		await reel_scoop()
+	for attempt: int in 3:
+		if not f.scoop_going_out():
+			await take("scoop")
+		if await until(func() -> bool: return f.scoop_out >= 1.0, T.SCOOP_DROP_TIME + 0.6):
+			return
 
 
+## Taps the scoop so it reels all the way in by itself, and waits for it.
 func reel_scoop() -> void:
 	var f: Flight = game.flight
 	for attempt: int in 3:
-		if f.scoop_out <= 0.0:
+		if f.scoop_out <= 0.0 and not f.scoop_reeling:
 			return
-		if await take("scoop"):
-			hold("up", true)
-			await until(func() -> bool: return f.scoop_out <= 0.0, 5.0)
-			await put_down()
+		if f.scoop_going_out():
+			await take("scoop")
+		if await until(func() -> bool: return f.scoop_out <= 0.0 and not f.scoop_reeling, T.SCOOP_REEL_TIME + 1.0):
+			return
 
 
 ## Dives into the closest current of this kind (0 shallow, 1 in the middle, 2 deep), and follows it until
@@ -939,7 +970,7 @@ func carry_crate(c: Crate, to_x: float) -> bool:
 		await wait(0.3)
 		if not c.carried and absf(to_x - c.position.x) < 24.0:
 			return true
-		note("carrying %s to %.0f: it's at %s, you're at %s, carried %s, why '%s'" % [Crate.NAMES[c.kind], to_x, c.position.round(), game.player.position.round(), c.carried, game.hands.spot.get("why", "?")])
+		note("carrying %s to %.0f: it's at %s, you're at %s, carried %s, why '%s'" % [Crate.NAMES[c.kind], to_x, c.position.round(), game.player.position.round(), c.carried, "-"])
 		await put_down()
 	return false
 
@@ -978,7 +1009,7 @@ func use_crate(c: Crate, key: String) -> bool:
 				await tap("jump")
 			else:
 				await tap("grab")
-			await wait(0.1)
+			await until(func() -> bool: return not c.carried and (c.tied or key != "tie") and c.supported, 2.0)
 			return not c.carried and c.tied == (key == "tie")
 	return false
 
@@ -1012,7 +1043,7 @@ func _hold_check() -> void:
 	var fish: Crate = game.crates[2]
 	var bottles: Crate = game.crates[3]
 	var apples: Crate = game.crates[4]
-	var books: Crate = game.crates[1]
+	var oil: Crate = game.crates[1]
 	say(Ship.in_hold(fish.position) and Ship.in_hold(bottles.position), "two crates start in the hold")
 	await wait(1.0)
 	await get_to(Ship.WINCH)
@@ -1026,7 +1057,7 @@ func _hold_check() -> void:
 	var three: Array[Crate] = [fish, bottles, apples]
 	say(three.all(func(c: Crate) -> bool: return Ship.in_hold(c.position)), "three crates fit in the hold (%s)" % [three.map(func(c: Crate) -> Vector2: return c.position.round())])
 	# The crates on deck are tied down, so they stay put while the ship rocks.
-	books.tie()
+	oil.tie()
 	game.crates[0].tie()
 	# Rock the ship as far as it goes, both ways, while you're down there with them.
 	for side: float in [1.0, -1.0, 1.0]:
@@ -1042,21 +1073,13 @@ func _hold_check() -> void:
 	await run_to(150.0)
 	await run_to(330.0)
 	say(absf(game.player.position.x - 330.0) < 40.0 and not game.player.in_hold, "you can run across the hatch")
-	books.untie()
+	oil.untie()
 	await wait(0.3)
-	# The hold's full, so a crate carried over the hatch has nowhere to go.
-	await pick_up(books)
-	await run_to(HATCH_MIDDLE - 50.0)
-	await _face(HATCH_MIDDLE + 50.0)
-	await wait(0.2)
-	say(game.hands.spot.get("why", "") != "", "with the hold full, a crate over the hatch won't fit (%s)" % game.hands.spot.get("why", "?"))
-	await run_to(60.0)
-	await put_down()
-	# Get one out, and there's room again: carry the crate over the hatch, put it down, and it drops in.
+	# Get one out to make room, then carry the crate over the hatch and let go, and it drops in.
 	say(await winch_out(apples, -380.0), "winched a crate back out of the hold (%s)" % apples.position.round())
-	say(await carry_crate(books, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
+	say(await carry_crate(oil, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
 	await wait(1.5)
-	say(Ship.in_hold(books.position) and not books.lost, "and it dropped through the grating into the hold (%s)" % books.position.round())
+	say(Ship.in_hold(oil.position) and not oil.lost, "and it dropped through the grating into the hold (%s)" % oil.position.round())
 
 
 ## Brings the junk and the plans aboard, opens them into the stores, forges with the scrap, and builds a store room.
@@ -1117,7 +1140,7 @@ func _salvage_check() -> void:
 	await shot_once("store-room-built")
 	say(f.stores.count["part"] == 0, "using the parts from the stores")
 	# A crate in the store room stays there, however far the ship tips.
-	var c: Crate = game._add_crate(Crate.Kind.BOOKS, Vector2(78.0, 0.0))
+	var c: Crate = game._add_crate(Crate.Kind.BOTTLES, Vector2(78.0, 0.0))
 	await wait(0.5)
 	for side: float in [1.0, -1.0]:
 		for k: int in 40:
@@ -1161,7 +1184,7 @@ func _build_check() -> void:
 	await tap("build")
 	# Everywhere it fits, pipe can reach it.
 	var fits: int = 0
-	for place: Vector2 in [Vector2(-352, 0), Vector2(68, 0), Vector2(98, 0), Vector2(398, 0), Vector2(-412, Ship.UPPER_Y), Vector2(-382, Ship.UPPER_Y)]:
+	for place: Vector2 in [Vector2(-366, 0), Vector2(68, 0), Vector2(98, 0), Vector2(398, 0), Vector2(-412, Ship.UPPER_Y), Vector2(-382, Ship.UPPER_Y)]:
 		var x: float = place.x
 		var box: Rect2 = Place.box(place, Ship.BOILER_SIZE)
 		var others: Array[Rect2] = Place.crate_boxes(game.crates) + game.ship.built_boxes(false)
@@ -1174,13 +1197,15 @@ func _build_check() -> void:
 	say(f.near_scoop and f.boiler_built and not f.stores.has("boiler") and not game.hands.unlocked().has("boiler"), "it's built, it'll help the scoop, and it's off the build list")
 	await wait(4.0)
 	say(rad_to_deg(f.lean) > 4.0, "and it tips the ship towards the gap (%.1f)" % rad_to_deg(f.lean))
-	# You can't put a crate where the boiler is.
+	# A crate let go of against the boiler lands beside it or on top, never inside it.
 	await pick_up(apples)
 	await run_to(330.0)
 	await _face(420.0)
 	await wait(0.2)
-	say(game.hands.spot.get("why", "") != "", "a crate won't go where the boiler is")
-	await put_down()
+	await tap("grab")
+	await wait(1.2)
+	var apple_box: Rect2 = Rect2(apples.position - apples.size * 0.5, apples.size)
+	say(not apples.carried and not game.ship.boiler_box().grow(-6.0).intersects(apple_box), "a crate let go of against the boiler isn't inside it (%s)" % apples.position.round())
 
 
 ## Uses the cranks to level the ship, like a person would: a bit at a time, then wait and see.
@@ -1376,13 +1401,13 @@ func again() -> void:
 
 
 ## The boiler in the cabin, beside the tank: little pipe, but it tips you left.
-const PLAN_GOOD := {"kind": 0, "heat": 112.0, "careful": true, "x": -352.0, "inside": false, "level": true, "then": "go", "valve": "door"}
+const PLAN_GOOD := {"kind": 0, "heat": 112.0, "careful": true, "x": -366.0, "inside": false, "level": true, "then": "go", "valve": "door"}
 ## In the middle of the deck, with the apples moved out of its way.
 const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "x": 98.0, "clear": 4, "inside": true, "fix": true, "salvage": 2, "then": "dive"}
 ## By the scoop, where it gathers more, but tips you towards the gap.
 const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "x": 398.0, "inside": true, "level": true, "fix": true, "salvage": 2, "then": "dive"}
 ## Up on the cabin roof.
-const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -412.0, "roof": true, "inside": true, "fix": true, "then": "go", "valve": "pipe"}
+const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -386.0, "roof": true, "inside": true, "fix": true, "then": "go", "valve": "pipe"}
 
 
 func _check() -> void:
@@ -1404,6 +1429,8 @@ func _check() -> void:
 		await _panel_check()
 		await _valve_check()
 		await _controls_check()
+		await again()
+		await _inventory_check()
 		await _repair_check()
 		await _zoom_check()
 	use_pad = false
@@ -1414,6 +1441,7 @@ func _check() -> void:
 	await _worst_check()
 	await _line_check()
 	await _crowded_check()
+	await _spots_check()
 	await _hold_check()
 	await _salvage_check()
 	await _build_check()
@@ -1576,7 +1604,7 @@ func _valve_check() -> void:
 	await wait(T.WARM_UP + 2.0)
 	var used: float = f.outs[Flight.Out.BOILER]
 	say(f.boiler_open() and f.warmth > 0.5 and used > 0.1, with + "with nothing shut, the boiler takes heat from the tank and warms up (%.2f, used %.2f)" % [f.warmth, used])
-	f.stores.count["pipe"] = 1
+	f.stores.count["pipe"] = T.BUILD_NEEDS["valve"]["pipe"]
 	var piece: Object = f.pipes.pieces[1]
 	var mid: Vector2 = (Pipes.at(piece.get("a")) + Pipes.at(piece.get("b"))) * 0.5
 	await get_to(Ship.stand_for(mid))
@@ -1586,7 +1614,7 @@ func _valve_check() -> void:
 	await shot_once("fitting-a-valve")
 	await tap("jump")
 	await wait(0.2)
-	say(on != null and on.get("valve") and f.stores.count["pipe"] == 0 and game.hands.held == null, with + "confirming builds a valve into the pipe, using a piece of pipe")
+	say(on != null and on.get("valve") and f.stores.count["pipe"] == 0 and game.hands.held == null, with + "confirming builds a valve into the pipe, using its pipe")
 	if on == null:
 		return
 	mid = (Pipes.at(on.get("a")) + Pipes.at(on.get("b"))) * 0.5
@@ -1704,7 +1732,7 @@ func _prompt_check() -> void:
 	hold("labels", true)
 	await wait(0.3)
 	var labels: Array = game.hud.labels.map(func(l: Dictionary) -> String: return l["name"])
-	say(labels.size() >= 3 and labels.has("Books"), with + "holding %s labels everything nearby (%s)" % [game.hud.word_for("labels"), labels])
+	say(labels.size() >= 3 and labels.has("Bottles"), with + "holding %s labels everything nearby (%s)" % [game.hud.word_for("labels"), labels])
 	await shot_once("alt-labels")
 	hold("labels", false)
 	await wait(0.2)
@@ -1713,7 +1741,7 @@ func _prompt_check() -> void:
 	say(await use_crate(c, "carry"), with + "a tap of the use key on a crate picks it up")
 	await wait(0.3)
 	items = game.hud.grab_items
-	say(c.carried and c.in_use and items.size() == 1 and items[0]["name"] == "Drop", with + "carrying it, it's teal, and the prompt says Drop (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	say(c.carried and c.in_use and items.size() == 1 and items[0]["name"] == "Let go", with + "carrying it, it's teal, and the prompt says Let go (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
 	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and the prompt doesn't cover you")
 	await shot_once("teal-carrying-crate")
 	await put_down()
@@ -1863,7 +1891,7 @@ func _crowded_check() -> void:
 		say(first == key and got_crate and lit() == key, "with a crate beside the %s, you can choose either one (%s, %s, %s)" % [key, first, got_crate, lit()])
 		await tap("grab")
 		await wait(0.6 if key == "valve" else 0.1)
-		say(holding(key) or key == "bench" and menu_open("forge") or key == "valve" and not game.flight.open_workshop, "and use the %s" % key)
+		say(holding(key) or key == "bench" and menu_open("forge") or key == "valve" and not game.flight.open_workshop or key == "scoop" and game.flight.scoop_going_out(), "and use the %s" % key)
 		await put_down()
 
 
@@ -1997,14 +2025,7 @@ func _controls_check() -> void:
 	var valve_was: bool = f.open_workshop
 	var shut: bool = await set_valve("valve", Ship.VALVE_WORKSHOP, false)
 	say(valve_was and shut and await set_valve("valve", Ship.VALVE_WORKSHOP, true), with + "a tap shuts the workshop's valve and another opens it")
-	await take("scoop")
-	f.height = 60.0
-	await tap("down")
-	await put_down()
-	await until(func() -> bool: return f.scoop_out >= 1.0, 4.0)
-	say(f.scoop_out >= 1.0 and f.flow_scoop == 0.0, with + "lowers the scoop, and it gathers nothing in calm air (out %.1f, flow %.1f, height %.0f)" % [f.scoop_out, f.flow_scoop, f.height])
-	await reel_scoop()
-	say(f.scoop_out == 0.0, with + "reels the scoop back in")
+	await _scoop_controls(with)
 	# Nothing you hold makes you jump, and letting go doesn't either.
 	await take("bench")
 	await wait(0.2)
@@ -2022,16 +2043,47 @@ func _controls_check() -> void:
 	await _pipe_controls(with)
 
 
+## The scoop goes all the way out with one tap and all the way in with another. Nothing stops it part-way, and up
+## and down don't move it.
+func _scoop_controls(with: String) -> void:
+	var f: Flight = game.flight
+	f.height = 60.0
+	await get_to(PLACES["scoop"])
+	await lean_off()
+	if lit() != "scoop":
+		await _face(PLACES["scoop"].x)
+	say(lit() == "scoop" and game.hands.action_words(game.hands.target) == "Lower scoop", with + "the scoop's prompt says Lower scoop (%s)" % [game.hands.action_words(game.hands.target) if game.hands.target else "nothing lit"])
+	await tap("grab")
+	say(game.hands.held == null and f.scoop_dropping, with + "a tap on the scoop starts it going down, and you don't hold on to it")
+	hold("up", true)
+	await wait(0.5)
+	hold("up", false)
+	say(f.scoop_dropping and f.scoop_out > 0.2, with + "pushing up doesn't stop it or bring it back (out %.2f)" % f.scoop_out)
+	await until(func() -> bool: return f.scoop_out >= 1.0, 4.0)
+	say(f.scoop_out >= 1.0 and f.flow_scoop == 0.0, with + "it goes all the way down by itself, and gathers nothing in calm air (out %.1f, flow %.1f, height %.0f)" % [f.scoop_out, f.flow_scoop, f.height])
+	await shot_once("scoop-all-the-way-out")
+	await wait(0.2)
+	say(lit() == "scoop" and game.hands.action_words(game.hands.target) == "Reel in scoop", with + "then its prompt says Reel in scoop")
+	await tap("grab")
+	hold("down", true)
+	await wait(0.6)
+	hold("down", false)
+	var partway: float = f.scoop_out
+	await until(func() -> bool: return f.scoop_out <= 0.0, 4.0)
+	say(partway < 1.0 and partway > 0.0 and f.scoop_out == 0.0 and not f.scoop_reeling, with + "another tap reels it all the way in by itself, and pushing down doesn't stop it (%.2f part-way)" % partway)
+
+
 func _crate_controls(with: String) -> void:
-	# Just the books, in the middle of the cabin.
-	var books: Crate = game.crates[1]
-	_clear_crates([books])
-	books.position = Vector2(-380.0, -21.0)
+	# Just the bottles, in the middle of the cabin.
+	var bottles: Crate = game.crates[1]
+	_clear_crates([bottles])
+	bottles.position = Vector2(-380.0, -21.0)
 	await wait(0.4)
-	await get_to(Vector2(books.position.x + 60.0, 0))
-	await lean_on(books)
+	await get_to(Vector2(bottles.position.x + 60.0, 0))
+	await lean_on(bottles)
 	var items: Array = game.hud.grab_items
-	say(items.size() == 1 and items[0]["name"] == "Pick up" and items[0]["hold"] == "Hold: unpack", with + "a crate's prompt says a tap picks it up and holding unpacks it (%s)" % [items])
+	say(items.size() == 1 and items[0]["name"] == "Pick up" and items[0]["hold"] == "Hold: unpack" and items[0].get("title", "") == "Crate of bottles (4)", with + "a crate's prompt says what's in it, and that a tap picks it up and holding unpacks it (%s)" % [items])
+	await shot_once("crate-prompt-says-whats-inside")
 	# Start holding, and a bar fills. Let go before it's full, and it's picked up, not unpacked.
 	press("grab", true)
 	await wait(T.UNPACK_TIME * 0.5)
@@ -2040,46 +2092,61 @@ func _crate_controls(with: String) -> void:
 	press("grab", false)
 	await wait(0.1)
 	say(fill > 0.0 and fill < 1.0 and words == "Unpacking", with + "a bar fills while you hold, and the prompt says Unpacking (%.2f, %s)" % [fill, words])
-	say(not books.unpacked and not menu_open() and game.player.held == books and books.carried and not get_tree().paused, with + "letting go before it's full picks it up instead, with no menu")
-	var was: float = books.position.x
+	say(not bottles.unpacked and not menu_open() and game.player.held == bottles and bottles.carried and not get_tree().paused, with + "letting go before it's full picks it up instead, with no menu")
+	var was: float = bottles.position.x
 	press("right", true)
 	await wait(0.5)
 	press("right", false)
-	say(books.position.x > was + 40.0 and books.carried, with + "carries it along (%.0f)" % (books.position.x - was))
-	say(game.hands.things().is_empty() and game.hud.grab_items.size() == 1 and game.hud.grab_items[0]["name"] in ["Drop", game.hands.spot.get("why", "")], with + "while you carry it, nothing else lights up, and its one prompt says Drop, or why it can't go here (%s)" % [game.hud.grab_items])
-	# The bottom of the ladder isn't somewhere it can go.
+	say(bottles.position.x > was + 40.0 and bottles.carried, with + "carries it along (%.0f)" % (bottles.position.x - was))
+	items = game.hud.grab_items
+	say(game.hands.things().is_empty() and items.size() == 1 and items[0]["name"] == "Let go" and items[0].get("title", "") == "Crate of bottles (4)",
+		with + "while you carry it, nothing else lights up, and its one prompt says Let go, under what's in it (%s)" % [items])
+	say(game.ship.outline.is_empty(), with + "there's no outline of where it'll go")
+	# It can be let go of anywhere, even at the bottom of the ladder, and it falls where it is.
 	await run_to(Ship.LADDER_X - 50.0)
 	await _face(Ship.LADDER_X)
-	say(game.hands.spot["why"] != "" and not game.ship.outline.is_empty() and not game.ship.outline["fits"], with + "its outline shows it won't fit at the bottom of the ladder")
-	await tap("jump")
-	say(books.carried, with + "so you keep hold of it")
+	var said: String = game.hud._message
 	await tap("grab")
-	say(books.carried, with + "even if you try to let go")
-	await run_to(-330.0)
-	await _face(-400.0)
-	say(game.hands.spot["why"] == "" and game.ship.outline["fits"], with + "away from the ladder, it fits")
+	await wait(1.0)
+	say(not bottles.carried and game.hands.held == null and game.hud._message == said, with + "the use key lets go of it at the bottom of the ladder, with no message about room (%s)" % game.hud._message)
+	say(bottles.supported and bottles.linear_velocity.length() < 20.0 and bottles.position.y < 0.0 and bottles.position.y > -60.0, with + "and it falls and lands on the deck (%s)" % bottles.position.round())
+	# Let go of it over another crate, and it lands on top.
+	var pumpkin: Crate = game.crates[0]
+	pumpkin.freeze = false
+	pumpkin.collision_layer = 4
+	pumpkin.lost = false
+	pumpkin.position = Vector2(60.0, -pumpkin.size.y * 0.5)
+	pumpkin.reset_physics_interpolation()
+	await wait(0.4)
+	await pick_up(bottles)
+	await run_to(60.0 - Player.RADIUS - bottles.size.x * 0.5 - 3.0)
+	await _face(80.0)
 	await tap("grab")
+	await wait(1.2)
+	say(not bottles.carried and bottles.position.y < -pumpkin.size.y - 5.0 and absf(bottles.position.x - pumpkin.position.x) < pumpkin.size.x * 0.5 + bottles.size.x * 0.5,
+		with + "let go of over another crate, it lands on top of it (bottles %s, pumpkin %s)" % [bottles.position.round(), pumpkin.position.round()])
+	await shot_once("crate-dropped-on-another")
+	_clear_crates([bottles])
 	await wait(0.3)
-	say(not books.carried and not books.tied and game.hands.held == null and books.position.y > -30.0 and books.position.y < 0.0, with + "the use key puts it down (%s)" % books.position.round())
-	# Jump puts it down and ties it there.
-	say(await use_crate(books, "tie"), with + "picks it up again")
-	await wait(0.2)
-	say(books.tied and not books.carried and game.hands.held == null, with + "jump puts it down and ties it, and you let go")
-	await lean_on(books)
+	# Jump lets go of it and ties it where it lands.
+	say(await use_crate(bottles, "tie"), with + "picks it up again")
+	await until(func() -> bool: return bottles.tied, 2.0)
+	say(bottles.tied and not bottles.carried and game.hands.held == null, with + "jump lets go of it, and it's tied down where it lands")
+	await lean_on(bottles)
 	items = game.hud.grab_items
 	say(items.size() == 1 and items[0]["name"] == "Pick up", with + "a crate that's tied down can still be picked up (%s)" % [items])
-	say(await use_crate(books, "untie"), with + "a tap unties and lifts it, and another puts it back down")
-	say(not books.tied and not books.carried and game.hands.held == null, with + "so it's untied where it was")
-	await pick_up(books)
+	say(await use_crate(bottles, "untie"), with + "a tap unties and lifts it, and another puts it back down")
+	say(not bottles.tied and not bottles.carried and game.hands.held == null, with + "so it's untied where it was")
+	await pick_up(bottles)
 	await tap("grab")
 	await wait(0.2)
-	say(game.player.held == null and not books.held and not books.carried, with + "the use key puts it down")
+	say(game.player.held == null and not bottles.held and not bottles.carried, with + "the use key puts it down")
 	# A heavy one is slow to carry, and you can't climb with it.
 	var heavy: Crate = game._add_crate(Crate.Kind.JUNK, Vector2(-300.0, 0.0))
 	heavy.fill({"scrap": 8})
 	await wait(0.3)
 	await pick_up(heavy)
-	say(game.player.carry_speed(heavy) < game.player.carry_speed(books) * 0.6, with + "heavy crates slow you down (%.0f, %.0f)" % [game.player.carry_speed(heavy), game.player.carry_speed(books)])
+	say(game.player.carry_speed(heavy) < game.player.carry_speed(bottles) * 0.6, with + "heavy crates slow you down (%.0f, %.0f)" % [game.player.carry_speed(heavy), game.player.carry_speed(bottles)])
 	await run_to(Ship.LADDER_X)
 	press("up", true)
 	await wait(0.5)
@@ -2087,24 +2154,115 @@ func _crate_controls(with: String) -> void:
 	say(game.player.ladder < 0 and heavy.carried, with + "you can't climb a ladder while you're carrying a heavy crate")
 	await put_down()
 	await wait(0.3)
-	say(not heavy.carried, with + "letting go puts it down, if there's room")
+	say(not heavy.carried, with + "letting go puts it down")
+	_clear_crates([bottles])
+	await wait(0.3)
 	# A light one goes up the ladder over your head, and down again.
-	await pick_up(books)
+	await pick_up(bottles)
 	await run_to(Ship.LADDER_X)
 	press("up", true)
 	await until(func() -> bool: return game.player.ladder < 0 and on_roof() and game.player.grounded, 4.0)
 	press("up", false)
 	await wait(0.2)
-	say(on_roof() and books.carried and game.player.held == books, with + "you can carry a light crate up a ladder")
+	say(on_roof() and bottles.carried and game.player.held == bottles, with + "you can carry a light crate up a ladder")
 	press("down", true)
 	await until(func() -> bool: return game.player.ladder < 0 and not on_roof() and game.player.grounded, 4.0)
 	press("down", false)
 	await wait(0.2)
-	say(not on_roof() and books.carried, with + "and down again")
+	say(not on_roof() and bottles.carried, with + "and down again")
 	await put_down()
 	await wait(0.3)
 	# Holding the use key unpacks it into the stores.
-	say(await open_crate(books), with + "holding the use key unpacks the books into the stores")
+	say(await open_crate(bottles), with + "holding the use key unpacks the bottles into the stores")
+
+
+## The inventory screen: it opens from anywhere with one button, shows what you're carrying, the stores and the hold,
+## and you can move through the things you can use. Crates unpack into things you can count.
+func _inventory_check() -> void:
+	var with: String = "controller: " if use_pad else "keyboard: "
+	var f: Flight = game.flight
+	var p: Node = game.hud.panel
+	var apples: Crate = game.crates[4]
+	var bottles: Crate = game.crates[1]
+	# Unpacking a crate puts things you can count in the stores.
+	game.hud.pops.clear()
+	say(await open_crate(apples), with + "unpacked the apples")
+	var risen: Array = game.hud.pops.map(func(x: Dictionary) -> String: return ", ".join(x["words"]))
+	say(f.stores.count["apples"] == T.CARGO_COUNTS[0] and risen.has("+%d apples" % T.CARGO_COUNTS[0]), with + "a crate of apples unpacks into %d apples, and says so (%s)" % [T.CARGO_COUNTS[0], risen])
+	await tap("inventory")
+	await wait(0.2)
+	say(p.kind == "inventory" and not get_tree().paused, with + "the inventory button opens the inventory screen, and the game keeps going")
+	say(p.info.get("hands", "") == "Nothing", with + "it says your hands are empty (%s)" % p.info.get("hands", ""))
+	var hold: Array = p.info.get("hold", [])
+	say(hold.has("Crate of fish (4)") and hold.has("Crate of bottles (4)"), with + "it lists what's in the hold (%s)" % [hold])
+	var keys: Array = p.rows.map(func(r: Dictionary) -> String: return r["key"])
+	say(keys.has("use:apples") and p.rows.any(func(r: Dictionary) -> bool: return r["name"] == "Scrap" and r.get("skip", false)), with + "it lists the stores, and the apples can be used (%s)" % [keys])
+	var screen: Vector2 = game.hud.get_viewport_rect().size
+	say(Rect2(Vector2.ZERO, screen).encloses(p.panel_rect) and p.panel_rect.size.x <= 1264.0 and p.panel_rect.size.y <= 784.0, with + "it fits on the screen, and would on a 1280 by 800 one (%s in %s)" % [p.panel_rect, screen])
+	await shot_once("inventory")
+	# You stand still while it's open, and up and down only stop on what you can use.
+	var was: Vector2 = game.player.position
+	hold("right", true)
+	await wait(0.4)
+	hold("right", false)
+	say(p.kind == "inventory" and game.player.position.distance_to(was) < 4.0, with + "you stand still while it's open, and it stays open")
+	var stops: Array[String] = []
+	for k: int in 4:
+		stops.append(p.rows[p.pick]["key"])
+		await choose("down")
+	say(stops.all(func(s: String) -> bool: return s.begins_with("use:") or s == "close"), with + "up and down only stop on things you can use, and Close (%s)" % [stops])
+	var count_was: int = f.stores.count["apples"]
+	var run_was: float = game.player.top_speed()
+	say(await pick("use:apples"), with + "chose the apples")
+	await wait(0.2)
+	say(p.kind == "inventory" and f.stores.count["apples"] == count_was - 1 and game.player.well_fed > T.FOOD["apples"] - 1.0 and game.hud.fed > 0.0,
+		with + "eating an apple uses one up and makes you well fed (%d left, %.0f s, %s)" % [f.stores.count["apples"], game.player.well_fed, game.hud._message])
+	say(game.player.top_speed() > run_was * 1.2, with + "well fed, you run faster (%.0f, was %.0f)" % [game.player.top_speed(), run_was])
+	await shot_once("inventory-message")
+	say(await pick("use:apples"), with + "chose the apples again")
+	await wait(0.2)
+	say(f.stores.count["apples"] == count_was - 1 and game.hud._message.contains("still well fed"), with + "while you're still well fed, another apple isn't wasted (%s)" % game.hud._message)
+	# A bottle of lamp oil pours heat into the tank, unless it's full.
+	f.stores.count["bottles"] = 2
+	f.tank = f.tank_holds() * 0.3
+	await wait(0.1)
+	var tank_was: float = f.tank
+	say(await pick("use:bottles"), with + "chose the bottles")
+	await wait(0.1)
+	say(f.stores.count["bottles"] == 1 and f.tank > tank_was + f.tank_holds() * T.LAMP_OIL * 0.8, with + "pouring a bottle of lamp oil adds a burst of heat to the tank (%.1f to %.1f)" % [tank_was, f.tank])
+	f.tank = f.tank_holds()
+	say(await pick("use:bottles"), with + "chose the bottles again")
+	await wait(0.1)
+	say(f.stores.count["bottles"] == 1 and game.hud._message.contains("full"), with + "with the tank full, the oil is saved (%s)" % game.hud._message)
+	f.stores.count["bottles"] = 0
+	await tap("inventory")
+	await wait(0.3)
+	say(p.kind == "" and not game.player.still, with + "the inventory button closes it again")
+	await shot_once("well-fed-sign")
+	press("right", true)
+	await wait(0.3)
+	press("right", false)
+	say(game.player.position.x > was.x + 10.0, with + "and you can walk again")
+	game.player.well_fed = 0.05
+	await wait(0.2)
+	say(game.player.well_fed == 0.0 and game.hud.fed == 0.0 and is_equal_approx(game.player.top_speed(), run_was), with + "being well fed wears off")
+	# It opens from anywhere: up on the cabin roof, and while you're carrying a crate.
+	await get_to(Vector2(-400.0, Ship.UPPER_Y))
+	await tap("inventory")
+	await wait(0.2)
+	say(on_roof() and p.kind == "inventory", with + "it opens on the cabin roof")
+	await tap("inventory")
+	await wait(0.3)
+	await get_to(Vector2(bottles.position.x + 60.0, 0.0))
+	await pick_up(bottles)
+	await tap("inventory")
+	await wait(0.2)
+	say(p.kind == "inventory" and p.info.get("hands", "") == "Crate of bottles (4)" and bottles.carried, with + "it opens while you carry a crate, and says what's in your hands (%s)" % p.info.get("hands", ""))
+	await shot_once("inventory-carrying")
+	await tap("build")
+	await wait(0.3)
+	say(p.kind == "" and bottles.carried and game.hands.held != null, with + "B closes it, and you're still carrying the crate")
+	await put_down()
 
 
 ## Lays pipe a piece at a time, takes it back up, and finds out where it can't go. None of it goes missing.
@@ -2112,20 +2270,20 @@ func _pipe_controls(with: String) -> void:
 	var f: Flight = game.flight
 	_place_for_check(98.0, false)
 	f.pipes.pieces.clear()
-	f.stores.count["pipe"] = 4
+	f.stores.count["pipe"] = 10
 	await open_build("pipe")
 	await get_to_keeping(Vector2(-112.0, 0.0))
 	await wait(0.1)
 	say(not game.hands.starts.is_empty() and game.hands.starts[0].has("node") and f.pipes.tank.has(game.hands.starts[0]["node"]), with + "the tank lights up as somewhere to start")
 	await tap("jump")
 	say(game.hands.has_end and not game.hud.prompts.is_empty(), with + "starts laying pipe from the tank")
-	# Down through the deck, then along under it. The iron keel's in the way of the next one.
-	for key: String in ["down", "down"]:
+	# Out of the tank, down through the deck, then along under it. The iron keel's in the way after a cell.
+	for key: String in ["right", "down", "down", "down"]:
 		press(key, true)
 		await wait(0.05)
 		await tap("jump")
 		press(key, false)
-	say(f.pipes.pieces.size() == 2 and f.stores.count["pipe"] == 2, with + "lays two pieces, using pipe from the stores")
+	say(f.pipes.pieces.size() == 4 and f.stores.count["pipe"] == 6, with + "lays four cells, using pipe from the stores (%d laid)" % f.pipes.pieces.size())
 	await shot_once("pipe-inside")
 	press("right", true)
 	await wait(0.05)
@@ -2137,27 +2295,33 @@ func _pipe_controls(with: String) -> void:
 	await tap("jump")
 	press("right", false)
 	await wait(0.1)
-	say(not aim.is_empty() and aim["why"] == "" and f.pipes.pieces.size() == 3, with + "turns the corner")
-	press("right", true)
-	await wait(0.05)
-	aim = game.hands.pipe_next()
-	await tap("jump")
-	press("right", false)
-	say(not aim.is_empty() and aim["why"] != "" and f.pipes.pieces.size() == 3 and not game.ship.pipe_aim.get("fits", true), with + "the next piece won't go through the iron keel")
+	say(not aim.is_empty() and aim["why"] == "" and f.pipes.pieces.size() == 5, with + "turns the corner")
+	for k: int in 6:
+		press("right", true)
+		await wait(0.05)
+		aim = game.hands.pipe_next()
+		await tap("jump")
+		press("right", false)
+		if aim.is_empty() or aim["why"] != "":
+			break
+	var end_at: Vector2 = Pipes.at(game.hands.pipe_end)
+	say(not aim.is_empty() and aim["why"] != "" and end_at.x < -30.0 and end_at.x > -60.0 and not game.ship.pipe_aim.get("fits", true),
+		with + "it goes right up to the iron keel, and the next cell won't go through it (end at %s)" % end_at)
+	var laid: int = f.pipes.pieces.size()
 	# Pull back: aim back along the last piece, and confirm to take it up.
 	press("left", true)
 	await wait(0.05)
 	aim = game.hands.pipe_next()
 	await tap("jump")
 	press("left", false)
-	say(aim.get("take", false) and f.pipes.pieces.size() == 2 and f.stores.count["pipe"] == 2, with + "aiming back takes up the last piece, and it goes back in the stores")
+	say(aim.get("take", false) and f.pipes.pieces.size() == laid - 1 and f.stores.count["pipe"] == 10 - laid + 1, with + "aiming back takes up the last piece, and it goes back in the stores")
 	await tap("build")
 	say(game.hands.held == null, with + "the build button stops laying pipe")
 	# Out on deck the other way: it's shorter, but outside.
 	await open_build("pipe")
-	await get_to_keeping(Vector2(-112.0, 0.0))
+	await get_to_keeping(Vector2(-60.0, 0.0))
 	await tap("jump")
-	for k: int in 8:
+	for k: int in 20:
 		if not game.hands.has_end or not f.stores.has("pipe"):
 			break
 		var was: int = f.pipes.pieces.size()
@@ -2171,7 +2335,15 @@ func _pipe_controls(with: String) -> void:
 	await put_down()
 	var outside: int = f.pipes.pieces.filter(func(p: Object) -> bool: return not Pipes.piece_inside(p.get("a"), p.get("b"))).size()
 	say(outside >= 1 and f.stores.count["pipe"] == 0, with + "lays pipe outside along the deck (%d outside)" % outside)
-	say(f.stores.count["pipe"] + f.pipes.pieces.size() == 4, with + "no pipe went missing (%d laid, %d in the stores)" % [f.pipes.pieces.size(), f.stores.count["pipe"]])
+	say(f.stores.count["pipe"] + f.pipes.pieces.size() == 10, with + "no pipe went missing (%d laid, %d in the stores)" % [f.pipes.pieces.size(), f.stores.count["pipe"]])
+	# Every joint is on the ship's one grid, so pipe started anywhere meets pipe already there.
+	var on_grid: bool = true
+	for p: Object in f.pipes.pieces:
+		for n: Vector2i in [p.get("a"), p.get("b")]:
+			var at: Vector2 = Pipes.at(n)
+			if not is_equal_approx(fposmod(at.x - T.GRID * 0.5, T.GRID), 0.0) or not is_equal_approx(fposmod(at.y + T.GRID * 0.5, T.GRID), 0.0):
+				on_grid = false
+	say(on_grid, with + "every joint is in the middle of a cell of the ship's grid")
 	f.pipes.pieces.clear()
 
 
@@ -2196,9 +2368,9 @@ func _boiler_pipe_check() -> void:
 	say(f.warmth > 0.05 and f.warmth < 0.6, "with its pipe broken, the boiler only helps a little (%.2f)" % f.warmth)
 	f.stores.count["pipe"] = 0
 	say(not game.hands.can_build("pipe"), "with no pipe in the stores, you can't lay a new piece")
-	f.stores.count["pipe"] = 1
+	f.stores.count["pipe"] = 1  # One cell of your own pipe takes one piece to mend.
 	say(await repair(Flight.Part.PIPE_BOILER), "laying a new piece over it fixes the boiler's pipe")
-	say(f.stores.count["pipe"] == 0 and f.connected() and not f.broken(Flight.Part.PIPE_BOILER), "using one piece of pipe")
+	say(f.stores.count["pipe"] == 0 and f.connected() and not f.broken(Flight.Part.PIPE_BOILER), "using the one piece of pipe to mend it")
 	# Inside, a storm can't get at it.
 	await again()
 	f = game.flight
@@ -2722,6 +2894,7 @@ func _demo_zoom() -> void:
 
 func _demo_crowded() -> void:
 	await _crowded_check()
+	await _spots_check()
 
 
 func _demo_controls() -> void:
@@ -2888,3 +3061,35 @@ func _demo_two() -> void:
 	await trip("good", PLAN_GOOD)
 	await again()
 	await trip("middle", PLAN_MIDDLE)
+
+
+## Version 7's changes, one after the other, with pictures: the scoop, letting go of crates, the inventory and pipe on the grid.
+func _demo_v7() -> void:
+	await _scoop_controls("")
+	await again()
+	await _crate_controls("")
+	await again()
+	await _inventory_check()
+	await again()
+	_clear_crates([])
+	await _pipe_controls("")
+
+
+## The boiler can be built at each trip's spot, snapped to the grid.
+func _spots_check() -> void:
+	for plan: Dictionary in [PLAN_GOOD, PLAN_MIDDLE, PLAN_SCOOP, PLAN_SHORT]:
+		await again()
+		game.flight.stores.add("boiler")
+		if plan.has("clear"):
+			_clear_crates([])
+		say(await build_at("boiler", plan["x"], plan.get("roof", false)), "the boiler builds at %.0f%s" % [plan["x"], " on the roof" if plan.get("roof", false) else ""])
+
+
+## The first three trips, in the same order as the full check, to see the third one as it really happens.
+func _demo_three() -> void:
+	await trip("keyboard and mouse, no junk", PLAN_GOOD)
+	await again()
+	await trip("keyboard and mouse, with junk", PLAN_MIDDLE)
+	await again()
+	use_pad = true
+	await trip("controller, with junk: boiler by the scoop", PLAN_SCOOP)

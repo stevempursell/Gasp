@@ -1170,6 +1170,18 @@ func built_boxes(for_crates: bool = true) -> Array[Rect2]:
 	return out
 
 
+## Whether a place on the pipe gets a collar: an open end, a bend, a join, or every third cell of a straight run.
+func _collar_at(n: Vector2i) -> bool:
+	var here: Array[Pipes.Piece] = flight.pipes.pieces_at(n)
+	if here.size() != 2:
+		return true
+	var a: Vector2i = here[0].other(n) - n
+	var b: Vector2i = here[1].other(n) - n
+	if a != -b:
+		return true
+	return posmod(n.x if a.y == 0 else n.y, 3) == 0
+
+
 ## The pipe you've laid. Broken pieces spray, and heat moves along them once the boiler's connected.
 func _draw_laid() -> void:
 	var lit_up: bool = flight.connected()
@@ -1180,13 +1192,16 @@ func _draw_laid() -> void:
 		if not p.broken:
 			# A brass stripe, so pipe you've laid stands out from the ship's own.
 			draw_line(a, b, Color("e8b86a", 0.9), 3.0)
-		# A collar at each joint, and a band on pieces that are inside, so you can tell them apart.
-		for e: Vector2 in [a, b]:
-			draw_circle(e, 8.0, DARK)
-			draw_circle(e, 5.5, Color("c9a25a"))
+		# A collar at the ends, at bends and joins, and every third cell along a straight run, and a band on some of
+		# the pieces that are inside, so you can tell them apart. Pipe looks the same as when pieces were longer.
+		for n: Vector2i in [p.a, p.b]:
+			if _collar_at(n):
+				var e: Vector2 = Pipes.at(n)
+				draw_circle(e, 8.0, DARK)
+				draw_circle(e, 5.5, Color("c9a25a"))
 		if p.valve:
 			_draw_pipe_valve((a + b) * 0.5, b - a, p.amount, using == "pipe_valve" and using_piece == p)
-		elif Pipes.piece_inside(p.a, p.b):
+		elif Pipes.piece_inside(p.a, p.b) and posmod(mini(p.a.x, p.b.x) + mini(p.a.y, p.b.y), 3) == 1:
 			var m: Vector2 = (a + b) * 0.5
 			var across: Vector2 = (b - a).normalized().orthogonal() * 8.0
 			draw_line(m - across, m + across, DARK, 6.0)

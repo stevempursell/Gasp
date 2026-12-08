@@ -26,7 +26,7 @@ const FRONT := preload("res://sky/front.gdshader")
 ## The cargo at the start: what it is, then where its bottom edge sits.
 const START: Array[Array] = [
 	[Crate.Kind.PUMPKIN, Vector2(-490, Ship.UPPER_Y)],
-	[Crate.Kind.BOOKS, Vector2(-425, 0)],
+	[Crate.Kind.BOTTLES, Vector2(-425, 0)],
 	[Crate.Kind.FISH, Vector2(358, Ship.HOLD_FLOOR)],
 	[Crate.Kind.BOTTLES, Vector2(264, Ship.HOLD_FLOOR)],
 	[Crate.Kind.APPLES, Vector2(92, 0)],
@@ -191,6 +191,7 @@ func _add_controls() -> void:
 	# Hold to see the name of everything you can use nearby.
 	_bind("labels", [KEY_ALT], [JOY_BUTTON_X])
 	_bind("build", [KEY_B], [JOY_BUTTON_B])
+	_bind("inventory", [KEY_TAB, KEY_I], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
@@ -811,9 +812,6 @@ func _update_held() -> void:
 	ship.pipe_aim = {}
 	ship.pipe_starts.clear()
 	ship.pipe_held_by = Vector2.INF
-	var c: Crate = hands.carrying()
-	if c != null and not hands.spot.is_empty() and choice == "":
-		ship.outline = {"rect": Place.box(hands.spot["feet"], c.size), "fits": hands.spot["why"] == Place.OK}
 	if hands.is_holding("place") and not hands.place_spot.is_empty():
 		var size: Vector2 = Ship.BOILER_SIZE if hands.placing == "boiler" else T.ROOM_SIZE
 		ship.outline = {"rect": Place.box(hands.place_spot["feet"], size), "fits": hands.place_spot["why"] == Place.OK,
@@ -937,6 +935,7 @@ func _update_warnings() -> void:
 func _update_hud() -> void:
 	hud.at_wheel = at_wheel
 	hud.holding = hands.held != null
+	hud.fed = player.well_fed
 	hud.stores = flight.stores
 	hands.refresh_panel()
 	hud.next_seen = next_seen
@@ -996,7 +995,7 @@ func _update_prompts() -> void:
 	if t != null and hands.held == null:
 		var p: Vector2 = _top_of(t)
 		hud.grab_items.append({"action": "grab", "name": hands.action_words(t), "hold": hands.hold_words(t),
-			"fill": hands.press_fill(), "point": p})
+			"fill": hands.press_fill(), "point": p, "title": t.crate.describe() if t.crate != null else ""})
 		hud.grab_at = Vector2(p.x, p.y - 14.0)
 	if Input.is_action_pressed("labels") and not hud.is_menu_open():
 		for o: Hands.Thing in hands.things(true):
@@ -1017,8 +1016,6 @@ func _update_prompts() -> void:
 			_prompt("up_down", "More or less heat")
 		"menu":
 			return
-		"scoop":
-			_prompt("up_down", "Reel in or lower")
 		"winch":
 			_prompt("move_all", "Move the hook")
 			if winch.crate != null and winch.is_resting():
@@ -1061,14 +1058,12 @@ func _prompt(action: String, text: String, progress: float = -1.0) -> void:
 	hud.prompts.append(p)
 
 
-## Carrying a crate: the prompt above it says the use key drops it, and jump drops it and ties it there.
+## Carrying a crate: the prompt above it says the use key lets go of it, and jump lets go and ties it where it lands.
+## Letting go always works, so there's never a reason it can't.
 func _prompt_crate(c: Crate) -> void:
-	var why: String = hands.spot.get("why", "x")
 	var p: Vector2 = _screen(c.position + Vector2(0, -c.size.y * 0.5))
-	if why == "":
-		hud.grab_items.append({"action": "grab", "name": "Drop", "hold": "%s: drop and tie it" % hud.word_for("jump"), "fill": -1.0, "point": p})
-	else:
-		hud.grab_items.append({"action": "", "name": why if why != "x" else "No room here", "hold": "", "fill": -1.0, "point": p})
+	hud.grab_items.append({"action": "grab", "name": "Let go", "hold": "%s: let go and tie it" % hud.word_for("jump"), "fill": -1.0, "point": p,
+		"title": c.describe()})
 	hud.grab_at = Vector2(p.x, p.y - 14.0)
 
 

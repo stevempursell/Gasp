@@ -2,9 +2,9 @@ extends RefCounted
 ## Your hands. One use key (E, or Y / Triangle) uses the one thing that's highlighted: whatever the mouse is over, if
 ## you can reach it, or else the nearest thing in front of you.
 ##
-## Simple things act straight away. Tap a valve to open or shut it, or hold to turn it bit by bit. Tap a crate to open
-## it into the stores, or hold to pick it up. Tap the boiler's door to open or shut it. The wheel, the cranks, the
-## scoop and the winch are taken with a tap, and you work them with the movement controls until you press the use key
+## Simple things act straight away. Tap a valve to open or shut it, or hold to turn it bit by bit. Tap a crate to pick
+## it up or let go of it, or hold to unpack it. Tap the boiler's door to open or shut it. Tap the scoop to lower it all
+## the way, or reel it all the way in. The wheel, the cranks and the winch are taken with a tap, and you work them with the movement controls until you press the use key
 ## again or walk away. The forge and the stores open a small panel beside them (panel.gd), and so does the build
 ## button.
 ##
@@ -26,8 +26,6 @@ const Pipes := preload("res://pipes.gd")
 const MenuPanel := preload("res://panel.gd")
 const Stores := preload("res://stores.gd")
 
-## What each thing in the stores is called in the "+3 scrap" that rises when a crate opens.
-const STORE_WORDS: Dictionary[String, String] = {"scrap": "scrap", "pipe": "pipe", "part": "new part", "boiler": "boiler", "plans": "plans"}
 
 ## Something you can use.
 class Thing:
@@ -84,8 +82,8 @@ var steering: Vector2 = Vector2.ZERO
 ## How many parts have been replaced.
 var replaced: int = 0
 var next_seen: bool = false
-## Where the crate you're carrying would go: {"feet", "why"}.
-var spot: Dictionary = {}
+## Crates let go of with jump, to tie down once they have landed, and how long each has been falling.
+var _to_tie: Dictionary[Crate, float] = {}
 
 ## The use key is down on this thing, and how long it's been down. A short press is a tap, a long one a hold.
 var pressing: Thing = null
@@ -279,7 +277,7 @@ func action_words(t: Thing) -> String:
 		"bench":
 			return "Use forge"
 		"scoop":
-			return "Use scoop"
+			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
 		"stores":
 			return "Check stores"
 		"valve", "pipe_valve":
@@ -358,19 +356,27 @@ func step(dt: float, locked: bool) -> void:
 	steering = Vector2.ZERO
 	_quiet = maxf(0.0, _quiet - dt)
 	_step_swing(dt)
+	_step_tying(dt)
 	# So the press that confirms something never makes you jump too.
 	player.no_jump = held != null or _quiet > 0.0 or pressing != null
 	var down: bool = Input.is_action_pressed("grab") or mouse_down
 	var pressed: bool = down and not _down_was and _quiet <= 0.0
 	_down_was = down
 	var build: bool = Input.is_action_just_pressed("build") and _quiet <= 0.0
+	var inventory: bool = Input.is_action_just_pressed("inventory") and _quiet <= 0.0
 	if locked:
 		target = null
 		_end_press()
-		if in_menu():
+		if in_menu() or inventory_open():
 			panel.close()
 		if is_building():
 			let_go()
+		return
+	if inventory and not inventory_open():
+		_toggle_inventory()
+		return
+	if inventory_open():
+		_step_inventory()
 		return
 	if in_menu():
 		_step_menu(dt)
@@ -407,6 +413,9 @@ func _begin(t: Thing, down: bool) -> void:
 	match t.key:
 		"bench", "stores":
 			_open_menu(t)
+		"scoop":
+			_use_scoop()
+			_reach_for(t)
 		"boiler":
 			_set_amount(t, 0.0 if is_open(t) else 1.0)
 			_reach_for(t)
@@ -621,8 +630,6 @@ func _use(dt: float) -> void:
 				_crank(dt, 0 if held.key == "crank_left" else 1, -move.y)
 			elif _walked_off(dt, move):
 				let_go()
-		"scoop":
-			_use_scoop(dt, move)
 		"winch":
 			_use_winch(confirm)
 
@@ -640,15 +647,15 @@ func _crank(dt: float, side: int, up: float) -> void:
 		tip.emit("crank_empty", "The tank's empty. Try turning the other side down.", 5.0)
 
 
-func _use_scoop(dt: float, move: Vector2) -> void:
-	if move.y > 0.5 and flight.scoop_out < 1.0 and not flight.scoop_dropping:
+## A tap lowers the scoop all the way, or reels it all the way in. You fly the ship to the heat, not the scoop.
+func _use_scoop() -> void:
+	if flight.scoop_going_out():
+		flight.reel_scoop()
+		sounds.play("creak2", 0.5, 0.8)
+	else:
 		flight.lower_scoop()
 		sounds.play("unrope", 0.7, 0.6)
-	elif move.y < -0.15 and flight.scoop_out > 0.0:
-		flight.reel_scoop(dt)
-		_click()
-	elif _walked_off(dt, move):
-		let_go()
+	sounds.play("clunk", 0.4, 1.1)
 
 
 # --- The forge: it smelts scrap with heat ---
@@ -745,6 +752,103 @@ func _menu_rows() -> Array[Dictionary]:
 	return rows
 
 
+# --- The inventory screen: what you're carrying, the stores and the hold. It opens from anywhere ---
+
+## Things in the stores you can use from the inventory screen, and the word on their button. Food makes you well fed,
+## and a bottle of lamp oil goes in the tank.
+const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pumpkin": "Eat", "bottles": "Pour in"}
+## What each thing in the stores is called on the inventory screen.
+const ITEM_NAMES: Dictionary[String, String] = {
+	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans",
+	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles"}
+
+
+func inventory_open() -> bool:
+	return panel != null and panel.kind == "inventory"
+
+
+## Opens the inventory screen, or closes it if it's open. Anything else you're holding is let go of, except a crate
+## you're carrying, which you keep. You stand still while it's open, and the game keeps going.
+func _toggle_inventory() -> void:
+	if inventory_open():
+		panel.close()
+		return
+	if player.hauling or player.overboard:
+		return
+	_end_press()
+	if in_menu():
+		panel.close()
+	if held != null and held.crate == null:
+		let_go()
+	target = null
+	player.still = true
+	_fill_inventory()
+	panel.open("inventory", "Inventory", _inventory_rows())
+	sounds.play("click", 0.5, 1.1)
+
+
+## A row for each thing in the stores. The ones you can use can be chosen, and the rest are only shown.
+func _inventory_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for k: String in Stores.KINDS:
+		var n: int = flight.stores.count[k]
+		if n <= 0:
+			continue
+		var usable: bool = k in USABLE
+		rows.append({"key": "use:" + k if usable else "", "name": ITEM_NAMES[k], "picture": k, "count": n,
+			"button": USABLE.get(k, ""), "skip": not usable})
+	if rows.is_empty():
+		rows.append({"key": "", "name": "Nothing yet", "skip": true})
+	rows.append({"key": "close", "name": "Close"})
+	return rows
+
+
+## What you're carrying, and what's in the hold, for the screen's other two columns.
+func _fill_inventory() -> void:
+	var c: Crate = carrying()
+	var hold: Array[String] = []
+	for k: Crate in crates:
+		if not k.gone() and not k.carried and not k.hung and Ship.in_hold(k.position):
+			hold.append(k.describe())
+	panel.info = {"hands": c.describe() if c != null else "Nothing", "hold": hold}
+
+
+func _step_inventory() -> void:
+	target = null
+	_fill_inventory()
+	panel.refresh(_inventory_rows())
+	if player.overboard or player.hauling:
+		panel.close()
+
+
+## Uses something from the stores. Food makes you well fed for a while, and a bottle of lamp oil goes in the tank.
+func _use_item(k: String) -> void:
+	if not flight.stores.has(k):
+		return
+	if T.FOOD.has(k):
+		if player.well_fed > T.FOOD[k] * 0.5:
+			hud.say("You're still well fed. Eat again when it's wearing off.", 2.5)
+			sounds.play("click", 0.4, 0.9)
+			return
+		flight.stores.take(k)
+		player.well_fed = T.FOOD[k]
+		hud.say("You eat the %s. You're well fed for a while." % _one_of(k), 3.0)
+		sounds.play("clink", 0.6, 0.8)
+	elif k == "bottles":
+		if flight.pour_oil() <= 0.0:
+			hud.say("The tank's full. Save the lamp oil for when you're short of heat.", 2.5)
+			sounds.play("click", 0.4, 0.9)
+			return
+		flight.stores.take(k)
+		hud.say("You pour a bottle of lamp oil into the tank. A burst of heat.", 2.5)
+		sounds.play("whoosh", 0.7, 0.8)
+
+
+## What you'd call one of them.
+static func _one_of(k: String) -> String:
+	return {"apples": "apple", "fish": "fish", "pumpkin": "pumpkin"}.get(k, k)
+
+
 ## Keeps the open panel up to date, such as how much scrap there is.
 func refresh_panel() -> void:
 	if in_menu() and panel.is_open() and panel.kind == held.menu:
@@ -754,6 +858,10 @@ func refresh_panel() -> void:
 
 func _on_chosen(kind: String, key: String) -> void:
 	_quiet = 0.25
+	if kind == "inventory":
+		if key.begins_with("use:"):
+			_use_item(key.trim_prefix("use:"))
+		return
 	if not in_menu():
 		return
 	match kind:
@@ -764,8 +872,12 @@ func _on_chosen(kind: String, key: String) -> void:
 			_start_building(key)
 
 
-func _on_closed(_kind: String) -> void:
+func _on_closed(kind: String) -> void:
 	_quiet = 0.25
+	if kind == "inventory":
+		player.still = false
+		sounds.play("click", 0.3, 0.8)
+		return
 	if in_menu():
 		sounds.play("click", 0.3, 0.8)
 		held = null
@@ -849,7 +961,7 @@ func _still_needs(what: String) -> String:
 		"part":
 			return "There's no new part in the stores. The forge can make one from scrap."
 		"valve":
-			return "A valve takes a piece of pipe. The forge can make some from scrap."
+			return "A valve takes %d pipe. The forge can make some from scrap." % int(T.BUILD_NEEDS["valve"]["pipe"])
 		"boiler":
 			return "The boiler's on the wreck. Bring its crate aboard and open it."
 	return "It needs %d new parts. The forge can make them from scrap." % int(T.BUILD_NEEDS[what]["part"])
@@ -860,9 +972,8 @@ func _find_place() -> Dictionary:
 	var size: Vector2 = Ship.BOILER_SIZE if placing == "boiler" else T.ROOM_SIZE
 	var floor_y: float = Place.floor_of(player.feet().y)
 	var want: float = player.position.x + player.facing * (Player.RADIUS + size.x * 0.5 + 10.0)
-	# The boiler moves half a piece of pipe at a time, so pipe always lines up with it.
-	var step: float = Pipes.STEP * 0.5 if placing == "boiler" else 10.0
-	var x: float = Pipes.ORIGIN.x + roundf((want - Pipes.ORIGIN.x) / step) * step
+	# It snaps to the ship's building grid: its left edge is always on one of the grid's lines, like everything built.
+	var x: float = Place.snap(want - size.x * 0.5) + size.x * 0.5
 	var feet: Vector2 = Vector2(x, floor_y)
 	var r: Rect2 = Place.box(feet, size)
 	var out: Dictionary = {"feet": feet, "why": "", "tip": 0.0, "pipe": -1}
@@ -957,7 +1068,7 @@ func _use_valve(confirm: bool) -> void:
 		hud.say(_still_needs("valve"), 3.0)
 		let_go()
 		return
-	flight.stores.take("pipe")
+	flight.stores.take("pipe", T.BUILD_NEEDS["valve"]["pipe"])
 	valve_on.valve = true
 	valve_on.shut = false
 	var mid: Vector2 = (Pipes.at(valve_on.a) + Pipes.at(valve_on.b)) * 0.5
@@ -989,7 +1100,10 @@ func _use_mend(confirm: bool) -> void:
 
 
 func _fit(part: int) -> void:
-	flight.stores.take("pipe" if flight.is_pipe(part) else "part")
+	if flight.is_pipe(part):
+		flight.stores.take("pipe", T.MEND_PIPE)
+	else:
+		flight.stores.take("part")
 	flight.fit_new(part)
 	replaced += 1
 	sounds.play("clang", 0.5, 1.3)
@@ -1004,8 +1118,11 @@ func _fit(part: int) -> void:
 func _find_starts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var net: Pipes = flight.pipes
-	var spots: Array[Vector2i] = net.tank.duplicate()
-	spots.append_array(net.boiler)
+	# Only the edges of the tank and the boiler: places inside them have nowhere for pipe to go.
+	var spots: Array[Vector2i] = []
+	for n: Vector2i in net.tank + net.boiler:
+		if Pipes.WAYS.any(func(w: Vector2i) -> bool: return net.open(n + w)):
+			spots.append(n)
 	for p: Pipes.Piece in net.pieces:
 		for n: Vector2i in [p.a, p.b]:
 			if not net.is_end(n) and net.pieces_at(n).size() == 1 and not spots.has(n):
@@ -1069,7 +1186,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 			_lay_wait = 0.4
 			sounds.play("clunk", 0.5, 1.2)
 			starts.clear()
-		elif not flight.stores.has("pipe"):
+		elif not flight.stores.has("pipe", 1 if s.has("piece") else T.MEND_PIPE):
 			hud.say(_still_needs("pipe"), 3.0)
 		elif s.has("piece"):
 			_mend_piece(s["piece"])
@@ -1099,7 +1216,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 		if not p.broken:
 			flight.stores.add("pipe")
 		if p.valve:
-			flight.stores.add("pipe")
+			flight.stores.add("pipe", T.BUILD_NEEDS["valve"]["pipe"])
 		pipe_end = next["next"]
 		sounds.play("clunk", 0.5, 0.8)
 		_check_broken_pipe()
@@ -1157,59 +1274,56 @@ func _check_broken_pipe() -> void:
 		flight.fit_new(Flight.Part.PIPE_BOILER)
 
 
-# --- Crates: carry them, put them down where they fit, tie them down, or open them ---
+# --- Crates: carry them, let go of them anywhere, tie them down, or open them ---
 
 ## The crate you're carrying, or null.
 func carrying() -> Crate:
 	return player.held if player.held != null and player.held.carried else null
 
 
-## Where the crate you're carrying would go: {"feet", "why"}. "why" is "" if it fits.
-func crate_spot(c: Crate) -> Dictionary:
-	if player.ladder >= 0:
-		return {"feet": player.feet(), "why": "Climb off the ladder first."}
-	var want: Vector2 = Vector2(player.carry_at(c).x, Place.floor_of(player.feet().y))
-	return Place.near_spot(want, c.size, Place.crate_boxes(crates, c) + ship.built_boxes())
-
-
-## The use key puts down a crate you're carrying, if there's room, and you keep it if there isn't.
+## The use key lets go of a crate you're carrying. It always works: the crate drops where you are.
 func _release() -> void:
 	var c: Crate = carrying()
 	if c != null and held != null and held.crate == c:
-		var spot: Dictionary = crate_spot(c)
-		if spot["why"] != Place.OK:
-			hud.say(spot["why"], 2.5)
-			return
-		_set_down(c, spot["feet"])
+		_drop(c)
 		return
 	let_go()
 
 
-func _set_down(c: Crate, feet: Vector2, tie_it: bool = false) -> void:
-	c.put_down(feet)
+## Lets go of a crate. It falls from your hands and lands wherever it lands. With "tie_it", it's tied down once it's
+## landed and stopped.
+func _drop(c: Crate, tie_it: bool = false) -> void:
+	c.drop(player.drop_point(c), Vector2(player.linear_velocity.x * 0.3, 0.0))
 	player.hands_free()
-	sounds.play("thump", 0.4, 1.4 - sqrt(c.mass) * 0.1)
-	fx.dust(feet, 5, 0.6)
+	sounds.play("knock", 0.25, 1.2)
 	let_go()
 	if tie_it:
-		c.tie()
+		_to_tie[c] = 0.0
 		player.tie_started.emit()
-		player.tied_down.emit(c)
 
 
-## Carrying a crate: the use key puts it down where its outline fits, and jump puts it down and ties it there.
+## Ties down the crates you let go of with jump, once each has landed and stopped. One that never settles, such as
+## one that's gone over the side, isn't tied.
+func _step_tying(dt: float) -> void:
+	for c: Crate in _to_tie.keys():
+		_to_tie[c] += dt
+		if c.gone() or c.carried or c.hung or c.over_edge or _to_tie[c] > 4.0:
+			_to_tie.erase(c)
+		elif c.supported and c.linear_velocity.length() < 20.0 and _to_tie[c] > 0.15:
+			_to_tie.erase(c)
+			c.tie()
+			player.tied_down.emit(c)
+
+
+## Carrying a crate: the use key lets go of it, and jump lets go of it and ties it down where it lands.
 func _use_crate(confirm: bool) -> void:
 	var c: Crate = held.crate
 	# The body lets go by itself if the crate gets away from you.
 	if player.held != c:
 		let_go()
 		return
-	spot = crate_spot(c)
 	if confirm:
-		if spot["why"] == Place.OK:
-			_set_down(c, spot["feet"], true)
-		else:
-			hud.say(spot["why"], 2.5)
+		_drop(c, true)
 
 
 ## Opens a crate. Everything inside goes into the stores, and the empty crate's gone. What went in rises from it.
@@ -1217,7 +1331,7 @@ func _open(c: Crate) -> void:
 	var words: Array[String] = []
 	for k: String in Stores.KINDS:
 		if c.contents.get(k, 0) > 0:
-			words.append("+%d %s" % [c.contents[k], STORE_WORDS[k]])
+			words.append("+%d %s" % [c.contents[k], Crate.STORE_WORDS[k]])
 	if words.is_empty():
 		words.append("+%s" % Crate.NAMES[c.kind])
 	flight.stores.unpack(c.contents, c.mass)

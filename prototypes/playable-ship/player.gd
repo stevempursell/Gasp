@@ -33,6 +33,8 @@ var overboard: bool = false
 var in_hold: bool = false
 ## Holding something that uses the movement controls, so they don't make you walk.
 var busy: bool = false
+## Standing still while the inventory screen is open. Up and down move through it instead of climbing.
+var still: bool = false
 ## Where to wander to while you're busy, such as when you're guiding pipe. NAN to stay put.
 var follow_x: float = NAN
 ## What you're hanging on to. It stops you quickly, even in mid-air, and keeps you there. NAN for nothing.
@@ -54,6 +56,9 @@ var _climb: float = 0.0
 var _coyote: float = 0.0
 var _jump_wait: float = 0.0
 var _bonk: float = 0.0
+## Seconds left of being well fed, from eating. You run and climb faster, carry heavy crates easily, and sliding
+## crates can't knock you over.
+var well_fed: float = 0.0
 ## The crate you've just leaned on, until you turn or step away from it.
 var leaned: Crate = null
 
@@ -122,6 +127,7 @@ func step(dt: float) -> void:
 	_now_at = position
 	_jump_wait = maxf(0.0, _jump_wait - dt)
 	_bonk = maxf(0.0, _bonk - dt)
+	well_fed = maxf(0.0, well_fed - dt)
 	_coyote = T.COYOTE if grounded else maxf(0.0, _coyote - dt)
 	_arm_force = Vector2.ZERO
 	if hauling:
@@ -129,7 +135,10 @@ func step(dt: float) -> void:
 		return
 	_move = Input.get_axis("move_left", "move_right")
 	_climb = Input.get_axis("climb_up", "climb_down")
-	if busy:
+	if still:
+		_move = 0.0
+		_climb = 0.0
+	elif busy:
 		_move = 0.0
 		_climb = 0.0
 		if not is_nan(follow_x) and absf(follow_x - position.x) > 12.0:
@@ -235,8 +244,8 @@ func let_go() -> void:
 	if held != null:
 		held.held = false
 		if held.carried:
-			# Dropped, not put down: it goes where it is.
-			held.put_down(held.position + Vector2(0, held.size.y * 0.5))
+			# Dropped where it is, and it falls.
+			held.drop(drop_point(held))
 			held.loose = true
 	held = null
 	tie_progress = 0.0
@@ -267,6 +276,20 @@ static func carry_speed(c: Crate) -> float:
 	return clampf(T.CARRY_LIGHT * sqrt(1.2 / maxf(0.5, c.mass)), T.CARRY_HEAVY, T.CARRY_LIGHT)
 
 
+## How fast you run now. Being well fed makes you faster, and heavy crates hardly slow you down.
+func top_speed() -> float:
+	if held == null:
+		return T.RUN_SPEED * _fed_boost()
+	var carry: float = carry_speed(held)
+	if well_fed > 0.0:
+		carry = T.CARRY_LIGHT - (T.CARRY_LIGHT - carry) * T.FED_CARRY
+	return carry * _fed_boost()
+
+
+func _fed_boost() -> float:
+	return T.FED_SPEED if well_fed > 0.0 else 1.0
+
+
 ## Whether you can climb a ladder carrying this crate. Light ones go up over your head, and heavy ones need the winch.
 func can_climb_with(c: Crate) -> bool:
 	return c.carried and c.mass <= T.CLIMB_CARRY
@@ -284,6 +307,13 @@ func carry_at(c: Crate) -> Vector2:
 	else:
 		x = clampf(x, Ship.DECK_LEFT + half, Ship.DECK_RIGHT - half)
 	return Vector2(x, position.y + HALF - 12.0 - c.size.y * 0.5)
+
+
+## Where a crate you let go of starts to fall from: where it's held, or in front of you if you're on a ladder.
+func drop_point(c: Crate) -> Vector2:
+	if ladder < 0:
+		return carry_at(c)
+	return Vector2(position.x + facing * (RADIUS + c.size.x * 0.5 + 3.0), position.y + HALF - 12.0 - c.size.y * 0.5)
 
 
 func _step_carry() -> void:
@@ -338,7 +368,7 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 			var c: Crate = state.get_contact_collider_object(i) as Crate
 			if c != null and absf(n.x) > 0.6 and absf(_move) > 0.3 and signf(_move) != signf(n.x):
 				_pushing = c
-			if _bonk <= 0.0 and c != null and c != held and n.dot(c.before_hit) > T.BONK_SPEED:
+			if _bonk <= 0.0 and well_fed <= 0.0 and c != null and c != held and n.dot(c.before_hit) > T.BONK_SPEED:
 				_bonk = T.BONK_TIME
 				let_go()
 				bonked.emit()
@@ -351,7 +381,7 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	var pull: Vector2 = gravity_dir * T.GRAVITY
 	if ladder >= 0:
 		var to_middle: float = (Ship.LADDERS[ladder].x - position.x) * 14.0
-		state.linear_velocity = Vector2(to_middle, _climb * T.CLIMB_SPEED) - pull * dt
+		state.linear_velocity = Vector2(to_middle, _climb * T.CLIMB_SPEED * _fed_boost()) - pull * dt
 		return
 	if _bonk > 0.0:
 		return
@@ -360,7 +390,7 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		# Busy with it: tying it down, opening it or untying it.
 		want = 0.0
 	else:
-		var top: float = carry_speed(held) if held != null else T.RUN_SPEED
+		var top: float = top_speed()
 		want = _move * top * (1.0 + gravity_dir.x * signf(_move) * T.UPHILL_COST)
 		if grounded:
 			want += _floor_v.x

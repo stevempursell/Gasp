@@ -6,6 +6,7 @@ const Ship := preload("res://ship.gd")
 const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
+const Crate := preload("res://crate.gd")
 const MenuPanel := preload("res://panel.gd")
 
 signal restart_chosen
@@ -35,6 +36,7 @@ const LABELS: Dictionary[String, Array] = {
 	"menu": ["Esc", "Menu", "Options"],
 	"pause": ["P", "Menu", "Options"],
 	"choose": ["W S", "D-pad", "D-pad"],
+	"inventory": ["Tab", "LB", "L1"],
 }
 ## Which way to push the stick. Its picture has an arrow for each one.
 const STICK_WAYS: Dictionary[String, Array] = {
@@ -54,6 +56,8 @@ var prompts: Array[Prompt] = []
 var flight: Flight
 var at_wheel: bool = false
 var holding: bool = false
+## Seconds left of being well fed. A small sign shows while it lasts.
+var fed: float = 0.0
 ## Where to show the prompt, above what's highlighted. Vector2.INF if nothing is.
 var grab_at: Vector2 = Vector2.INF
 ## What's highlighted (just one): {"action", "name", "hold", "fill", "point"}. "name" is what the use key does, such
@@ -298,6 +302,7 @@ func _draw() -> void:
 		_draw_height()
 		if not _menu.visible:
 			_draw_speed()
+			_draw_fed()
 			_draw_cards()
 			if panel.is_open():
 				# The menu goes in the middle, and everything else moves out of its way. Messages show inside it.
@@ -467,6 +472,20 @@ func _chart_goal(mark: String, height: float) -> void:
 
 
 # --- Speed: the bar is how fast you're going, and the pointer is the speed you've set ---
+
+## A small sign beside the height chart while you're well fed, with how long it has left. It blinks near the end.
+func _draw_fed() -> void:
+	if fed <= 0.0:
+		return
+	var words: String = "Well fed  %d:%02d" % [int(fed) / 60, int(fed) % 60]
+	var s: Vector2 = _text_size(words, 17)
+	var box: Rect2 = Rect2(144.0, 8.0, SIDE + 14.0 + APART + s.x + SIDE, TOP + s.y + TOP)
+	boxes.append(box)
+	var fading: bool = fed < 10.0 and fmod(_t, 0.8) < 0.3
+	_round_box(box, Color(INK, 0.82), 12)
+	draw_circle(box.position + Vector2(SIDE + 7.0, box.size.y * 0.5), 7.0, Color("e8842f") if not fading else Color("8a5a3a"))
+	_text(words, box.position + Vector2(SIDE + 14.0 + APART, TOP), 17, PAPER if not fading else Color(PAPER, 0.5), box)
+
 
 func _draw_speed() -> void:
 	var words: String = "Stopped"
@@ -714,22 +733,27 @@ func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void
 	draw_string(_font, mid + Vector2(-w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
-## One prompt above what's highlighted: the use key and what it does, such as "E  Close valve". Underneath, smaller,
-## what holding it does instead. A bar fills while you hold, or shows how far open a valve is while you turn it.
-## A thin line runs down to the thing, and the prompt never covers you.
+## One prompt above what's highlighted: the use key and what it does, such as "E  Close valve". Above it, for a crate,
+## what's inside, such as "Crate of apples (6)". Underneath, smaller, what holding it does instead. A bar fills while
+## you hold, or shows how far open a valve is while you turn it. A thin line runs down to the thing, and the prompt
+## never covers you.
 func _draw_grab() -> void:
 	var item: Dictionary = grab_items[0]
 	var name_size: int = 18
 	var hold_size: int = 14
+	var title_size: int = 15
 	var name: String = item["name"]
 	var hold: String = item.get("hold", "")
+	var title: String = item.get("title", "")
 	var fill: float = item.get("fill", -1.0)
 	var iw: float = _icon_width(item["action"])
 	var name_h: float = _text_size(name, name_size).y
 	var hold_h: float = _text_size(hold, hold_size).y if hold != "" else 0.0
+	var title_h: float = _text_size(title, title_size).y if title != "" else 0.0
 	var top_h: float = maxf(30.0, name_h)
-	var w: float = SIDE * 2.0 + maxf(iw + APART + _text_width(name, name_size), _text_width(hold, hold_size) if hold != "" else 0.0)
-	var h: float = TOP * 2.0 + top_h + (APART + hold_h if hold != "" else 0.0)
+	var w: float = SIDE * 2.0 + maxf(maxf(iw + APART + _text_width(name, name_size), _text_width(hold, hold_size) if hold != "" else 0.0),
+		_text_width(title, title_size) if title != "" else 0.0)
+	var h: float = TOP * 2.0 + top_h + (APART + hold_h if hold != "" else 0.0) + (title_h + APART if title != "" else 0.0)
 	var want: Rect2 = Rect2(grab_at.x - w * 0.5, grab_at.y - h, w, h)
 	if want.grow(6.0).intersects(grab_avoid):
 		want.position.y = grab_avoid.position.y - h - 8.0
@@ -742,11 +766,15 @@ func _draw_grab() -> void:
 		draw_circle(p + Vector2(0, -4), 4.0, Color("4fe0c8"))
 	_round_box(box.grow(2.0), Color("4fe0c8"), 14)
 	_round_box(box, Color(INK, 0.95), 12)
-	var mid: float = box.position.y + TOP + top_h * 0.5
+	var y: float = box.position.y + TOP
+	if title != "":
+		_text(title, Vector2(box.position.x + SIDE, y), title_size, Color("ffd98a"), box)
+		y += title_h + APART
+	var mid: float = y + top_h * 0.5
 	_draw_icon(item["action"], Vector2(box.position.x + SIDE, mid))
 	_text(name, Vector2(box.position.x + SIDE + iw + APART, mid - name_h * 0.5), name_size, PAPER, box)
 	if hold != "":
-		_text(hold, Vector2(box.position.x + SIDE, box.position.y + TOP + top_h + APART), hold_size, Color("bfb3a3"), box)
+		_text(hold, Vector2(box.position.x + SIDE, y + top_h + APART), hold_size, Color("bfb3a3"), box)
 	if fill >= 0.0:
 		var bar: Rect2 = Rect2(box.position.x + SIDE, box.end.y - 7.0, box.size.x - SIDE * 2.0, 4.0)
 		_round_box(bar, Color("3b3346"), 2)
@@ -868,7 +896,7 @@ func draw_stores(s: Stores, at: Vector2, title: String = "In the stores") -> Rec
 		_text("Nothing", Vector2(box.position.x + SIDE, y - ts.y * 0.5), 16, PAPER, box)
 	for i: int in kinds.size():
 		var x: float = box.position.x + SIDE + each * float(i)
-		Art.draw_thing(self, kinds[i], Vector2(x + 16.0, y), 0.8)
+		Crate.draw_thing(self, kinds[i], Vector2(x + 16.0, y), 0.8)
 		var n: String = "%d" % s.count[kinds[i]]
 		_text(n, Vector2(x + 36.0, y - _text_size(n, 18).y * 0.5), 18, PAPER, box)
 	return box
@@ -886,9 +914,125 @@ const STORE_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans"}
 
 
+## The inventory screen, in the middle of the screen: three columns for what you're carrying, the stores and the hold.
+## Up and down move through the things in the stores you can use, and each of those has a Use button. Plain boxes and
+## text for now, so it's easy to restyle later.
+func _draw_inventory() -> void:
+	var rows: Array[Dictionary] = panel.rows
+	var title_size: int = 20
+	var head_size: int = 17
+	var name_size: int = 18
+	var line_size: int = 17
+	var button_size: int = 15
+	var gap: float = 40.0
+	var heads: Array[String] = ["In your hands", "In the stores", "In the hold"]
+	var hands_text: String = panel.info.get("hands", "Nothing")
+	var hold: Array = panel.info.get("hold", [])
+	var hold_lines: Array[String] = []
+	for line: String in hold:
+		hold_lines.append(line)
+	if hold_lines.is_empty():
+		hold_lines.append("Nothing")
+	var ts: Vector2 = _text_size(panel.title, title_size)
+	var head_h: float = _text_size("A", head_size).y
+	var line_h: float = _text_size("A", line_size).y
+	var name_h: float = _text_size("A", name_size).y
+	var hands_w: float = maxf(_text_width(heads[0], head_size), _text_width(hands_text, line_size))
+	var name_w: float = 0.0
+	var count_w: float = 0.0
+	for r: Dictionary in rows:
+		name_w = maxf(name_w, _text_width(r["name"], name_size))
+		if r.has("count"):
+			count_w = maxf(count_w, _text_width("%d" % int(r["count"]), name_size))
+	var button_w: float = 0.0
+	for r: Dictionary in panel.rows:
+		button_w = maxf(button_w, _text_width(r.get("button", ""), button_size) + SIDE * 2.0)
+	var row_w: float = PICTURE + APART + name_w + (APART + count_w if count_w > 0.0 else 0.0) + 24.0 + button_w
+	var stores_w: float = maxf(_text_width(heads[1], head_size), row_w)
+	var hold_w: float = _text_width(heads[2], head_size)
+	for line: String in hold_lines:
+		hold_w = maxf(hold_w, _text_width(line, line_size))
+	var footer: Array[Array] = [["choose", "Choose"], ["jump", "Use"], ["inventory", "Close"]]
+	var columns_w: float = hands_w + gap + stores_w + gap + hold_w
+	var w: float = maxf(maxf(columns_w, ts.x + APART + _pause_size().x), _hints_width(footer)) + SIDE * 2.0
+	var hold_h: float = float(hold_lines.size()) * (line_h + APART) - APART
+	var body_h: float = maxf(maxf(line_h, ROW_H * float(rows.size())), hold_h)
+	var top_h: float = maxf(ts.y, 44.0)
+	var message: Array[String] = []
+	if _message_left > 0.0:
+		message = _lines(_message, 16, w - SIDE * 2.0)
+	var msg_h: float = float(message.size()) * (_text_size("A", 16).y + APART)
+	var h: float = TOP + top_h + APART + head_h + APART + body_h + APART + msg_h + 34.0 + TOP
+	var screen: Vector2 = get_viewport_rect().size
+	var box: Rect2 = Rect2(((screen - Vector2(w, h)) * 0.5).round(), Vector2(w, h))
+	boxes.append(box)
+	panel.panel_rect = box
+	if panel.paused:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
+	_round_box(box.grow(3.0), Color("c08a55"), 17)
+	_round_box(box, Color(INK, 0.95), 14)
+	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (top_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
+	panel.pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
+	var hx: float = box.position.x + SIDE
+	var sx: float = hx + hands_w + gap
+	var ox: float = sx + stores_w + gap
+	var y: float = box.position.y + TOP + top_h + APART
+	for i: int in 3:
+		_text(heads[i], Vector2([hx, sx, ox][i], y), head_size, Color("cfc3b4"), box)
+	y += head_h + APART
+	# What you're carrying.
+	_text(hands_text, Vector2(hx, y), line_size, PAPER, box)
+	# The stores: a row each. The ones you can use can be chosen, and have a Use button.
+	panel.row_rects.clear()
+	var ry: float = y - 4.0
+	for i: int in rows.size():
+		var r: Dictionary = rows[i]
+		var row: Rect2 = Rect2(sx - 8.0, ry, stores_w + 16.0, ROW_H - 4.0)
+		panel.row_rects.append(row)
+		var skip: bool = r.get("skip", false)
+		if i == panel.pick and not skip:
+			_round_box(row, Color("5b4a3a"), 10)
+			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
+		var mid: float = row.get_center().y
+		if r.get("picture", "") != "":
+			Crate.draw_thing(self, r["picture"], Vector2(sx + PICTURE * 0.5, mid), 0.85)
+		elif r["key"] == "close":
+			_arrow(Vector2(sx + PICTURE * 0.5 + 6.0, mid), Vector2.LEFT, 12.0, Color(PAPER, 0.7))
+		var nx: float = sx + PICTURE + APART
+		_text(r["name"], Vector2(nx, mid - name_h * 0.5), name_size, PAPER, box)
+		if r.has("count"):
+			_text("%d" % int(r["count"]), Vector2(nx + name_w + APART, mid - name_h * 0.5), name_size, Color("ffd98a"), box)
+		if r.get("button", "") != "":
+			var bh: float = _text_size("A", button_size).y + TOP * 2.0
+			var b: Rect2 = Rect2(sx + stores_w - button_w, mid - bh * 0.5, button_w, bh)
+			_round_box(b, Color("f2c230") if i == panel.pick else Color("3b3346"), 8)
+			_text(r["button"], b.position + Vector2(SIDE, TOP), button_size, INK if i == panel.pick else PAPER, b)
+		ry += ROW_H
+	# The hold: a line for each crate down there, with what's in it.
+	var oy: float = y
+	for line: String in hold_lines:
+		_text(line, Vector2(ox, oy), line_size, PAPER, box)
+		oy += line_h + APART
+	# Messages show inside it, under the columns.
+	var my: float = y + body_h + APART
+	for line: String in message:
+		_text(line, Vector2(hx, my), 16, Color("ffd98a"), box)
+		my += _text_size("A", 16).y + APART
+	_draw_hints(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
+	if panel.paused:
+		var words: String = "Paused"
+		var ps: Vector2 = _text_size(words, 22)
+		var pb: Rect2 = Rect2(box.get_center().x - ps.x * 0.5 - SIDE, box.position.y - ps.y - TOP * 2.0 - 12.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
+		_round_box(pb, Color("f2c230"), 10)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+
+
 ## The forge, the build list, a crate or the stores: rows to choose from, then anything else it shows. The game
 ## keeps running behind it, so it's see-through at the edges.
 func _draw_panel() -> void:
+	if panel.kind == "inventory":
+		_draw_inventory()
+		return
 	var rows: Array[Dictionary] = panel.rows
 	var title_size: int = 20
 	var name_size: int = 18
@@ -945,7 +1089,7 @@ func _draw_panel() -> void:
 		var mid: float = row.get_center().y
 		var px: float = box.position.x + SIDE
 		if r.get("picture", "") != "":
-			Art.draw_thing(self, r["picture"], Vector2(px + PICTURE * 0.5, mid), 0.85)
+			Crate.draw_thing(self, r["picture"], Vector2(px + PICTURE * 0.5, mid), 0.85)
 		elif r["key"] == "close":
 			_arrow(Vector2(px + PICTURE * 0.5 + 6.0, mid), Vector2.LEFT, 12.0, Color(PAPER, 0.7))
 		var fade: float = 1.0 if ready else 0.5
@@ -1031,7 +1175,7 @@ func _draw_needs(r: Dictionary, left_mid: Vector2, fade: float, box: Rect2) -> v
 	var x: float = left_mid.x
 	var needs: Dictionary = r.get("needs", {})
 	for k: String in needs:
-		Art.draw_thing(self, k, Vector2(x + 14.0, left_mid.y), 0.7)
+		Crate.draw_thing(self, k, Vector2(x + 14.0, left_mid.y), 0.7)
 		var n: String = "%d" % int(needs[k])
 		var ns: Vector2 = _text_size(n, 18)
 		_text(n, Vector2(x + 32.0, left_mid.y - ns.y * 0.5), 18, Color(PAPER, fade), box)
@@ -1089,7 +1233,7 @@ func _draw_panel_extra(at: Vector2, box: Rect2) -> void:
 				y += 46.0
 			for k: String in kinds:
 				var mid: float = y + 23.0
-				Art.draw_thing(self, k, Vector2(at.x + 22.0, mid), 0.9)
+				Crate.draw_thing(self, k, Vector2(at.x + 22.0, mid), 0.9)
 				var name: String = STORE_NAMES[k]
 				_text(name, Vector2(at.x + 56.0, mid - _text_size(name, 20).y * 0.5), 20, PAPER, box)
 				var n: String = "%d" % flight.stores.count[k]
@@ -1135,7 +1279,7 @@ func _draw_stores_strip(at: Vector2, box: Rect2) -> void:
 	if kinds.is_empty():
 		_text("nothing", Vector2(x, mid - _text_size("A", 17).y * 0.5), 17, PAPER, box)
 	for k: String in kinds:
-		Art.draw_thing(self, k, Vector2(x + 14.0, mid), 0.7)
+		Crate.draw_thing(self, k, Vector2(x + 14.0, mid), 0.7)
 		var n: String = "%d" % flight.stores.count[k]
 		_text(n, Vector2(x + 32.0, mid - _text_size(n, 18).y * 0.5), 18, PAPER, box)
 		x += 32.0 + _text_width(n, 18) + APART + 6.0

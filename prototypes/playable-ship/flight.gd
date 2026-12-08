@@ -60,6 +60,7 @@ var boiler_door_open: bool = true
 # --- The scoop ---
 var scoop_out: float = 0.0       # 0 is stowed, and 1 is all the way down.
 var scoop_dropping: bool = false
+var scoop_reeling: bool = false  # Coming all the way in by itself.
 var scoop_shut: bool = false     # Knocked shut. Reel it all the way in to open it again.
 
 # --- Damage, parts and pipe ---
@@ -288,15 +289,21 @@ func crank(side: int, change: float) -> void:
 		set_right = clampf(set_right + change, 0.0, T.BALLOON_FULL)
 
 
+## The scoop goes all the way down by itself.
 func lower_scoop() -> void:
 	scoop_dropping = true
+	scoop_reeling = false
 
 
-func reel_scoop(dt: float) -> void:
+## The scoop comes all the way in by itself.
+func reel_scoop() -> void:
 	scoop_dropping = false
-	scoop_out = maxf(0.0, scoop_out - dt / T.SCOOP_REEL_TIME)
-	if scoop_out <= 0.0:
-		scoop_shut = false
+	scoop_reeling = true
+
+
+## Whether the scoop is out, or on its way out. The use key reels it in then.
+func scoop_going_out() -> bool:
+	return scoop_dropping or scoop_out > 0.0 and not scoop_reeling
 
 
 # --- Repairs, the workshop and laying pipe ---
@@ -339,6 +346,11 @@ func _step_scoop(dt: float) -> void:
 		scoop_out = minf(1.0, scoop_out + dt / T.SCOOP_DROP_TIME)
 		if scoop_out >= 1.0:
 			scoop_dropping = false
+	elif scoop_reeling:
+		scoop_out = maxf(0.0, scoop_out - dt / T.SCOOP_REEL_TIME)
+		if scoop_out <= 0.0:
+			scoop_reeling = false
+			scoop_shut = false
 
 
 func _fly(dt: float) -> void:
@@ -357,6 +369,13 @@ func _fly(dt: float) -> void:
 func _lose(way: Out, amount: float) -> void:
 	outs[way] += amount
 
+## Pours a bottle of lamp oil into the tank. Returns the heat it added: none if the tank's already full.
+func pour_oil() -> float:
+	var added: float = minf(tank_holds() * T.LAMP_OIL, tank_holds() - tank)
+	if added < tank_holds() * 0.02:
+		return 0.0
+	tank += added
+	return added
 
 ## Puts heat in the tank. If it's full, the rest comes out of the vent.
 func _fill_tank(amount: float) -> void:

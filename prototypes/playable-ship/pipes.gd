@@ -1,17 +1,20 @@
 extends RefCounted
-## The pipe you lay yourself. It goes on a grid of places, a piece at a time, so it's easy to line up.
-## Pieces run between two neighbouring places. A piece is inside the ship if it's in the cabin or under the deck,
-## where storms can't reach it. Everything here is in the ship's frame, with the deck at 0 and down positive.
+## The pipe you lay yourself. It goes on the ship's one building grid (T.GRID), a cell at a time, so wherever you
+## start, it lines up with every other pipe. Pieces run between the middles of two neighbouring cells. A piece is
+## inside the ship if it's in the cabin or under the deck, where storms can't reach it. Everything here is in the
+## ship's frame, with the deck at 0 and down positive.
 
-## How long each piece is, and where the grid starts. One line runs down through the middle of the tank, and
-## one just above the deck.
-const STEP := 60.0
-const ORIGIN := Vector2(-112.0, -30.0)
-## The grid covers this much of the ship.
-const LEFT := -6
-const RIGHT := 10
-const TOP := -5
-const BOTTOM := 3
+const T := preload("res://tuning.gd")
+
+## How long each piece is: one cell. Places are the middles of the cells, and the cells' edges are on the grid's lines,
+## which run along the deck and down the middle of the ship.
+const STEP := T.GRID
+const ORIGIN := Vector2(T.GRID * 0.5, -T.GRID * 0.5)
+## The grid covers this much of the ship, in cells.
+const LEFT := -24
+const RIGHT := 24
+const TOP := -17
+const BOTTOM := 8
 ## The four ways a piece can go.
 ## The cabin: under its roof, and left of its open side.
 const CABIN_RIGHT := -166.0
@@ -101,7 +104,8 @@ func open(n: Vector2i) -> bool:
 	if n.x < LEFT or n.x > RIGHT or n.y < TOP or n.y > BOTTOM:
 		return false
 	var p: Vector2 = at(n)
-	if p.y > 0.0 and not Geometry2D.is_point_in_polygon(p, HULL):
+	# Under the deck, pipe stays inside the hull. It can go through the deck itself, which is above the hull's top.
+	if p.y > 22.0 and not Geometry2D.is_point_in_polygon(p, HULL):
 		return false
 	for r: Rect2 in SOLID + built:
 		if r.has_point(p):
@@ -202,40 +206,79 @@ func throttle() -> float:
 func shortest(from: Array[Vector2i], to: Array[Vector2i], outside_cost: float = 1.0) -> Array[Vector2i]:
 	var cost: Dictionary[Vector2i, float] = {}
 	var back: Dictionary[Vector2i, Vector2i] = {}
-	var todo: Array[Vector2i] = []
+	var goal: Dictionary[Vector2i, bool] = {}
+	var start: Dictionary[Vector2i, bool] = {}
+	for n: Vector2i in to:
+		goal[n] = true
+	# A heap of [cost, place], cheapest first, so even the fine grid is quick.
+	var heap: Array[Array] = []
 	for n: Vector2i in from:
+		start[n] = true
 		cost[n] = 0.0
-		todo.append(n)
+		_push(heap, [0.0, n])
 	var best: Vector2i = Vector2i(9999, 9999)
-	while not todo.is_empty():
-		# Small enough to just look for the cheapest each time.
-		var k: int = 0
-		for i: int in todo.size():
-			if cost[todo[i]] < cost[todo[k]]:
-				k = i
-		var n: Vector2i = todo[k]
-		todo.remove_at(k)
-		if to.has(n):
+	while not heap.is_empty():
+		var top: Array = _pop(heap)
+		var n: Vector2i = top[1]
+		if float(top[0]) > cost[n] + 0.0001:
+			continue
+		if goal.has(n):
 			best = n
 			break
-		if not from.has(n) and is_end(n):
+		if not start.has(n) and is_end(n):
 			continue
 		for w: Vector2i in WAYS:
 			var m: Vector2i = n + w
-			if not open(m) and not to.has(m):
+			if not goal.has(m) and not open(m):
 				continue
-			var step: float = 1.0 if piece_inside(n, m) else outside_cost
-			if not cost.has(m) or cost[n] + step < cost[m] - 0.0001:
-				cost[m] = cost[n] + step
+			var c: float = cost[n] + (1.0 if piece_inside(n, m) else outside_cost)
+			if not cost.has(m) or c < cost[m] - 0.0001:
+				cost[m] = c
 				back[m] = n
-				if not todo.has(m):
-					todo.append(m)
+				_push(heap, [c, m])
 	if best == Vector2i(9999, 9999):
 		return []
 	var path: Array[Vector2i] = [best]
 	while back.has(path[0]):
 		path.push_front(back[path[0]])
 	return path
+
+
+static func _push(heap: Array[Array], item: Array) -> void:
+	heap.append(item)
+	var i: int = heap.size() - 1
+	while i > 0:
+		var up: int = (i - 1) >> 1
+		if float(heap[up][0]) <= float(heap[i][0]):
+			break
+		var t: Array = heap[up]
+		heap[up] = heap[i]
+		heap[i] = t
+		i = up
+
+
+static func _pop(heap: Array[Array]) -> Array:
+	var top: Array = heap[0]
+	var last: Array = heap.pop_back()
+	if heap.is_empty():
+		return top
+	heap[0] = last
+	var i: int = 0
+	while true:
+		var l: int = i * 2 + 1
+		var r: int = l + 1
+		var s: int = i
+		if l < heap.size() and float(heap[l][0]) < float(heap[s][0]):
+			s = l
+		if r < heap.size() and float(heap[r][0]) < float(heap[s][0]):
+			s = r
+		if s == i:
+			break
+		var t: Array = heap[s]
+		heap[s] = heap[i]
+		heap[i] = t
+		i = s
+	return top
 
 
 ## The places inside a box, such as the boiler.

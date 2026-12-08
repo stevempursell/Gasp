@@ -9,26 +9,24 @@ signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
-enum Kind { APPLES, BOTTLES, FISH, BOOKS, PUMPKIN, JUNK, PLANS, BOILER }
+enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "books", "pumpkin", "junk", "plans", "boiler"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler"]
 const SIZES: Array[Vector2] = [
-	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(42, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
+	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
 	Vector2(84, 90),
 ]
 ## What's in each crate from the wreck.
 const INSIDE: Dictionary[Kind, Dictionary] = {
 	Kind.JUNK: {"scrap": T.JUNK_SCRAP}, Kind.PLANS: {"plans": 1, "scrap": T.PLANS_SCRAP}, Kind.BOILER: {"boiler": 1},
 }
-## The everyday cargo. Salvage weighs what's inside it, plus the crate.
-const WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 1.3, 2.4, 0.0, 0.0, 0.0]
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 10.0, 12.0, 13.0, 12.5, 15.0]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
-	Color("6d8794"), Color("9a5f4a"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"),
+	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"),
 ]
 
 var kind: Kind = Kind.APPLES
@@ -78,7 +76,8 @@ func setup(new_kind: Kind, feet: Vector2) -> void:
 	if is_salvage():
 		fill(INSIDE[kind])
 	else:
-		mass = WEIGHTS[kind]
+		contents.assign(Stores.goods_in(kind))
+		mass = T.CARGO_CRATE_WEIGHTS[kind]
 	can_sleep = false
 	contact_monitor = true
 	max_contacts_reported = 10
@@ -167,6 +166,42 @@ func fill(things: Dictionary) -> void:
 	mass = T.EMPTY_CRATE + Stores.weight_of(things)
 
 
+## What the crate's called, with what's inside it, for the prompt and the inventory screen: "Crate of apples (6)".
+func describe() -> String:
+	if kind == Kind.BOILER:
+		return "Boiler crate"
+	if not is_salvage():
+		return "Crate of %s (%d)" % [NAMES[kind], contents.get(NAMES[kind], 0)]
+	return "Crate of %s (%s)" % [NAMES[kind], ", ".join(inside_words())]
+
+
+## What's inside, such as ["4 scrap"] or ["plans", "2 scrap"].
+func inside_words() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for k: String in Stores.KINDS:
+		var n: int = contents.get(k, 0)
+		if n == 1 and k in ["plans", "boiler", "pumpkin"]:
+			out.append(STORE_WORDS[k])
+		elif n > 0:
+			out.append("%d %s" % [n, STORE_WORDS[k]])
+	return out
+
+
+## What each thing in the stores is called in a list, such as "+4 scrap" or "6 apples".
+const STORE_WORDS: Dictionary[String, String] = {
+	"scrap": "scrap", "pipe": "pipe", "part": "new parts", "boiler": "the boiler", "plans": "plans",
+	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles"}
+
+
+## A small picture of something in the stores. The everyday cargo uses the picture on its crate.
+static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> void:
+	var i: int = Stores.GOODS.find(what)
+	if i >= 0:
+		draw_symbol(ci, i, at, 15.0 * s)
+	else:
+		Art.draw_thing(ci, what, at, s)
+
+
 ## Lost overboard, or opened. Either way, it isn't a crate on the ship any more.
 ## The boiler's crate is too heavy to slide, so it can never be lost. You need what's inside it.
 func never_slides() -> bool:
@@ -205,6 +240,48 @@ func put_down(feet: Vector2) -> void:
 	collision_mask = MASK
 	set_deferred("freeze", false)
 	reset_physics_interpolation()
+
+
+## Let go of with its middle here, in the ship's frame. It isn't placed anywhere: it falls, and lands wherever it lands.
+## It starts a little higher if it would begin inside something solid, so it never pops out sideways.
+func drop(middle: Vector2, push: Vector2 = Vector2.ZERO) -> void:
+	carried = false
+	position = clear_spot(middle)
+	rotation = 0.0
+	linear_velocity = push
+	angular_velocity = 0.0
+	loose = false
+	strain = 0.0
+	_last_v = push
+	_still = 0.0
+	_mat.friction = T.GRIP_HOLDING
+	collision_layer = 4
+	collision_mask = MASK
+	set_deferred("freeze", false)
+	reset_physics_interpolation()
+
+
+## The nearest place to "want" (its middle, in the ship's frame) where this crate isn't inside anything solid: a
+## little higher, or a little to the side. If there's nowhere, it's "want", and the physics sorts it out.
+func clear_spot(want: Vector2) -> Vector2:
+	var parent: Node2D = get_parent() as Node2D
+	if parent == null or not is_inside_tree():
+		return want
+	var rect: RectangleShape2D = RectangleShape2D.new()
+	rect.size = size - Vector2(2, 2)
+	var q: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	q.shape = rect
+	# Crates can start beside the player: the player just gets nudged.
+	q.collision_mask = MASK & ~8
+	q.exclude = [get_rid()]
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	for side: float in [0.0, -8.0, 8.0, -16.0, 16.0, -28.0, 28.0]:
+		for lift: float in [0.0, 6.0, 12.0, 24.0, 40.0, 60.0, 80.0]:
+			var p: Vector2 = want + Vector2(side, -lift)
+			q.transform = parent.global_transform * Transform2D(0.0, p)
+			if space.intersect_shape(q, 1).is_empty():
+				return p
+	return want
 
 
 ## Opened. What was inside is in the stores now, and the crate's gone.
@@ -423,10 +500,6 @@ static func draw_symbol(ci: CanvasItem, k: int, p: Vector2, s: float) -> void:
 			ci.draw_colored_polygon(PackedVector2Array([
 				p + Vector2(-0.75, 0.0) * s, p + Vector2(-1.5, -0.6) * s, p + Vector2(-1.5, 0.6) * s]), Color("7fb4cf"))
 			ci.draw_circle(p + Vector2(0.6, -0.1) * s, 0.12 * s, Color("241a20"))
-		Kind.BOOKS:
-			ci.draw_rect(Rect2(p + Vector2(-0.8, -0.75) * s, Vector2(0.45, 1.5) * s), Color("e0b54b"))
-			ci.draw_rect(Rect2(p + Vector2(-0.28, -0.6) * s, Vector2(0.45, 1.35) * s), Color("7aa7d9"))
-			ci.draw_rect(Rect2(p + Vector2(0.25, -0.8) * s, Vector2(0.5, 1.55) * s), Color("e8e0cf"))
 		Kind.PUMPKIN:
 			for x: float in [-0.45, 0.45, 0.0]:
 				ci.draw_circle(p + Vector2(x, 0.12) * s, 0.62 * s, Color("e8842f") if x != 0.0 else Color("f5a04a"))

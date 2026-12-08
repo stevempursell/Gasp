@@ -4,6 +4,9 @@ extends RefCounted
 
 # --- Places. Distances across and up use the same unit. 50 is the middle of the safe clouds. ---
 const UNIT := 30.0              # Pixels in one unit.
+# The ship's one building grid: pipe, the boiler, the store room and valves all line up on it. One cell is one 16 px
+# cell of the art grid at the player's scale (the art's player is 48 px tall, and the game's is 56).
+const GRID := 20.0
 const STORM_TOP := 32.0
 const STORM_DEPTH := 105.0      # How far below its top the storm is at full strength.
 const START_HEIGHT := 51.0
@@ -100,14 +103,15 @@ const MOST_QUEUED := 4
 
 # --- The forge, in the workshop. It smelts scrap with heat. ---
 # What each thing takes: scrap, then heat. Then how many it makes.
-const FORGE: Array[Array] = [[1, 3.2, 2], [2, 6.0, 1]]   # Pipe, then a replacement part.
+const FORGE: Array[Array] = [[1, 3.2, 6], [2, 6.0, 1]]   # Pipe (a cell of it each), then a replacement part.
 const START_SCRAP := 8
 
 # --- Building. What each thing needs from the stores. ---
 const BUILD_NEEDS: Dictionary[String, Dictionary] = {
-	"pipe": {"pipe": 1}, "valve": {"pipe": 1}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
+	"pipe": {"pipe": 1}, "valve": {"pipe": 3}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
 }
-const LAY_REPEAT := 0.18        # Hold confirm, and another piece of pipe goes down this often.
+const MEND_PIPE := 3            # Cells of pipe it takes to mend a burst in the ship's own pipe.
+const LAY_REPEAT := 0.07        # Hold confirm, and another cell of pipe goes down this often.
 const ROOM_SIZE := Vector2(110, 100)
 const ROOM_WEIGHT := 3.0        # On the same scale as the cargo.
 const BOOST_FROM := 300.0       # A boiler built this far right is close enough to the scoop to help it.
@@ -144,8 +148,19 @@ const PLANS_SCRAP := 2
 const EMPTY_CRATE := 1.2
 # How heavy each thing in the stores is, on the same scale as the cargo. The boiler is BOILER_WEIGHT / CARGO_WEIGHT.
 const SCRAP_WEIGHT := 1.2
-const PIPE_WEIGHT := 1.6
+const PIPE_WEIGHT := 1.6 / 3.0  # One cell of pipe.
 const PART_WEIGHT := 4.8
+# The everyday cargo, in the same order as the crates (apples, bottles, fish, pumpkin): how heavy each crate
+# is, and how many things come out of it when it's unpacked. Each thing weighs its share of the crate.
+const CARGO_CRATE_WEIGHTS: Array[float] = [1.9, 1.2, 2.2, 2.4]
+const CARGO_COUNTS: Array[int] = [6, 4, 4, 1]
+# Using things from the stores. Food makes you well fed for this many seconds. While you are, you run and climb
+# FED_SPEED times as fast, heavy crates slow you down only FED_CARRY as much as usual, and sliding crates can't knock
+# you over. A bottle of lamp oil pours LAMP_OIL of a full tank's heat into the tank.
+const FOOD: Dictionary[String, float] = {"apples": 90.0, "fish": 90.0, "pumpkin": 180.0}
+const FED_SPEED := 1.25
+const FED_CARRY := 0.25
+const LAMP_OIL := 0.25
 # Crates: how fast you carry the lightest and the heaviest, and how long you hold to open or tie one.
 const CARRY_LIGHT := 235.0
 const CARRY_HEAVY := 85.0
