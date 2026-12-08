@@ -96,7 +96,7 @@ function leg(c, hipX, footX, lift, front) {
   const ay = 38 - lift, ax = footX + 2
   const bend = lift > 0 ? Math.ceil(lift / 2) + 1 : 0
   const kx = Math.round((hipX + ax) / 2) + bend, ky = Math.round((30 + ay) / 2) - Math.floor(bend / 2)
-  const [d, m, l] = front ? ["p", "M", "q"] : ["N", "O", "p"]
+  const [d, m, l] = front ? ["O", "M", "q"] : ["N", "O", "M"]
   const seg = (x0, y0, x1, y1) => {
     for (let y = y0; y <= y1; y++) {
       const t = y1 === y0 ? 0 : (y - y0) / (y1 - y0), cx = Math.round(x0 + (x1 - x0) * t)
@@ -104,7 +104,7 @@ function leg(c, hipX, footX, lift, front) {
     }
   }
   seg(hipX, 29, kx, ky); seg(kx, ky, ax, ay)
-  if (front) { c.px(kx - 1, ky, "S"); c.px(kx, ky, "S"); c.px(kx - 1, ky + 1, "q") }       // knee patch
+  if (front) { c.px(kx - 1, ky, "q"); c.px(kx, ky, "q"); c.px(kx - 1, ky + 1, "M") }       // knee patch
   grid(c, front ? BOOT_FRONT : BOOT_BACK, footX, ay + 1)
 }
 
@@ -145,7 +145,48 @@ function arm(c, pts, back) {
 }
 
 // pose: { b, back: [footX, lift], front: [footX, lift], hem, arm: "side" | "carry" | "up", swing, reach, reachBack, blink }
-function player(c, p, head) {
+// Fewer colours, so the player reads cleanly at game size (about 20 a frame, was about 32): every key drawn goes
+// through this map. Shades that sat next to each other merge; each material keeps 2-4 steps.
+const LEAN = {
+  N: "O", p: "O", S: "q",                 // trousers: O M q
+  s: "x", h: "1",                          // pack: 1 w v x
+  y: "C", R: "B",                          // bedroll: B C
+  z: "g", n: "b", c: "1", i: "1", o: "g", // brass g; hair and mask 1 m b
+  8: "8", V: "S", T: "t",                  // helmet keeps S, glass t U
+}
+const LEAN_HEAD = { mask: { ...LEAN, S: "q" }, helmet: { ...LEAN, S: "S", p: "M" }, bare: LEAN }
+// lean(c, map, d): recolour through map, and shift by d px (the body is drawn 1 px in from the frame edge, leaving
+// room for the outline, which is drawn by hand below so it only uses the player's own colours).
+const XY = { px: [0, 1], rect: [0, 1], hline: [0, 1], vline: [0, 1], line: [0, 1, 2, 3], is: [0, 1] }
+function lean(c, map, d = 0) {
+  return new Proxy(c, { get(t, k) {
+    const f = t[k]
+    if (typeof f !== "function") return f
+    const xy = XY[k] || []
+    return (...a) => f.apply(t, a.map((v, i) => {
+      if (k === "poly" && Array.isArray(v)) return v.map((n) => n + d)
+      if (xy.includes(i) && typeof v === "number") return v + d
+      if (k !== "is" && typeof v === "string" && v.length === 1 && map[v] !== undefined) return map[v]
+      return v
+    }))
+  } })
+}
+// The outline: each empty pixel touching the player takes a darker shade of what it touches, from the player's set.
+const OUT = { 8: "4", 5: "7", 4: "3", 7: "6", 3: "2", 6: "1", 2: "k", 1: "k", k: "k", q: "M", M: "O", O: "k", S: "q",
+  x: "w", v: "w", w: "1", C: "B", B: "k", Y: "C", g: "b", b: "m", m: "1", t: "k", U: "t" }
+const KEYS = Object.keys(OUT)
+function outline(c) {
+  const at = (x, y) => { if (x < 0 || y < 0 || x >= W + 2 || y >= H + 2) return null; for (const k of KEYS) if (c.is(x, y, k)) return k; return null }
+  const put = []
+  for (let y = 0; y < H + 2; y++) for (let x = 0; x < W + 2; x++) {
+    if (at(x, y)) continue
+    const n = at(x, y - 1) || at(x - 1, y) || at(x + 1, y) || at(x, y + 1)
+    if (n) put.push([x, y, OUT[n]])
+  }
+  for (const [x, y, k] of put) c.px(x, y, k)
+}
+function player(c0, p, head) {
+  const c = lean(c0, LEAN_HEAD[head], 1)
   const b = p.b || 0
   if (p.arm === "up") arm(c, [[17, 14 + b], [23, 10 + b], [24, 1 + (p.reachBack || 0)]], true)   // far arm, climbing
   grid(c, PACK, 1, 6 + b)
@@ -159,6 +200,7 @@ function player(c, p, head) {
   // climbing: the elbow swings out in front and the hand goes up past the face, never across it
   else if (p.arm === "up") arm(c, [[22, 14 + b], [27, 12 + b], [27, 1 + (p.reach || 0)]])
   else arm(c, [[21, 13 + b], [21 + Math.round((p.swing || 0) / 2), 18 + b], [21 + (p.swing || 0), 23 + b]])
+  outline(c0)
 }
 
 const STAND = { back: [10, 0], front: [18, 0] }
@@ -178,12 +220,22 @@ const CLIMB = [
 ]
 
 for (const [head, pre] of [["bare", "player"], ["mask", "player_mask"], ["helmet", "player_helmet"]]) {
-  anim(`${pre}_idle`, { w: W, h: H, selout: "k", frames: 4, fps: 3 }, (c) => player(c, { ...STAND, b: c.frame >= 2 ? 1 : 0, blink: c.frame === 3 }, head))
-  anim(`${pre}_walk`, { w: W, h: H, selout: "k", frames: 8, fps: 10 }, (c) => player(c, stride(c.frame), head))
-  anim(`${pre}_climb`, { w: W, h: H, selout: "k", frames: 4, fps: 6 }, (c) => player(c, { ...CLIMB[c.frame], arm: "up" }, head))
-  anim(`${pre}_carry_idle`, { w: W, h: H, selout: "k", frames: 2, fps: 2 }, (c) => player(c, { ...STAND, arm: "carry", b: c.frame }, head))
-  anim(`${pre}_carry_walk`, { w: W, h: H, selout: "k", frames: 8, fps: 9 }, (c) => player(c, { ...stride(c.frame), arm: "carry" }, head))
+  anim(`${pre}_idle`, { w: W + 2, h: H + 2, frames: 4, fps: 3 }, (c) => player(c, { ...STAND, b: c.frame >= 2 ? 1 : 0, blink: c.frame === 3 }, head))
+  anim(`${pre}_walk`, { w: W + 2, h: H + 2, frames: 8, fps: 10 }, (c) => player(c, stride(c.frame), head))
+  anim(`${pre}_climb`, { w: W + 2, h: H + 2, frames: 4, fps: 6 }, (c) => player(c, { ...CLIMB[c.frame], arm: "up" }, head))
+  anim(`${pre}_carry_idle`, { w: W + 2, h: H + 2, frames: 2, fps: 2 }, (c) => player(c, { ...STAND, arm: "carry", b: c.frame }, head))
+  anim(`${pre}_carry_walk`, { w: W + 2, h: H + 2, frames: 8, fps: 9 }, (c) => player(c, { ...stride(c.frame), arm: "carry" }, head))
   sheet(pre, [`${pre}_idle`, `${pre}_walk`, `${pre}_climb`, `${pre}_carry_idle`, `${pre}_carry_walk`], { pad: 1 })
-  sprite(`head_${head}`, { w: 14, h: 14, selout: "k" }, (c) => grid(c, HEADS[head], 0, 0))
+  sprite(`head_${head}`, { w: 16, h: 16 }, (c) => {                                   // 14 x 14 head + its outline
+    grid(lean(c, LEAN_HEAD[head], 1), HEADS[head], 0, 0)
+    const put = []
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const at = (x, y) => { for (const k of KEYS) if (c.is(x, y, k)) return k; return null }
+      if (at(x, y)) continue
+      const n = at(x, y - 1) || at(x - 1, y) || at(x + 1, y) || at(x, y + 1)
+      if (n) put.push([x, y, OUT[n]])
+    }
+    for (const [x, y, k] of put) c.px(x, y, k)
+  })
 }
 }

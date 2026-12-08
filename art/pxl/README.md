@@ -88,6 +88,7 @@ steps. The added shades are blended between the sheet's colours and hue-shifted:
 | `h` **+`w`** `v` **+`x`** `s` **+`X W`** | `#40362C` **`#5B4C3B`** `#78644A` **`#8F7A5C`** `#A68F70` **`#C2AD89 #DDCDA9`** | Canvas and salvage: dirty hemp, **+old canvas**, weathered canvas, **+rope**, sunbleached sail, **+light canvas, +bleached canvas** | `khwvxsXW` |
 | `R` **+`B`** `r` **+`C`** `y` **+`Y`** | `#A3392E` **`#B04E2B`** `#E85040` **`#E0783A`** `#F2A83B` **`#FFE3A3`** | Signals and fire: dark signal red (added in step 1), **+ember / rust streak**, health red, **+flame orange**, steam yellow, **+white-hot** | `kRrCyY` |
 | **+`e f j`** | **`#3E4A2E #5E6B36 #8A9250`** | **+Moss** on wrecks and old wood | `iefj` |
+| **+`I J K`** | **`#4B4845 #74706A #A39E94`** | **+Old iron** (polish pass): warm, dull greys for patch plates, less blue than the slate ramp | `kIJK` |
 | **+`L l`** | **`#A99AD6 #F2EEFF`** | **+Lightning** glow and core | `QLl` |
 
 The old key `a` (a second near-black) was removed: it was too close to `i`.
@@ -183,15 +184,34 @@ No pixels come from any reference picture, and nothing is third-party, so the li
 in pxl".
 
 ## Lint
-`pxl lint all.px.js` gives 129 findings across 161 pieces:
-- **81 "orphans"** (single pixels with no same-coloured neighbour). Most are deliberate: rivets, nail heads, glints,
-  buckles, dial marks, the eye glow. In the clouds, they're the ordered-dither seams between light steps.
-- **30 jaggies** (doubled corners in 1 px lines). They're on curved edges: the clouds, the bow, the boiler flame,
-  coat folds, and the walk's swinging legs.
-- **15 colour-count warnings,** all on the player: each frame uses about 32 colours (the lint likes 8–16 for a
-  32 × 48 sprite). This comes from the richer coat, pack, bedroll and heads in reference 11. They could be merged
-  down if it reads busy in play.
-- **3 pillow-shading warnings:** the planet (its bright rim), the storm cloud (each billow is lit as a ball), and the
-  burner flame (bright core, darker edges, as a flame should be).
+`pxl lint all.px.js` (polish pass): 104 findings in 161 pieces.
+- **82 orphans:** deliberate rivets, nail heads, glints and buckles, plus the clouds' dither seams.
+- **20 jaggies:** on curved edges.
+- **2 pillow-shading warnings:** the planet's rim and the burner flame's core.
+- **No colour-count warnings:** the player is down to about 20 colours a frame.
+- No near-duplicate colours.
 
-No near-duplicate colours. The scenes and the cloud layers use an ordered dither on purpose.
+## Polish pass (2026-12-07)
+- **Clouds** (`sky.px.js`): rebuilt as cauliflower cumulus. Big masses carry smaller billows, with sunlit rims on top,
+  creases where billows sit on the mass, and undersides that dither away into mist.
+- **Hull** (`hull.px.js`): every closed bay, the stern and the bow carry seeded wear:
+  - large grey riveted plates in the new old-iron greys;
+  - a mismatched plank;
+  - rust running from the iron bands;
+  - a small hole;
+  - moss at the keel.
+  The wear kit's plates use the same greys.
+- **Wreck** (`extras.px.js`):
+  - the side is torn open into a dark inside, with ribs, a sagging inner deck and a tipped crate;
+  - broken beams cross the gap and poke out of the broken stern;
+  - moss hangs in strands;
+  - the belly and the far end sink into shadow.
+- **Salvage scene:** the warm cloud band now tiles across, so there's no hard edge.
+- **Player:** about 20 colours a frame (was about 32). Neighbouring shades are merged, and the outline is drawn by
+  hand from the player's own colours, not pxl's automatic outline.
+
+### Changed for Dev
+Nothing: every piece keeps its name, size, pivot and snap points.
+- The player frames are still 32 × 48, with the same foot and hand points.
+- The `head_*` sprites are still 16 × 16.
+- `wreck_hulk` is still 258 × 242 with its outline.

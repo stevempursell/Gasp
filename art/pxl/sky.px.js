@@ -18,56 +18,65 @@ sprite("sky_back", { w: 32, h: 480 }, (c) => {
 
 // Billowing cloud layer: circles placed from a seed (wrapping at the edges), drawn back (high) to front (low), each lit
 // as a ball so every billow shows. `base` flattens the underside; the last rows above it take the darkest step.
-// The billows are merged into one height field (the highest ball wins at each pixel), so they read as one
-// cloud mass with soft creases, not as separate bubbles. Light = the field's surface normal, mixed with height in the
-// layer (tops catch the sun, the belly sinks into shadow).
-function billows(c, w, h, { seed, count, rmin, rmax, top, base, ramp, bias = 0, squash = 0.8, crown = 0.5, towers = 5, soften = 4, rim = 0.25 }) {
-  // Balls are grouped into towers: each a dome, big round heads on top, smaller lumps down its flanks.
+// Cumulus built like cauliflower: each tower is a few big body balls, and every ball sprouts smaller billows round
+// its upper edge, two levels down, so a mass reads as many billows, not one blob. Each billow is lit on its own: a crisp
+// sunlit rim on the top-left edge, mid tones inside, a darker crease where it sits on the ball behind. Height in the
+// layer warms the tops and cools the belly, and the underside dithers away into nothing (mist) instead of a flat base.
+function billows(c, w, h, { seed, towers, rmin, rmax, top, base, ramp, bias = 0, squash = 0.82, fade = 28, spread = 1 }) {
   const balls = []
-  for (let k = 0; k < towers; k++) {
-    const tx = (k + hash(k, 5, seed) * 0.6) * (w / towers), half = (w / towers) * (0.6 + hash(k, 6, seed) * 0.5)
-    const ttop = top + hash(k, 4, seed) * (base - top) * 0.45
-    const n = Math.round(count / towers)
+  const sprout = (cx, cy, r, lvl, sd) => {
+    balls.push([cx, cy, r, lvl])
+    if (lvl >= 2 || r < (lvl === 1 ? 14 : 9)) return
+    const n = 3 + Math.floor(hash(sd, 1, seed) * 3) + (lvl === 0 ? 2 : 0)
     for (let i = 0; i < n; i++) {
-      const u = hash(i, 2, seed + k * 17) * 2 - 1, t = hash(i, 3, seed + k * 17)
-      const domeY = ttop + (base - ttop) * u * u * 0.85                            // the dome's top edge at this x
-      const r = (rmin + hash(i, 1, seed + k * 17) * (rmax - rmin)) * (1 - Math.abs(u) * 0.45) * (1 - t * 0.3)
-      const cy = domeY + r * squash + t * Math.max(0, base - domeY - r * squash * 1.6)
-      balls.push([tx + u * half, cy, r])
+      const a = Math.PI * (1.05 + 0.9 * (i + 0.2 + hash(sd, i + 2, seed) * 0.6) / n)          // round the upper half
+      const rr = r * (0.42 + hash(sd, i + 9, seed) * 0.26)
+      const d = r * (0.78 + hash(sd, i + 19, seed) * 0.12)
+      sprout(cx + Math.cos(a) * d, cy + Math.sin(a) * d * squash, rr, lvl + 1, sd * 7 + i + 1)
     }
   }
-  const H = new Float32Array(w * h).fill(-1)
-  for (const [cx0, cy, r] of balls) for (const cx of [cx0 - w, cx0, cx0 + w]) {
-    const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r))
-    for (let y = Math.max(0, Math.floor(cy - r * squash)); y <= Math.min(h - 1, base); y++) for (let x = x0; x <= x1; x++) {
-      const nx = (x + 0.5 - cx) / r, ny = (y + 0.5 - cy) / (r * squash), d = nx * nx + ny * ny
-      if (d > 1) continue
-      const z = Math.sqrt(1 - d) * r + cy * 0.02                                   // lower balls sit a little in front
-      if (z > H[y * w + x]) H[y * w + x] = z
+  for (let k = 0; k < towers; k++) {
+    const tx = (k + 0.15 + hash(k, 5, seed) * 0.7) * (w / towers)
+    const big = rmin + hash(k, 6, seed) * (rmax - rmin)                                     // towers vary a lot in size
+    const ty = top + big * squash + hash(k, 4, seed) * Math.max(0, (base - top) * 0.55 - big)
+    const parts = 2 + Math.floor(hash(k, 7, seed) * 3)
+    for (let p = 0; p < parts; p++) {
+      const u = parts === 1 ? 0 : p / (parts - 1) - 0.5
+      const r = big * (1 - Math.abs(u) * 0.55) * (0.85 + hash(k, p + 30, seed) * 0.3)
+      sprout(tx + u * big * 1.9 * spread, ty + Math.abs(u) * big * 0.7, r, 0, k * 31 + p + 1)
     }
+    // a wide, low skirt under each tower so the mass has a body below its heads
+    for (let p = 0; p < 4; p++) balls.push([tx + (p - 1.5) * big * 0.8 * spread + (hash(k, p + 40, seed) - 0.5) * big * 0.4, ty + big * (0.7 + hash(k, p + 50, seed) * 0.3), big * (0.6 + hash(k, p + 60, seed) * 0.3), -1])
   }
-  // Blur the height field (empty = 0) so the lumps melt into one soft mass; the silhouette keeps its billows.
-  const B = new Float32Array(w * h), T = new Float32Array(w * h), R = soften
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0; for (let d = -R; d <= R; d++) a += Math.max(0, H[y * w + (((x + d) % w) + w) % w]); T[y * w + x] = a / (2 * R + 1) }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 0; for (let d = -R; d <= R; d++) { const yy = Math.max(0, Math.min(h - 1, y + d)); a += T[yy * w + x] } B[y * w + x] = H[y * w + x] < 0 ? -1 : a / (2 * R + 1) }
-  const at = (x, y) => { x = ((x % w) + w) % w; return y < 0 || y >= h ? -1 : B[y * w + x] }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const z = B[y * w + x]
-    if (z < 0) continue
-    const zl = at(x - 3, y), zr = at(x + 3, y), zu = at(x, y - 3), zd = at(x, y + 3)
-    let gx = ((zr < 0 ? z - 2 : zr) - (zl < 0 ? z - 2 : zl)) / 6, gy = ((zd < 0 ? z - 2 : zd) - (zu < 0 ? z - 2 : zu)) / 6
-    const m = Math.hypot(gx, gy, 1), nx = -gx / m, ny = -gy / m, nz = 1 / m
-    const high = 1 - (y - top) / Math.max(1, base - top)
-    let b = lit(nx, ny, nz) * (1 - crown) * 1.2 + high * crown + bias - 0.08
-    if (at(x - 2, y - 2) < 0 || at(x - 1, y - 3) < 0 || at(x - 3, y - 1) < 0) b += rim                      // sunlit rim
-    if (base - y < 3) b = Math.min(b, 0.1)                                          // flat, shadowed underside
-    c.px(x, y, tone(ramp, b, x, y, 0.6))
+  // paint back to front: big body balls first, small billows on top
+  balls.sort((p, q) => p[3] - q[3] || p[1] - q[1])
+  const MAXR = Math.max(...balls.map((b) => b[2]))
+  for (const [cx0, cy, r, lvl] of balls) for (const cx of [cx0 - w, cx0, cx0 + w]) {
+    if (cx + r < 0 || cx - r > w) continue
+    for (let y = Math.max(0, Math.floor(cy - r * squash)); y <= Math.min(h - 1, Math.ceil(cy + r * squash)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) {
+        const nx = (x + 0.5 - cx) / r, ny = (y + 0.5 - cy) / (r * squash), d2 = nx * nx + ny * ny
+        if (d2 > 1) continue
+        const under = (y - (base - fade)) / fade                                            // 0..1 through the fading belly
+        const soft = lvl <= 0 ? Math.max(0, (ny - 0.05) / 0.95) * 1.1 : 0                    // body balls melt away underneath
+        if ((under > 0 || soft > 0) && (BAYER4[y % 4][x % 4] + 0.5) / 16 < Math.max(under, soft)) continue
+        const d = Math.sqrt(d2), nz = Math.sqrt(1 - d2)
+        const toward = -(nx * 0.62 + ny * 0.78) / Math.max(0.001, d)                        // facing the top-left light
+        const high = 1 - (y - top) / Math.max(1, base - top)
+        let b = 0.32 + high * 0.38 + lit(nx, ny, nz) * 0.25 + bias - (lvl === 0 ? 0.06 : 0)
+        if (lvl >= 0 && d > 0.8 && toward > 0.25) b += 0.22 + (d - 0.8) * 0.8                          // crisp sunlit rim
+        if (lvl > 0 && d > 0.72 && toward < -0.35) b -= 0.14                                // crease where a billow sits on the mass
+        if (lvl <= 0) b -= Math.max(0, ny) * 0.25 + (lvl < 0 ? 0.12 : 0)                                          // the body darkens towards its belly
+        if (under > -0.4) b -= (under + 0.4) * 0.35                                         // the belly darkens as it fades
+        c.px(x, y, tone(ramp, b, x, y, 0.45))
+      }
+    }
   }
 }
-sprite("cloud_far", { w: 512, h: 192 }, (c) => billows(c, 512, 192, { seed: 11, count: 90, rmin: 8, rmax: 22, top: 80, base: 186, ramp: "OptTq", bias: -0.05, towers: 7 }))
-sprite("cloud_storm", { w: 512, h: 256 }, (c) => billows(c, 512, 256, { seed: 23, count: 70, rmin: 20, rmax: 52, top: 6, base: 250, ramp: "NOQpTq", bias: -0.12, towers: 3, crown: 0.35 }))
-sprite("cloud_mid", { w: 512, h: 224 }, (c) => billows(c, 512, 224, { seed: 37, count: 90, rmin: 12, rmax: 36, top: 30, base: 218, ramp: "QPGEFDH", bias: 0.02, towers: 4 }))
-sprite("cloud_near", { w: 512, h: 160 }, (c) => billows(c, 512, 160, { seed: 53, count: 80, rmin: 14, rmax: 38, top: 24, base: 159, ramp: "PGEFDH", bias: 0.08, towers: 4 }))
+sprite("cloud_far", { w: 512, h: 192 }, (c) => billows(c, 512, 192, { seed: 11, towers: 9, rmin: 10, rmax: 22, top: 70, base: 190, ramp: "OptTq", bias: -0.08, fade: 30 }))
+sprite("cloud_storm", { w: 512, h: 256 }, (c) => billows(c, 512, 256, { seed: 23, towers: 3, rmin: 34, rmax: 52, top: 8, base: 254, ramp: "NOQpTq", bias: -0.16, fade: 50, spread: 1.2 }))
+sprite("cloud_mid", { w: 512, h: 224 }, (c) => billows(c, 512, 224, { seed: 37, towers: 5, rmin: 16, rmax: 38, top: 24, base: 222, ramp: "QPGEFDH", bias: 0.0, fade: 40 }))
+sprite("cloud_near", { w: 512, h: 160 }, (c) => billows(c, 512, 160, { seed: 53, towers: 5, rmin: 18, rmax: 34, top: 16, base: 159, ramp: "PGEFDH", bias: 0.06, fade: 26 }))
 
 sprite("sky_mist", { w: 512, h: 48 }, (c) => {
   for (let y = 0; y < 48; y++) for (let x = 0; x < 512; x++) {

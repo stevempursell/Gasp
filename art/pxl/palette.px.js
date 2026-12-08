@@ -21,10 +21,12 @@ pal({
   R: "#A3392E", B: "#B04E2B", r: "#E85040", C: "#E0783A", y: "#F2A83B", Y: "#FFE3A3",
   // Moss (wrecks, old wood)
   e: "#3E4A2E", f: "#5E6B36", j: "#8A9250",
+  // Old iron: warm, dull greys for patch plates (Art E polish) — less blue than the slate ramp
+  I: "#4B4845", J: "#74706A", K: "#A39E94",
   // Lightning
   L: "#A99AD6", l: "#F2EEFF",
 })
-ramps("k12637458", "kicmbnzgo", "NOpMqSV", "OtTuU", "QPGEFDH", "khwvxsXW", "kRrCyY", "iefj", "QLl")
+ramps("k12637458", "kicmbnzgo", "NOpMqSV", "OtTuU", "QPGEFDH", "khwvxsXW", "kRrCyY", "iefj", "QLl", "kIJK")
 
 // Shared helpers (var, so including this file twice is harmless).
 // tone(ramp, t, x, y): pick a key from a dark->light ramp string for light level t (0..1), with an ordered dither

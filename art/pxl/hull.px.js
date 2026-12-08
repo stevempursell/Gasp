@@ -38,11 +38,52 @@ function hull(c, w, inside, seed, joinL, joinR) {
     c.px(x, y, k)
   }
 }
-// A riveted patch plate (repairs): slate iron, lit top-left.
-function patch(c, x, y, w, h) {
-  c.rect(x, y, w, h, "k"); c.rect(x + 1, y + 1, w - 2, h - 2, "M")
-  c.hline(x + 1, y + 1, w - 2, "S"); c.vline(x + 1, y + 1, h - 2, "S"); c.hline(x + 1, y + h - 2, w - 2, "O"); c.vline(x + w - 2, y + 2, h - 3, "O")
-  c.px(x + 2, y + 2, "k"); c.px(x + w - 3, y + 2, "k"); c.px(x + 2, y + h - 3, "k"); c.px(x + w - 3, y + h - 3, "k")
+// A riveted patch plate (repairs): dull grey iron, lit top-left, rivets round the edge, a rust run under it.
+function patch(c, x, y, w, h, seed = 0, inside) {
+  const ok = (px, py) => !inside || inside(px, py)
+  const P = (px, py, k) => { if (ok(px, py)) c.px(px, py, k) }
+  for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) {
+    let k = px === x || py === y || px === x + w - 1 || py === y + h - 1 ? "k"
+      : py === y + 1 || px === x + 1 ? "K" : py === y + h - 2 || px === x + w - 2 ? "I" : "J"
+    if (k === "J" && hash((px - x) >> 2, (py - y) >> 2, seed + 5) < 0.2) k = hash(px >> 2, py, seed) < 0.5 ? "I" : "x"   // dents and grime
+    P(px, py, k)
+  }
+  for (let px = x + 3; px < x + w - 2; px += 4) { P(px, y + 2, "K"); P(px, y + h - 3, "I") }   // rivets
+  for (let py = y + 6; py < y + h - 4; py += 4) { P(x + 2, py, "K"); P(x + w - 3, py, "I") }
+  if (hash(seed, 3, 9) < 0.7) { const rx = x + 3 + Math.floor(hash(seed, 4, 9) * (w - 6)); for (let i = 0; i < 6; i++) if (i % 2 === 0 || i < 3) P(rx, y + h + i, i < 2 ? "B" : "6") }
+}
+// Old, repaired planking laid over a hull piece: grey plates, a sun-bleached or dark replacement plank, a small hole,
+// rust running from the iron bands, moss at the keel. Placed from a seed, kept 3 px off the joining edges so bays tile.
+function wearHull(c, w, seed, inside, rows = [4, 92]) {
+  const ok = (x, y) => x >= 3 && x < w - 3 && y >= rows[0] && y < rows[1] && inside(x, y) && inside(x + 2, y) && inside(x - 2, y) && inside(x, y + 2)
+  // mismatched planks: a strake section in a different wood
+  for (let i = 0; i < 2; i++) {
+    const st = Math.floor(hash(i, 1, seed) * 10), y0 = 4 + st * 8, x0 = 3 + Math.floor(hash(i, 2, seed) * (w - 20)), len = 12 + Math.floor(hash(i, 3, seed) * 14)
+    const pal = hash(i, 4, seed) < 0.5 ? ["x", "v", "w"] : ["6", "2", "1"]
+    if (y0 >= 32 && y0 < 36) continue
+    for (let y = y0; y < y0 + 7; y++) for (let x = x0; x < Math.min(w - 3, x0 + len); x++) if (ok(x, y)) c.px(x, y, y === y0 ? pal[0] : y === y0 + 6 ? pal[2] : pal[1])
+    if (ok(x0 + 1, y0 + 3)) { c.px(x0 + 1, y0 + 3, "S"); c.px(Math.min(w - 4, x0 + len - 2), y0 + 3, "S") }   // nails
+  }
+  // grey riveted plates
+  const n = 1 + Math.floor(hash(0, 5, seed) * 1.8) + (w > 48 ? 1 : 0)
+  for (let i = 0; i < n; i++) {
+    const pw = 18 + Math.floor(hash(i, 6, seed) * 14), ph = 14 + Math.floor(hash(i, 7, seed) * 8)
+    const px = 3 + Math.floor(hash(i, 8, seed) * Math.max(1, w - pw - 6)), py = 8 + Math.floor(hash(i, 9, seed) * 60)
+    if (ok(px, py) && ok(px + pw - 1, py + ph - 1) && ok(px, py + ph - 1) && ok(px + pw - 1, py)) patch(c, px, py, pw, ph, seed * 3 + i, ok)
+  }
+  // rust running down from the iron bands
+  for (const by of [36, 96]) for (let x = 4; x < w - 4; x += 8) {
+    if (hash(x, by, seed) > 0.35) continue
+    const L = 3 + Math.floor(hash(x, by + 1, seed) * 7)
+    for (let i = 0; i < L; i++) if (ok(x, by + i) && (i < 3 || i % 2 === 0)) c.px(x, by + i, i < 2 ? "B" : "6")
+  }
+  // a small hole, patched with nothing yet
+  if (hash(1, 11, seed) < 0.5) {
+    const hx = 6 + Math.floor(hash(1, 12, seed) * (w - 14)), hy = 44 + Math.floor(hash(1, 13, seed) * 36)
+    if (ok(hx, hy) && ok(hx + 4, hy + 3)) { c.rect(hx, hy, 5, 3, "k"); c.px(hx + 1, hy + 3, "k"); c.px(hx + 3, hy - 1, "k"); c.hline(hx, hy - 1, 2, "4"); c.px(hx + 4, hy + 3, "4") }
+  }
+  // moss at the keel band
+  for (let x = 3; x < w - 3; x++) if (hash(x >> 1, 14, seed) < 0.3 && inside(x, 97)) { c.px(x, 97, "f"); if (hash(x, 15, seed) < 0.5 && inside(x, 98)) c.px(x, 98, "e") }
 }
 function porthole(c, cx, cy) {
   c.circ(cx, cy, 5, "k"); c.circ(cx, cy, 4, "z"); c.circ(cx, cy, 3, "k"); c.circ(cx, cy, 2, "O")
@@ -51,9 +92,10 @@ function porthole(c, cx, cy) {
 }
 
 // ---- Middle bay, closed: 48 x 112. Variants keep a long hull from repeating.
-sprite("hull_bay", { w: 48, h: HH }, (c) => hull(c, 48, () => true, 0, true, true))
-sprite("hull_bay_porthole", { w: 48, h: HH }, (c) => { hull(c, 48, () => true, 1, true, true); porthole(c, 24, 62) })
-sprite("hull_bay_patch", { w: 48, h: HH }, (c) => { hull(c, 48, () => true, 2, true, true); patch(c, 8, 50, 18, 14) })
+const ALL = () => true
+sprite("hull_bay", { w: 48, h: HH }, (c) => { hull(c, 48, ALL, 0, true, true); wearHull(c, 48, 21, ALL) })
+sprite("hull_bay_porthole", { w: 48, h: HH }, (c) => { hull(c, 48, ALL, 1, true, true); wearHull(c, 48, 22, (x, y) => Math.hypot(x - 24, y - 62) > 9); porthole(c, 24, 62) })
+sprite("hull_bay_patch", { w: 48, h: HH }, (c) => { hull(c, 48, ALL, 2, true, true); wearHull(c, 48, 23, ALL); patch(c, 8, 50, 18, 14, 7); patch(c, 26, 14, 16, 12, 8) })
 
 // ---- Middle bay, open (the cutaway): 48 x 112. Rows 0-79 show the hold's inside, the hold floor's walk line is
 // row 80, and rows 96-111 are the same keel band as a closed bay, so open and closed bays line up.
@@ -70,6 +112,8 @@ sprite("hull_bay_open", { w: 48, h: HH }, (c) => {
   c.hline(0, 80, 48, "4"); c.rect(0, 81, 48, 4, "3"); c.hline(0, 85, 48, "2"); c.hline(0, 86, 48, "k")
   c.rect(0, 87, 48, 5, "1"); c.hline(0, 87, 48, "2")
   for (let x = 13; x < 48; x += 24) { c.vline(x, 81, 4, "k"); c.vline(x + 1, 81, 4, "4") }
+  for (let x = 4; x < 44; x += 8) if (hash(x, 96, 26) < 0.35) for (let i = 0; i < 5; i++) if (i < 3 || i % 2 === 0) c.px(x, 96 + i, i < 2 ? "B" : "6")
+  for (let x = 3; x < 45; x++) if (hash(x >> 1, 14, 26) < 0.3) c.px(x, 97, "f")
 })
 // Daylight from a hatch: a solid trapezoid 48 x 80 in one colour, to use as a Godot light texture or an additive
 // overlay at low strength. The overview shows it as a light layer (the wall stepped one shade lighter).
@@ -81,6 +125,7 @@ sprite("hold_light_shaft", { w: 48, h: 80 }, (c) => { for (let y = 0; y < 80; y+
 const sternIn = (x, y) => x >= Math.round(52 * Math.pow(Math.max(0, y - 20) / 91, 1.7)) - (y < 4 ? 4 : 0)
 sprite("hull_stern", { w: 80, h: HH }, (c) => {
   hull(c, 80, (x, y) => sternIn(x, y) && y < HH, 3, false, true)
+  wearHull(c, 80, 24, (x, y) => sternIn(x - 2, y) && Math.hypot(x - 50, y - 54) > 8 && Math.hypot(x - 44, y - 100) > 8)
   porthole(c, 50, 54)
   // propeller mount: an iron bearing under the stern
   c.circ(44, 100, 6, "k"); c.circ(44, 100, 5, "c"); c.circ(43, 99, 3, "b"); c.circ(44, 100, 1, "k"); c.px(42, 97, "z")
@@ -91,7 +136,8 @@ sprite("hull_stern", { w: 80, h: HH }, (c) => {
 const bowEdge = (y) => 95 - Math.round(62 * Math.pow(y / 111, 1.6))
 sprite("hull_bow", { w: 96, h: HH }, (c) => {
   hull(c, 96, (x, y) => x <= bowEdge(y), 4, true, false)
-  patch(c, 30, 40, 16, 12)
+  wearHull(c, 96, 25, (x, y) => x <= bowEdge(y) - 3 && Math.hypot(x - 70, y - 72) > 9)
+  patch(c, 30, 40, 16, 12, 9)
   // hose collar on the bow
   c.circ(70, 72, 6, "k"); c.circ(70, 72, 5, "b"); c.circ(69, 71, 3, "z"); c.circ(70, 72, 2, "k"); c.px(67, 69, "g")
   // a brass prow cap

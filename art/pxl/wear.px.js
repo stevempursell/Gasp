@@ -14,13 +14,13 @@ include("palette.px.js")
 function plate(c, w, h, seed) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let k
-    if (x === 0 || y === 0) k = "V"
-    else if (x === w - 1 || y === h - 1) k = "M"
-    else if (x === w - 2 || y === h - 2) k = "q"
-    else k = (hash((x / 6) | 0, (y / 5) | 0, seed) < 0.3) ? "q" : "S"                // a couple of dull tone patches, in blocks
+    if (x === 0 || y === 0) k = "K"
+    else if (x === w - 1 || y === h - 1) k = "I"
+    else if (x === w - 2 || y === h - 2) k = "I"
+    else k = (hash((x / 6) | 0, (y / 5) | 0, seed) < 0.3) ? "I" : "J"                // a couple of dull tone patches, in blocks
     c.px(x, y, k)
   }
-  const rv = (x, y) => { c.px(x, y, "V"); c.px(x + 1, y, "q"); c.px(x, y + 1, "q"); c.px(x + 1, y + 1, "M") }
+  const rv = (x, y) => { c.px(x, y, "K"); c.px(x + 1, y, "J"); c.px(x, y + 1, "J"); c.px(x + 1, y + 1, "I") }
   for (let x = 3; x < w - 3; x += 6) { rv(x, 2); rv(x, h - 4) }
   if (h > 16) for (let y = 8; y < h - 6; y += 6) { rv(2, y); rv(w - 4, y) }
   if (w >= 32) { c.px(w - 7, 5, "B"); c.vline(w - 7, 6, 3, "6") }                    // a little rust weeping from a rivet
