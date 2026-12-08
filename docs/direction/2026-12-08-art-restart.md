@@ -27,5 +27,16 @@ ship is one fixed picture in the game. Steve wrote:
 - **The earlier art is set aside:** the pxl work (`art/pxl/`), PixelLab (`art/pixellab-character/`) and Aseprite
   (`art/collection/`). It's kept for reference only.
 - **Agents wait for Steve's image.** Dev D and Art E stay paused until it arrives.
-- **Open until the image arrives:** whether pieces may be cut straight from Steve's image or must be redrawn to match
-  it. Concept art has so far been reference only, because it was too grainy.
+- **Cut or redraw:** answered below. Every piece is redrawn.
+
+## Cut or redraw (2026-12-08)
+
+The PM asked whether agents may cut pieces straight from Steve's image (2) or must redraw everything to match it (1).
+Steve wrote:
+
+> 1. Write me a prompt to get what you need from my source image.
+
+**What this means:**
+- **Agents redraw every piece to match Steve's image.** They never cut its pixels into the game.
+- **The PM wrote a prompt** for Steve's image tool, so the image shows everything the agents need. It's in
+  [the source image prompt](../art/source-image-prompt.md).
