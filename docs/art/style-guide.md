@@ -64,3 +64,6 @@ style". The sheet's numbers are the spec for all new art:
 **The mock** shows the look of the game in play: the cutaway ship with rooms, the welder on deck, a drone, and warm
 clouds against a storm. Its HUD, name sign and glass dome are not decided. Keep the sign blank, and leave the HUD and the
 dome out of game art unless Steve says otherwise.
+
+**Pipe grid (Steve, 2026-12-07):** pipe stays on 16 px cells, the same grid as everything else, after Art E's scale
+test in pxl (`art/pxl/`). One storey is 96 px floor to floor (16 px floor and 80 px headroom).
