@@ -63,7 +63,8 @@ Game code, UX specs, site copy, `main`. The PM commits art once Steve's happy wi
 
 ## Current state (2026-12-03)
 - **Style pass 2** (Art C's Aseprite test, `art/collection/`) is the art for now. Steve may draw their own.
-- **Art D is the standing PixelLab asset maker.** Each day it spends the free generations on the next item in its
-  queue (see `docs/team/roster.md`).
+- **Art E draws the main loop in pxl** (2026-12-07), a pixel-art-as-code skill with a locked palette, following
+  Steve's style sheet (reference 8). Art D's PixelLab work is kept in `art/pixellab-character/` as reference; the
+  daily PixelLab job ended when Art D closed.
 - **The record of the earlier plan,** 3D hardware modelled in Blender for Unreal, is in Git history. It was dropped
   when the game moved to Godot on 2026-11-30.
