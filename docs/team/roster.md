@@ -28,9 +28,8 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| Dev D: pxl art into the playable ship | Dev | **Paused by Steve 2026-12-08 (art restarting).** Put Art E's pxl art into version 6: sync script, pixel-crisp display, art states wired, three heads swapped by air, parallax storm sky, lights and effects. Gameplay unchanged | the PM, asked by Steve | 2026-12-07 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
-| Art F: test slice from Steve's source image | Art | Redraw the middle deck of reference 12 as a test before the full redraw. Version 3 under way: no old limits, Steve's illustrated pixel art direction | the PM, asked by Steve | 2026-12-08 | The main checkout, only in `art/redraw/`. Commits nothing |
-| Dev E: version 7 gameplay from Steve's notes | Dev | Steve's version 6 notes: scoop all out or all in, set down anywhere with physics, useful crate items, see the hold, inventory screen from anywhere, one building grid. No art changes | the PM, asked by Steve | 2026-12-08 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
+| Dev E: version 7 gameplay from Steve's notes | Dev | Steve's version 6 notes: scoop all out or all in, set down anywhere with physics, useful crate items, see the hold, inventory screen from anywhere, one building grid. No art changes. **Next (2026-12-08): grow the game** to the source image's scale, after version 7 is committed | the PM, asked by Steve | 2026-12-08 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
+| Art G: clean up the Gemini art, walk cycle | Art | **Done 2026-12-08, Steve approved.** Walk, idle, boiler and 4 sky layers in `art/redraw/gemini/` | the PM, asked by Steve | 2026-12-08 | The main checkout, only in `art/redraw/gemini/`. Commits nothing |
 
 ## Queue
 

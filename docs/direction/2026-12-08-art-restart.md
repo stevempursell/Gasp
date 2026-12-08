@@ -95,3 +95,82 @@ Steve wrote:
   method. The only rules left are security, licences and team working.
 - **Steve's concept images stay** in `docs/direction/`, with reference 12 as the target.
 - **Earlier sections of this note** that mention a 16 px grid, a fixed player size or "one pixel size" are history.
+
+## Gemini test: the boiler and the main character (2026-12-08)
+
+Steve added a Gemini image skill and asked whether the PM could call it. With Steve's yes, the PM made two test pieces
+from close-ups of reference 12: the boiler, then the main character, at the source's size. Steve said the character
+was "the real test" and wrote:
+
+> Yes it passes.
+
+**What this means:**
+- **Gemini, guided by close-ups of Steve's image, is the method that passed.** Each piece is made on a plain
+  background, then cleaned up: snapped to its pixel grid and cut out.
+- **The character is 49 by 107 pixels at the source's size.** That's about twice the height of the player in version 6.
+- **Steve loaded $20 of Gemini credit.** Each image costs roughly 15 cents. The PM asks before larger batches.
+- **Work so far:** `art/redraw/gemini/`, uncommitted.
+
+## The game grows to fit the art (2026-12-08)
+
+The cleaned-up character is 49 by 107 pixels, about twice the height of the version 6 player. The PM asked whether
+to grow the game to fit the art, or shrink the art to fit the game. Steve wrote:
+
+> Grow the game
+
+**What this means:**
+- **The art stays at the source's scale.** Every piece is drawn the size it is in reference 12.
+- **The ship grows to match.** A Dev scales up the rooms, ladders, decks, crates and the player's body so they match
+  the source image. The camera is adjusted so the view still feels right.
+- **Gameplay should feel the same.** Speeds, jumps and reach scale with the world.
+
+### Shape and camera (2026-12-08)
+
+Dev E pointed out that doubling everything keeps today's roomy proportions, unlike the source image's ship. In the
+source, rooms are about 1.2 character heights tall and the ship is about 9 characters long. Today, rooms are about 2.8
+player heights and the ship is about 19 players long. The PM recommended doubling evenly and moving the camera closer.
+Steve wrote:
+
+> Yes, your picks
+
+**What this means:**
+- **Everything doubles evenly.** Play feels the same as version 7. Matching the source's tighter proportions can be
+  looked at later, after Steve has played it.
+- **The camera sits closer.** While walking, the player shows at the source's own size, about 107 pixels tall, so the
+  new art shows every pixel. The storm and wheel views still pull back.
+
+### How the growing is built (2026-12-08, PM and Dev E)
+
+Dev E found that doubling every world number and halving the camera zoom gives exactly the same picture as moving the
+camera closer. Godot's physics can't scale bodies through a parent, so a true doubling would mean changing hundreds of
+numbers. So the world's numbers stay as they are. The camera moves closer so the player shows about 107 px tall while
+walking, and art is drawn at the source's scale and placed at half size in the world, so it shows pixel for pixel on
+screen. What Steve sees and how it plays are what Steve chose; only the way it's built changed.
+
+## The sky (2026-12-08)
+
+Gemini's first sky test (three layers) didn't pass. Steve wrote: "No quite. I like the original concept art sky better.
+More gas giant/oranges/ghibli vibe." Steve then sent two more of their pictures, a title screen with a huge banded
+planet and a play scene with teal storm clouds and a wreck on cables, and wrote about the sky made from them:
+
+> It looks good but fyi the planet should be below you. We're just using it to show that we're soaring in a cloud layer above it
+
+**What this means:**
+- **The gas giant is below the ship, never hanging in the sky above.** Its banded, curving surface shows far below,
+  so you can tell you're soaring in a cloud layer above it.
+- **The sky's feel:** warm oranges and peaches, teal storm clouds, a Ghibli glow, as in reference 12 and Steve's two
+  pictures.
+- **Passed for now.** Steve passed the try with the planet below (`art/redraw/gemini/sky-plate-v3.png`): "2 good enough for now". Its bands are neater than Steve's pictures, so they may get another pass later.
+
+## Art G's pieces pass (2026-12-08)
+
+Art G made the walk cycle and idle for the character, cleaned up the boiler at the source's size, and split the sky
+into 4 layers that repeat sideways (`art/redraw/gemini/ART-G-NOTES.md`). Steve wrote:
+
+> Art G looks good!
+
+**What this means:**
+- **The character, walk, idle, boiler and sky layers are approved** as the first pieces of the new art.
+- **Known flaws, for later:** the near arm stays swung forward in the walk; the boiler's fire doesn't flicker; the
+  planet's horizon is flat, with faint folds where its bands are mirrored.
+- **Next:** a Dev puts them in the game after Dev E's closer camera is done. The rest of the ship still needs making.
