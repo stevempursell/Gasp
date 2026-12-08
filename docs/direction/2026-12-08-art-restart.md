@@ -40,3 +40,9 @@ Steve wrote:
 - **Agents redraw every piece to match Steve's image.** They never cut its pixels into the game.
 - **The PM wrote a prompt** for Steve's image tool, so the image shows everything the agents need. It's in
   [the source image prompt](../art/source-image-prompt.md).
+
+## The source image arrives (2026-12-08)
+
+Steve sent the image made with [the prompt](../art/source-image-prompt.md) and asked: "Good enough quality?" It's
+saved as `docs/direction/reference-12-source-image.jpg` and listed in [the references](../art/references.md) as the
+source for all game art.
