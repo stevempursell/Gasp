@@ -46,3 +46,17 @@ Steve wrote:
 Steve sent the image made with [the prompt](../art/source-image-prompt.md) and asked: "Good enough quality?" It's
 saved as `docs/direction/reference-12-source-image.jpg` and listed in [the references](../art/references.md) as the
 source for all game art.
+
+## Gameplay goes on, art waits (2026-12-08)
+
+After Art F started the test slice, Steve wrote:
+
+> Dev can finish up gameplay changes but no more art changes until we get the new mandate.
+
+**What this means:**
+- **A Dev builds Steve's version 6 gameplay notes** ([version 6 notes](2026-12-03-sixth-play.md)), on version 6
+  without the pxl art. The work starts from `claude/playable-ship-v6-2aad30`, not Dev D's art branch.
+- **No art goes into the game** until the redraw is settled. Gameplay uses the art version 6 already has, or simple
+  stand-ins.
+- **Dev D's art branch is parked:** `claude/playable-ship-v7-art-ed3db9` at `0ce9814`, not pushed.
+- **Art F's test slice is how the new art direction gets decided,** so it carries on.
