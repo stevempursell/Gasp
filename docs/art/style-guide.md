@@ -2,6 +2,10 @@
 
 # GASP art style guide
 
+> **The art restarts from Steve's single image (2026-12-08).** Steve is making one image that every piece will be
+> rebuilt to match; see [the art restart](../direction/2026-12-08-art-restart.md). Once it arrives, it wins over
+> everything below that disagrees with it. The pxl, PixelLab and Aseprite art so far is reference only.
+
 **Every art session reads this first, then [what references may be used and how](references.md).** Steve wrote it as the brief that produced the concept art
 (`docs/direction/reference-*.jpg`). It's the target look for all game art.
 

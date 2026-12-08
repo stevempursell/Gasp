@@ -61,7 +61,12 @@ Art folders under `art/` for the pieces you're given, each with a README saying:
 ## Doesn't touch
 Game code, UX specs, site copy, `main`. The PM commits art once Steve's happy with it.
 
-## Current state (2026-12-03)
+## Current state (2026-12-08)
+- **The art starts again from Steve's single image** ([the art restart](../direction/2026-12-08-art-restart.md)).
+  - Steve is making the one image themselves, because none of the pixel tools matched the concept art.
+  - Once it arrives, every piece is rebuilt to match it, still modular.
+  - Until then, no Art agent works.
+  - Everything below is history, kept for reference only.
 - **Style pass 2** (Art C's Aseprite test, `art/collection/`) is the art for now. Steve may draw their own.
 - **Art E draws the main loop in pxl** (2026-12-07), a pixel-art-as-code skill with a locked palette, following
   Steve's style sheet (reference 8). Art D's PixelLab work is kept in `art/pixellab-character/` as reference; the

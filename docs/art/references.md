@@ -1,5 +1,8 @@
 # Art references: what Art agents may use, and how
 
+> **The art restarts from Steve's single image (2026-12-08).** When it arrives, it becomes the source for all game
+> art and the end goal, ahead of references 6 and 9. See [the art restart](../direction/2026-12-08-art-restart.md).
+
 **Every Art agent reads this, plus [the style guide](style-guide.md), before starting.** Steve asked on 2026-12-03 that
 all of these be marked as available to Art agents. Each row says what's allowed. **Steve's concept art is reference
 only:** never put its pixels in the game (Steve, 2026-12-03: it's too grainy). Make new art from it instead.

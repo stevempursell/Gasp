@@ -1,5 +1,8 @@
 # Art pieces the game needs, made modular
 
+> **The art restarts from Steve's single image (2026-12-08).** The list of pieces stands, but every piece is
+> rebuilt to match that image. See [the art restart](../direction/2026-12-08-art-restart.md).
+
 > Art agents: read [the style guide](style-guide.md) and [the references you may use](references.md) first.
 
 **This is a list, not art.** It covers every picture GASP needs, so Steve can start building the collection in

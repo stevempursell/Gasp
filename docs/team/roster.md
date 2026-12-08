@@ -28,8 +28,8 @@ Steve before starting any agent. When an agent finishes or is released, the PM f
 | Agent | Role | Task | Started by | Started | Branch or folder |
 |---|---|---|---|---|---|
 | This session | PM | Project setup | Steve | 2026-11-24 | `main` |
-| Dev D: pxl art into the playable ship | Dev | Put Art E's pxl art into version 6: sync script, pixel-crisp display, art states wired, three heads swapped by air, parallax storm sky, lights and effects. Gameplay unchanged | the PM, asked by Steve | 2026-12-07 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
-| Art E: main loop assets in pxl | Art | The main loop in pxl from Steve's style sheet and end goal: done and committed (`db7a53f`). Now polishing the clouds, the hull, the salvage scene and the player's colour count | the PM, asked by Steve | 2026-12-07 | The main checkout, only in `art/pxl/`. Commits nothing |
+| Dev D: pxl art into the playable ship | Dev | **Paused by Steve 2026-12-08 (art restarting).** Put Art E's pxl art into version 6: sync script, pixel-crisp display, art states wired, three heads swapped by air, parallax storm sky, lights and effects. Gameplay unchanged | the PM, asked by Steve | 2026-12-07 | Its own worktree, from `claude/playable-ship-v6-2aad30` |
+| Art E: main loop assets in pxl | Art | **Paused by Steve 2026-12-08 (art restarting).** The main loop in pxl from Steve's style sheet and end goal (`db7a53f`), polish pass (`a0b808d`). Now drawing the missing pieces: ladders, crane beam and trolley, propeller and engine, forge, ledger, burst pipe, and the highlight and sparkle samples | the PM, asked by Steve | 2026-12-07 | The main checkout, only in `art/pxl/`. Commits nothing |
 
 ## Queue
 
