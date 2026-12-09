@@ -269,6 +269,7 @@ const SHAKE := 1.0
 
 # --- Air ---
 const AIR_SECONDS := 75.0       # How long the storm mask lasts outside the cabin.
+const HELMET_AIR := 2.4        # How many times longer the diving helmet lasts than the mask.
 const AIR_REFILL := 4.0         # Seconds indoors to fill it again.
 const AIR_LOW := 0.3            # Below this the sailor gasps and the warning shows.
 const AIR_WAKE := 0.5

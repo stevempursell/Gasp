@@ -118,6 +118,8 @@ const UPGRADES: Dictionary[String, Dictionary] = {
 		"fitted": "The bigger tank's in, and it holds more than twice the heat."},
 	"propeller": {"name": "Brass propeller", "weight": 5.0,
 		"fitted": "The brass propeller's on, so the ship is faster and uses less heat to get there."},
+	"helmet": {"name": "Diving helmet", "weight": 1.0,
+		"fitted": "The diving helmet's yours now. It goes on whenever you step outside, and it holds air for more than twice as long as the mask."},
 	"plates": {"name": "Hull plates", "weight": 8.0,
 		"fitted": "The iron plates are on, and rough weather will have a much harder time breaking things."},
 }

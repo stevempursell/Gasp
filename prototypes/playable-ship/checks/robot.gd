@@ -4547,3 +4547,42 @@ func _firstdive_check() -> void:
 	say(not o.contains("Climb up to the wheel"), "later wrecks get the short line: %s" % o)
 	World.index = 0
 	await again()
+
+
+## The diving helmet: worked out at the blueprints, it goes on outside and its air lasts much longer than the mask's.
+func _helmet_check() -> void:
+	var f: Flight = game.flight
+	var Tech: GDScript = load("res://tech.gd")
+	game.air_in_checks = true
+	say(not Tech.card("helmet").get("hidden", false), "the diving helmet is a real blueprint now")
+	say(not Tech.can_work(f, "helmet"), "you can't work it out with nothing found")
+	f.stores.add("sample", 2)
+	f.stores.add("instrument", 1)
+	f.stores.add("part", 1)
+	say(Tech.can_work(f, "helmet"), "two air samples, an instrument and a new part are enough")
+	# Out on the open deck with the mask first.
+	game.player.wake_at(Vector2(200, 0))
+	await frames(5)
+	game.player.air = 1.0
+	await frames(120)
+	var mask_used: float = 1.0 - game.player.air
+	say(game.player.outside and game.player.head_kind == 1 and game.hud.air_from == "Storm mask", "outside, before the helmet, you wear the mask (%s)" % game.hud.air_from)
+	say(Tech.work(f, "helmet") and f.fitted.has("helmet"), "working it out fits it")
+	game.player.air = 1.0
+	await frames(120)
+	var helmet_used: float = 1.0 - game.player.air
+	say(game.player.head_kind == 2 and game.hud.air_from == "Diving helmet", "outside, with it, you wear the helmet (%s)" % game.hud.air_from)
+	say(helmet_used > 0.0 and helmet_used < mask_used * 0.5, "its air goes less than half as fast (%.4f against %.4f)" % [helmet_used, mask_used])
+	# It's kept when you save.
+	var Save: GDScript = load("res://save.gd")
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	game.save_now()
+	f.fitted.erase("helmet")
+	Save.load_into(game, CHECK_SAVE)
+	say(game.flight.fitted.has("helmet"), "a saved voyage keeps the helmet")
+	game.voyage_in_checks = false
+	Save.erase(CHECK_SAVE)
+	game.save_file = "user://voyage.json"
+	game.air_in_checks = false
+	await again()

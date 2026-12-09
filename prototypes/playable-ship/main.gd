@@ -1530,7 +1530,8 @@ func _step_air(dt: float) -> void:
 		return
 	var at: Vector2 = player.feet() + Vector2(0, -12)
 	var indoors: bool = false
-	var from: String = "Storm mask"
+	var helmet: bool = flight.fitted.has("helmet")
+	var from: String = "Diving helmet" if helmet else "Storm mask"
 	if in_bubble(at):
 		indoors = true
 		from = "Breath Bubble"
@@ -1547,17 +1548,17 @@ func _step_air(dt: float) -> void:
 		if player.air > 0.99:
 			_air_warned = false
 	else:
-		player.air = maxf(0.0, player.air - dt / T.AIR_SECONDS)
+		player.air = maxf(0.0, player.air - dt / (T.AIR_SECONDS * (T.HELMET_AIR if helmet else 1.0)))
 		if player.air < T.AIR_LOW and not _air_warned:
 			_air_warned = true
-			hud.say("Your mask is running low, so get inside where you can breathe.", 4.0)
+			hud.say("Your %s is running low, so get inside where you can breathe." % ("helmet" if helmet else "mask"), 4.0)
 		if player.air <= 0.0 and not player.overboard and not player.hauling:
 			# Out of air: everything goes dark, and you come to on the cabin floor.
 			player.wake_at(WAKE_AT)
 			player.air = T.AIR_WAKE
 			_blackout = 2.5
 			hud.say("You blacked out, and came to inside, gasping.", 5.0)
-	player.head_kind = 0 if indoors else 1
+	player.head_kind = 0 if indoors else (2 if helmet else 1)
 	hud.air = player.air
 	hud.air_shown = not indoors or player.air < 0.99
 	hud.air_outside = not indoors
