@@ -1,0 +1,43 @@
+# Steve's playtest notes, 2026-12-09 (build 0.0.2, the Pneuma Horizon)
+
+Steve played 0.0.2 and listed what looked or felt wrong. Each item below says what he saw, then what's to be done.
+Update the status here as each one is dealt with.
+
+Status: `open`, `in progress`, `done (<date>)`.
+
+| # | What Steve saw | What to do | Status |
+|---|---|---|---|
+| 1 | The burners' flame looks bad. | Replace the three flat triangles with a proper animated flame (the effects pack or a painted flame strip). | open |
+| 2 | The crane's extension looks like cardboard. | Repaint the part of the beam the trolley runs out along, to match the painted crane. | open |
+| 3 | The frame that says "you can use this" is jarring. The key above the character already says it. | Remove the frame and the glow round things in reach or in use. Keep only the key prompt. | open |
+| 4 | The hen: remove it, or draw it better and let it walk the deck. | Remove it for now. A painted hen that wanders is a later nicety. | open |
+| 5 | The Stores board needs art. | Paint the ledger and its opened board. | open |
+| 6 | The ship's name placard needs art. | Paint a name plate, one per mark (First Gasp, Second Wind, Pneuma Horizon). | open |
+| 7 | "How do I know what a valve controls?" | Part of the pipe networks task below. | open |
+| 8 | Rope is a brown line, and doesn't look or behave like rope. | Draw rope with twist and thickness, and let it sag and swing. Covers rigging, the hook's line and the grappling line. | open |
+| 9 | "I should be able to jump off a high deck to a low one." | Let the player drop or jump from the bridge to the main deck, and from the deck into an open hatch. | open |
+| 10 | The recovery tether looks bad. | Redraw it as rope, with the same rope as item 8. | open |
+| 11 | The propeller looks bad. | Paint a propeller and spin the painting. | open |
+
+## Task: pipe networks (audit and revisit)
+
+Steve asked for a whole task on this: audit the pipe networks and their mechanics, then revisit them.
+
+What the audit has to answer, from the player's side:
+
+- **What does each valve control?** Today nothing on screen says. Every valve should show what it feeds when you're
+  near it, and the pipe it sits on should be traceable by eye from the tank to what it feeds.
+- **Which pipes are there?** List every built-in pipe and every pipe the player can lay, what flows in each, and
+  what happens when it breaks.
+- **Can you read the flow?** Whether heat moving in a pipe, a shut valve, a burst and an empty pipe each look
+  different at a glance.
+- **Is laying pipe worth doing?** What the player gains by laying their own pipe to the boiler, and whether the
+  rules (where pipe may run, what it must go round) can be understood without being told.
+- **What's coming.** The air types Steve approved each need a network: heat (amber), sweet air (pale blue, with
+  its own tank), and the boost air he asked to explore (its own tank and its own pipes). Networks must be
+  tellable apart by colour and by what their valves say.
+- **Per ship.** Each mark has its own pipes. The First Gasp's are painted on and can't be changed; the bigger
+  marks have more.
+
+Done means: a written audit of the above with pictures from the game, a proposal put to Steve in plain words, and
+then the changes he picks.
