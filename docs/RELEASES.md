@@ -55,3 +55,4 @@ test checks it. An update never wipes a player.
 | Date | Version | Build | Commit | Where | Notes |
 |---|---|---|---|---|---|
 | 2026-12-09 | 0.1.0-dev.2026-12-09 | Windows, 08:24 | `7fd9758` plus uncommitted work | itch `stevemp/skyship-project:windows` | Unnumbered build, pushed by the distribution session before numbering began |
+| 2026-12-09 | 0.0.1 | Windows, 08:35 | `7badc51`, tag `v0.0.1` | itch `stevemp/skyship-project:windows`, build #2651556 | First numbered playtest build. See `CHANGELOG.md` |
