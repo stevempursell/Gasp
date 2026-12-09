@@ -4586,3 +4586,74 @@ func _helmet_check() -> void:
 	game.save_file = "user://voyage.json"
 	game.air_in_checks = false
 	await again()
+
+
+## Rafts can be come back to, and the signal lamp tells them it's safe to come down once the Deep Light is found.
+func _lamp_check() -> void:
+	var f: Flight = game.flight
+	var Tech: GDScript = load("res://tech.gd")
+	var Save: GDScript = load("res://save.gd")
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	var rafts: Array[int] = World.stations()
+	say(rafts.size() == 2, "there are two rafts")
+	var first: Vector2 = World.SIDES[rafts[0]]["at"]
+	var second: Vector2 = World.SIDES[rafts[1]]["at"]
+	# Before the voyage is done: a raft you've been to takes you back.
+	World.index = 4
+	game.winch.salvage_left.clear()
+	game.next_seen = true
+	World.sides_done = [rafts[0]]
+	await _park(first)
+	say(World.at_station() and World.detour == rafts[0], "stopping beside a raft you've been to moors you there again")
+	await _park(first + Vector2(150, 0))
+	say(not World.at_station() and World.detour == -1, "flying away casts you off")
+	# After the voyage: the logbook asks you to tell the others.
+	World.index = World.PLACES.size() - 1
+	World.ended = true
+	await frames(3)
+	var o: String = game.objective()
+	say(o.contains("signal lamp"), "with the Deep Light found and no lamp, the logbook points at the blueprints: %s" % o)
+	say(not Tech.card("signal").get("hidden", false) and not Tech.can_work(f, "signal"), "the signal lamp is a real blueprint, and needs findings")
+	f.stores.add("instrument", 1)
+	f.stores.add("drawing", 1)
+	f.stores.add("part", 1)
+	say(Tech.work(f, "signal") and f.fitted.has("signal"), "an instrument, a drawing and a new part make it")
+	o = game.objective()
+	say(o.contains(String(World.SIDES[rafts[0]]["name"])) and o.contains(String(World.SIDES[rafts[1]]["name"])), "then it names both rafts: %s" % o)
+	await _park(first)
+	say(World.told == [rafts[0]], "stopping beside the first raft signals it (%s)" % [World.told])
+	o = game.objective()
+	say(o.contains(String(World.SIDES[rafts[1]]["name"])) and not o.contains(String(World.SIDES[rafts[0]]["name"])), "and only the other is left to tell: %s" % o)
+	await _park(second)
+	say(World.told.size() == 2 and World.untold().is_empty(), "the second raft is one you never stopped at, and it answers too")
+	o = game.objective()
+	say(o.contains("meet them"), "then the logbook sends you back down: %s" % o)
+	say(not World.home, "nobody's home until you get there")
+	game.save_now()
+	World.told = []
+	Save.load_into(game, CHECK_SAVE)
+	say(World.told.size() == 2 and game.flight.fitted.has("signal"), "a saved voyage keeps who you've told")
+	await _park(World.PLACES[World.PLACES.size() - 1]["at"])
+	say(World.home and game.hud.is_ended(), "at the Deep Light, with both told, everyone's home")
+	say(game.objective().contains("Everyone"), "and the logbook says so: %s" % game.objective())
+	game.hud.close_end()
+	await frames(5)
+	say(game.choice == "" and not get_tree().paused, "the game carries on afterwards")
+	World.reset()
+	Save.erase(CHECK_SAVE)
+	game.voyage_in_checks = false
+	game.save_file = "user://voyage.json"
+	await again()
+
+
+## Puts the ship at a place, stopped, and lets the voyage notice.
+func _park(at: Vector2) -> void:
+	var f: Flight = game.flight
+	for i: int in 20:
+		f.x = at.x
+		f.height = at.y
+		f.speed = 0.0
+		f.set_speed = 0.0
+		f.climb_speed = 0.0
+		await frames(1)

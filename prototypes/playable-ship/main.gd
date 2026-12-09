@@ -1410,7 +1410,7 @@ func _pipe_words() -> String:
 ## What the logbook says to do now.
 func objective() -> String:
 	if World.ended:
-		return "The voyage is done, and you're free to keep flying, salvaging and building for as long as you like."
+		return _after_voyage()
 	var p: Dictionary = World.place()
 	if not World.is_wreck():
 		return "Follow the beacon down to %s, at the bottom of the storm." % p["name"]
@@ -1613,6 +1613,21 @@ func _step_voyage(dt: float) -> void:
 		var s_at: Vector2 = World.SIDES[side]["at"]
 		if absf(s_at.x - flight.x) < World.SIDE_NEAR and absf(flight.speed) < flight.full_speed() * 0.4:
 			_turn_aside(side)
+	# Fly away from a raft and you're no longer moored to it. Come back and stop beside it, and you are again.
+	if World.at_station() and absf(World.at().x - flight.x) > World.SIDE_NEAR + 20.0:
+		World.detour = -1
+		# Whatever was still on the wreck you'd left is there again.
+		winch.salvage_left.assign(_salvage_kept)
+		_salvage_kept.clear()
+	if World.detour < 0 and absf(flight.speed) < flight.full_speed() * 0.4:
+		for raft: int in World.stations():
+			if (World.sides_done.has(raft) or int(World.SIDES[raft]["after"]) < World.index) and absf(float(World.SIDES[raft]["at"].x) - flight.x) < World.SIDE_NEAR:
+				_moor_again(raft)
+				break
+	if World.ended and not World.home and World.detour < 0 and World.untold().is_empty():
+		var down: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)
+		if absf(down.x) < T.LIGHT_NEAR and absf(down.y) < T.LIGHT_NEAR:
+			_homecoming()
 	var clear_of_side: bool = World.detour < 0 or absf(World.at().x - flight.x) > World.SIDE_NEAR + 20.0
 	if (next_seen or World.detour >= 0) and clear_of_side and (_carried_on or World.index > 0) and World.has_next() and absf(World.next_at().x - flight.x) < T.ARRIVE:
 		_arrive()
@@ -1634,10 +1649,12 @@ func _turn_aside(side: int) -> void:
 	if World.at_station():
 		# A raft has nothing to salvage, so the beacon stays on the next wreck. Its job board comes up in a moment.
 		World.sides_done.append(side)
+		_salvage_kept.assign(winch.salvage_left)
 		winch.salvage_left.clear()
 		_jobs_wait = 3.0
 		_sounds.play("bell", 0.5, 1.6)
-		hud.say("You've come up beside %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+		if not _signal(side):
+			hud.say("You've come up beside %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
 		save_now()
 		return
 	next_seen = false
@@ -1646,6 +1663,75 @@ func _turn_aside(side: int) -> void:
 	_told.erase("enough")
 	_sounds.play("bell", 0.5, 1.6)
 	hud.say("You've reached %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+	save_now()
+
+
+## What was still on the wreck you're on the way from, kept while you're moored at a raft (a raft has no salvage).
+var _salvage_kept: Array[int] = []
+
+
+## Stopping beside a raft you've been to before moors you there again, so you can hand in what you promised.
+func _moor_again(raft: int) -> void:
+	World.detour = raft
+	_salvage_kept.assign(winch.salvage_left)
+	winch.salvage_left.clear()
+	if not World.sides_done.has(raft):
+		World.sides_done.append(raft)
+	_jobs_wait = 3.0
+	_sounds.play("bell", 0.5, 1.6)
+	if not _signal(raft):
+		hud.say("You're back beside %s, and somebody's waving you in." % World.place()["name"], 5.0)
+	save_now()
+
+
+## With the signal lamp, and the Deep Light found, a raft you stop beside is told it's safe to come down.
+func _signal(raft: int) -> bool:
+	if not World.ended or not flight.fitted.has("signal") or World.told.has(raft):
+		return false
+	World.told.append(raft)
+	_jobs_wait = 9.0
+	_sounds.play("click", 0.6, 1.5)
+	_sounds.play("bell", 0.7, 1.0)
+	var left: Array[int] = World.untold()
+	if left.is_empty():
+		hud.say("You flash it across: it's warm below, it's safe, bring your homes. %s answers, and they're casting off to follow the others down." % _capital(String(World.SIDES[raft]["name"])), 9.0)
+	else:
+		hud.say("You flash it across: it's warm below, it's safe, bring your homes. %s answers, and they're casting off. That leaves %s to tell." % [_capital(String(World.SIDES[raft]["name"])), World.SIDES[left[0]]["name"]], 9.0)
+	return true
+
+
+## What the logbook says once the Deep Light is found: there are still people up here to tell.
+func _after_voyage() -> String:
+	if World.home:
+		return "Everyone who stayed behind is moored at the Deep Light now, and you're free to keep flying, salvaging and building for as long as you like."
+	var left: Array[int] = World.untold()
+	if left.is_empty():
+		return "The rafts have cast off for the Deep Light. Go back down and meet them there."
+	if not flight.fitted.has("signal"):
+		return "The flagship asked you to tell the others it's safe to come down. A signal lamp could carry that to the rafts, so look for one on the blueprints."
+	var names: PackedStringArray = PackedStringArray()
+	for raft: int in left:
+		names.append(String(World.SIDES[raft]["name"]))
+	return "Fly back up and stop beside %s, and your lamp will tell them it's safe to come down." % " and ".join(names)
+
+
+func _capital(text: String) -> String:
+	return text.substr(0, 1).to_upper() + text.substr(1)
+
+
+## Everyone you told has come down, and you've met them at the Deep Light.
+func _homecoming() -> void:
+	World.home = true
+	_sounds.play("bell", 0.9, 0.8)
+	_sounds.play("bell", 0.7, 1.2)
+	var lines: Array[String] = _wrap("The rafts are here before you, lashed alongside the Ardent Lamp with their washing strung out in the warm air. Bess Holloway's little ones are running the flagship's deck, and Old Tam has a line over the side. The long table is set, and somebody has kept you a place.", 62)
+	lines.append("")
+	lines.append("You went down after the convoy, and then you went back for the rest.")
+	lines.append("Everyone's home.")
+	hud.end_pictures = false
+	hud.end_carries_on = true
+	choice = "end"
+	hud.show_end("Home", lines)
 	save_now()
 
 

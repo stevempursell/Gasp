@@ -120,6 +120,8 @@ const UPGRADES: Dictionary[String, Dictionary] = {
 		"fitted": "The brass propeller's on, so the ship is faster and uses less heat to get there."},
 	"helmet": {"name": "Diving helmet", "weight": 1.0,
 		"fitted": "The diving helmet's yours now. It goes on whenever you step outside, and it holds air for more than twice as long as the mask."},
+	"signal": {"name": "Signal lamp", "weight": 1.0,
+		"fitted": "The signal lamp's clamped to the rail. Stop beside a raft when you've news for them, and it'll carry it across."},
 	"plates": {"name": "Hull plates", "weight": 8.0,
 		"fitted": "The iron plates are on, and rough weather will have a much harder time breaking things."},
 }
@@ -134,6 +136,10 @@ static var pages: Array[int] = []
 static var detour: int = -1
 ## The side wrecks whose strongboxes you've opened.
 static var sides_done: Array[int] = []
+## The rafts you've signalled that it's safe to come down (their places in SIDES).
+static var told: Array[int] = []
+## The rafts have followed you down to the Deep Light, and you've met them there.
+static var home: bool = false
 
 
 static func reset() -> void:
@@ -142,6 +148,8 @@ static func reset() -> void:
 	pages = []
 	detour = -1
 	sides_done = []
+	told = []
+	home = false
 
 
 static func place() -> Dictionary:
@@ -184,6 +192,24 @@ static func next_at() -> Vector2:
 	return next_place()["at"]
 
 
+## The rafts, by their places in SIDES.
+static func stations() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in SIDES.size():
+		if SIDES[i].get("station", false):
+			out.append(i)
+	return out
+
+
+## The rafts that haven't been told yet that it's safe to come down.
+static func untold() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in stations():
+		if not told.has(i):
+			out.append(i)
+	return out
+
+
 ## You're beside one of the rafts.
 static func at_station() -> bool:
 	return detour >= 0 and SIDES[detour].get("station", false)
@@ -216,12 +242,17 @@ static func add_page(i: int) -> bool:
 
 
 static func to_save() -> Dictionary:
-	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate()}
+	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate(),
+		"told": told.duplicate(), "home": home}
 
 
 static func from_save(d: Dictionary) -> void:
 	index = clampi(int(d.get("index", 0)), 0, PLACES.size() - 1)
 	ended = bool(d.get("ended", false))
+	home = bool(d.get("home", false))
+	told = []
+	for t: Variant in d.get("told", []):
+		told.append(int(t))
 	pages = []
 	for p: Variant in d.get("pages", []):
 		pages.append(int(p))
