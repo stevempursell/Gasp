@@ -43,6 +43,7 @@ const LABELS: Dictionary[String, Array] = {
 	"grab": ["E", "Y", "Triangle"],
 	"labels": ["Alt", "X", "Square"],
 	"build": ["B", "B", "Circle"],
+	"mend": ["F", "RT", "R2"],
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
@@ -77,6 +78,32 @@ var grab_at: Vector2 = Vector2.INF
 ## as "Close valve", "hold" what holding it does, "fill" how far through a hold you are (-1 for none), and "point" the
 ## top of it on the screen.
 var grab_items: Array[Dictionary] = []
+## The break you could mend from here: {"point", "fill", "ready", "needs", "count"}. Empty when there's none.
+var mend_item: Dictionary = {}
+
+
+## The mend key, floating over the break itself. It fills as you hold it. Greyed, with what's missing, if you can't yet.
+func _draw_mend() -> void:
+	var iw: float = _icon_width("mend")
+	var ready: bool = mend_item["ready"]
+	var fill: float = mend_item.get("fill", -1.0)
+	var p: Vector2 = (mend_item["point"] as Vector2) + Vector2(0, -30.0 + sin(_t * 3.0) * 3.0)
+	draw_set_transform(p, 0.0, Vector2.ONE * 0.8)
+	_draw_icon("mend", Vector2(-iw * 0.5, 0.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var box: Rect2 = Rect2(p.x - iw * 0.4 - 3.0, p.y - 17.0, iw * 0.8 + 6.0, 34.0)
+	if not ready:
+		draw_rect(box, Color(0.1, 0.08, 0.12, 0.55))
+		var words: String = "Repair part" if mend_item["needs"] == "part" else "Pipe"
+		var ws: Vector2 = _text_size(words, 13)
+		_round_box(Rect2(p.x - ws.x * 0.5 - 5.0, box.end.y + 2.0, ws.x + 10.0, ws.y + 4.0), Color("3b3346", 0.9), 3)
+		draw_string(_font, Vector2(p.x - ws.x * 0.5, box.end.y + 4.0 + _font.get_ascent(13)), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("e8a39a"))
+	elif fill >= 0.0:
+		var bar: Rect2 = Rect2(box.position.x, box.end.y - 2.0, box.size.x, 5.0)
+		_round_box(bar, Color("3b3346"), 2)
+		_round_box(Rect2(bar.position, Vector2(bar.size.x * clampf(fill, 0.0, 1.0), bar.size.y)), Color("e6b85c"), 2)
+
+
 ## While Alt is held: the name of everything usable nearby, {"name", "point"}.
 var labels: Array[Dictionary] = []
 ## "+3 scrap" and the like, rising from where they happened: {"at" on the ship, "words", "age"}.
@@ -686,6 +713,8 @@ func _draw() -> void:
 			boxes.append(grab_avoid)
 			if not panel.is_open():
 				_draw_labels()
+			if not mend_item.is_empty() and not panel.is_open():
+				_draw_mend()
 			if grab_at != Vector2.INF and not panel.is_open():
 				if tidy and labels.is_empty():
 					_draw_key()
@@ -704,6 +733,23 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.45))
+
+
+## Every menu sits on the same quiet plate: dark, slightly see-through, with one thin pale line round it.
+func _panel_frame(r: Rect2) -> void:
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = Color(0.09, 0.085, 0.11, 0.84)
+	s.set_corner_radius_all(8)
+	s.border_color = Color(PAPER, 0.28)
+	s.set_border_width_all(1)
+	s.shadow_color = Color(0, 0, 0, 0.3)
+	s.shadow_size = 10
+	s.anti_aliasing = true
+	draw_style_box(s, r)
+
+
+## Every menu is at least this wide, so they all read as the same thing.
+const PANEL_W := 470.0
 
 
 func _round_box(r: Rect2, color: Color, radius: int = 5) -> void:
@@ -1424,7 +1470,7 @@ const PICTURE := 38.0
 
 ## What each kind of thing in the stores is called, for the stores screen.
 const STORE_NAMES: Dictionary[String, String] = {
-	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans",
+	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
 	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
 
@@ -1484,8 +1530,7 @@ func _draw_inventory() -> void:
 	panel.panel_rect = box
 	if panel.paused:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
-	_round_box(box.grow(3.0), Color("c08a55"), 17)
-	_round_box(box, Color(INK, 0.95), 14)
+	_panel_frame(box)
 	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (top_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
 	panel.pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
 	var hx: float = box.position.x + SIDE
@@ -1569,7 +1614,7 @@ func _draw_panel() -> void:
 	var footer: Array[Array] = [["choose", "Choose"], ["jump", "OK"], ["grab", "Close"]]
 	var footer_w: float = _hints_width(footer)
 	var message: Array[String] = []
-	var w: float = maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0
+	var w: float = maxf(maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0, PANEL_W)
 	if _message_left > 0.0:
 		message = _lines(_message, small, w - SIDE * 2.0)
 	var msg_h: float = 0.0
@@ -1581,8 +1626,7 @@ func _draw_panel() -> void:
 	panel.panel_rect = box
 	if panel.paused:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
-	_round_box(box.grow(3.0), Color("c08a55"), 17)
-	_round_box(box, Color(INK, 0.95), 14)
+	_panel_frame(box)
 	var head_h: float = maxf(ts.y, 44.0)
 	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (head_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
 	panel.pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
@@ -1642,7 +1686,17 @@ func _draw_panel() -> void:
 
 ## Where a panel goes: beside the machine it's for, level with it, on the side away from you. If you're standing on
 ## that side, it goes past you. It never covers you or anything else on the screen, and it stays on the screen.
+## Every menu opens in the same place: down the right-hand side, its title always at the same height, so you
+## always know where to look. (They used to open beside whatever you'd used, which moved them all over the screen.)
 func _panel_place(s: Vector2) -> Rect2:
+	var top: float = minf(PANEL_TOP, size.y - s.y - 8.0)
+	return Rect2(Vector2(size.x - s.x - 24.0, maxf(top, 8.0)), s)
+
+
+const PANEL_TOP := 270.0
+
+
+func _panel_place_beside(s: Vector2) -> Rect2:
 	var near: Rect2 = panel_near if panel_near.size != Vector2.ZERO else grab_avoid
 	var lowest: Vector2 = Vector2(CHART.end.x + 20.0, 60.0)
 	var highest: Vector2 = size - s - Vector2(8, 8)
@@ -1715,7 +1769,7 @@ func _panel_extra_size() -> Vector2:
 			var w: float = _text_width(_stores_words(), 17)
 			for k: String in kinds:
 				w = maxf(w, 56.0 + _text_width(STORE_NAMES[k], 20) + APART + _text_width("%d" % flight.stores.count[k], 20))
-			return Vector2(maxf(w, 360.0), maxf(1.0, float(kinds.size())) * 46.0 + APART + _text_size("A", 17).y)
+			return Vector2(maxf(w, 360.0), maxf(1.0, float(kinds.size())) * 46.0)
 	return Vector2.ZERO
 
 
@@ -1766,7 +1820,7 @@ func _stores_kinds() -> Array[String]:
 
 
 func _stores_words() -> String:
-	return "It all counts at the middle of the ship, so it never tips it."
+	return ""
 
 
 func _forge_status() -> String:

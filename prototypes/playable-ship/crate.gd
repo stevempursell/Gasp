@@ -200,7 +200,7 @@ func inside_words() -> PackedStringArray:
 
 ## What each thing in the stores is called in a list, such as "+4 scrap" or "6 apples".
 const STORE_WORDS: Dictionary[String, String] = {
-	"scrap": "scrap", "pipe": "pipe", "part": "new parts", "boiler": "the boiler", "plans": "plans",
+	"scrap": "scrap", "pipe": "pipe", "part": "repair parts", "boiler": "the boiler", "plans": "plans",
 	"drawing": "ship drawings", "sample": "air samples", "instrument": "instruments",
 	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles",
 	"tank": "the bigger tank", "propeller": "the brass propeller", "plates": "the hull plates"}

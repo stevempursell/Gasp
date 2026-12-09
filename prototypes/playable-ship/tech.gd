@@ -12,7 +12,7 @@ const BRANCHES: Array[String] = ["Ship", "Air", "Instruments"]
 ## What each kind of finding is called.
 const FINDINGS: Dictionary[String, String] = {"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments"}
 const WORDS: Dictionary[String, String] = {"drawing": "ship drawings", "sample": "air samples", "instrument": "instruments",
-	"scrap": "scrap", "part": "new parts", "pipe": "pipe"}
+	"scrap": "scrap", "part": "repair parts", "pipe": "pipe"}
 
 ## Each card: its key, which branch, its name, one line on what it does, the findings it uses up, the materials it
 ## uses up, and "fit" when working it out fits it there and then (the rest go on the build list).

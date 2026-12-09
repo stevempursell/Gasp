@@ -7,6 +7,7 @@ const Flight := preload("res://flight.gd")
 const Crate := preload("res://crate.gd")
 const Winch := preload("res://winch.gd")
 const Art := preload("res://art.gd")
+const PixelFx := preload("res://effects/pixelfx.gd")
 const Pipes := preload("res://pipes.gd")
 
 static var DECK_LEFT := -432.0
@@ -105,6 +106,9 @@ const USE := Color("e6b85c")
 const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
 static var LEDGER := Rect2(100, 98, 34, 50)
+## Where the painted name plate hangs, chains and all. No area means this ship has none yet.
+static var NAME_PLATE := Rect2(280, 16, 138, 75)
+static var NAME := "The Pneuma Horizon"
 
 ## The cargo at the start: what it is, then where its bottom edge sits.
 static var CARGO_START: Array[Array] = [
@@ -527,7 +531,8 @@ func _draw() -> void:
 	if HAS_HOLD:
 		_draw_hold_hatch()
 	if HAS_CRANE:
-		_draw_hook()
+		_draw_name_plate()
+	_draw_hook()
 	if _painted == null:
 		_draw_gap()
 	if HAS_REEL:
@@ -652,12 +657,21 @@ func _draw_bag(s: float) -> void:
 		flow *= 0.5 + 0.5 * sin(_t * 31.0)
 	if (flight.left if s < 0.0 else flight.right) >= 0.3 or flow > 0.01:
 		var tall: float = 12.0 + 40.0 * clampf(flow / T.BURNER_SPEED, 0.0, 1.0) + 4.0 * sin(_t * 23.0 + s)
-		for k: int in 3:
-			var w: float = 11.0 - 3.5 * float(k)
-			var t: float = tall * (1.0 - 0.28 * float(k))
-			draw_colored_polygon(PackedVector2Array([under + Vector2(-w, 10), under + Vector2(w, 10), under + Vector2(sin(_t * 17.0 + s) * 3.0, 10 - t)]), [Color("d9622f"), HOT, HOTTER][k])
+		_flame(under + Vector2(0, 10), tall + 12.0, s)
 	if flow < -0.05:
 		_gas(under + Vector2(0, -40), under + Vector2(0, 20), -flow * 0.2, 12.0, 6.0, 1.6)
+
+
+## A burner's flame, standing on "base", taller as more heat goes up.
+func _flame(base: Vector2, tall: float, s: float) -> void:
+	if _painted == null:
+		for k: int in 3:
+			var w: float = 13.0 - 4.0 * float(k)
+			var t: float = tall * (1.0 - 0.28 * float(k))
+			draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), base + Vector2(w, 0), base + Vector2(sin(_t * 17.0 + s) * 3.0, -t)]), [Color("d9622f"), HOT, HOTTER][k])
+		return
+	# Pixel fire: three tongues, licks coming off them and embers (ported from Sprite Fusion's fire effect).
+	PixelFx.fire(self, base, tall, _t, 1 if s > 0.0 else 0, 1.5)
 
 
 func _draw_burner(s: float) -> void:
@@ -678,11 +692,7 @@ func _draw_burner(s: float) -> void:
 	var tall: float = 14.0 + 46.0 * clampf(flow / T.BURNER_SPEED, 0.0, 1.0) + 4.0 * sin(_t * 23.0 + s)
 	if (flight.left if s < 0.0 else flight.right) < 0.3 and flow <= 0.01:
 		return
-	for k: int in 3:
-		var w: float = 13.0 - 4.0 * float(k)
-		var t: float = tall * (1.0 - 0.28 * float(k))
-		draw_colored_polygon(PackedVector2Array([
-			at + Vector2(-w, -14), at + Vector2(w, -14), at + Vector2(sin(_t * 17.0 + s) * 3.0, -14 - t)]), [Color("d9622f"), HOT, HOTTER][k])
+	_flame(at + Vector2(0, -12), tall + 10.0, s)
 	if flow < -0.05:
 		_gas(at + Vector2(0, -60), at + Vector2(0, -4), -flow * 0.2, 12.0, 6.0, 1.6)
 
@@ -793,7 +803,36 @@ func _draw_hold() -> void:
 
 
 ## The stores' ledger: a board with a list pinned to it. Use it to see what's in the stores.
+## The ship's name on a painted plate. Each mark has her own name on the same plate.
+func _draw_name_plate() -> void:
+	var plate: Texture2D = _prop("plate")
+	if plate == null or not NAME_PLATE.has_area():
+		return
+	draw_texture_rect(plate, NAME_PLATE, false)
+	var font: Font = ThemeDB.fallback_font
+	var words: PackedStringArray = NAME.split(" ")
+	var lines: Array[String] = [NAME]
+	if words.size() > 2:
+		lines = [" ".join(words.slice(0, words.size() - 1)), words[words.size() - 1]]
+	var fs: int = 15
+	var lh: float = font.get_height(fs) - 3.0
+	var y: float = NAME_PLATE.position.y + NAME_PLATE.size.y * 0.59 - lh * float(lines.size()) * 0.5 + font.get_ascent(fs)
+	for line: String in lines:
+		var w: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var x: float = NAME_PLATE.get_center().x - w * 0.5
+		draw_string(font, Vector2(x + 1.0, y + 1.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("2a1a14", 0.8))
+		draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("f3dfb0"))
+		y += lh
+
+
 func _draw_ledger(r: Rect2) -> void:
+	var board: Texture2D = _prop("ledger")
+	if board != null:
+		# The painted stores board, a little bigger than the spot it hangs on so it reads from across the hold.
+		var h: float = r.size.y * 1.5
+		var w: float = h * board.get_width() / board.get_height()
+		draw_texture_rect(board, Rect2(r.get_center().x - w * 0.5, r.position.y - 6.0, w, h), false)
+		return
 	draw_rect(r.grow(3.0), DARK)
 	draw_rect(r, _trim("stores", WOOD_HI))
 	var page: Rect2 = r.grow(-5.0)
@@ -850,6 +889,14 @@ func _draw_propeller() -> void:
 	_gas(p + Vector2(way * 12.0, 0), p + Vector2(way * (60.0 + 130.0 * power), 0), power * 1.3, 34.0, 6.0, 1.7, 0.3)
 	_beam(Vector2(-520, p.y), p, IRON, 8.0)
 	var broken: bool = flight.broken(Flight.Part.PROPELLER)
+	var painted: Texture2D = _prop("propeller")
+	if painted != null:
+		# The painted propeller, seen nearly edge-on from the side of the ship, turning about its hub.
+		var r: float = 64.0
+		draw_set_transform_matrix(Transform2D(Vector2(0.3, 0.0), Vector2(0.0, 1.0), p) * Transform2D(_prop_turn, Vector2.ZERO))
+		draw_texture_rect(painted, Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(0.7, 0.62, 0.6) if broken else Color.WHITE)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	for k: int in 3:
 		var a: float = _prop_turn + TAU * float(k) / 3.0
 		var tip: float = cos(a) * 62.0
@@ -1584,11 +1631,21 @@ func _draw_hook() -> void:
 	var trolley: Vector2 = hook_from
 	if _painted != null:
 		# A cable from the bridge roof out to the tip of the bow crane. The trolley runs along it.
-		draw_line(Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END, BEAM_Y), DARK, 3.5)
-		draw_line(Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END, BEAM_Y), Color("8a6f4c"), 1.5)
+		Art.rope(self, Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END, BEAM_Y), 4.0)
 	if trolley.x > BEAM_END:
 		# The boom slides out of the end of the beam, and tips up to reach higher.
 		var base: Vector2 = Vector2(BEAM_END - 70.0, BEAM_Y)
+		var boom: Texture2D = _prop("boom")
+		if boom != null:
+			# The painted boom: a riveted lattice arm that slides out of the end of the beam.
+			var reach: float = base.distance_to(trolley) + 10.0
+			var deep: float = 26.0
+			draw_set_transform(base, (trolley - base).angle(), Vector2.ONE)
+			draw_texture_rect_region(boom, Rect2(0.0, -deep * 0.5, reach, deep), Rect2(0, 0, boom.get_width(), boom.get_height() * 0.62))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			Art.rope(self, Vector2(BEAM_END - 120.0, BEAM_Y - 70.0), trolley, 3.0)
+			_beam(Vector2(BEAM_END - 120.0, BEAM_Y), Vector2(BEAM_END - 120.0, BEAM_Y - 72.0), WOOD, 6.0)
+			base = trolley
 		_beam(base, trolley, Color("c9a25a"), 8.0)
 		var steps: int = int(base.distance_to(trolley) / 46.0)
 		for k: int in steps:
@@ -1597,10 +1654,9 @@ func _draw_hook() -> void:
 		draw_line(Vector2(BEAM_END - 120.0, BEAM_Y - 70.0), trolley, DARK, 2.5)
 		_beam(Vector2(BEAM_END - 120.0, BEAM_Y), Vector2(BEAM_END - 120.0, BEAM_Y - 72.0), WOOD, 6.0)
 	# The rope goes from the winch up to the beam, along to the trolley, and down to the hook.
-	draw_line(WINCH + Vector2(-12, -38), Vector2(WINCH.x - 12.0, BEAM_Y), Color("8a6f4c"), 2.0)
 	if _prop("hook") != null:
-		draw_line(trolley, hook_at, DARK, 3.0)
-		draw_line(trolley, hook_at, Color("a58a5c"), 1.5)
+		Art.rope(self, WINCH + Vector2(-12, -38), Vector2(WINCH.x - 12.0, BEAM_Y), 3.5)
+		Art.rope(self, trolley, hook_at, 4.0)
 		draw_rect(Rect2(trolley - Vector2(9, 6), Vector2(18, 12)), DARK)
 		draw_rect(Rect2(trolley - Vector2(7, 4), Vector2(14, 8)), Color("7a5a48"))
 		if not winch.is_loaded():

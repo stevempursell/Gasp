@@ -45,6 +45,14 @@ func poof(at: Vector2) -> void:
 		_add(at, v, _rng.randf_range(0.6, 1.2), _rng.randf_range(10, 24), Color("fff2ea"), 0.0, 0)
 
 
+## Sparkles: little four-pointed twinkles that drift up, for when something's been mended.
+func sparkle(at: Vector2, amount: int = 14) -> void:
+	for i: int in amount:
+		var v: Vector2 = Vector2.from_angle(_rng.randf_range(0, TAU)) * _rng.randf_range(20, 110) + Vector2(0, -40)
+		_add(at + Vector2(_rng.randf_range(-22, 22), _rng.randf_range(-22, 22)), v, _rng.randf_range(0.5, 1.1), _rng.randf_range(1.0, 2.0),
+			[Color("ffffff"), Color("fff3a6"), Color("7ff3ff")][i % 3], -0.03, 2)
+
+
 func steam(at: Vector2) -> void:
 	_add(at, gravity_dir * -70.0 + Vector2(_rng.randf_range(-22, 6), 0), _rng.randf_range(1.0, 1.9), _rng.randf_range(7, 13), Color("fff6ee"), -0.05, 0)
 
@@ -84,7 +92,15 @@ func _draw() -> void:
 	for b: Bit in _bits:
 		var k: float = b.life / b.full
 		var c: Color = Color(b.color, minf(1.0, k * 1.6) * (0.75 if b.shape == 0 else 1.0))
-		if b.shape == 0:
+		if b.shape == 2:
+			# A twinkle in chunky pixels: a cross that swells and shrinks as it fades.
+			var px: float = 1.5
+			var arm: float = floorf(b.size * (0.5 + sin(k * PI) * 1.5))
+			var q: Vector2 = (b.p / px).floor() * px
+			draw_rect(Rect2(q - Vector2(arm * px, 0), Vector2((arm * 2.0 + 1.0) * px, px)), c)
+			draw_rect(Rect2(q - Vector2(0, arm * px), Vector2(px, (arm * 2.0 + 1.0) * px)), c)
+			draw_rect(Rect2(q, Vector2(px, px)), Color(1, 1, 1, c.a))
+		elif b.shape == 0:
 			var r: float = b.size * (1.5 - k * 0.6) * 1.5
 			draw_texture_rect(Ship.soft_puff(), Rect2(b.p - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
 		else:

@@ -569,8 +569,9 @@ func _draw() -> void:
 		_load_parts()
 	var g: Vector2 = shown_position()
 	if overboard or hauling:
-		draw_line(Vector2(0, 2), line_anchor() - g, Color("3a2a1c"), 5.0)
-		draw_line(Vector2(0, 2), line_anchor() - g, Color("f0d9a0"), 2.5)
+		# The lifeline is rope: it hangs slack while you fall and pulls straight as you're hauled in.
+		var away: Vector2 = line_anchor() - g
+		preload("res://art.gd").rope(self, Vector2(0, 2), away, 5.0, 0.0 if hauling else minf(away.length() * 0.12, 46.0), Time.get_ticks_msec() * 0.002)
 	# Everything below is worked out facing right, from the feet up, then turned and flipped to fit.
 	var flailing: bool = _bonk > 0.0 or overboard or hauling
 	var flip: Transform2D = Transform2D(0.0, Vector2((1.0 + _squash * 0.5) * facing, 1.0 - _squash * 0.5), 0.0, Vector2.ZERO)

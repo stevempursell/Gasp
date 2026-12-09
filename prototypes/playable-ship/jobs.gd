@@ -24,11 +24,11 @@ const JOBS: Array[Dictionary] = [
 	{"key": "fish", "from": "Old Tam", "title": "Something for the pot",
 		"ask": "We've had nothing but pumpkin since the convoy went down. Three fish would make a proper supper for the whole raft.",
 		"give": {"fish": 3}, "reward": {"part": 2},
-		"thanks": "Supper's on, and Tam has turned you two new parts on his lathe by way of thanks."},
+		"thanks": "Supper's on, and Tam has turned you two repair parts on his lathe by way of thanks."},
 ]
 const WORDS: Dictionary[String, String] = {"heat": "heat", "scrap": "scrap", "fish": "fish", "drawing": "ship drawings",
-	"sample": "air samples", "instrument": "instruments", "part": "new parts"}
-const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "new part"}
+	"sample": "air samples", "instrument": "instruments", "part": "repair parts"}
+const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part"}
 const NEW := 0
 const TAKEN := 1
 const DONE := 2

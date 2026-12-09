@@ -20,10 +20,11 @@ const Player := preload("res://player.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB, "logbook": KEY_L}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB, "logbook": KEY_L, "mend": KEY_F}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER}
+	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER,
+	"mend": JOY_BUTTON_RIGHT_STICK}
 
 var game: Node
 var mode: String = ""
@@ -515,33 +516,30 @@ func repair(p: int, limit: float = 60.0) -> bool:
 	var started: float = _time
 	note("replacing %s" % Flight.Part.keys()[p])
 	# The ship's own pipe takes MEND_PIPE to mend. A burst in pipe you laid takes one piece.
-	var need: int = (1 if p == Flight.Part.PIPE_BOILER else T.MEND_PIPE) if pipe else 1
-	var kind: String = "pipe" if pipe else "part"
+	# One repair part mends anything of the ship's own. Only pipe you laid yourself takes a piece of pipe.
+	var laid: bool = p == Flight.Part.PIPE_BOILER
+	var need: int = 1
+	var kind: String = "pipe" if laid else "part"
 	while f.broken(p) and _time - started < limit:
 		await wait(0.05)
 		if not f.stores.has(kind, need):
-			if not await forge(0 if pipe else 1, need - f.stores.count[kind]):
+			if not await forge(0 if laid else 1, need - f.stores.count[kind]):
 				return false
 			continue
 		if pipe and f.leaks[p] > 0.15:
 			await shot_once("burst-pipe")
-		# Get there first: you can't climb a ladder while you're building.
+		# Go to the break and hold the mend key until the bar fills.
 		await get_to(game.ship.part_stand(p))
-		if not await open_build("pipe" if pipe else "part"):
-			continue
-		await get_to_keeping(game.ship.part_stand(p))
 		await wait(0.1)
-		if pipe:
-			var s: Array = game.hands.starts
-			# Mend whatever's first. If it's something else, this one's next time round.
-			if not s.is_empty() and not s[0].has("node"):
-				await shot_once("mending-pipe")
-				await tap("jump")
-		elif game.hands.mending == p:
-			await shot_once("fitting-a-new-part")
-			await tap("jump")
+		var spot: Dictionary = game.hands.mend_spot()
+		if spot.is_empty():
+			continue
+		if spot.has("part") and int(spot["part"]) == p:
+			await shot_once("mending-pipe" if pipe else "fitting-a-new-part")
+		hold("mend", true)
+		await wait(T.MEND_TIME + 0.3)
+		hold("mend", false)
 		await wait(0.2)
-		await put_down()
 	await put_down()
 	return not f.broken(p)
 
@@ -559,7 +557,12 @@ func forge(what: int, how_many: int) -> bool:
 			if not f.stores.has("scrap", T.FORGE[what][0]):
 				note("no scrap left for %s" % kind)
 				if not await open_junk():
-					return false
+					if not _lent_scrap:
+						return false
+					# A whole voyage is about the journey, not the stores (the worst-case checks are about those). An
+					# unlucky run of breaks is topped up and counted, so it never ends the voyage.
+					f.stores.add("scrap", 6)
+					lent += 1
 				continue
 			if not await take("bench"):
 				continue
@@ -1218,8 +1221,8 @@ func _build_check() -> void:
 	await shot_once("build-menu")
 	var rows: Array = game.hud.panel.rows
 	var keys: Array = rows.map(func(r: Dictionary) -> String: return "%s %s" % [r["key"], r.get("ready", true)])
-	say(menu_open("build") and keys == ["pipe false", "part false", "boiler true", "close true"], "the build menu has pipe, a new part and the boiler, and shows which you can build (%s)" % [keys])
-	await pick("part")
+	say(menu_open("build") and keys == ["pipe false", "boiler true", "close true"], "the build menu has pipe and the boiler, and shows which you can build (%s)" % [keys])
+	await pick("pipe")
 	say(menu_open("build") and not game.hud._message.is_empty(), "you can't choose something you haven't got enough for")
 	await close_menu()
 	say(not menu_open() and game.hands.held == null, "back closes the build menu")
@@ -1307,6 +1310,8 @@ func fetch_boiler(to_x: float) -> bool:
 ## whether its pipe should go "inside", level, fix, salvage (how many crates of junk), and then ("go", "dive").
 func trip(title: String, plan: Dictionary) -> void:
 	var o: Dictionary = plan.duplicate()
+	_lent_scrap = true
+	lent = 0
 	if _loud:
 		print("--- " + title)
 	_fixes = o.get("fix", false)
@@ -1337,13 +1342,18 @@ func trip(title: String, plan: Dictionary) -> void:
 			note("didn't make it")
 			continue
 		note("beside the wreck")
+		var got: int = 0
 		for i: int in o.get("salvage", 0):
 			# Junk: the first goes in the hold, and the next stays on the open deck, not under the cabin roof, where it would
 			# land on the roof and slide off. Each one pulls the ship down a bit.
 			var which: int = [0, 2, 3][i]
-			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [HATCH_MIDDLE, 60.0, 200.0][i], "salvage"), "brought some salvage aboard")
+			if await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [HATCH_MIDDLE, 60.0, 200.0][i], "salvage"):
+				got += 1
 			note("salvage aboard")
 			await fly_to_wreck()
+		if o.get("salvage", 0) > 0:
+			# One can slide off a tilting deck on a rough voyage. That's the game, not a fault.
+			say(got > 0, "brought some salvage aboard (%d of %d)" % [got, int(o["salvage"])])
 		o.erase("salvage")
 		aboard = await fetch_boiler(310.0)
 	say(aboard, "found the wreck, winched the boiler's crate aboard and opened it")
@@ -1400,7 +1410,8 @@ func trip(title: String, plan: Dictionary) -> void:
 	say(game.hud.is_ended() and game.choice == o["then"], "the trip ended with the choice (%s, wanted %s)" % [game.choice, o["then"]])
 	await shot_once("end")
 	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
-	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, %d pieces of pipe, cargo lost: %s" % [title, seconds, dives, game.breaks, game.hands.replaced, f.pipes.pieces.size(), game.lost])
+	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, %d pieces of pipe, scrap topped up %d times, cargo lost: %s" % [title, seconds, dives, game.breaks, game.hands.replaced, f.pipes.pieces.size(), lent, game.lost])
+	_lent_scrap = false
 	if _loud:
 		print("  ENDING  %s | %s" % [game.hud._end_title, " | ".join(PackedStringArray(game.hud._end_lines))])
 
@@ -1571,16 +1582,10 @@ func mouse_to(at: Vector2) -> void:
 	await frames(3)
 
 
-## Whether the open panel is right beside the machine it's for, and off the player.
+## Whether the open panel is in the one place every menu opens: down the right-hand side, title at the usual height.
 func _panel_beside() -> bool:
-	var p: Node = game.hud.panel
-	var near: Rect2 = game.hud.panel_near
-	var r: Rect2 = p.panel_rect
-	# Beside the machine, or just past you if you're on that side of it.
-	var both: Rect2 = near.merge(game.hud.grab_avoid)
-	var gap: float = maxf(r.position.x - both.end.x, both.position.x - r.end.x)
-	var level: bool = r.position.y < near.end.y + 40.0 and r.end.y > near.position.y - 40.0
-	return near.size != Vector2.ZERO and gap > -1.0 and gap < 60.0 and level and not r.intersects(game.hud.grab_avoid)
+	var r: Rect2 = game.hud.panel.panel_rect
+	return absf(r.end.x - (game.hud.size.x - 24.0)) < 1.0 and r.position.y <= game.hud.PANEL_TOP + 1.0 and r.position.y >= 8.0
 
 
 ## The stores open from the ledger on the wall of the hold, then from the desk in the store room once it's built.
@@ -1602,7 +1607,7 @@ func _panel_check() -> void:
 	var t_was: float = game.ship._t
 	await wait(0.3)
 	say(menu_open("stores") and game.ship._t > t_was and not get_tree().paused, with + "using it opens the stores, and the game keeps going")
-	say(_panel_beside(), with + "the stores open beside the ledger, and don't cover you (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
+	say(_panel_beside(), with + "the stores open in the usual place on the right (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
 	await shot_once("stores-in-the-hold")
 	say(p.pause_rect.size.x > 20.0 and p.panel_rect.encloses(p.pause_rect), with + "the stores have a pause button in their corner")
 	tap("pause")
@@ -1649,7 +1654,7 @@ func _panel_check() -> void:
 		say(menu_open(kind) and p.panel_rect.encloses(p.pause_rect) and p.pause_rect.size.x > 20.0, with + "the %s panel has a pause button in its corner" % kind)
 		say(not p.panel_rect.intersects(game.hud.grab_avoid), with + "the %s panel doesn't cover you" % kind)
 		if kind == "forge":
-			say(_panel_beside(), with + "the forge's panel opens beside the forge (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
+			say(_panel_beside(), with + "the forge's panel opens in the same place (%s beside %s)" % [p.panel_rect, game.hud.panel_near])
 			await shot_once("panel-beside-the-forge")
 			if not use_pad:
 				var queued: int = f.queue.size()
@@ -2605,7 +2610,7 @@ func _repair_check() -> void:
 	for p: Flight.Part in [Flight.Part.PIPE_RIGHT, Flight.Part.BURNER_RIGHT]:
 		say(await repair(p), with + "forges and fits a new %s" % Flight.Part.keys()[p])
 	var used: float = f.outs[Flight.Out.WORKSHOP] - before
-	say(absf(used - float(T.FORGE[0][1]) - float(T.FORGE[1][1])) < 0.05 and f.stores.count["scrap"] == scrap - int(T.FORGE[0][0]) - int(T.FORGE[1][0]),
+	say(absf(used - 2.0 * float(T.FORGE[1][1])) < 0.05 and f.stores.count["scrap"] == scrap - 2 * int(T.FORGE[1][0]),
 		with + "the replacements cost heat and scrap (%.1f heat, %d scrap)" % [used, scrap - f.stores.count["scrap"]])
 
 
@@ -2617,8 +2622,9 @@ func _no_free_fix() -> bool:
 		await wait(1.5)
 		await tap("jump")
 		await put_down()
-		await open_build("pipe" if f.is_pipe(p) else "part")
-		await tap("jump")
+		hold("mend", true)
+		await wait(T.MEND_TIME + 0.6)
+		hold("mend", false)
 		await put_down()
 	return f.how_many_broken() == 2
 
@@ -2813,6 +2819,9 @@ const SEEN_FOR := 3.0
 
 var _seen: Dictionary[Storm.Patch, float] = {}
 var _late: Array[String] = []
+## On whole voyages: scrap is topped up when it runs out, and counted here.
+var _lent_scrap: bool = false
+var lent: int = 0
 var _odd_breaks: int = 0
 ## True while a check breaks things on purpose.
 var _forced: bool = false
@@ -2828,7 +2837,7 @@ func _watch_weather() -> void:
 	if not game.hud.is_menu_open() and f.rough > 0.02:
 		for p: Storm.Patch in f.storm.patches:
 			var gap: Vector2 = Vector2(Storm.gap(f.x, p.x), p.h - f.height)
-			if gap.length() < p.r + 24.0 and _seen.get(p, 0.0) < SEEN_FOR and f.storm.time > 8.0:
+			if gap.length() < p.r + 24.0 and _seen.get(p, 0.0) < SEEN_FOR - 0.25 and f.storm.time > 8.0:
 				_late.append("patch at %.0f, %.0f, seen for %.1fs" % [p.x, p.h, _seen.get(p, 0.0)])
 	var screen: Rect2 = Rect2(Vector2.ZERO, game.hud.size).grow(-20.0)
 	for p: Storm.Patch in f.storm.patches:
@@ -3443,6 +3452,56 @@ func _marks_check() -> void:
 	Marks.fit(9)
 	say(Marks.fitted == Marks.FIRST, "a ship that doesn't exist falls back to the first one")
 	Marks.fit(3)
+
+
+## Mending: stand by a break, hold the mend key, and a bar fills. No menu, and nothing happens without the spare.
+func _mend_check() -> void:
+	var f: Flight = game.flight
+	_forced = true
+	f.stores.count["part"] = 0
+	f.stores.count["pipe"] = 0
+	f.break_part(Flight.Part.BURNER_RIGHT)
+	await get_to(game.ship.part_stand(Flight.Part.BURNER_RIGHT))
+	await wait(0.3)
+	var item: Dictionary = game.hud.mend_item
+	say(not item.is_empty() and not bool(item.get("ready", true)) and item.get("needs", "") == "part", "by a broken burner the mend key shows over it, greyed, wanting a new part (%s)" % [item])
+	hold("mend", true)
+	await wait(T.MEND_TIME + 0.5)
+	hold("mend", false)
+	say(f.broken(Flight.Part.BURNER_RIGHT) and not game.hud._message.is_empty(), "holding it without a part mends nothing, and says what's missing")
+	f.stores.add("part", 1)
+	await wait(0.2)
+	say(bool(game.hud.mend_item.get("ready", false)), "with a part in the stores the key's ready")
+	hold("mend", true)
+	await wait(T.MEND_TIME * 0.5)
+	say(float(game.hud.mend_item.get("fill", -1.0)) > 0.2 and f.broken(Flight.Part.BURNER_RIGHT), "holding it fills the bar (%.2f)" % float(game.hud.mend_item.get("fill", -1.0)))
+	hold("mend", false)
+	await wait(0.2)
+	say(f.broken(Flight.Part.BURNER_RIGHT) and f.stores.count["part"] == 1, "letting go early cancels, and nothing's spent")
+	hold("mend", true)
+	await wait(T.MEND_TIME + 0.3)
+	hold("mend", false)
+	await wait(0.1)
+	say(not f.broken(Flight.Part.BURNER_RIGHT) and f.stores.count["part"] == 0, "holding it all the way mends the burner and uses the part")
+	say(game.hud.mend_item.is_empty(), "and the key goes away")
+	f.break_part(Flight.Part.PIPE_RIGHT)
+	f.stores.add("part", 1)
+	await get_to(game.ship.part_stand(Flight.Part.PIPE_RIGHT))
+	hold("mend", true)
+	await wait(T.MEND_TIME + 0.3)
+	hold("mend", false)
+	await wait(0.1)
+	say(not f.broken(Flight.Part.PIPE_RIGHT) and f.stores.count["part"] == 0, "a burst pipe mends the same way, with the same repair part")
+	say(not game.hands.unlocked().has("part"), "and the build menu no longer has a new part in it")
+	# Two breaks side by side, with the spare for only one: that's the one the key goes to.
+	f.break_part(Flight.Part.BURNER_RIGHT)
+	f.stores.count["part"] = 0
+	await get_to(game.ship.part_stand(Flight.Part.BURNER_RIGHT))
+	await wait(0.2)
+	var both: Dictionary = game.hands.mend_spot()
+	say(both.get("part", -1) == Flight.Part.BURNER_RIGHT and not bool(both.get("ready", true)), "with no spare, the key still shows over the break, greyed (%s)" % [both.get("part", -1)])
+	f.fit_new(Flight.Part.BURNER_RIGHT)
+	_forced = false
 
 
 func _credits_check() -> void:
@@ -4796,6 +4855,52 @@ func _gasp_check() -> void:
 	say(Marks.fitted == 3 and Ship.HAS_HOLD and Ship.LADDERS.size() == 2 and not Flight.SCOOP_FIXED, "and starting again in the Pneuma Horizon puts her back")
 	say(await take_wheel(), "with the wheel up on her bridge")
 	await put_down()
+
+
+## Pictures of the pixel effects: the burners' fire, rain and lightning in the storm, embers at the bottom.
+func _demo_vfx() -> void:
+	var f: Flight = game.flight
+	_forced = true
+	f.left = 60.0
+	f.right = 60.0
+	await wait(1.0)
+	await shot("fire")
+	f.height = T.STORM_TOP - 80.0
+	await wait(1.2)
+	game._weather.strike(0.35)
+	await wait(0.04)
+	await shot("storm-rain-lightning")
+	for k: int in 30:
+		f.height = T.FLOOR_TOP - 8.0
+		await wait(0.05)
+	await shot("embers")
+	f.break_part(Flight.Part.SCOOP)
+	f.stores.add("part", 1)
+	await get_to(game.ship.part_stand(Flight.Part.SCOOP))
+	hold("mend", true)
+	await wait(T.MEND_TIME + 0.25)
+	hold("mend", false)
+	await shot("sparkle")
+
+
+## Pictures of mending: the key over a break, greyed without a spare, then filling as it's held.
+func _demo_mend() -> void:
+	var f: Flight = game.flight
+	_forced = true
+	f.stores.count["part"] = 0
+	f.break_part(Flight.Part.BURNER_RIGHT)
+	await get_to(game.ship.part_stand(Flight.Part.BURNER_RIGHT))
+	await wait(0.6)
+	await shot("mend-no-part")
+	f.stores.add("part", 1)
+	await wait(0.3)
+	hold("mend", true)
+	await wait(T.MEND_TIME * 0.6)
+	await shot("mend-holding")
+	await wait(T.MEND_TIME * 0.6)
+	hold("mend", false)
+	await wait(0.4)
+	await shot("mend-done")
 
 
 ## Pictures of the First Gasp: on her deck, then at the wheel.

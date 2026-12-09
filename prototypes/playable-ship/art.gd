@@ -16,6 +16,44 @@ static var _boiler: Texture2D = null
 const TEXELS_PER_UNIT := 2.0
 
 
+static var _rope: Texture2D = null
+
+
+## A painted rope from a to b. It sags by "sag" in the middle and sways a little with "sway" (pass the time).
+## Call it from a _draw(). It leaves the canvas's transform cleared.
+static func rope(ci: CanvasItem, a: Vector2, b: Vector2, thick: float = 5.0, sag: float = 0.0, sway: float = 0.0) -> void:
+	if _rope == null:
+		_rope = load("res://pictures/props/rope.png")
+	var tw: float = float(_rope.get_width())
+	var th: float = float(_rope.get_height())
+	var per: float = th / thick          # Texels of rope to each unit of length.
+	var length: float = a.distance_to(b)
+	if length < 1.0:
+		return
+	var mid: Vector2 = (a + b) * 0.5 + Vector2(sin(sway * 1.3) * minf(sag, 14.0) * 0.35, sag)
+	var steps: int = 1 if sag == 0.0 else clampi(int(length / 14.0), 4, 28)
+	var u: float = 0.0
+	var from: Vector2 = a
+	for k: int in steps:
+		var q: float = float(k + 1) / float(steps)
+		var to: Vector2 = a.lerp(mid, q).lerp(mid.lerp(b, q), q)
+		var left: float = from.distance_to(to)
+		var at: Vector2 = from
+		var way: Vector2 = (to - from).normalized()
+		# One stretch of texture at a time, so a long straight run doesn't smear a short piece of rope along it.
+		while left > 0.01:
+			var piece: float = minf(left, (tw - u) / per)
+			ci.draw_set_transform(at, way.angle(), Vector2.ONE)
+			ci.draw_texture_rect_region(_rope, Rect2(0.0, -thick * 0.5, piece + 0.6, thick), Rect2(u, 0.0, piece * per, th))
+			at += way * piece
+			left -= piece
+			u += piece * per
+			if u >= tw - 0.5:
+				u = 0.0
+		from = to
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 ## A sprite for picture art, the right size in the world and with crisp pixels. Put its middle where it goes.
 static func sprite(texture: Texture2D) -> Sprite2D:
 	var s: Sprite2D = Sprite2D.new()

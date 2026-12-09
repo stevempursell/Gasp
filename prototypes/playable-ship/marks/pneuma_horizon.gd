@@ -70,6 +70,8 @@ static func fit() -> void:
 	}
 	Ship.BALLOON_Y = -478.0
 	Ship.LEDGER = Rect2(100, 98, 34, 50)
+	Ship.NAME_PLATE = Rect2(280, 16, 138, 75)
+	Ship.NAME = "The Pneuma Horizon"
 	Ship.CARGO_START = [
 		[Crate.Kind.PUMPKIN, Vector2(-180, Ship.UPPER_Y)],
 		[Crate.Kind.BOTTLES, Vector2(-300, 0)],

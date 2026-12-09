@@ -37,7 +37,7 @@ The audit covers, from the player's side:
   whether it could go or merge with another.
 - **The whole path of a repair:** how you learn something broke, where, what it costs you while broken, what you
   need, where you get it, and how you fit it. Count the steps and the menus.
-- **What you fix with.** The questions Steve put: is fitting spare parts the best way to fix at all; should there
+- **What you fix with.** The questions Steve put: is fitting repair parts the best way to fix at all; should there
   be one generic part or several kinds; and the alternatives (mend straight from scrap, mend by hand over time,
   one "repair kit"). Say what each does to the storm's threat and to the forge's reason to exist.
 - **Where the two meet:** today a repair goes through the build menu. Whether fixing should need a menu at all,
@@ -69,8 +69,28 @@ What the audit has to answer, from the player's side:
 - **What's coming.** The air types Steve approved each need a network: heat (amber), sweet air (pale blue, with
   its own tank), and the boost air he asked to explore (its own tank and its own pipes). Networks must be
   tellable apart by colour and by what their valves say.
+- **How pipes look and hang.** Steve asked (2026-12-09) to investigate whether the pipes up to the balloons should
+  hang and move with physics, or whether all pipes should be more "noodley" (soft hoses that sag and sway, not
+  rigid runs). Try both in the game and show him.
 - **Per ship.** Each mark has its own pipes. The First Gasp's are painted on and can't be changed; the bigger
   marks have more.
 
 Done means: a written audit of the above with pictures from the game, a proposal put to Steve in plain words, and
 then the changes he picks.
+
+## Task: Sprite Fusion effects (Steve, 2026-12-09)
+
+Steve: "Those effects are too cool to leave on the table." He asked for the Sprite Fusion pixel effects wherever
+they fit, since the Breath Bubble already uses their shield.
+
+In the game now (2026-12-09), looks only: pixel fire on the burners, pixel rain and lightning in the storm, embers
+in the glowing bottom band, and a sparkle when a repair lands.
+
+Still to do, from his ideas (all his "could", so each is shown to him before it's kept):
+
+- **Lightning that matters.** A bolt can hit the ship at random in the storm and risk breaking something.
+- **Lightning rod** as research, so strikes stop doing damage.
+- **Rod upgrade** that channels some of a strike into a battery.
+- **Poison effect** for the "bad air" type, when that air type is built.
+- **Sparkle as a repair mechanic**, beyond the finish sparkle that's in now.
+- The poison and sparkle recipes aren't in `third_party/spritefusion-vfx` yet; fetch them from the same page.

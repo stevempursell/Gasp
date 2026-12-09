@@ -8,9 +8,9 @@ const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1280, 800), Vector
 ## Frames a second. 0 is no limit.
 const FPS: Array[int] = [30, 60, 120, 144, 0]
 ## The keys you can change, in the order the controls screen lists them, and what each starts as.
-const KEY_ACTIONS: Array[String] = ["move_left", "move_right", "climb_up", "climb_down", "grab", "jump", "build", "inventory", "logbook", "labels", "pause"]
+const KEY_ACTIONS: Array[String] = ["move_left", "move_right", "climb_up", "climb_down", "grab", "mend", "jump", "build", "inventory", "logbook", "labels", "pause"]
 const DEFAULT_KEYS: Dictionary[String, int] = {
-	"move_left": KEY_A, "move_right": KEY_D, "climb_up": KEY_W, "climb_down": KEY_S, "grab": KEY_E, "jump": KEY_SPACE,
+	"move_left": KEY_A, "move_right": KEY_D, "climb_up": KEY_W, "climb_down": KEY_S, "grab": KEY_E, "mend": KEY_F, "jump": KEY_SPACE,
 	"build": KEY_B, "inventory": KEY_TAB, "logbook": KEY_L, "labels": KEY_ALT, "pause": KEY_P}
 ## Keys that always work as well, unless you've given them to something else.
 const EXTRA_KEYS: Dictionary[String, Array] = {

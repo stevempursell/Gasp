@@ -245,6 +245,7 @@ func _add_controls() -> void:
 	# Hold to see the name of everything you can use nearby.
 	_bind("labels", [KEY_ALT], [JOY_BUTTON_X])
 	_bind("build", [KEY_B], [JOY_BUTTON_B])
+	_bind("mend", [KEY_F], [JOY_BUTTON_RIGHT_STICK], JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_bind("inventory", [KEY_TAB, KEY_I], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind("logbook", [KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
@@ -601,7 +602,7 @@ func _step_ending(dt: float) -> void:
 	elif flight.how_many_broken() > 0:
 		lines.append("The storm did some damage, and you're limping along.")
 	elif hands.replaced > 0:
-		lines.append("The storm did some damage, and you made new parts to fix it all.")
+		lines.append("The storm did some damage, and you made repair parts to fix it all.")
 	if not lost.is_empty():
 		lines.append("The %s went overboard." % _list(lost))
 	hud.show_end(title, lines)
@@ -732,7 +733,7 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
-		_tell("broken", "A broken part still works, only badly, until you build a new one over it.", 6.0)
+		_tell("broken", "A broken part still works, only badly. Go to it and hold %s to mend it." % hud.word_for("mend"), 6.0)
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
@@ -875,6 +876,7 @@ func _process(dt: float) -> void:
 	var flash: float = _flash * _flash * (0.25 if steady else 0.6)
 	_dark.color = Color.WHITE.lerp(Color(0.62, 0.6, 0.78), storm).lerp(Color.WHITE, flash * 0.4)
 	_weather.storm = storm * 0.8
+	_weather.deep = clampf((T.FLOOR_TOP + 14.0 - flight.height) / 14.0, 0.0, 1.0)
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
 	_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
@@ -1133,6 +1135,11 @@ func _update_prompts() -> void:
 		var half: Vector2 = m.size * 0.5
 		hud.panel_near = Rect2(_screen(m.at - half), Vector2.ZERO).expand(_screen(m.at + half)).expand(
 			_screen(m.at + Vector2(half.x, -half.y))).expand(_screen(m.at + Vector2(-half.x, half.y)))
+	# The mend key floats over a break you could fix from here, and fills as you hold it.
+	hud.mend_item = {}
+	var spot: Dictionary = hands.mend_spot()
+	if not spot.is_empty() and choice == "" and not hud.is_menu_open():
+		hud.mend_item = {"point": _screen(spot["at"]), "fill": hands.mend_fill, "ready": spot["ready"], "needs": spot["needs"], "count": spot["count"]}
 	var t: Hands.Thing = hands.pressing if hands.pressing != null else hands.target
 	if t != null and hands.held == null:
 		var p: Vector2 = _top_of(t)
@@ -1185,7 +1192,7 @@ func _update_prompts() -> void:
 			return
 		"mend":
 			if hands.mending >= 0:
-				_prompt("jump", "Fit the new part")
+				_prompt("jump", "Fit the repair part")
 			else:
 				_prompt("", "Walk to something that's broken")
 			_prompt("build", "Cancel")

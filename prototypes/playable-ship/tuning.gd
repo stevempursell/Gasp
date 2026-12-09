@@ -115,7 +115,7 @@ const MOST_QUEUED := 4
 
 # --- The forge, in the workshop. It smelts scrap with heat. ---
 # What each thing takes: scrap, then heat. Then how many it makes.
-const FORGE: Array[Array] = [[1, 3.2, 6], [2, 6.0, 1]]   # Pipe (a cell of it each), then a replacement part.
+const FORGE: Array[Array] = [[1, 3.2, 6], [1, 3.0, 1]]   # Pipe (a cell of it each), then a repair part, which mends anything of the ship's own.
 const START_SCRAP := 8
 
 # --- Building. What each thing needs from the stores. ---
@@ -125,7 +125,6 @@ const BUILD_NEEDS: Dictionary[String, Dictionary] = {
 	"sonar": {"part": 1, "pipe": 2},
 	"chart": {"part": 1, "scrap": 2},
 }
-const MEND_PIPE := 3            # Cells of pipe it takes to mend a burst in the ship's own pipe.
 const LAY_REPEAT := 0.07        # Hold confirm, and another cell of pipe goes down this often.
 const LAY_HOLD := 0.28          # How long you hold confirm before pipe starts going down by itself.
 const ROOM_SIZE := Vector2(110, 100)
@@ -229,6 +228,7 @@ const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbe
 const REACH := 34.0             # How close you need to be to a crate.
 const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
 const CLIMB_CARRY := 2.5        # Crates this light or lighter can be carried up and down ladders. Heavier ones need the winch.
+const MEND_TIME := 1.6		   # Hold the mend key by a break this long to fix it.
 const UNPACK_TIME := 0.6        # Hold the use key on a crate this long to unpack it into the stores.
 # --- One use key (version 6) ---
 const HOLD_TIME := 0.3          # Hold the use key this long and it counts as a hold, not a tap: a valve turns bit by bit, a crate's picked up.

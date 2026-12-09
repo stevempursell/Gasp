@@ -48,7 +48,7 @@ class Thing:
 
 ## What you can build, and what each one's called.
 const BUILDS: Array[String] = ["pipe", "valve", "part", "boiler", "room", "bubble"]
-const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "valve": "Valve", "part": "New part", "boiler": "Boiler", "room": "Store room", "bubble": "Breath Bubble", "sonar": "Sonar set", "chart": "Chart instruments"}
+const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "valve": "Valve", "part": "Repair part", "boiler": "Boiler", "room": "Store room", "bubble": "Breath Bubble", "sonar": "Sonar set", "chart": "Chart instruments"}
 ## Things that work straight away when you tap the use key, with no holding on.
 const VALVES: Array[String] = ["valve", "pipe_valve"]
 ## The ship's parts that a new part replaces. Pipe replaces the rest.
@@ -368,6 +368,77 @@ func _find_target() -> void:
 
 # --- Using things ---
 
+# --- Mending: stand by a break and hold the mend key while the bar fills. No menu. ---
+
+## How far through a mend you are, from 0 to 1, or -1 when you're not mending.
+var mend_fill: float = -1.0
+var _mend_time: float = 0.0
+var _mend_id: String = ""
+var _mend_told: bool = false
+
+
+## The break you'd mend from where you stand, or {} if there's none in reach:
+## {"id", "at", "needs" ("part" or "pipe"), "count", "ready", and "part" or "piece"}.
+func mend_spot() -> Dictionary:
+	if held != null or player == null or player.overboard or player.hauling:
+		return {}
+	var found: Array[Dictionary] = []
+	for p: int in MACHINES + SHIP_PIPES:
+		if flight.broken(p) and near(ship.part_stand(p), 110.0):
+			var pipe: bool = flight.is_pipe(p)
+			found.append({"id": "part%d" % p, "part": p, "at": ship.part_point(p), "needs": "part",
+				"count": 1, "gap": absf(ship.part_stand(p).x - player.position.x)})
+	for piece: Pipes.Piece in flight.pipes.pieces:
+		if piece.broken:
+			var mid: Vector2 = (Pipes.at(piece.a) + Pipes.at(piece.b)) * 0.5
+			var gap: float = absf(mid.x - player.position.x)
+			if gap < 110.0 and mid.y > player.feet().y - 300.0 and mid.y < player.feet().y + 190.0:
+				found.append({"id": "piece%d" % piece.get_instance_id(), "piece": piece, "at": mid, "needs": "pipe", "count": 1, "gap": gap})
+	# The nearest one you have the spare for. Something you can't mend yet never stands in the way of something you can.
+	var best: Dictionary = {}
+	for s: Dictionary in found:
+		s["ready"] = flight.stores.has(s["needs"], s["count"])
+		if best.is_empty() or (s["ready"] and not best["ready"]) or (s["ready"] == best["ready"] and float(s["gap"]) < float(best["gap"])):
+			best = s
+	return best
+
+
+func _step_mend(dt: float, down: bool) -> void:
+	var spot: Dictionary = mend_spot() if down else {}
+	if spot.is_empty():
+		mend_fill = -1.0
+		_mend_time = 0.0
+		_mend_id = ""
+		_mend_told = false
+		return
+	if spot["id"] != _mend_id:
+		_mend_id = spot["id"]
+		_mend_time = 0.0
+		_mend_told = false
+	if not spot["ready"]:
+		mend_fill = -1.0
+		if not _mend_told:
+			_mend_told = true
+			if spot["needs"] == "part":
+				hud.say("It needs a repair part, and the forge makes those from scrap.", 3.5)
+			else:
+				hud.say("It needs a piece of pipe, and the forge makes that from scrap.", 3.5)
+		return
+	if absf((spot["at"] as Vector2).x - player.position.x) > 4.0:
+		player.facing = signf((spot["at"] as Vector2).x - player.position.x)
+	_mend_time += dt
+	mend_fill = clampf(_mend_time / T.MEND_TIME, 0.0, 1.0)
+	_click()
+	if _mend_time >= T.MEND_TIME:
+		if spot.has("piece"):
+			_mend_piece(spot["piece"])
+		else:
+			_fit(spot["part"])
+		mend_fill = -1.0
+		_mend_time = 0.0
+		_mend_id = ""
+
+
 func step(dt: float, locked: bool) -> void:
 	_click_wait = maxf(0.0, _click_wait - dt)
 	_rope_wait = maxf(0.0, _rope_wait - dt)
@@ -379,6 +450,7 @@ func step(dt: float, locked: bool) -> void:
 	_step_tying(dt)
 	# So the press that confirms something never makes you jump too.
 	player.no_jump = held != null or _quiet > 0.0 or pressing != null
+	_step_mend(dt, Input.is_action_pressed("mend") and not locked and _quiet <= 0.0 and not in_menu() and not inventory_open())
 	var down: bool = Input.is_action_pressed("grab") or mouse_down
 	var pressed: bool = down and not _down_was and _quiet <= 0.0
 	_down_was = down
@@ -545,7 +617,7 @@ func _puff(t: Thing) -> void:
 func _say_why_not() -> void:
 	for p: int in Flight.Part.size():
 		if flight.broken(p) and near(ship.part_stand(p)):
-			hud.say("To fix it, press %s and choose %s." % [hud.word_for("build"), "pipe" if flight.is_pipe(p) else "a new part"], 3.5)
+			hud.say("To fix it, hold %s beside it." % hud.word_for("mend"), 3.5)
 			return
 
 
@@ -758,7 +830,7 @@ func _menu_rows() -> Array[Dictionary]:
 		"forge":
 			for what: int in [Flight.Make.PIPE, Flight.Make.PART]:
 				var row: Dictionary = {"key": "pipe" if what == Flight.Make.PIPE else "part",
-					"name": "Make pipe" if what == Flight.Make.PIPE else "Make a new part",
+					"name": "Make pipe" if what == Flight.Make.PIPE else "Make a repair part",
 					"picture": "pipe" if what == Flight.Make.PIPE else "part",
 					"needs": {"scrap": T.FORGE[what][0]}, "heat": 1 if what == Flight.Make.PIPE else 3, "ready": true,
 					"note": "Makes %d" % int(T.FORGE[what][2]) if int(T.FORGE[what][2]) > 1 else ""}
@@ -788,7 +860,7 @@ const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pum
 	"tank": "Fit", "propeller": "Fit", "plates": "Fit"}
 ## What each thing in the stores is called on the inventory screen.
 const ITEM_NAMES: Dictionary[String, String] = {
-	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans",
+	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
 	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles",
 	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
@@ -953,7 +1025,6 @@ func unlocked() -> Array[String]:
 	var out: Array[String] = ["pipe"]
 	if not flight.pipes.pieces.is_empty():
 		out.append("valve")
-	out.append("part")
 	if not flight.boiler_built:
 		out.append("boiler")
 	if flight.stores.has("plans") and not flight.room_built:
@@ -1052,8 +1123,8 @@ func _still_needs(what: String) -> String:
 		"boiler":
 			return "The boiler's still on the wreck, so bring its crate aboard and open it."
 	if what == "bubble":
-		return "The Breath Bubble takes %d new parts and %d pipe, which the forge can make from scrap." % [int(T.BUILD_NEEDS[what]["part"]), int(T.BUILD_NEEDS[what]["pipe"])]
-	return "It needs %d new parts, which the forge can make from scrap." % int(T.BUILD_NEEDS[what]["part"])
+		return "The Breath Bubble takes %d repair parts and %d pipe, which the forge can make from scrap." % [int(T.BUILD_NEEDS[what]["part"]), int(T.BUILD_NEEDS[what]["pipe"])]
+	return "It needs %d repair parts, which the forge can make from scrap." % int(T.BUILD_NEEDS[what]["part"])
 
 
 ## Where the boiler or the store room would go: in front of you, on the floor you're on, lined up with the pipe.
@@ -1186,14 +1257,12 @@ func _use_mend(confirm: bool) -> void:
 
 
 func _fit(part: int) -> void:
-	if flight.is_pipe(part):
-		flight.stores.take("pipe", T.MEND_PIPE)
-	else:
-		flight.stores.take("part")
+	# One repair part mends anything of the ship's own, a machine or a pipe.
+	flight.stores.take("part")
 	flight.fit_new(part)
 	replaced += 1
 	sounds.play("clang", 0.5, 1.3)
-	fx.splinters(ship.part_point(part), 8, Color("ffe9a0"))
+	fx.sparkle(ship.part_point(part))
 	hud.say("That's as good as new.", 2.5)
 
 
@@ -1272,13 +1341,12 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 			_lay_wait = 0.4
 			sounds.play("clunk", 0.5, 1.2)
 			starts.clear()
-		elif not flight.stores.has("pipe", 1 if s.has("piece") else T.MEND_PIPE):
+		elif not s.has("piece"):
+			hud.say("That's the ship's own pipe, so hold %s beside it to mend it with a repair part." % hud.word_for("mend"), 3.5)
+		elif not flight.stores.has("pipe", 1):
 			hud.say(_still_needs("pipe"), 3.0)
-		elif s.has("piece"):
-			_mend_piece(s["piece"])
 		else:
-			_fit(s["part"])
-			let_go()
+			_mend_piece(s["piece"])
 		return
 	# Aim with the movement controls, and confirm to lay a piece. Hold confirm to keep going.
 	if absf(move.x) > 0.5 and absf(move.x) >= absf(move.y):
@@ -1350,7 +1418,7 @@ func _mend_piece(p: Pipes.Piece) -> void:
 	replaced += 1
 	_check_broken_pipe()
 	sounds.play("clang", 0.5, 1.3)
-	fx.splinters((Pipes.at(p.a) + Pipes.at(p.b)) * 0.5, 8, Color("ffe9a0"))
+	fx.sparkle((Pipes.at(p.a) + Pipes.at(p.b)) * 0.5)
 	hud.say("That's as good as new.", 2.5)
 	let_go()
 

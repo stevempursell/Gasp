@@ -61,8 +61,8 @@ func _draw() -> void:
 	for k: int in 13:
 		var q: float = float(k) / 12.0
 		rope.append(crane.lerp(sag, q).lerp(sag.lerp(cleat, q), q))
-	draw_polyline(rope, Color("2a1d22"), 5.0)
-	draw_polyline(rope, Color("b89a6a"), 2.5)
+	for k: int in rope.size() - 1:
+		preload("res://art.gd").rope(self, rope[k], rope[k + 1], 5.0)
 	if _picture != null:
 		draw_texture_rect(_picture, PICTURE, false)
 	if not docked:
