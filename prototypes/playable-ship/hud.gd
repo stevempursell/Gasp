@@ -80,6 +80,23 @@ var grab_at: Vector2 = Vector2.INF
 var grab_items: Array[Dictionary] = []
 ## The break you could mend from here: {"point", "fill", "ready", "needs", "count"}. Empty when there's none.
 var mend_item: Dictionary = {}
+## What the next ship still needs, in one short line under the stores, or "". It glows once you have it all.
+var goal_line: String = ""
+var goal_ready: bool = false
+
+
+## The next ship, and what she still needs, tucked under the stores in the top corner.
+func _draw_goal() -> void:
+	var ws: Vector2 = _text_size(goal_line, 13)
+	var box: Rect2 = Rect2(16.0, 52.0, ws.x + 34.0, ws.y + 8.0)
+	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
+	var col: Color = AMBER if goal_ready else Color(CREAM, 0.86)
+	# A little hull with an arrow over it: she grows.
+	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5 + 2.0)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(7, 0), c + Vector2(4, 5), c + Vector2(-5, 5)]), col)
+	var lift: float = (sin(_t * 4.0) * 1.2) if goal_ready else 0.0
+	draw_polyline(PackedVector2Array([c + Vector2(-4, -4 + lift), c + Vector2(0, -9 + lift), c + Vector2(4, -4 + lift)]), col, 1.8)
+	draw_string(_font, box.position + Vector2(27.0, 4.0 + _font.get_ascent(13)), goal_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 
 
 ## The mend key, floating over the break itself. It fills as you hold it. Greyed, with what's missing, if you can't yet.
@@ -715,6 +732,8 @@ func _draw() -> void:
 				_draw_labels()
 			if not mend_item.is_empty() and not panel.is_open():
 				_draw_mend()
+			if goal_line != "" and not panel.is_open():
+				_draw_goal()
 			if grab_at != Vector2.INF and not panel.is_open():
 				if tidy and labels.is_empty():
 					_draw_key()

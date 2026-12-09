@@ -232,12 +232,12 @@ func _step_ladder() -> void:
 			# Step off sideways at the top or the bottom.
 			leave_ladder()
 	# You only leave the hold by its ladder, so a hard landing on the plank can't drop you through it.
-	if ladder == Ship.HOLD_LADDER:
+	if Ship.HOLD_LADDER >= 0 and ladder == Ship.HOLD_LADDER:
 		in_hold = f > 2.0
 	elif in_hold and f < -4.0 and grounded:
 		in_hold = false
 	var want: int = Ship.L_WALL | Ship.L_CRATE | Ship.L_PLANK
-	if in_hold or ladder == Ship.HOLD_LADDER:
+	if in_hold or (Ship.HOLD_LADDER >= 0 and ladder == Ship.HOLD_LADDER):
 		want = Ship.L_WALL
 	elif ladder < 0 and not in_hatch:
 		want |= Ship.L_GRATING

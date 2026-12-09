@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-/c/Users/Steve/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe}"
 JOBS="${JOBS:-10}"
 OUT="${OUT:-$here/check-logs}"
-ALL="trip1 trip2 trip3 trip4 menu credits marks gasp mend firstdive helmet lamp
+ALL="trip1 trip2 trip3 trip4 menu credits marks gasp grow mend firstdive helmet lamp
 ladder prompt panel valve controls inventory repair zoom
 pad:ladder pad:prompt pad:panel pad:valve pad:controls pad:inventory pad:repair pad:zoom
 broken boiler_pipe level calm worst worst_fix line crowded spots hold salvage upgrades voyage save build

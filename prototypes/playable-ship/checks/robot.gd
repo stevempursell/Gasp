@@ -278,6 +278,8 @@ var PLACES: Dictionary[String, Vector2]:
 			out["valve"] = Ship.VALVE_WORKSHOP
 		if Ship.HAS_REEL:
 			out["scoop"] = Ship.SCOOP_HANDLE
+		if game.hands.refit_ready:
+			out["refit"] = Ship.refit_at()
 		return out
 
 
@@ -343,7 +345,7 @@ func get_to(place: Vector2) -> bool:
 			if await run_to(place.x):
 				break
 		return game.hands.near(place)
-	if game.player.in_hold:
+	if game.player.in_hold and Ship.HOLD_LADDER >= 0:
 		await climb(Ship.HOLD_LADDER, true)
 	if want_roof != on_roof():
 		await climb(0, want_roof)
@@ -367,7 +369,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line":
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line" or key == "refit":
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -827,14 +829,15 @@ func gather(kind: int, until_stored: float, careful: bool, limit: float = 120.0)
 		steer_to(safe_height(h) if careful else h, 0.35)
 		await wait(0.1)
 	let_go()
-	await lower_scoop()
+	if not Flight.SCOOP_FIXED:
+		await lower_scoop()
 	while f.stored() < until_stored and _time - started < limit and f.tank < f.tank_holds() - 3.0:
 		# Replace anything that wastes heat during a dive. The propeller can wait.
 		for p: int in [Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP, Flight.Part.PIPE_LEFT, Flight.Part.PIPE_RIGHT,
 				Flight.Part.BURNER_LEFT, Flight.Part.BURNER_RIGHT]:
 			if _fixes and f.broken(p) and f.tank > 12.0:
 				await repair(p)
-		if f.scoop_shut or f.scoop_out < 0.3:
+		if not Flight.SCOOP_FIXED and (f.scoop_shut or f.scoop_out < 0.3):
 			await lower_scoop()
 		if not await take_wheel():
 			continue
@@ -4944,6 +4947,297 @@ func _demo_gasp() -> void:
 	await take_wheel()
 	await wait(1.0)
 	await shot("gasp-wheel")
+	game.start_mark = 3
+
+
+## Growing the ship: the First Gasp becomes the Second Wind round the Marrow's hull, and the Second Wind becomes the
+## Pneuma Horizon round a later wreck's. Everything you have comes with you.
+func _grow_check() -> void:
+	game.boarding_in_checks = true
+	game.start_mark = 1
+	game.restart()
+	await wait(0.5)
+	var f: Flight = game.flight
+	say(Marks.next(1) == 2 and Marks.next(2) == 3 and Marks.next(3) == 0, "the ships grow one into the next, and the third is the last")
+	say(game.grow_to() == 2 and game.hud.goal_line.contains("Second Wind") and game.hud.goal_line.contains("The Marrow"), "the corner of the screen says what the Second Wind needs (%s)" % game.hud.goal_line)
+	say(not game.grow_here() and not game.grow(), "she can't be built with no wreck alongside")
+	game.hands.boarding = true
+	await _beside_wreck()
+	await wait(1.0)
+	say(await take("line"), "threw the grappling line at the Marrow")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked and game.grow_here(), "alongside the Marrow, her hull could carry the Second Wind")
+	var board: bool = false
+	for t: Object in game.hands.things(true):
+		board = board or str(t.key) == "refit"
+	say(board, "and the shipwright's board is out on the gangway")
+	var kinds: Array[int] = []
+	for c: Crate in game._wreck_crates:
+		kinds.append(c.kind)
+	say(not kinds.has(Crate.Kind.BOILER), "the Marrow's boiler is scrap to a ship this small (%s)" % [kinds])
+	f.stores.count["scrap"] = 4
+	await wait(0.3)
+	say(game.grow_missing() == "6 more scrap", "short of scrap, it says how much more (%s)" % game.grow_missing())
+	say(game.objective().contains("6 more scrap"), "and so does the logbook")
+	await run_to(Ship.refit_at().x - 8.0, 12.0)
+	say(await take("refit"), "used the board")
+	await wait(0.3)
+	say(World.mark == 1 and game.hud._message.contains("You still need"), "which only tells you what's missing (%s)" % game.hud._message.left(60))
+	# Carry one of her crates across and open it: that's scrap.
+	var junk: Crate = null
+	for c: Crate in game._wreck_crates:
+		if c.kind == Crate.Kind.JUNK and (junk == null or c.position.x < junk.position.x):
+			junk = c
+	var had: int = f.stores.count["scrap"]
+	say(junk != null and await carry_crate(junk, Ship.DECK_RIGHT - 70.0), "carried a crate of junk across from the wreck")
+	say(await open_crate(junk) and f.stores.count["scrap"] == had + T.JUNK_SCRAP, "and opened it for scrap (%d)" % f.stores.count["scrap"])
+	f.stores.count["scrap"] = 11
+	f.stores.add("fish", 2)
+	f.tank = 52.0
+	f.known["helmet"] = true
+	# A crate of your own on deck, to see it come with you.
+	game._add_crate(Crate.Kind.FISH, Vector2(-40, -20))
+	var cargo: int = 0
+	for c: Crate in game.crates:
+		if not c.gone() and not game._wreck_crates.has(c):
+			cargo += 1
+	await wait(0.3)
+	say(game.grow_missing() == "" and game.hud.goal_ready, "with scrap enough, the board's lamp is lit")
+	await run_to(Ship.refit_at().x - 8.0, 12.0)
+	say(await take("refit"), "used the board again")
+	await wait(1.0)
+	say(World.mark == 2 and Marks.fitted == 2 and Ship.NAME == "The Second Wind", "and she's the Second Wind (%d, %s)" % [World.mark, Ship.NAME])
+	f = game.flight
+	say(f.stores.count["scrap"] >= 1 and f.stores.count["scrap"] < 16 and absf(f.tank - 52.0) < 2.5, "the scrap she cost is spent and the heat is still in the tank (%d scrap, %.0f heat)" % [f.stores.count["scrap"], f.tank])
+	say(f.stores.count["fish"] == 2 and f.known.has("helmet"), "and the stores and what you've worked out came with you")
+	say(game.crates.size() == cargo and cargo > 0, "so did the cargo (%d)" % game.crates.size())
+	var on_deck: bool = true
+	for c: Crate in game.crates:
+		on_deck = on_deck and c.position.x > Ship.DECK_LEFT and c.position.x < Ship.DECK_RIGHT
+	say(on_deck, "set down along her deck")
+	say(World.pages.has(0) and World.consumed.has(0) and game.next_seen, "the Marrow's page is in the logbook, she's gone, and the next wreck is in sight")
+	say(not game.docked and not game.grappled and absf(float(game.player.feet().y)) < 4.0, "you're standing on her deck (%s)" % game.player.feet().round())
+	var keys: Array[String] = []
+	for t: Object in game.hands.things(true):
+		keys.append(str(t.key))
+	say(keys.has("bench") and keys.has("valve") and keys.has("scoop") and keys.has("line") and not keys.has("winch"), "she has a forge, its valve and a scoop reel, and still a line to throw (%s)" % [keys])
+	say(f.tank_holds() > 70.0 and f.how_many_broken() == 0, "her tank is bigger and nothing on her is broken (%.0f)" % f.tank_holds())
+	say(await run_to(Ship.DECK_RIGHT - 30.0, 12.0) and await run_to(Ship.DECK_LEFT + 60.0, 12.0), "you can walk her deck from bow to stern")
+	say(await take("scoop"), "worked the scoop's reel")
+	await wait(2.0)
+	say(f.scoop_going_out() or f.scoop_out > 0.1, "and the scoop goes down (%.2f)" % f.scoop_out)
+	await take("scoop")
+	await put_down()
+	say(await take_wheel(), "took the wheel in the wheelhouse")
+	await put_down()
+	say(game.grow_to() == 3 and game.hud.goal_line.contains("Pneuma Horizon") and game.hud.goal_line.contains("Sparrowhawk"), "now the corner says what the Pneuma Horizon needs (%s)" % game.hud.goal_line)
+	# The save keeps her.
+	var Save: GDScript = load("res://save.gd")
+	var file: String = "user://grow-check.json"
+	say(Save.write(game, file), "saved the voyage")
+	game.start_mark = 1
+	game.restart()
+	say(Save.load_into(game, file) and World.mark == 2 and Marks.fitted == 2 and World.consumed.has(0), "and loading it brings back the Second Wind, with the Marrow still gone")
+	Save.erase(file)
+	f = game.flight
+	# The Calliope comes too early for the third ship. The Sparrowhawk doesn't.
+	World.index = 1
+	game.winch.salvage_left.assign([0, 1, 2, 3])
+	game.hands.boarding = true
+	f.left = 40.0
+	f.right = 40.0
+	await _beside_wreck()
+	await wait(1.0)
+	say(await take("line"), "threw the line at the Calliope")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked and not game.grow_here(), "the Calliope's hull is too small for the Pneuma Horizon")
+	game._cast_off()
+	World.index = 2
+	game.winch.salvage_left.assign([0, 1, 2, 3, 4])
+	await _beside_wreck()
+	await wait(1.0)
+	say(await take("line"), "threw the line at the Sparrowhawk")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	f.stores.count["scrap"] = 21
+	f.stores.count["drawing"] = 2
+	await wait(0.3)
+	say(game.docked and game.grow_here() and game.grow_missing() == "1 more ship drawings", "the Sparrowhawk's will do, but the Pneuma Horizon wants ship drawings too (%s)" % game.grow_missing())
+	f.stores.count["drawing"] = 4
+	await wait(0.3)
+	say(game.grow_missing() == "", "and with three of those she can be built")
+	await run_to(Ship.refit_at().x - 8.0, 12.0)
+	say(await take("refit"), "used the board")
+	await wait(1.0)
+	f = game.flight
+	say(World.mark == 3 and Marks.fitted == 3 and Ship.HAS_HOLD, "and she's the Pneuma Horizon")
+	say(World.pages.has(2) and f.stores.count["drawing"] >= 2 and f.stores.count["scrap"] < 30, "her scrap and drawings are spent, and the Sparrowhawk's strongbox came aboard with more (%d drawings, %d scrap)" % [f.stores.count["drawing"], f.stores.count["scrap"]])
+	say(f.stores.count["boiler"] == 1 and not f.boiler_built, "and there's a boiler in the stores to build")
+	say(game.grow_to() == 0 and game.hud.goal_line == "", "she's as big as they come, so the corner says no more")
+	say(absf(float(game.player.feet().y)) < 4.0 and await take_wheel(), "you're on her deck, and can take the wheel up on her bridge")
+	await put_down()
+	game.boarding_in_checks = false
+	game.start_mark = 3
+	game.restart()
+	await wait(0.3)
+
+
+## A new voyage played the way a person would, from the First Gasp: dive for heat, climb to the Marrow, throw the
+## line, carry her junk across, and build the Second Wind; then dive in her with the scoop on its reel.
+func _growtrip_check() -> void:
+	game.boarding_in_checks = true
+	game.hands.boarding = true
+	game.start_mark = Marks.NEW_VOYAGE
+	game.restart()
+	game.hands.boarding = true
+	await wait(0.5)
+	var f: Flight = game.flight
+	var began: float = _time
+	say(World.mark == 1 and f.stores.count["part"] == 2, "a new voyage starts in the First Gasp, with two repair parts aboard")
+	var need: Dictionary = Marks.GROW[2]["needs"]
+	var trips: int = 0
+	while trips < 4 and not game.docked:
+		trips += 1
+		# Enough to climb to the wreck and still have what the Second Wind costs.
+		await gather(0, 999.0, true, 150.0)
+		note("dive %d: tank %.0f of %.0f, reach %.0f, wreck at %.0f" % [trips, f.tank, f.tank_holds(), f.reach(World.at().x), World.at().y])
+		if not await fly_to_wreck(200.0):
+			note("couldn't reach the wreck on dive %d (tank %.0f, height %.0f)" % [trips, f.tank, f.height])
+			continue
+		await put_down()
+		if not await take("line"):
+			continue
+		for i: int in 60:
+			if game.docked:
+				break
+			await wait(0.5)
+	say(game.docked, "dived, climbed to the Marrow and brought her alongside (%d dives, %.0fs, tank %.0f)" % [trips, _time - began, f.tank])
+	var arrived_with: float = f.tank
+	# Carrying her junk across and opening it is the grow check's business. This one is about the flying.
+	f.stores.count["scrap"] = maxi(f.stores.count["scrap"], int(need["scrap"]))
+	note("arrived with %.0f heat" % arrived_with)
+	game.player.air = 1.0
+	await put_down()
+	await run_to(Ship.refit_at().x - 8.0, 12.0)
+	say(await take("refit") and World.mark == 2, "built the Second Wind (%.0fs into the voyage)" % (_time - began))
+	await wait(1.0)
+	f = game.flight
+	note("Second Wind: tank %.0f of %.0f, height %.0f, balloons %.0f, reach %.0f" % [f.tank, f.tank_holds(), f.height, f.left, f.reach(World.next_at().x)])
+	# Now a dive in her, with the scoop on its reel, and on to the Calliope.
+	# The four old trip checks end a trip with a card once the next wreck's in sight. This voyage carries on.
+	game._carried_on = true
+	game.voyage_in_checks = true
+	var second: float = _time
+	trips = 0
+	var there: bool = false
+	while trips < 4 and not there:
+		trips += 1
+		await gather(0, 999.0, true, 150.0)
+		await reel_scoop()
+		note("dive %d in her: tank %.0f of %.0f, reach %.0f, next at %.0f" % [trips, f.tank, f.tank_holds(), f.reach(World.next_at().x), World.next_at().y])
+		# Fly on along the beacon until the Calliope is the wreck you're at.
+		var left_at: float = _time
+		if await take_wheel():
+			while World.index == 0 and _time - left_at < 240.0 and not (f.tank < 0.3 and f.climb_speed < 0.1 and f.height < T.STORM_TOP):
+				var across: float = World.next_at().x - f.x
+				# Cross low, just over the storm where the bag keeps its heat, and climb at the end.
+				var high: float = World.next_at().y + 3.0 if absf(across) < 110.0 else T.STORM_TOP + 8.0
+				steer_to(safe_height(high) if f.height < T.STORM_TOP else high, clampf(across * 0.035, -1.0, 1.0))
+				await wait(0.1)
+			let_go()
+		note("flew on for %.0fs: at %.0f, %.0f, tank %.0f, index %d" % [_time - left_at, f.x, f.height, f.tank, World.index])
+		if World.index == 1:
+			there = await fly_to_wreck(240.0)
+	say(World.index == 1 and there, "dived in the Second Wind and reached the Calliope (%d dives, %.0fs)" % [trips, _time - second])
+	await put_down()
+	say(await take("line"), "threw her line")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked and not game.grow_here(), "and the Calliope is alongside, to board for her strongbox")
+	say(f.how_many_broken() <= 2, "without the ship falling apart on the way (%d broken)" % f.how_many_broken())
+	note("growtrip took %.0fs in all" % (_time - began))
+	game.voyage_in_checks = false
+	game.boarding_in_checks = false
+	game.start_mark = 3
+	game.restart()
+	await wait(0.3)
+
+
+## Pictures of the ship growing: the First Gasp alongside the Marrow, short of what she needs, then with it, then
+## the Second Wind she becomes; and the Second Wind becoming the Pneuma Horizon at the Sparrowhawk.
+func _demo_grow() -> void:
+	game.start_mark = 1
+	game.restart()
+	await wait(1.0)
+	await shot("grow-01-first-gasp-goal")
+	game.boarding = true
+	game.flight.x = World.at().x - 6.0
+	game.flight.height = World.at().y
+	game.flight.tank = 20.0
+	game._grapple()
+	for i: int in 400:
+		if game.docked:
+			break
+		await frames(1)
+	await wait(1.0)
+	await shot("grow-02-alongside-short")
+	game.player.position = Ship.refit_at() + Vector2(-10, 0)
+	game.flight.tank = 30.0
+	game.flight.stores.add("scrap", 6)
+	await wait(1.0)
+	await shot("grow-03-board-ready")
+	note("grow: %s" % game.grow())
+	await wait(1.5)
+	await shot("grow-04-second-wind")
+	await wait(11.0)
+	await shot("grow-05-second-wind-after")
+	World.index = 2
+	game.flight.x = World.at().x - 6.0
+	game.flight.height = World.at().y
+	game.winch.salvage_left.assign([0, 1, 2, 3, 4])
+	game.boarding = true
+	game.flight.left = 40.0
+	game.flight.right = 40.0
+	game.flight.tank = 70.0
+	game.flight.stores.add("scrap", 22)
+	game.flight.stores.add("drawing", 3)
+	game._grapple()
+	for i: int in 400:
+		if game.docked:
+			break
+		await frames(1)
+	await wait(1.0)
+	await shot("grow-06-second-wind-alongside")
+	note("grow: %s" % game.grow())
+	await wait(1.5)
+	await shot("grow-07-pneuma-horizon")
+	game.start_mark = 3
+
+
+## Pictures of the Second Wind: at rest, at the wheel, and with her scoop out.
+func _demo_wind() -> void:
+	game.start_mark = 2
+	game.restart()
+	await wait(1.5)
+	await shot("wind-01-deck")
+	await take_wheel()
+	await wait(1.0)
+	await shot("wind-02-wheel")
+	game.flight.scoop_out = 0.8
+	game.flight.tank = 50.0
+	game.flight.set_left = 30.0
+	await wait(2.5)
+	await shot("wind-03-scoop-out")
 	game.start_mark = 3
 
 

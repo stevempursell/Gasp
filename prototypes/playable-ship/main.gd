@@ -202,6 +202,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
 			checking = true
+	if not checking:
+		start_mark = Marks.NEW_VOYAGE
 	restart()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
@@ -372,6 +374,8 @@ func restart() -> void:
 	ship.home_glow = 0.0
 	ship.refresh_built()
 	flight.stores.add("scrap", T.START_SCRAP)
+	for k: String in Ship.START_STORES:
+		flight.stores.add(k, Ship.START_STORES[k])
 	_view.flight = flight
 	_view.next_seen = 0.0
 	hud.flight = flight
@@ -431,6 +435,7 @@ func restart() -> void:
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
 	hands.grapple.connect(_grapple)
+	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
 	boarding = not checking or boarding_in_checks
 	bubble = 0.0
@@ -549,6 +554,10 @@ func _use_things(dt: float) -> void:
 # --- Choosing what's next: you do it by flying there ---
 
 func _step_choice(dt: float, sideways: float, up: float) -> void:
+	# The proof of concept ended its one trip here with a card about which way you went. The game doesn't ask any
+	# more (Steve, 2026-12-09). Only the four old trip checks still end their trips this way.
+	if not checking:
+		return
 	if not next_seen or choice != "" or _carried_on or World.index != 0:
 		return
 	if absf(sideways) > 0.15 or absf(up) > 0.15:
@@ -794,7 +803,7 @@ func _step_story(dt: float) -> void:
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
-		hud.say("Another wreck has shown up ahead, and you can head for it now or dive for more heat first.", 8.0)
+		hud.say("Another wreck has shown up ahead, and its beacon is on the dial.", 8.0)
 
 
 func _step_mood(dt: float, storm: float) -> void:
@@ -1100,7 +1109,7 @@ func _update_hud() -> void:
 ## What each thing you can use is called, for the labels you see while holding Alt.
 const THING_NAMES: Dictionary[String, String] = {
 	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
-	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "stores": "Stores", "boiler": "Boiler door",
+	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "refit": "Shipwright's board", "stores": "Stores", "boiler": "Boiler door",
 	"pipe_valve": "Valve"}
 
 
@@ -1139,6 +1148,8 @@ func _update_prompts() -> void:
 			_screen(m.at + Vector2(half.x, -half.y))).expand(_screen(m.at + Vector2(-half.x, half.y)))
 	# The mend key floats over a break you could fix from here, and fills as you hold it.
 	hud.mend_item = {}
+	hud.goal_line = grow_line() if choice == "" else ""
+	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()
 	if not spot.is_empty() and choice == "" and not hud.is_menu_open():
 		hud.mend_item = {"point": _screen(spot["at"]), "fill": hands.mend_fill, "ready": spot["ready"], "needs": spot["needs"], "count": spot["count"]}
@@ -1311,6 +1322,147 @@ func boiler_on_wreck() -> bool:
 	return false
 
 
+# --- Growing the ship: build the next one round a wreck's hull ---
+
+## The ship you could grow into next, or 0.
+func grow_to() -> int:
+	return Marks.next(World.mark)
+
+
+## Whether the wreck alongside could carry the next ship.
+func grow_here() -> bool:
+	var to: int = grow_to()
+	return to > 0 and docked and World.detour < 0 and World.is_wreck() and not World.consumed.has(World.index) \
+		and World.index >= int(Marks.GROW[to]["from"])
+
+
+## What the next ship needs of each thing, and how much of it you have: [name, have, need].
+func grow_needs() -> Array:
+	var to: int = grow_to()
+	if to == 0:
+		return []
+	var out: Array = []
+	var needs: Dictionary = Marks.GROW[to]["needs"]
+	for k: String in needs:
+		out.append([Marks.NEED_WORDS[k], int(flight.tank) if k == "heat" else flight.stores.count[k], int(needs[k])])
+	return out
+
+
+## What you're still short of for the next ship, in words, or "".
+func grow_missing() -> String:
+	var bits: PackedStringArray = PackedStringArray()
+	for row: Array in grow_needs():
+		if int(row[1]) < int(row[2]):
+			bits.append("%d more %s" % [int(row[2]) - int(row[1]), row[0]])
+	return " and ".join(bits)
+
+
+## One short line for the corner of the screen about the next ship, or "".
+func grow_line() -> String:
+	var to: int = grow_to()
+	if to == 0 or World.ended:
+		return ""
+	var bits: PackedStringArray = PackedStringArray()
+	for row: Array in grow_needs():
+		bits.append("%s %d of %d" % [row[0], mini(int(row[1]), int(row[2])), int(row[2])])
+	var hull: String = "a wreck's hull"
+	if grow_here():
+		hull = "this hull"
+	elif World.index <= int(Marks.GROW[to]["from"]) and not World.consumed.has(int(Marks.GROW[to]["from"])):
+		hull = "the hull of %s" % World.PLACES[int(Marks.GROW[to]["from"])]["name"]
+	return "The %s needs %s, %s" % [Marks.name_of(to), hull, ", ".join(bits)]
+
+
+func _on_refit() -> void:
+	if not grow_here():
+		return
+	var miss: String = grow_missing()
+	if miss != "":
+		hud.say("These are plans for the %s, built round this hull. You still need %s." % [Marks.name_of(grow_to()), miss], 6.0)
+		_sounds.play("knock", 0.4, 0.7)
+		return
+	# Once your hands have finished with the board, so nothing's half-held when the ship changes under you.
+	grow.call_deferred()
+
+
+## Builds the next ship round the wreck alongside. Everything you have comes with you: the heat, the stores, the
+## cargo, what you've researched and fitted. Whatever was left on the wreck comes too, and she is gone from the sky.
+func grow() -> bool:
+	var to: int = grow_to()
+	if not grow_here() or grow_missing() != "":
+		return false
+	var needs: Dictionary = Marks.GROW[to]["needs"]
+	var was: String = Marks.name_of(World.mark)
+	var hull: String = World.place()["name"]
+	hands.let_go()
+	for c: Crate in _wreck_crates.keys():
+		if is_instance_valid(c) and not c.gone() and c.position.x > Ship.DECK_RIGHT + 30.0:
+			flight.stores.unpack(c.contents, c.mass)
+			_on_opened(c)
+			crates.erase(c)
+			c.queue_free()
+	_wreck_crates.clear()
+	for k: String in needs:
+		if k == "heat":
+			flight.tank = maxf(0.0, flight.tank - float(needs[k]))
+		else:
+			flight.stores.take(k, int(needs[k]))
+	_add_page(World.index)
+	World.consumed.append(World.index)
+	Ship.extra_deck = Rect2()
+	grappled = false
+	docked = false
+	_wreck.set_docked(false)
+	_wreck.visible = false
+	winch.salvage_left.clear()
+	# The voyage as it stands, moved into the new ship: she's whole, her own pipes are her own, and the cargo is
+	# set down along her deck.
+	var d: Dictionary = Save.pack(self)
+	d["world"]["mark"] = to
+	d["flight"]["parts"] = Flight.new().parts.duplicate()
+	d["flight"]["pipes"] = []
+	d["flight"]["lean"] = 0.0
+	d["flight"]["set_speed"] = 0.0
+	d["flight"]["speed"] = 0.0
+	var kept: Array = d["crates"]
+	Save.unpack(self, d)
+	var spread: float = (Ship.DECK_RIGHT - Ship.DECK_LEFT - 160.0) / float(maxi(1, kept.size()))
+	for i: int in mini(kept.size(), crates.size()):
+		crates[i].position = Vector2(Ship.DECK_LEFT + 80.0 + spread * (float(i) + 0.5), -20.0)
+		crates[i].rotation = 0.0
+		crates[i].reset_physics_interpolation()
+	flight.tank_kind = 1 if flight.fitted.has("tank") else Flight.FIRST_TANK
+	flight.tank = minf(flight.tank, flight.tank_holds())
+	if to == 3 and not flight.boiler_built and flight.stores.count["boiler"] == 0:
+		flight.stores.add("boiler", 1)
+	player.position = Ship.PLAYER_START - Vector2(0, player.HALF)
+	player.linear_velocity = Vector2.ZERO
+	player.reset_physics_interpolation()
+	hands.let_go()
+	hands._wanted = 0.0
+	# The key that used the board is still down, and it mustn't take hold of whatever is beside you now.
+	hands._down_was = true
+	hands._quiet = 0.4
+	_view.hide_wreck = true
+	_reveal = 9.0
+	_sounds.play("boom", 0.8)
+	_sounds.play("bell", 0.9, 0.8)
+	_bump(0.5)
+	_fx.sparkle(Ship.PLAYER_START + Vector2(0, -60), 40)
+	_fx.splinters(Ship.PLAYER_START + Vector2(0, -40), 24, Color("ffe9a0"))
+	_show_next()
+	hud.say(GREW[to] % [hull, was], 12.0)
+	save_now()
+	return true
+
+
+## What the logbook says when she's grown. The wreck's name, then the ship she was.
+const GREW: Dictionary[int, String] = {
+	2: "You've built the Second Wind round %s's hull, with the %s's deck let into hers. She has a real tank, a forge to make repair parts, and a scoop you can lower on a reel from the bow.",
+	3: "You've built the Pneuma Horizon round %s's hull, and the %s is somewhere inside her. She has two balloons, a bridge, a cabin and a hold, a crane for salvage, and room for a boiler, which is waiting in the stores.",
+}
+
+
 # --- Boarding: get a line on the wreck, haul it alongside, and walk across ---
 
 const HAUL_IN := 150.0
@@ -1328,7 +1480,7 @@ func on_wreck() -> bool:
 
 
 func _grapple() -> void:
-	if grappled or not boarding:
+	if grappled or not boarding or (World.detour < 0 and World.consumed.has(World.index)):
 		return
 	grappled = true
 	_wreck.position = StormView.offset_to(flight, World.at()).rotated(-flight.lean)
@@ -1344,7 +1496,13 @@ func _grapple() -> void:
 func _step_dock(dt: float) -> void:
 	hands.grappled = grappled
 	hands.docked = docked
+	var board: bool = grow_here()
+	hands.refit_ready = board
+	hands.refit_name = Marks.name_of(grow_to()) if board else ""
+	ship.refit_ready = board
+	ship.refit_can = board and grow_missing() == ""
 	if not grappled:
+		_view.hide_wreck = World.detour < 0 and World.consumed.has(World.index)
 		return
 	if not World.is_wreck():
 		_cast_off()
@@ -1432,6 +1590,14 @@ func objective() -> String:
 	if not World.is_wreck():
 		return "Follow the beacon down to %s, at the bottom of the storm." % p["name"]
 	var gives: String = p["gives"]
+	if grow_here():
+		var to_name: String = Marks.name_of(grow_to())
+		var miss: String = grow_missing()
+		if miss == "":
+			return "You've everything the %s needs. Go to the shipwright's board on the gangway and press %s to build her round this hull." % [to_name, hud.word_for("grab")]
+		return "%s's hull could carry a bigger ship, the %s, and you still need %s for her. The crates on her deck are scrap once you've carried them across and opened them, and her strongbox will have papers in it." % [p["name"], to_name, miss]
+	if World.detour < 0 and World.consumed.has(World.index):
+		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
 	if boiler_on_wreck():
 		if docked:
 			return "Cross to %s and bring its big crate back to your deck, keeping an eye on your air." % p["name"]
@@ -1443,6 +1609,8 @@ func objective() -> String:
 			return step
 		if short:
 			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
+		if not Ship.HAS_CRANE:
+			return "Follow the beacon to %s, then stop beside it and throw the line from the bow." % p["name"]
 		return "Follow the beacon to %s, then stop beside it and use the winch." % p["name"]
 	if next_seen:
 		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
@@ -1479,7 +1647,7 @@ func _first_dive(short: bool) -> String:
 			return "Take the wheel and steer her through the glowing currents to fill the tank."
 		if at_wheel:
 			return "The heat is in the storm below, so %s to sink into it." % sink
-		return "You don't have the heat to reach %s yet. Go to the wheel under the awning and press %s to take it." % [World.place()["name"], use]
+		return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.place()["name"], Ship.WHEEL_GO, use]
 	if not short:
 		if deep or scoop:
 			if scoop:
@@ -1493,14 +1661,14 @@ func _first_dive(short: bool) -> String:
 			return "The scoop's down. Take the wheel and steer it through the glowing currents to fill the tank."
 		if at_wheel:
 			return "The scoop's down, but the heat is in the storm below, so %s to sink into it." % sink
-		return "The scoop's down, but the heat is in the storm below. Take the wheel on the bridge and %s to sink into it." % sink
+		return "The scoop's down, but the heat is in the storm below. Take the wheel %s and %s to sink into it." % [Ship.WHEEL_WHERE, sink]
 	if deep:
 		if at_wheel:
 			return "You're in the storm. Press %s to leave the wheel, then tap %s on the scoop's reel, out on the deck, to lower it." % [use, use]
 		return "Tap %s on the scoop's reel, out on the deck, to lower it into the storm." % use
 	if at_wheel:
 		return "The heat is in the storm below, so %s to sink into it." % sink
-	return "You don't have the heat to reach %s yet. Climb up to the wheel on the bridge and press %s to take it." % [World.place()["name"], use]
+	return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.place()["name"], Ship.WHEEL_GO, use]
 
 
 func _add_page(i: int) -> void:
@@ -1653,7 +1821,7 @@ func _step_voyage(dt: float) -> void:
 		if absf(down.x) < T.LIGHT_NEAR and absf(down.y) < T.LIGHT_NEAR:
 			_homecoming()
 	var clear_of_side: bool = World.detour < 0 or absf(World.at().x - flight.x) > World.SIDE_NEAR + 20.0
-	if (next_seen or World.detour >= 0) and clear_of_side and (_carried_on or World.index > 0) and World.has_next() and absf(World.next_at().x - flight.x) < T.ARRIVE:
+	if (next_seen or World.detour >= 0) and clear_of_side and (_carried_on or World.index > 0 or not checking) and World.has_next() and absf(World.next_at().x - flight.x) < T.ARRIVE:
 		_arrive()
 	if not World.is_wreck() and not World.ended:
 		var off: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)

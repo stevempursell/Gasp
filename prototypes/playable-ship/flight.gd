@@ -31,6 +31,9 @@ static var SCOOP_ANCHOR := Vector2(470, 110)
 static var ONE_BAG := false
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
 static var SCOOP_FIXED := false
+## A boiler built into the hull keeps the ship this warm whenever there's heat in the tank, with nothing to lay or
+## light. The Second Wind has one. From 0 to 1, on the same scale as a boiler you build yourself.
+static var HULL_WARMTH := 0.0
 ## Which tank she starts with.
 static var FIRST_TANK: int = T.START_TANK_KIND
 
@@ -391,6 +394,8 @@ func step(dt: float) -> void:
 		right = each
 		set_right = set_left
 	var want: float = warmth_wanted()
+	if tank > 0.5:
+		want = maxf(want, HULL_WARMTH)
 	warmth = move_toward(warmth, want, dt / (T.WARM_UP if want > warmth else T.BOILER_COOLS))
 	_fly(dt)
 	_step_lean(dt)

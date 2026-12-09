@@ -221,7 +221,11 @@ func loads() -> Array[Load]:
 
 
 static func salvage_kind(i: int) -> Crate.Kind:
-	return Crate.Kind.get(String(World.salvage()[i][0]).to_upper()) as Crate.Kind
+	var what: String = String(World.salvage()[i][0])
+	# The smaller ships have nowhere to stand a boiler, and its wreck's hull is what they're after: it's scrap to them.
+	if what == "boiler" and World.mark < 3:
+		what = "junk"
+	return Crate.Kind.get(what.to_upper()) as Crate.Kind
 
 
 ## Hooks whatever's in reach.

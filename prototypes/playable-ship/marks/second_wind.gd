@@ -1,0 +1,151 @@
+extends RefCounted
+## The Second Wind, the Mark 2: the First Gasp grown round a salvaged tender's hull.
+## One long open deck under one big balloon, with a wheelhouse at the stern, an iron tank amidships, a forge under
+## an awning, and a reel at the bow that lowers the scoop from her crane arm. Her boiler sits in the hull below.
+## She has no hold and no bridge yet, and you still throw a line by hand to bring a wreck alongside.
+
+const Ship := preload("res://ship.gd")
+const Flight := preload("res://flight.gd")
+const Pipes := preload("res://pipes.gd")
+const Place := preload("res://place.gd")
+const Crate := preload("res://crate.gd")
+
+const NAME := "Second Wind"
+## Somewhere well off the ship, for the things she doesn't have.
+const NOWHERE := 90000.0
+
+
+static func fit() -> void:
+	# Her deck, and where everything stands.
+	Ship.DECK_LEFT = -322.0
+	Ship.DECK_RIGHT = 322.0
+	Ship.DECK_THICK = 24.0
+	Ship.UPPER_Y = -9000.0
+	Ship.UPPER_LEFT = -NOWHERE
+	Ship.UPPER_RIGHT = -NOWHERE
+	Ship.UPPER_THICK = 14.0
+	Ship.HATCH_LEFT = -NOWHERE
+	Ship.HATCH_RIGHT = -NOWHERE
+	Ship.LADDER_X = -NOWHERE
+	Ship.HOLD = Rect2(NOWHERE, 24, 0, 143)
+	Ship.HOLD_FLOOR = 167.0
+	Ship.HOLD_HATCH_LEFT = NOWHERE
+	Ship.HOLD_HATCH_RIGHT = NOWHERE
+	Ship.DOWN_LEFT = NOWHERE
+	Ship.DOWN_RIGHT = NOWHERE
+	Ship.LADDERS = []
+	Ship.HOLD_LADDER = -1
+	Ship.RAIL_H = 34.0
+	Ship.BENCH = Rect2(69, -52, 90, 52)
+	Ship.DECK_AREA = Rect2(-340, -900, 680, 930)
+	Ship.LAMPS = []
+	Ship.CRANK_LEFT = Vector2(-80, 0)
+	Ship.CRANK_RIGHT = Vector2(NOWHERE, 0)
+	Ship.WORKBENCH = Vector2(112, 0)
+	Ship.VALVE_WORKSHOP = Vector2(56, 0)
+	Ship.HELM = Vector2(-208, 0)
+	Ship.HELM_RISE = 55.0
+	Ship.HELM_R = 30.0
+	Ship.WINCH = Vector2(NOWHERE, 0)
+	Ship.LINE_AT = Vector2(302, 0)
+	Ship.BUBBLE_MACHINE = Vector2(-130, 0)
+	Ship.SONAR = Vector2(-270, 0)
+	Ship.SIGNAL = Vector2(192, 0)
+	Ship.SCOOP_HANDLE = Vector2(250, 0)
+	Ship.TANK_AT = Vector2(-4, 0)
+	Ship.TANK_GLASS = Rect2(-21, -79, 34, 42)
+	Ship.ENGINE = Vector2(NOWHERE, 0)
+	Ship.BAGS = [Vector2(30, -342)]
+	Ship.BAG_SIZE = [Vector2(262, 140)]
+	Ship.BAG_BURNER = [-49.0]
+	Ship.BAG_COUNT = 1
+	# The scoop's chain hangs from the tip of the crane arm.
+	Ship.BEAM_Y = -128.0
+	Ship.BEAM_LEFT = NOWHERE
+	Ship.BEAM_END = NOWHERE + 400.0
+	Ship.HANG_Y = -120.0
+	Ship.KEEL = Rect2(-280, 120, 10, 10)
+	Ship.PROPELLER_AT = Vector2(-343, 89)
+	Ship.PART_POINT = {
+		Flight.Part.PIPE_LEFT: Vector2(-19, -170), Flight.Part.PIPE_RIGHT: Vector2(-19, -170),
+		Flight.Part.PIPE_SCOOP: Vector2(310, -80), Flight.Part.PIPE_WORKSHOP: Vector2(58, -14),
+		Flight.Part.BURNER_LEFT: Vector2(-19, -204), Flight.Part.BURNER_RIGHT: Vector2(-19, -204),
+		Flight.Part.PROPELLER: Vector2(-330, 70), Flight.Part.SCOOP: Vector2(362, -60),
+	}
+	Ship.PART_STAND = {
+		Flight.Part.PIPE_LEFT: Ship.CRANK_LEFT, Flight.Part.PIPE_RIGHT: Ship.CRANK_LEFT,
+		Flight.Part.PIPE_SCOOP: Vector2(286, 0), Flight.Part.PIPE_WORKSHOP: Ship.VALVE_WORKSHOP,
+		Flight.Part.BURNER_LEFT: Ship.CRANK_LEFT, Flight.Part.BURNER_RIGHT: Ship.CRANK_LEFT,
+		Flight.Part.PROPELLER: Vector2(-300, 0), Flight.Part.SCOOP: Ship.SCOOP_HANDLE,
+	}
+	Ship.BALLOON_Y = -342.0
+	Ship.LEDGER = Rect2()
+	Ship.NAME_PLATE = Rect2()
+	Ship.START_STORES = {}
+	Ship.WHEEL_WHERE = "in the wheelhouse"
+	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"
+	Ship.NAME = "The Second Wind"
+	Ship.PAINTED_FILE = "res://pictures/second_wind.png"
+	Ship.PAINTED_AT = Rect2(-358.4, -492.1, 735.7, 694.4)
+	Ship.CARGO_START = [
+		[Crate.Kind.APPLES, Vector2(-150, 0)],
+		[Crate.Kind.BOTTLES, Vector2(205, 0)],
+	]
+	Ship.DOCK = Vector2(884, 14)
+	# The wheelhouse keeps an air bottle by the wheel, so that's where you can breathe.
+	Ship.INDOORS = [Rect2(-330, -150, 160, 152)]
+	Ship.AIR_NAME = "Air bottle"
+	Ship.WAKE_AT = Vector2(-250, 0)
+	Ship.PLAYER_START = Vector2(-150, 0)
+	Ship.LINE_ANCHORS = [Vector2(326, -18), Vector2(-320, -50)]
+	Ship.WINCH_START_X = NOWHERE + 200.0
+	Ship.VIEW_REST = Vector2(10, -140)
+	Ship.HAS_UPPER = false
+	Ship.HAS_HOLD = false
+	Ship.HAS_CRANE = false
+	Ship.HAS_BENCH = true
+	Ship.HAS_ENGINE = false
+	Ship.HAS_REEL = true
+	# Her pipes are painted on, so the game draws none of its own.
+	Ship.PIPE_ROUTES = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	# Where pipe can run.
+	Pipes.LEFT = -16
+	Pipes.RIGHT = 16
+	Pipes.TOP = -8
+	Pipes.BOTTOM = 3
+	Pipes.CABIN_RIGHT = -NOWHERE
+	Pipes.CABIN_CEILING = -9000.0
+	Pipes.TANK = Rect2(-50, -149, 94, 149)
+	Pipes.SOLID = []
+	Pipes.HULL = [
+		Vector2(-345, 22), Vector2(335, 22), Vector2(318, 70), Vector2(250, 125),
+		Vector2(-280, 125), Vector2(-340, 70)]
+	# Where the weather hits her.
+	Flight.ZONES = [
+		[Vector2(30, -342), [Flight.Part.BURNER_LEFT, Flight.Part.PIPE_LEFT]],
+		[Vector2(-19, -190), [Flight.Part.PIPE_LEFT, Flight.Part.BURNER_LEFT]],
+		[Vector2(-343, 89), [Flight.Part.PROPELLER]],
+		[Vector2(100, 40), [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP]],
+		[Vector2(340, -80), [Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]],
+		[Vector2.ZERO, [Flight.Part.SCOOP, Flight.Part.PIPE_SCOOP]],   # The scoop itself. It moves, so scoop_at() finds it.
+	]
+	Flight.SCOOP_ANCHOR = Vector2(362, -60)
+	# How near a wreck has to be before a thrown line will reach it.
+	Flight.WINCH_REACH = Rect2(392, -480, 780, 720)
+	Flight.ONE_BAG = true
+	Flight.HULL_WARMTH = 0.6
+	Flight.SCOOP_FIXED = false
+	Flight.FIRST_TANK = 3
+	# What has to stay clear, and her one floor.
+	Place.KEEP_CLEAR = [
+		Rect2(-330, -150, 160, 150),	 # The wheelhouse
+		Rect2(-104, -110, 48, 110),	  # The burner's crank
+		Rect2(-52, -150, 130, 150),	  # The tank and the forge's valve
+		Rect2(65, -60, 98, 60),		  # The forge
+		Rect2(222, -60, 62, 60),		 # The scoop's reel
+		Rect2(284, -40, 40, 40),		 # The grappling line
+	]
+	Place.FLOORS = [
+		Vector3(0.0, Ship.DECK_LEFT, Ship.DECK_RIGHT),
+	]
+	Place.CABIN_CEILING = -9000.0

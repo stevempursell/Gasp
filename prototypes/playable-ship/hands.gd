@@ -64,6 +64,9 @@ var winch: Winch
 var boarding: bool = false
 var grappled: bool = false
 var docked: bool = false
+## The shipwright's board is out on the gangway, and the name of the ship it would build.
+var refit_ready: bool = false
+var refit_name: String = ""
 var crates: Array[Crate] = []
 var sounds: Sounds
 var fx: Fx
@@ -131,6 +134,8 @@ signal tip(key: String, text: String, seconds: float)
 signal bumped(amount: float)
 ## At the winch: get a line on the wreck, or let it go again.
 signal grapple
+## You've used the shipwright's board, to build the next ship round the wreck alongside.
+signal refit
 signal cast_off
 signal opened(crate: Crate)
 signal built(what: String)
@@ -192,6 +197,8 @@ func things(everything: bool = false) -> Array[Thing]:
 		out.append(_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)))
 	if Ship.HAS_REEL:
 		out.append(_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)))
+	if refit_ready:
+		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
 		out.append(_thing("boiler", flight.boiler_at, ship.boiler_door(), Vector2(44, 44)))
 	if Ship.HAS_HOLD or flight.room_built:
@@ -296,6 +303,8 @@ func action_words(t: Thing) -> String:
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
 		"line":
 			return "Throw the line"
+		"refit":
+			return "Build the %s" % refit_name
 		"crank_left" when Ship.BAG_COUNT == 1:
 			return "Turn the burner"
 		"stores":
@@ -511,6 +520,8 @@ func _begin(t: Thing, down: bool) -> void:
 		"line":
 			_throw_line()
 			_reach_for(t)
+		"refit":
+			refit.emit()
 		"boiler":
 			_set_amount(t, 0.0 if is_open(t) else 1.0)
 			_reach_for(t)
@@ -1511,7 +1522,7 @@ func wreck_in_reach() -> bool:
 
 ## Near enough to get a line on the wreck, with something still on it.
 func wreck_close() -> bool:
-	return World.is_wreck() and not winch.salvage_left.is_empty() and Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
+	return World.is_wreck() and not (World.detour < 0 and World.consumed.has(World.index)) and not winch.salvage_left.is_empty() and Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
 
 
 func boiler_close() -> bool:

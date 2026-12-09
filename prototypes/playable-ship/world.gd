@@ -142,6 +142,8 @@ static var told: Array[int] = []
 static var home: bool = false
 ## Which ship you fly: 1 the First Gasp, 2 the Second Wind, 3 the Pneuma Horizon.
 static var mark: int = 3
+## The wrecks whose hulls you've built a bigger ship round (their places in PLACES). They're gone from the sky.
+static var consumed: Array[int] = []
 
 
 static func reset() -> void:
@@ -153,6 +155,7 @@ static func reset() -> void:
 	told = []
 	home = false
 	mark = 3
+	consumed = []
 
 
 static func place() -> Dictionary:
@@ -246,7 +249,7 @@ static func add_page(i: int) -> bool:
 
 static func to_save() -> Dictionary:
 	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate(),
-		"told": told.duplicate(), "home": home, "mark": mark}
+		"told": told.duplicate(), "home": home, "mark": mark, "consumed": consumed.duplicate()}
 
 
 static func from_save(d: Dictionary) -> void:
@@ -254,6 +257,9 @@ static func from_save(d: Dictionary) -> void:
 	ended = bool(d.get("ended", false))
 	home = bool(d.get("home", false))
 	mark = int(d.get("mark", 3))
+	consumed = []
+	for c: Variant in d.get("consumed", []):
+		consumed.append(int(c))
 	told = []
 	for t: Variant in d.get("told", []):
 		told.append(int(t))

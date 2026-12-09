@@ -138,3 +138,48 @@ deck, so they couldn't be followed by eye. The cranks are called burners in the 
 What that means to build: a tidy pre-built network with one valve per branch that the player has a reason to shut;
 the boiler and later machines join pre-built pipe when they're built, with no pipe to lay; the pipe-laying code and
 its layout stay in the project, switched off, for modular ships.
+
+## The pull: growing the ship (built 2026-12-09)
+
+Steve's mandate the same day: with little oversight, make the next itch build "fun and with a pull to keep diving,
+keep growing". The dive is settled as the value; the work is the reasons round it. The Breath Bubble needn't be tied
+to heat. He also asked for the old "head for the next wreck or dive first?" card to go: it was a leftover from the
+proof of concept.
+
+**What a new voyage is now.**
+- It starts in the **First Gasp**: an open skiff, one bag, a scoop bolted under the bow, no forge. She carries two
+  repair parts because she can't make any.
+- At **the Marrow** you throw the line, bring her alongside, and find a **shipwright's board** on the gangway. With
+  10 scrap (her crates are scrap once carried across and opened) you build the **Second Wind** round her hull.
+- The Second Wind has an iron tank that holds more, a forge, a scoop on a reel from her bow crane, and a boiler in
+  her hull that keeps her warm for nothing while there's heat in the tank.
+- At **the Sparrowhawk** or any later wreck, with 20 scrap and 3 ship drawings, you build the **Pneuma Horizon**.
+  Ship drawings are the same ones the Blueprints at the forge spend, so research and the bigger ship compete.
+- Everything comes with you each time: heat, stores, cargo, what you've researched and fitted, jobs. Anything left
+  on the wreck comes aboard, her page goes in the logbook, and she's gone from the sky. The new ship is whole.
+- A line in the top corner always says what the next ship needs and how much of it you have, and it glows when you
+  have it all. That's the "one more dive gets you this".
+
+**Decisions I made, and why.**
+- No heat cost for the rebuild. The robot played it: the First Gasp spends nearly her whole tank climbing to the
+  Marrow, so charging heat there meant casting off and diving again for no interesting reason.
+- The Marrow's boiler is scrap to the two small ships, which have nowhere to stand one. The Pneuma Horizon gets a
+  boiler in her stores when she's built.
+- The second rebuild isn't tied to one wreck, so nobody can miss it for good.
+- The four old trip checks still end with the old card, inside the checks only. They want rewriting round the new
+  voyage.
+
+**What the robot's play-through showed** (check `growtrip`): one dive and about two minutes to reach the Marrow in
+the First Gasp; the Second Wind fills her tank in under a minute with the reel, and reaches the Calliope crossing
+low over the storm and climbing at the end.
+
+**Found on the way.** On ships with no hold, the player had been walking through crates (a ladder check compared
+"no ladder" with "no hold ladder" and called it the hold). Fixed. The First Gasp's crate of apples now starts at
+her stern so it doesn't block the bow.
+
+**Not done yet.**
+- The Second Wind's pipes are painted on, so they don't light up, and her forge valve is the only valve.
+- The rebuild is a flash, a bell and a camera pull-back. It deserves a proper moment.
+- Nobody has played this with their hands. The numbers (10 scrap; 20 scrap and 3 drawings) are first guesses.
+- The Pneuma Horizon still asks you to lay pipe to the boiler. Pre-built pipe with valves is the next batch.
+- The board's jobs haven't been audited against "does this send you into the storm".

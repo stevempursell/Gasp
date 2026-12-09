@@ -175,6 +175,14 @@ var hook_at: Vector2 = Vector2.ZERO
 var home_glow: float = 0.0
 ## The ship's fixed structure, painted. It covers this much of the world.
 static var PAINTED_FILE := "res://pictures/ship.png"
+## Where her wheel is, in words: "Take the wheel <where>", and "<go> and press E to take it".
+static var WHEEL_WHERE := "on the bridge"
+## What's in her stores at the start of a voyage, besides the scrap every ship starts with.
+static var START_STORES: Dictionary[String, int] = {}
+## The shipwright's board is out, and whether you've everything the next ship needs.
+var refit_ready: bool = false
+var refit_can: bool = false
+static var WHEEL_GO := "Climb up to the wheel on the bridge"
 ## The picture is 2752 x 1536, and goes in the world at half a unit to each of its pixels.
 static var PAINTED_AT := Rect2(-734, -459, 1376, 768)
 var _painted: Texture2D = null
@@ -554,6 +562,7 @@ func _draw() -> void:
 		_draw_winch()
 	else:
 		_draw_line_coil()
+	_draw_refit()
 	_draw_bubble_machine()
 	_draw_sonar()
 	_draw_signal()
@@ -1683,7 +1692,32 @@ func _draw_winch() -> void:
 # --- The boiler ---
 
 ## The trolley, the boom it rides out on, and the hook on its rope.
+## Where the shipwright's board stands while a wreck's alongside: on the gangway between the two hulls.
+static func refit_at() -> Vector2:
+	return Vector2(DECK_RIGHT + 78.0, 0.0)
+
+
+## The shipwright's board: a clipboard of plans on a post. It's only there when this wreck's hull could carry the
+## next ship. Its lamp is lit once you've everything she needs.
+func _draw_refit() -> void:
+	if not refit_ready:
+		return
+	var at: Vector2 = refit_at()
+	draw_rect(Rect2(at.x - 3.0, at.y - 46.0, 6.0, 46.0), DARK)
+	draw_rect(Rect2(at.x - 1.5, at.y - 46.0, 3.0, 46.0), Color("7a5a3e"))
+	_draw_ledger(Rect2(at.x - 17.0, at.y - 86.0, 34.0, 50.0))
+	var lit: Color = Color("ffd98a") if refit_can else Color("6a5a48")
+	draw_circle(at + Vector2(0, -94.0), 6.5, DARK)
+	draw_circle(at + Vector2(0, -94.0), 4.5 + (0.8 * sin(_t * 5.0) if refit_can else 0.0), lit)
+	if refit_can:
+		draw_circle(at + Vector2(0, -94.0), 15.0, Color(1.0, 0.82, 0.4, 0.16 + 0.08 * sin(_t * 5.0)))
+	if _trim("refit", DARK) != DARK:
+		draw_rect(Rect2(at.x - 20.0, at.y - 89.0, 40.0, 56.0), USE, false, 3.0)
+
+
 func _draw_hook() -> void:
+	if not HAS_CRANE and not Flight.SCOOP_FIXED:
+		return
 	var trolley: Vector2 = hook_from
 	if _painted != null:
 		# A cable from the bridge roof out to the tip of the bow crane. The trolley runs along it.

@@ -79,11 +79,15 @@ static func fit() -> void:
 	Ship.BALLOON_Y = -258.0
 	Ship.LEDGER = Rect2()
 	Ship.NAME_PLATE = Rect2()
+	# She has no forge, so she carries two repair parts from the start.
+	Ship.START_STORES = {"part": 2}
+	Ship.WHEEL_WHERE = "under the awning"
+	Ship.WHEEL_GO = "Go to the wheel under the awning"
 	Ship.NAME = "The First Gasp"
 	Ship.PAINTED_FILE = "res://pictures/first_gasp.png"
 	Ship.PAINTED_AT = Rect2(-259.2, -358.6, 522.0, 483.1)
 	Ship.CARGO_START = [
-		[Crate.Kind.APPLES, Vector2(160, 0)],
+		[Crate.Kind.APPLES, Vector2(-200, 0)],
 	]
 	Ship.DOCK = Vector2(786, 14)
 	# Under the awning there's an air bottle by the wheel, so that's where you can breathe.
@@ -127,6 +131,7 @@ static func fit() -> void:
 	# How near a wreck has to be before a thrown line will reach it.
 	Flight.WINCH_REACH = Rect2(296, -480, 780, 720)
 	Flight.ONE_BAG = true
+	Flight.HULL_WARMTH = 0.0
 	Flight.SCOOP_FIXED = true
 	Flight.FIRST_TANK = 2
 	# What has to stay clear, and her one floor.

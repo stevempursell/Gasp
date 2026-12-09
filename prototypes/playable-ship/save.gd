@@ -145,6 +145,11 @@ static func load_into(game: Node, file: String = FILE) -> bool:
 	var d: Dictionary = read(file)
 	if d.is_empty():
 		return false
+	return unpack(game, d)
+
+
+## Puts a packed voyage into the game. Growing the ship uses this too, with the voyage as it stands.
+static func unpack(game: Node, d: Dictionary) -> bool:
 	# A voyage saved in a different ship: start fresh in that one first, so everything's built to her shape.
 	var mark: int = int((d["world"] as Dictionary).get("mark", 3))
 	if World.mark != mark:
