@@ -80,9 +80,10 @@ func _draw() -> void:
 	_draw_bolts()
 	_draw_next_far_away()
 	var w: Vector2 = offset_to(flight, World.at())
+	_draw_rafts()
 	if not World.is_wreck():
 		_draw_light(w)
-	elif not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
+	elif not World.at_station() and not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
 		draw_set_transform(w + Vector2(0, sin(_t * 0.7) * 4.0), sin(_t * 0.4) * 0.02, Vector2.ONE)
 		_draw_wreck()
 		if salvage_left.has(World.key_crate()):
@@ -234,6 +235,30 @@ func _tint(c: Color, m: Color) -> Color:
 
 
 static var _wreck_picture: Texture2D = null
+static var _raft_picture: Texture2D = null
+## Where the rafts moor beside the Deep Light once they've come down, from the light, in pixels.
+const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(720, -110)]
+
+
+## The rafts: families moored together in the calm air. Each floats where it is until you've told it to come down.
+## After that it has cast off, and it's waiting beside the Deep Light.
+func _draw_rafts() -> void:
+	if _raft_picture == null and ResourceLoader.exists("res://pictures/raft.png"):
+		_raft_picture = load("res://pictures/raft.png")
+	if _raft_picture == null:
+		return
+	var rafts: Array[int] = World.stations()
+	for n: int in rafts.size():
+		# A raft floats off your bow when you stop beside it, not behind your own ship.
+		var at: Vector2 = offset_to(flight, World.SIDES[rafts[n]]["at"]) + Vector2(620, 30)
+		if World.told.has(rafts[n]):
+			at = offset_to(flight, World.PLACES[World.PLACES.size() - 1]["at"]) + RAFT_HOME[n % RAFT_HOME.size()]
+		if absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
+			continue
+		draw_set_transform(at + Vector2(0, sin(_t * 0.6 + float(n) * 2.0) * 5.0), sin(_t * 0.35 + float(n)) * 0.015, Vector2.ONE)
+		draw_texture_rect(_raft_picture, Rect2(-330.0, -262.0, 660.0, 412.0), false, Color(1, 1, 1, 1))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 
 
 func _draw_wreck() -> void:

@@ -4657,3 +4657,24 @@ func _park(at: Vector2) -> void:
 		f.set_speed = 0.0
 		f.climb_speed = 0.0
 		await frames(1)
+
+
+## Pictures of a raft in the sky, and of the rafts moored at the Deep Light.
+func _demo_raft() -> void:
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	game.winch.salvage_left.clear()
+	World.index = 4
+	game.next_seen = true
+	var rafts: Array[int] = World.stations()
+	await _park(World.SIDES[rafts[0]]["at"] + Vector2(-6, 2))
+	await wait(1.0)
+	await shot("raft")
+	World.index = World.PLACES.size() - 1
+	World.ended = true
+	World.told = rafts.duplicate()
+	World.home = true
+	game.flight.fitted["plates"] = true
+	await _park(World.PLACES[World.PLACES.size() - 1]["at"] + Vector2(0, 6))
+	await shot("home")
+	World.reset()
