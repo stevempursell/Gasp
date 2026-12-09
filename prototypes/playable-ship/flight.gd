@@ -27,6 +27,12 @@ static var ZONES: Array[Array] = [
 ]
 const SCOOP_ZONE := 5
 static var SCOOP_ANCHOR := Vector2(470, 110)
+## One gas bag: both halves fill and empty together, and one crank does it.
+static var ONE_BAG := false
+## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
+static var SCOOP_FIXED := false
+## Which tank she starts with.
+static var FIRST_TANK: int = T.START_TANK_KIND
 
 var storm: Storm = Storm.new()
 
@@ -41,7 +47,7 @@ var set_speed: float = 0.0       # Where the player left the wheel, from -1 to 1
 var propeller_power: float = 1.0 # How much of the heat the propeller wants is getting there.
 
 # --- Heat. The burners hold each balloon at its setting, as long as there's heat to do it. ---
-var tank_kind: int = T.START_TANK_KIND
+var tank_kind: int = FIRST_TANK
 var tank: float = T.START_TANK
 var left: float = T.START_BALLOON
 var right: float = T.START_BALLOON
@@ -268,6 +274,8 @@ func place_of(p: Vector2) -> Vector2:
 
 ## Where the scoop is, with the sky the right way up. It hangs straight down and trails behind a little.
 func scoop_offset() -> Vector2:
+	if SCOOP_FIXED:
+		return SCOOP_ANCHOR.rotated(lean)
 	var trail: float = clampf(speed / T.FULL_SPEED, -1.0, 1.0) * -0.22
 	return SCOOP_ANCHOR.rotated(lean) + Vector2(0, scoop_out * T.SCOOP_LENGTH).rotated(-trail)
 
@@ -279,7 +287,7 @@ func scoop_at() -> Vector2:
 
 ## What an undamaged scoop would gather here.
 func scoop_could_gather() -> float:
-	if scoop_out < 0.3 or scoop_shut:
+	if scoop_shut or (scoop_out < 0.3 and not SCOOP_FIXED):
 		return 0.0
 	var at: Vector2 = scoop_at()
 	var boost: float = lerpf(1.0, T.SCOOP_BOOST, boiler_helps()) if near_scoop else 1.0
@@ -321,7 +329,10 @@ func _change_lift(change: float) -> void:
 
 ## Turns one burner's crank. It stays where it's left.
 func crank(side: int, change: float) -> void:
-	if side == 0:
+	if ONE_BAG:
+		set_left = clampf(set_left + change, 0.0, T.BALLOON_FULL)
+		set_right = set_left
+	elif side == 0:
 		set_left = clampf(set_left + change, 0.0, T.BALLOON_FULL)
 	else:
 		set_right = clampf(set_right + change, 0.0, T.BALLOON_FULL)
@@ -373,6 +384,12 @@ func step(dt: float) -> void:
 	_step_scoop(dt)
 	_move_heat(dt)
 	_cool(dt)
+	if ONE_BAG:
+		# It's one bag, so whatever reaches either half spreads through all of it.
+		var each: float = (left + right) * 0.5
+		left = each
+		right = each
+		set_right = set_left
 	var want: float = warmth_wanted()
 	warmth = move_toward(warmth, want, dt / (T.WARM_UP if want > warmth else T.BOILER_COOLS))
 	_fly(dt)

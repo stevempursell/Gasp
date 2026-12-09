@@ -18,6 +18,8 @@ Status: `open`, `in progress`, `done (<date>)`.
 | 9 | "I should be able to jump off a high deck to a low one." | Let the player drop or jump from the bridge to the main deck, and from the deck into an open hatch. | open |
 | 10 | The recovery tether looks bad. | Redraw it as rope, with the same rope as item 8. | open |
 | 11 | The propeller looks bad. | Paint a propeller and spin the painting. | open |
+| 12 | "How do I fix things?" Nothing walks you from a break to the forge to fitting the spare. | Teach the first break step by step, as the first dive is taught: make the spare at the forge, walk to the break, open the build menu and fit it. | open |
+| 13 | "Tons of art/assets needed to match the same painted quality", for new ships too. | Every visible thing gets painted art; each ship is commissioned as a whole kit of parts at the same pixel size. | open |
 
 ## Task: pipe networks (audit and revisit)
 

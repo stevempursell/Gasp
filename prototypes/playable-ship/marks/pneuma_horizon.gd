@@ -86,6 +86,25 @@ static func fit() -> void:
 	Ship.VIEW_REST = Vector2(50, -110)
 	Ship.PAINTED_FILE = "res://pictures/ship.png"
 	Ship.PAINTED_AT = Rect2(-734, -459, 1376, 768)
+	Ship.HAS_UPPER = true
+	Ship.HAS_HOLD = true
+	Ship.HAS_CRANE = true
+	Ship.HAS_BENCH = true
+	Ship.HAS_ENGINE = true
+	Ship.HAS_REEL = true
+	Ship.BAG_COUNT = 2
+	Ship.HELM_RISE = 44.0
+	Ship.HELM_R = 32.0
+	Ship.TANK_GLASS = Rect2()
+	Ship.LINE_AT = Vector2.ZERO
+	Ship.AIR_NAME = "Cabin air"
+	Ship.PIPE_ROUTES = [
+		PackedVector2Array([Vector2(-170, 34), Vector2(-420, 34), Vector2(-420, -215), Vector2(-464, -240)]),
+		PackedVector2Array([Vector2(-170, 34), Vector2(118, 34), Vector2(118, -178), Vector2(286, -178), Vector2(286, -204)]),
+		PackedVector2Array([Vector2(-170, 48), Vector2(-394, 48), Vector2(-394, -20)]),
+		PackedVector2Array([Vector2(-170, 58), Vector2(-262, 58), Vector2(-262, -10)]),
+		PackedVector2Array([Vector2(478.5, -193), Vector2(316, -193), Vector2(316, -8), Vector2(275, 20), Vector2(-150, 20), Vector2(-150, -6)]),
+	]
 	# Where pipe can run.
 	Pipes.LEFT = -24
 	Pipes.RIGHT = 24
@@ -113,6 +132,9 @@ static func fit() -> void:
 	]
 	Flight.SCOOP_ANCHOR = Vector2(470, 110)
 	Flight.WINCH_REACH = Rect2(500, -480, 780, 720)
+	Flight.ONE_BAG = false
+	Flight.SCOOP_FIXED = false
+	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.
 	Place.KEEP_CLEAR = [
 		Rect2(-432, -60, 74, 60),        # The workbench

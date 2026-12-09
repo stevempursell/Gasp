@@ -333,10 +333,25 @@ func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: flo
 		InputMap.action_add_event(action, e)
 
 
+## The ship a new voyage starts in.
+var start_mark: int = Marks.FIRST
+
+
+## Starts again in a particular ship. The save uses this when it holds a different one from the one that's fitted.
+func refit(mark: int) -> void:
+	start_mark = mark
+	restart()
+
+
 func restart() -> void:
 	if hands != null:
 		hands.unhook()
 	World.reset()
+	World.mark = start_mark
+	if Marks.fitted != World.mark or ship.built_for != World.mark:
+		Marks.fit(World.mark)
+		ship.built_for = Marks.fitted
+		ship.rebuild()
 	_carried_on = false
 	_ending_shown = false
 	_save_wait = T.SAVE_EVERY
@@ -1080,7 +1095,7 @@ func _update_hud() -> void:
 ## What each thing you can use is called, for the labels you see while holding Alt.
 const THING_NAMES: Dictionary[String, String] = {
 	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
-	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "stores": "Stores", "boiler": "Boiler door",
+	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "stores": "Stores", "boiler": "Boiler door",
 	"pipe_valve": "Valve"}
 
 
@@ -1444,6 +1459,17 @@ func _first_dive(short: bool) -> String:
 	var rise: String = ("hold %s" % hud.word_for("up")) if keys else "push the stick up"
 	var deep: bool = flight.in_storm() > 0.02
 	var scoop: bool = flight.scoop_going_out()
+	if Flight.SCOOP_FIXED:
+		# Her scoop is bolted on, so there's nothing to lower: you fly the boat herself into the heat.
+		if not short:
+			return ("That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.place()["name"], rise]) if deep else ""
+		if deep:
+			if at_wheel:
+				return "Her scoop's bolted under the bow, so steer the whole boat through the glowing currents and the tank will fill. Keep clear of the dark knots of cloud."
+			return "Take the wheel and steer her through the glowing currents to fill the tank."
+		if at_wheel:
+			return "The heat is in the storm below, so %s to sink into it." % sink
+		return "You don't have the heat to reach %s yet. Go to the wheel under the awning and press %s to take it." % [World.place()["name"], use]
 	if not short:
 		if deep or scoop:
 			if scoop:
@@ -1526,7 +1552,7 @@ func _step_air(dt: float) -> void:
 	for r: Rect2 in Ship.INDOORS:
 		if r.has_point(at):
 			indoors = true
-			from = "Cabin air"
+			from = Ship.AIR_NAME
 	hud.air_from = from
 	player.outside = not indoors
 	_blackout = maxf(0.0, _blackout - dt)

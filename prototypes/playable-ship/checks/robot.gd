@@ -262,9 +262,22 @@ func close_menu() -> void:
 		await wait(0.3)
 
 
-const PLACES: Dictionary[String, Vector2] = {
-	"bench": Ship.WORKBENCH, "scoop": Ship.SCOOP_HANDLE, "wheel": Ship.HELM, "winch": Ship.WINCH,
-	"crank_left": Ship.CRANK_LEFT, "crank_right": Ship.CRANK_RIGHT, "valve": Ship.VALVE_WORKSHOP}
+## Where each thing you can use stands, on the ship that's fitted now.
+var PLACES: Dictionary[String, Vector2]:
+	get:
+		var out: Dictionary[String, Vector2] = {"wheel": Ship.HELM, "crank_left": Ship.CRANK_LEFT}
+		if Ship.HAS_CRANE:
+			out["winch"] = Ship.WINCH
+		else:
+			out["line"] = Ship.LINE_AT
+		if Ship.BAG_COUNT > 1:
+			out["crank_right"] = Ship.CRANK_RIGHT
+		if Ship.HAS_BENCH:
+			out["bench"] = Ship.WORKBENCH
+			out["valve"] = Ship.VALVE_WORKSHOP
+		if Ship.HAS_REEL:
+			out["scoop"] = Ship.SCOOP_HANDLE
+		return out
 
 
 func put_down() -> void:
@@ -318,7 +331,7 @@ func _face(x: float) -> void:
 func get_to(place: Vector2) -> bool:
 	await put_down()
 	await until(func() -> bool: return not game.player.hauling and game.player.grounded, 4.0)
-	var want_roof: bool = place.y < -100.0
+	var want_roof: bool = Ship.HAS_UPPER and place.y < -100.0
 	if place.y > 60.0:
 		# Down in the hold.
 		if not game.player.in_hold:
@@ -353,7 +366,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop":
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line":
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -4690,6 +4703,111 @@ func _park(at: Vector2) -> void:
 		f.set_speed = 0.0
 		f.climb_speed = 0.0
 		await frames(1)
+
+
+## The First Gasp: one deck, one bag, a bolted-on scoop, air under the awning, and a line thrown by hand.
+func _gasp_check() -> void:
+	game.boarding_in_checks = true
+	game.start_mark = 1
+	game.restart()
+	await wait(0.5)
+	var f: Flight = game.flight
+	say(Marks.fitted == 1 and Marks.name_of(1) == "First Gasp", "a voyage can start in the First Gasp (%d)" % Marks.fitted)
+	var keys: Array[String] = []
+	for t: Object in game.hands.things(true):
+		keys.append(str(t.key))
+	say(keys.has("wheel") and keys.has("crank_left") and keys.has("line"), "she has a wheel, a burner crank and a grappling line (%s)" % [keys])
+	say(not keys.has("winch") and not keys.has("scoop") and not keys.has("bench") and not keys.has("crank_right") and not keys.has("stores"), "and no winch, scoop reel, forge, second burner or stores ledger")
+	say(await run_to(Ship.DECK_RIGHT - 40.0) and absf(float(game.player.feet().y)) < 3.0, "you can walk to the bow (%s)" % game.player.feet().round())
+	say(await run_to(Ship.DECK_LEFT + 40.0) and absf(float(game.player.feet().y)) < 3.0, "and back to the stern (%s)" % game.player.feet().round())
+	# Air: the bottle under the awning, and the mask everywhere else.
+	game.air_in_checks = true
+	await run_to(Ship.WAKE_AT.x)
+	await wait(0.3)
+	say(game.hud.air_from == "Air bottle", "under the awning you breathe from the air bottle (%s)" % game.hud.air_from)
+	await run_to(120.0)
+	await wait(0.3)
+	say(game.hud.air_from == "Storm mask", "and out on the deck the mask goes on (%s)" % game.hud.air_from)
+	game.air_in_checks = false
+	game.player.air = 1.0
+	# One crank fills the whole bag.
+	say(await take("crank_left"), "took the burner's crank")
+	var was: float = f.set_left
+	press("down", true)
+	await wait(0.6)
+	press("down", false)
+	say(f.set_left < was - 0.5 and is_equal_approx(f.set_left, f.set_right), "the one crank turns the whole bag down (%.1f, %.1f)" % [f.set_left, f.set_right])
+	await put_down()
+	await wait(1.0)
+	say(absf(f.left - f.right) < 0.01, "and both halves of the bag hold the same heat (%.2f, %.2f)" % [f.left, f.right])
+	say(await take_wheel(), "took the wheel under the awning")
+	# The bolted-on scoop gathers when the boat herself is in a current, with nothing to lower.
+	var spot: Vector2 = Vector2.ZERO
+	var best: float = 0.0
+	for c: Object in f.storm.currents:
+		for dy: int in range(-6, 7):
+			var here: float = f.storm.heat_at(c.x, c.h + float(dy))
+			if here > best:
+				best = here
+				spot = Vector2(c.x, c.h + float(dy))
+	say(best > 0.2, "there's a current to try her in (%.2f)" % best)
+	f.tank = 2.0
+	var off: Vector2 = Flight.SCOOP_ANCHOR / T.UNIT
+	for i: int in 90:
+		f.x = spot.x - off.x
+		f.height = spot.y + off.y
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.lean = 0.0
+		await frames(1)
+	say(f.scoop_out == 0.0 and f.tank > 2.5, "flying her scoop through the current fills the tank with nothing lowered (%.1f)" % f.tank)
+	f.tank = 2.0
+	for i: int in 60:
+		f.x = spot.x - off.x
+		f.height = T.STORM_TOP + 15.0
+		f.climb_speed = 0.0
+		await frames(1)
+	say(f.tank < 2.5, "and up in clear air she gathers nothing (%.1f)" % f.tank)
+	await put_down()
+	# A line thrown by hand brings the wreck alongside.
+	for part: int in Flight.Part.size():
+		f.parts[part] = 0
+	game.hands.boarding = true
+	await _beside_wreck()
+	await wait(1.0)
+	say(game.hands.wreck_close(), "beside the wreck, it's near enough for a line")
+	say(await take("line"), "threw the grappling line")
+	await wait(1.0)
+	say(game.grappled, "the line's on the wreck")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked, "and the wreck comes alongside")
+	await run_to(Ship.DECK_RIGHT + 220.0, 12.0)
+	say(game.on_wreck() and not game.player.overboard, "you can walk across onto her (%s)" % game.player.position.round())
+	await run_to(100.0, 12.0)
+	say(not game.on_wreck() and absf(float(game.player.feet().y)) < 3.0, "and back aboard (%s)" % game.player.feet().round())
+	# Back in the Pneuma Horizon, everything is where it was.
+	game.boarding_in_checks = false
+	game.start_mark = 3
+	game.restart()
+	await wait(0.3)
+	say(Marks.fitted == 3 and Ship.HAS_HOLD and Ship.LADDERS.size() == 2 and not Flight.SCOOP_FIXED, "and starting again in the Pneuma Horizon puts her back")
+	say(await take_wheel(), "with the wheel up on her bridge")
+	await put_down()
+
+
+## Pictures of the First Gasp: on her deck, then at the wheel.
+func _demo_gasp() -> void:
+	game.start_mark = 1
+	game.restart()
+	await wait(1.5)
+	await shot("gasp")
+	await take_wheel()
+	await wait(1.0)
+	await shot("gasp-wheel")
+	game.start_mark = 3
 
 
 ## Pictures of a raft in the sky, and of the rafts moored at the Deep Light.

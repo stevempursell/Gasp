@@ -3,6 +3,7 @@ extends RefCounted
 ## fit() makes the whole game use that ship: her decks, ladders, pipes, and where everything stands.
 
 const SHIPS: Dictionary[int, GDScript] = {
+	1: preload("res://marks/first_gasp.gd"),
 	3: preload("res://marks/pneuma_horizon.gd"),
 }
 ## The ship a voyage starts in until the smaller marks are built.

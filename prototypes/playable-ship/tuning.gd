@@ -30,6 +30,7 @@ const START_TANK_KIND := 0
 const TANKS: Array[Dictionary] = [
 	{"holds": 100.0, "size": Vector2(84, 116), "weight": 4.0, "gas_weight": 0.03},
 	{"holds": 220.0, "size": Vector2(104, 146), "weight": 6.0, "gas_weight": 0.03},
+	{"holds": 60.0, "size": Vector2(119, 65), "weight": 3.0, "gas_weight": 0.03},   # The First Gasp's little glass tank.
 ]
 
 # --- What the wrecks give you ---

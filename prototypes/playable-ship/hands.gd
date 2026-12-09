@@ -179,19 +179,26 @@ func things(everything: bool = false) -> Array[Thing]:
 	if not everything and (carrying() != null or is_building() or in_menu()):
 		return []
 	var out: Array[Thing] = [
-		_thing("wheel", Ship.HELM, Ship.HELM + Vector2(0, -44), Vector2(70, 92)),
-		_thing("winch", Ship.WINCH, Ship.WINCH + Vector2(2, -28), Vector2(56, 60)),
+		_thing("wheel", Ship.HELM, Ship.HELM + Vector2(0, -Ship.HELM_RISE), Vector2(70, 92)),
 		_thing("crank_left", Ship.CRANK_LEFT, Ship.CRANK_LEFT + Vector2(0, -53), Vector2(54, 108)),
-		_thing("crank_right", Ship.CRANK_RIGHT, Ship.CRANK_RIGHT + Vector2(0, -53), Vector2(54, 108)),
-		_thing("bench", Ship.WORKBENCH, Ship.BENCH.get_center(), Ship.BENCH.size),
-		_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)),
-		_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)),
 	]
+	if Ship.HAS_CRANE:
+		out.append(_thing("winch", Ship.WINCH, Ship.WINCH + Vector2(2, -28), Vector2(56, 60)))
+	else:
+		out.append(_thing("line", Ship.LINE_AT, Ship.LINE_AT + Vector2(4, -12), Vector2(44, 36)))
+	if Ship.BAG_COUNT > 1:
+		out.append(_thing("crank_right", Ship.CRANK_RIGHT, Ship.CRANK_RIGHT + Vector2(0, -53), Vector2(54, 108)))
+	if Ship.HAS_BENCH:
+		out.append(_thing("bench", Ship.WORKBENCH, Ship.BENCH.get_center(), Ship.BENCH.size))
+		out.append(_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)))
+	if Ship.HAS_REEL:
+		out.append(_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)))
 	if flight.boiler_built:
 		out.append(_thing("boiler", flight.boiler_at, ship.boiler_door(), Vector2(44, 44)))
-	var ledger: Rect2 = ship.stores_spot()
-	var stand_y: float = ledger.end.y if flight.room_built else Ship.HOLD_FLOOR
-	out.append(_thing("stores", Vector2(ledger.get_center().x, stand_y), ledger.get_center(), ledger.size))
+	if Ship.HAS_HOLD or flight.room_built:
+		var ledger: Rect2 = ship.stores_spot()
+		var stand_y: float = ledger.end.y if flight.room_built else Ship.HOLD_FLOOR
+		out.append(_thing("stores", Vector2(ledger.get_center().x, stand_y), ledger.get_center(), ledger.size))
 	# Valves you've built into your own pipe.
 	for p: Pipes.Piece in flight.pipes.pieces:
 		if p.valve:
@@ -288,6 +295,10 @@ func action_words(t: Thing) -> String:
 			return "Use forge"
 		"scoop":
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
+		"line":
+			return "Throw the line"
+		"crank_left" when Ship.BAG_COUNT == 1:
+			return "Turn the burner"
 		"stores":
 			return "Check stores"
 		"valve", "pipe_valve":
@@ -425,6 +436,9 @@ func _begin(t: Thing, down: bool) -> void:
 			_open_menu(t)
 		"scoop":
 			_use_scoop()
+			_reach_for(t)
+		"line":
+			_throw_line()
 			_reach_for(t)
 		"boiler":
 			_set_amount(t, 0.0 if is_open(t) else 1.0)
@@ -1439,6 +1453,20 @@ func boiler_close() -> bool:
 
 func slow_enough() -> bool:
 	return Vector2(flight.speed, flight.climb_speed).length() < T.HAUL_SPEED
+
+
+## With no crane, you throw a grappling line from the bow and haul the wreck in by hand.
+func _throw_line() -> void:
+	if docked:
+		hud.say("The wreck's alongside, and you can cast off from the wheel when you're done.", 3.5)
+	elif grappled:
+		return
+	elif not wreck_close():
+		hud.say("There's nothing near enough to get a line on.", 3.0)
+	elif not slow_enough():
+		hud.say("You're going too fast to get a line on the wreck.", 3.5)
+	else:
+		grapple.emit()
 
 
 func _use_winch(confirm: bool) -> void:
