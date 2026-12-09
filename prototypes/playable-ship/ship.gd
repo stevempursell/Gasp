@@ -9,29 +9,29 @@ const Winch := preload("res://winch.gd")
 const Art := preload("res://art.gd")
 const Pipes := preload("res://pipes.gd")
 
-const DECK_LEFT := -432.0
-const DECK_RIGHT := 430.0
-const DECK_THICK := 24.0
-const UPPER_Y := -168.0
+static var DECK_LEFT := -432.0
+static var DECK_RIGHT := 430.0
+static var DECK_THICK := 24.0
+static var UPPER_Y := -168.0
 ## The bridge is the upper level. It runs from here to here.
-const UPPER_LEFT := -263.0
-const UPPER_RIGHT := 68.0
-const UPPER_THICK := 14.0
-const HATCH_LEFT := -64.0
-const HATCH_RIGHT := 6.0
-const LADDER_X := -29.0
+static var UPPER_LEFT := -263.0
+static var UPPER_RIGHT := 68.0
+static var UPPER_THICK := 14.0
+static var HATCH_LEFT := -64.0
+static var HATCH_RIGHT := 6.0
+static var LADDER_X := -29.0
 ## The hold: a small room under the deck, to the right of the iron keel. Its hatch is open to the sky, so the
 ## winch can reach in. You can walk across the grating over it, but crates fall through.
-const HOLD := Rect2(-351, 24, 601, 143)
-const HOLD_FLOOR := 167.0
-const HOLD_HATCH_LEFT := 150.0
-const HOLD_HATCH_RIGHT := 240.0
+static var HOLD := Rect2(-351, 24, 601, 143)
+static var HOLD_FLOOR := 167.0
+static var HOLD_HATCH_LEFT := 150.0
+static var HOLD_HATCH_RIGHT := 240.0
 ## The ladder down to the lower rooms comes up through the deck here.
-const DOWN_LEFT := -56.0
-const DOWN_RIGHT := -2.0
+static var DOWN_LEFT := -56.0
+static var DOWN_RIGHT := -2.0
 ## Each ladder: where it is, its top and its bottom. The first goes to the cabin roof, and the second to the hold.
-const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(LADDER_X, 0, HOLD_FLOOR)]
-const HOLD_LADDER := 1
+static var LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(LADDER_X, 0, HOLD_FLOOR)]
+static var HOLD_LADDER := 1
 ## What bumps into what. Players walk across the grating over the hold, but crates fall through it.
 const L_WALL := 1
 const L_GRATING := 2
@@ -40,55 +40,55 @@ const L_PLAYER := 8
 const L_BOILER := 16
 const L_PLANK := 32
 const L_IN_HOLD := 128   # A player in the hold. Nothing bumps into them there, so they can't get stuck.
-const RAIL_H := 46.0
-const BENCH := Rect2(-432, -60, 74, 60)
-const DECK_AREA := Rect2(-446, -900, 890, 930)
-const LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(40, -104), Vector2(-200, 24), Vector2(170, 24)]
+static var RAIL_H := 46.0
+static var BENCH := Rect2(-432, -60, 74, 60)
+static var DECK_AREA := Rect2(-446, -900, 890, 930)
+static var LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(40, -104), Vector2(-200, 24), Vector2(170, 24)]
 
 # Things you can use, by where you stand.
-const CRANK_LEFT := Vector2(-215, UPPER_Y)
-const CRANK_RIGHT := Vector2(270, 0)
-const WORKBENCH := Vector2(-336, 0)
-const VALVE_WORKSHOP := Vector2(-110, 0)
-const HELM := Vector2(-120, UPPER_Y)
-const WINCH := Vector2(100, 0)
+static var CRANK_LEFT := Vector2(-215, UPPER_Y)
+static var CRANK_RIGHT := Vector2(270, 0)
+static var WORKBENCH := Vector2(-336, 0)
+static var VALVE_WORKSHOP := Vector2(-110, 0)
+static var HELM := Vector2(-120, UPPER_Y)
+static var WINCH := Vector2(100, 0)
 ## Where the Breath Bubble machine stands, in the cabin (the middle of its feet).
-const BUBBLE_MACHINE := Vector2(46, 0)
-const SONAR := Vector2(50, UPPER_Y - 38)
+static var BUBBLE_MACHINE := Vector2(46, 0)
+static var SONAR := Vector2(50, UPPER_Y - 38)
 ## The signal lamp stands on the bridge by the chart desk, at the window where a raft can see it.
-const SIGNAL := Vector2(-20, UPPER_Y - 38)
-const SCOOP_HANDLE := Vector2(318, 0)
-const TANK_AT := Vector2(-170, 0)
-const ENGINE := Vector2(-262, 0)
+static var SIGNAL := Vector2(-20, UPPER_Y - 38)
+static var SCOOP_HANDLE := Vector2(318, 0)
+static var TANK_AT := Vector2(-170, 0)
+static var ENGINE := Vector2(-262, 0)
 
 # The beam the winch runs along.
 ## The painted gas bags: where each is, how big, and how far along its belly the burner sits.
-const BAGS: Array[Vector2] = [Vector2(-434, -349), Vector2(346, -324)]
-const BAG_SIZE: Array[Vector2] = [Vector2(148, 112), Vector2(238, 128)]
-const BAG_BURNER: Array[float] = [-30.0, -60.0]
-const BEAM_Y := -200.0
-const BEAM_LEFT := 80.0
-const BEAM_END := 560.0
-const HANG_Y := -120.0
+static var BAGS: Array[Vector2] = [Vector2(-434, -349), Vector2(346, -324)]
+static var BAG_SIZE: Array[Vector2] = [Vector2(148, 112), Vector2(238, 128)]
+static var BAG_BURNER: Array[float] = [-30.0, -60.0]
+static var BEAM_Y := -200.0
+static var BEAM_LEFT := 80.0
+static var BEAM_END := 560.0
+static var HANG_Y := -120.0
 const BOILER_SIZE := Art.BOILER_SIZE
-const KEEL := Rect2(-432, 400, 10, 10)
-const PROPELLER_AT := Vector2(-470, 120)
+static var KEEL := Rect2(-432, 400, 10, 10)
+static var PROPELLER_AT := Vector2(-470, 120)
 
 ## Where each pipe bursts, and where you stand to mend each part. The boiler's pipe is wherever you laid it.
-const PART_POINT: Dictionary[int, Vector2] = {
+static var PART_POINT: Dictionary[int, Vector2] = {
 	Flight.Part.PIPE_LEFT: Vector2(-420, -96), Flight.Part.PIPE_RIGHT: Vector2(118, -92),
 	Flight.Part.PIPE_SCOOP: Vector2(275, 20), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
 	Flight.Part.BURNER_LEFT: Vector2(-464, -245), Flight.Part.BURNER_RIGHT: Vector2(286, -205),
 	Flight.Part.PROPELLER: Vector2(-288, -58), Flight.Part.SCOOP: Vector2(454, -74),
 }
-const PART_STAND: Dictionary[int, Vector2] = {
+static var PART_STAND: Dictionary[int, Vector2] = {
 	Flight.Part.PIPE_LEFT: Vector2(-405, 0), Flight.Part.PIPE_RIGHT: Vector2(118, 0),
 	Flight.Part.PIPE_SCOOP: Vector2(275, 0), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 0),
 	Flight.Part.BURNER_LEFT: CRANK_LEFT, Flight.Part.BURNER_RIGHT: CRANK_RIGHT,
 	Flight.Part.PROPELLER: ENGINE, Flight.Part.SCOOP: SCOOP_HANDLE,
 }
 
-const BALLOON_Y := -478.0
+static var BALLOON_Y := -478.0
 
 const DARK := Color("231a26")
 const IRON := Color("6f6468")
@@ -104,7 +104,7 @@ const HOTTER := Color("ffe9a0")
 const USE := Color("e6b85c")
 const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
-const LEDGER := Rect2(100, 98, 34, 50)
+static var LEDGER := Rect2(100, 98, 34, 50)
 
 var flight: Flight
 var lean: float = 0.0
@@ -113,9 +113,9 @@ var hook_from: Vector2 = Vector2.ZERO
 var hook_at: Vector2 = Vector2.ZERO
 var home_glow: float = 0.0
 ## The ship's fixed structure, painted. It covers this much of the world.
-const PAINTED_FILE := "res://pictures/ship.png"
+static var PAINTED_FILE := "res://pictures/ship.png"
 ## The picture is 2752 x 1536, and goes in the world at half a unit to each of its pixels.
-const PAINTED_AT := Rect2(-734, -459, 1376, 768)
+static var PAINTED_AT := Rect2(-734, -459, 1376, 768)
 var _painted: Texture2D = null
 static var _props: Dictionary = {}
 ## What to draw: 0 everything, 1 only the parts that never move (for a picture to paint over), 2 everything but those (the painted picture stands in).

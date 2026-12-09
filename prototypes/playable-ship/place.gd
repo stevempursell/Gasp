@@ -25,14 +25,14 @@ const KEEP_CLEAR: Array[Rect2] = [
 ]
 
 ## The floors: how high each one is, and where it starts and ends.
-const FLOORS: Array[Vector3] = [
+static var FLOORS: Array[Vector3] = [
 	Vector3(0.0, Ship.DECK_LEFT, Ship.HOLD_HATCH_LEFT),
 	Vector3(0.0, Ship.HOLD_HATCH_RIGHT, Ship.DECK_RIGHT),
 	Vector3(Ship.UPPER_Y, Ship.UPPER_LEFT, Ship.HATCH_LEFT),
 	Vector3(Ship.HOLD_FLOOR, Ship.HOLD.position.x, Ship.HOLD.end.x),
 ]
 ## How much room there is under the cabin roof.
-const CABIN_CEILING := Ship.UPPER_Y + Ship.UPPER_THICK
+static var CABIN_CEILING: float = Ship.UPPER_Y + Ship.UPPER_THICK
 
 ## Why something doesn't fit, or "" if it does.
 const OK := ""

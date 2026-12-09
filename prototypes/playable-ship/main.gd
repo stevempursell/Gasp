@@ -32,7 +32,7 @@ const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
 
 ## The cargo at the start: what it is, then where its bottom edge sits.
-const START: Array[Array] = [
+static var START: Array[Array] = [
 	[Crate.Kind.PUMPKIN, Vector2(-180, Ship.UPPER_Y)],
 	[Crate.Kind.BOTTLES, Vector2(-300, 0)],
 	[Crate.Kind.FISH, Vector2(-260, Ship.HOLD_FLOOR)],

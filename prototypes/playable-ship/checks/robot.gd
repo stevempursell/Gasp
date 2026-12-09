@@ -963,7 +963,7 @@ func move_crate(which: Callable, to_x: float, label: String = "") -> bool:
 	return false
 
 
-const HATCH_MIDDLE := (Ship.HOLD_HATCH_LEFT + Ship.HOLD_HATCH_RIGHT) * 0.5
+static var HATCH_MIDDLE: float = (Ship.HOLD_HATCH_LEFT + Ship.HOLD_HATCH_RIGHT) * 0.5
 
 
 func lid(c: Crate) -> Callable:
