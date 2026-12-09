@@ -57,7 +57,7 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 ### Start sessions only from the project's real folder
 - **Why:** after the checkout moved to F:, this session's own folder move hadn't taken, so a Dev session started from
   it opened in the retired OneDrive folder (2026-11-24). Dev A worked around it; the PM wrongly stopped it.
-- **How to apply:** before starting any session, check this session's working folder is `F:\Dev\gasp-survivalcraft`.
+- **How to apply:** before starting any session, check the work will land in `F:\Dev\gasp-fable` (the project's home from 2026-12-09; `F:\Dev\gasp-survivalcraft` is the old checkout).
   Check a new session's folder with `get_session` before assuming where it is working. Read a session's transcript
   before stopping it.
 - **Source:** PM, 2026-11-24.

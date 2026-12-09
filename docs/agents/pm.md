@@ -72,7 +72,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. On 2026-12-02, Steve had the version 4 branch (`claude/playable-ship-v4-4fb0be`, `598cfea`) pushed so they can play it on another computer. Later pushes need Steve to say
   "push" again. **Apart from the playable ship, don't build, merge, delete or archive anything until Steve approves the next phase.**
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
-- The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable
+- The project lives at `F:\Dev\gasp-fable` from 2026-12-09 (Steve): that folder's `main` is the project, it commits there and pushes to GitHub (`stevempursell/Gasp`) on Steve's word. `F:\Dev\gasp-survivalcraft` is the old checkout and no longer the source. Unreal's local cache is `F:\UnrealDDC` (user variable
   `UE-LocalDataCachePath`). The old OneDrive folder was emptied into the Recycle Bin; the empty folder may remain.
 - S1 to S6 and F1 to F13 are done and merged, F14 (Deck profile and benchmark; the Deck holds 40 fps), F16's keyboard and mouse controls and F17's and F18's playtest fixes and F19's engines are merged; 137 tests pass on `main`. The game starts in `L_Deck`. The vertical scale is compressed about 1:100 (Steve, 2026-11-25).
 - GitHub: see the backup note at the top of this section.
