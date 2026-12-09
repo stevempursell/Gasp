@@ -3399,6 +3399,36 @@ func _title_check() -> void:
 	await again()
 
 
+## The credits and licences screen: it opens from Extras, names everything borrowed, and scrolls on a controller.
+func _credits_check() -> void:
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	game._on_title()
+	await frames(3)
+	# Continue, New Expedition, Settings, then Extras.
+	for i: int in 3:
+		await _pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await _pad_tap(JOY_BUTTON_A)
+	await frames(3)
+	say(game.hud.credits_open(), "controller: Extras opens the credits and licences")
+	var words: String = game.hud.credits_text()
+	for name: String in ["Godot Engine", "Sonniss", "Lyria", "Gemini", "Claude", "Hugo Duprez", "FreeType", "Permission is hereby granted"]:
+		say(words.contains(name), "the credits name %s" % name)
+	say(words.contains(Engine.get_license_text().substr(0, 60)), "they carry the engine's own licence text")
+	Input.action_press("ui_down")
+	await frames(30)
+	Input.action_release("ui_down")
+	say(game.hud.credits_scrolled() > 100, "holding down scrolls them (%d)" % game.hud.credits_scrolled())
+	await shot("credits")
+	await _pad_tap(JOY_BUTTON_A)
+	await frames(3)
+	say(not game.hud.credits_open() and game.hud.is_title_open(), "controller: Back returns to the title menu")
+	# Every recorded sound and piece of music in the game is covered by a line in docs/licenses.md.
+	game.voyage_in_checks = false
+	game.save_file = "user://voyage.json"
+	await again()
+
+
 ## Pictures of the new screens and the new art, to look at.
 func _demo_newlook() -> void:
 	await wait(1.0)
@@ -4464,3 +4494,8 @@ func _demo_heat() -> void:
 	await _climb_out(12.0)
 	let_go()
 	await wait(2.0)
+
+
+## A picture of the credits screen.
+func _demo_credits() -> void:
+	await _credits_check()

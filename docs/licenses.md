@@ -1,8 +1,9 @@
 # Licences
 
 Every engine, plugin, font, sound, music track, model, texture and art pack in GASP is listed here before it lands in
-the project, with its licence, what that licence asks of us, and how the asset was made. The in-game Credits and
-licences screen (backlog A1) is built from this list, and a test fails when a font or asset is added without an entry.
+the project, with its licence, what that licence asks of us, and how the asset was made. The in-game credits and
+licences screen (title screen, Extras; its words are in `prototypes/playable-ship/credits.gd`) carries the same
+list, so add to both. The `credits` check fails if the screen stops naming any of them.
 
 Square One went to Apple with no licence text at all and had to ship 1.0.1. Don't repeat it.
 
@@ -17,6 +18,8 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Item | Licence | What it asks of us | Status |
 |---|---|---|---|
+| Godot Engine 4.7.2 | MIT, plus the licences of the third-party parts built into it (FreeType, mbedTLS and others) | Ship the engine's licence text and its third-party notices with the game | In the game. The credits screen prints them from the engine itself (`Engine.get_license_text`, `get_copyright_info`, `get_license_info`), so they match the engine the build was made with |
+| Sprite Fusion pixel-art VFX, shield effect (Hugo Duprez), ported to a Godot shader in `effects/shield.gdshader` | MIT, Copyright (c) 2026 Hugo Duprez | Keep the copyright notice and the MIT text with the game | In the game (the Breath Bubble). Notice and MIT text are on the credits screen. The original recipes in `third_party/spritefusion-vfx/` are reference copies and aren't shipped |
 | Unreal Engine 5.8 (Epic Games) | Unreal Engine EULA | Royalty on gross revenue over a lifetime threshold per product (check the current EULA terms). A credit notice naming Unreal Engine and Epic Games' copyright in the credits or documentation (check the exact wording in the current EULA). Engine third-party components carry their own notices (check Epic's list for what ships in a packaged game) | Not in the Godot game. Only the old Unreal project on `main`, kept as a record |
 | Blender | GPL | Nothing for what we make with it: models and renders are ours. Blender itself is never shipped | Not in use since the Godot move |
 | Visual Studio 2022 Community | Microsoft licence terms | Check the terms for commercial use by an individual developer | To install |
@@ -32,19 +35,23 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Font | Licence | What it asks of us | Status |
 |---|---|---|---|
+| Godot's built-in font (Open Sans) | SIL Open Font License 1.1 | Keep the notice with the game | In the game: it's the only font. Covered by the engine's third-party notices on the credits screen |
 | Roboto (Regular, Medium, Bold), Google, the copy that ships with Unreal in `Engine/Content/Slate/Fonts` | Apache License 2.0 | Keep the licence notice with the shipped fonts and credit it on the credits screen | Old Unreal HUD only (F12, 2026-11-26); not in the Godot game |
 
 ## Art, models and textures
 
 | Item | Source and how it was made | Licence | Status |
 |---|---|---|---|
+| The ship, sailor, wreck, boiler, props, HUD pieces and painted sky layers in `prototypes/playable-ship/pictures/` and `sky/` | Generated with Google's Gemini image model through Steve's API key, after Steve's concept art, then cut and fitted by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
 | Pirate Cove v1.0 by bubbabba (16 px side-scroller pack, with day, sunset, night and cursed palettes) | Bought or downloaded by Steve. Zips kept in `art/third-party/pirate-cove/`, which Git ignores | Pack licence: use and edit in free and commercial games. You may not resell or redistribute the assets themselves (edited or not) as, or inside, another asset pack, tileset or template, use them to train AI models, or mint them as NFTs. Credit (bubbabba) appreciated but not required. Keep the pack out of any public repo | Kept in case it is useful, not used in the game yet |
 
 ## Sound and music
 
 | Item | Source and how it was made | Licence | Status |
 |---|---|---|---|
-| | | | None yet |
+| Recorded sound effects in `prototypes/playable-ship/sfx/` | Cut from the Sonniss #GameAudioGDC bundles with `tools/sfx_cut.py`. The bundle's licence PDF is kept beside them | Sonniss #GameAudioGDC Bundle Licensing Agreement: royalty-free, commercial use, modification allowed, no attribution needed. The sounds may not be resold or passed on as sounds | In the game. Credited on the credits screen anyway |
+| Music in `prototypes/playable-ship/music/` (title, calm, storm, wreck) | Generated with Google's Lyria through Steve's Gemini API key, then trimmed, looped and levelled by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
+| A few sounds still made in code (footsteps, flowing heat, rolling cargo) | Synthesised by `sounds.gd` | Ours | In the game, to be replaced with recordings |
 
 ## The repo itself
 

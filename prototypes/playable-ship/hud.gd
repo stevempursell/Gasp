@@ -11,6 +11,7 @@ const Chart := preload("res://chart.gd")
 const World := preload("res://world.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
+const Credits := preload("res://credits.gd")
 const Crate := preload("res://crate.gd")
 const MenuPanel := preload("res://panel.gd")
 
@@ -630,6 +631,7 @@ func word_for(action: String) -> String:
 
 
 func _process(dt: float) -> void:
+	_scroll_credits(dt)
 	var real: float = dt / maxf(0.01, Engine.time_scale)
 	_t += real
 	if not get_tree().paused:
@@ -1967,8 +1969,19 @@ func _build_title() -> void:
 	_title_button(_title_main, "Exit to Sky", func() -> void: get_tree().quit())
 	_title_extras = VBoxContainer.new()
 	pages.add_child(_title_extras)
-	var credits: Label = _label(_title_extras, "GASP\nA game about keeping a home aloft.\n\nMade with the Godot Engine.\nThank you for playing.", 17, PAPER)
-	credits.custom_minimum_size = Vector2(300, 0)
+	# Credits and licences: who made it, what's borrowed, and the notices the engine's licence asks for. It's long,
+	# so it scrolls, with up and down on the keys, the stick or the mouse wheel.
+	_title_credits_box = ScrollContainer.new()
+	_title_credits_box.custom_minimum_size = Vector2(320, 300)
+	_title_credits_box.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_title_extras.add_child(_title_credits_box)
+	_title_credits = Label.new()
+	_title_credits.add_theme_font_size_override("font_size", 14)
+	_title_credits.add_theme_color_override("font_color", PAPER)
+	_title_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_credits.custom_minimum_size = Vector2(300, 0)
+	_title_credits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_credits_box.add_child(_title_credits)
 	_title_button(_title_extras, "Back", func() -> void: _title_page(_title_main))
 	# The name plate hangs under the menu.
 	var plate: PanelContainer = PanelContainer.new()
@@ -2024,6 +2037,30 @@ func _draw_title_motes() -> void:
 				_title_motes.draw_arc(p, 2.6, 0.0, TAU, 8, Color("c9a66b") if k % 2 == 0 else Color("7d6641"), 1.4)
 var _title_extras: VBoxContainer
 var _title_book: PanelContainer
+var _title_credits_box: ScrollContainer
+var _title_credits: Label
+
+
+## The credits are open: up and down scroll them.
+func _scroll_credits(dt: float) -> void:
+	if _title_credits_box == null or not _title_credits_box.is_visible_in_tree():
+		return
+	var way: float = Input.get_axis("ui_up", "ui_down")
+	if absf(way) > 0.2:
+		_title_credits_box.scroll_vertical += int(way * 520.0 * dt)
+
+
+## Whether the credits screen is showing, what it says and how far down it is. The checks read these.
+func credits_open() -> bool:
+	return _title_credits_box != null and _title_credits_box.is_visible_in_tree()
+
+
+func credits_text() -> String:
+	return _title_credits.text if _title_credits != null else ""
+
+
+func credits_scrolled() -> int:
+	return _title_credits_box.scroll_vertical if _title_credits_box != null else 0
 
 
 ## A line of the title menu. The one you're on is a pale bar, as in the concept picture.
@@ -2056,6 +2093,11 @@ func _title_button(list: VBoxContainer, text: String, action: Callable) -> Butto
 func _title_page(which: VBoxContainer) -> void:
 	for p: VBoxContainer in [_title_main, _title_extras]:
 		p.visible = p == which
+	if which == _title_extras:
+		# The words are only laid out the first time somebody looks, because there are a lot of them.
+		if _title_credits.text == "":
+			_title_credits.text = Credits.text()
+		_title_credits_box.scroll_vertical = 0
 	for c: Node in which.get_children():
 		if c is Button and (c as Button).visible:
 			(c as Button).grab_focus()
