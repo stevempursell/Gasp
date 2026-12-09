@@ -106,6 +106,14 @@ const USE := Color("e6b85c")
 const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
 static var LEDGER := Rect2(100, 98, 34, 50)
+## Which of PIPE_ROUTES each control works, so the pipe can light up when you're at it.
+static var TRACES: Dictionary[String, int] = {"crank_left": 0, "crank_right": 1, "valve": 2, "wheel": 3, "scoop": 4}
+## What's at the far end of each of PIPE_ROUTES, for the tag that shows there.
+const FEEDS: Array[String] = ["Left balloon", "Right balloon", "Forge", "Propeller", "Tank"]
+## How the pipes are drawn: 0 all rigid, 1 the feeds up to the balloons hang as hoses and sway, 2 every pipe is a hose.
+static var HOSES: int = 1
+## The pipe that's lit because you're at its control, or -1.
+var trace: int = -1
 ## Where the painted name plate hangs, chains and all. No area means this ship has none yet.
 static var NAME_PLATE := Rect2(280, 16, 138, 75)
 static var NAME := "The Pneuma Horizon"
@@ -1225,11 +1233,59 @@ func _draw_pipes() -> void:
 	var open: Array[bool] = [_whole(Flight.Part.PIPE_LEFT), _whole(Flight.Part.PIPE_RIGHT), flight.open_workshop and _whole(Flight.Part.PIPE_WORKSHOP), true, _whole(Flight.Part.PIPE_SCOOP)]
 	var phase: Array[int] = [0, 1, 2, 4, 3]
 	for k: int in PIPE_ROUTES.size():
-		if PIPE_ROUTES[k].size() >= 2:
-			_draw_pipe(PIPE_ROUTES[k], _flow[phase[k]], flows[k], open[k])
+		var pts: PackedVector2Array = PIPE_ROUTES[k]
+		if pts.size() < 2:
+			continue
+		if HOSES == 2:
+			_draw_pipe(_hose(pts, 0, k), _flow[phase[k]], flows[k], open[k], 1.0, true)
+		elif HOSES == 1 and k < 2:
+			# Rigid below the deck and up the mast, then a hose for the last run up to the balloon, which moves.
+			var cut: int = maxi(1, pts.size() - 3)
+			_draw_pipe(pts.slice(0, cut + 1), _flow[phase[k]], flows[k], open[k])
+			_draw_pipe(_hose(pts, cut, k), _flow[phase[k]], flows[k], open[k], 1.0, true)
+		else:
+			_draw_pipe(pts, _flow[phase[k]], flows[k], open[k])
+		if k == trace:
+			_draw_trace(pts, k)
 	if PIPE_ROUTES[0].size() >= 2 and not TANK_GLASS.has_area():
 		draw_circle(PIPE_ROUTES[0][0], 8.0, DARK)
 		draw_circle(PIPE_ROUTES[0][0], 5.5, Color("9a5a3c"))
+
+
+## A run of pipe from point "from" on, as a soft hose: it sags between its ends and sways a little, more so the
+## longer the run. Its two ends stay where they're fixed.
+func _hose(pts: PackedVector2Array, from: int, seed: int) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for i: int in range(from, pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var length: float = a.distance_to(b)
+		var steps: int = clampi(int(length / 12.0), 2, 24)
+		var flat: float = absf((b - a).normalized().x)
+		var sag: float = minf(length * 0.07, 16.0) * (0.35 + 0.65 * flat)
+		var sway: float = minf(length * 0.02, 5.0) * sin(_t * 1.1 + float(seed) * 1.7 + float(i))
+		var side: Vector2 = (b - a).normalized().orthogonal()
+		for s: int in steps:
+			var q: float = float(s) / float(steps)
+			var belly: float = sin(q * PI)
+			out.append(a.lerp(b, q) + Vector2(0, sag * belly) + side * sway * belly)
+	out.append(pts[pts.size() - 1])
+	return out
+
+
+## Lights a pipe from the tank to what it feeds, with a tag at the far end that names it.
+func _draw_trace(pts: PackedVector2Array, k: int) -> void:
+	var pulse: float = 0.55 + 0.25 * sin(_t * 4.0)
+	draw_polyline(pts, Color(1.0, 0.92, 0.6, pulse * 0.5), 15.0)
+	draw_polyline(pts, Color(1.0, 0.97, 0.8, pulse), 2.0)
+	var end: Vector2 = pts[pts.size() - 1]
+	draw_arc(end, 13.0 + 2.0 * sin(_t * 4.0), 0.0, TAU, 24, Color(1.0, 0.95, 0.7, 0.9), 2.5)
+	var font: Font = ThemeDB.fallback_font
+	var words: String = FEEDS[k] if k < FEEDS.size() else ""
+	var w: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var at: Vector2 = end + Vector2(-w * 0.5, -22.0)
+	draw_rect(Rect2(at + Vector2(-5, -13), Vector2(w + 10.0, 18.0)), Color(0.09, 0.085, 0.11, 0.85))
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff4dc"))
 
 
 ## A crank with a dial. The needle is where it's set, and the filled part is how hot the balloon is now.

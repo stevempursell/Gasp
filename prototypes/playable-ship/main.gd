@@ -904,6 +904,8 @@ func _update_held() -> void:
 	# Whatever you're using, or is highlighted for the use key, turns teal. Only one thing at a time.
 	ship.using = ""
 	ship.using_piece = null
+	# Stand by a valve or a burner's crank, or work one, and the pipe it controls lights up all the way to what it feeds.
+	ship.trace = Ship.TRACES.get(t.key, -1) if t != null and choice == "" else -1
 	var in_use: Crate = null
 	# Only what you're actually holding or working is marked. Something merely in reach has its key above it and nothing else.
 	if t != null and choice == "" and hands.held != null:

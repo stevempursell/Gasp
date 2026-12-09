@@ -93,4 +93,48 @@ Still to do, from his ideas (all his "could", so each is shown to him before it'
 - **Rod upgrade** that channels some of a strike into a battery.
 - **Poison effect** for the "bad air" type, when that air type is built.
 - **Sparkle as a repair mechanic**, beyond the finish sparkle that's in now.
-- The poison and sparkle recipes aren't in `third_party/spritefusion-vfx` yet; fetch them from the same page.
+- All 25 recipes, poison and sparkle included, are in `third_party/spritefusion-vfx` (fetched 2026-12-09; see
+  `EFFECTS.md` there).
+
+## Pipe networks: what the audit found, and what's changed (2026-12-09)
+
+**What's there on the Pneuma Horizon.** Five built-in pipes, all carrying heat, all starting at the tank:
+
+| Pipe | Feeds | Worked by | When it bursts |
+|---|---|---|---|
+| Left balloon feed | Left balloon's burner | Left burner crank | Heat leaks out on the way up |
+| Right balloon feed | Right balloon's burner | Right burner crank | The same |
+| Forge feed | The forge | The forge valve, the only valve on the ship | The forge starves |
+| Propeller feed | The propeller | The wheel's throttle | Less push |
+| Scoop pipe | Brings heat from the scoop to the tank | Putting the scoop out | You gather less |
+
+Plus the pipe the player lays from the tank to the boiler, which can have valves fitted on it.
+
+**What was wrong.** Nothing said which pipe a control worked. The pipes all look alike and run together under the
+deck, so they couldn't be followed by eye. The cranks are called burners in the prompt but look like valves.
+
+**Changed now.**
+- Stand by a control (either burner crank, the forge valve, the wheel, the scoop) and its pipe lights up from the
+  tank to what it feeds, with a small tag at the far end naming it.
+- A burst in the ship's own pipe mends with one repair part, like everything else.
+- Three ways of drawing pipes are in the game behind one setting (`Ship.HOSES`): all rigid; the last run up to each
+  balloon as a hanging hose that sags and sways (the one that's on now); every pipe as a hose. Pictures in
+  `captures/pipes-compare.png`. Steve to pick.
+
+**Still open, for Steve.**
+- Whether the hoses should swing with the ship's lean and with gusts, not only sway gently on their own.
+- Colour per network, once sweet air and boost air exist: heat amber, sweet air pale blue, boost its own colour.
+- Whether laying pipe to the boiler earns its keep, or the boiler should simply connect when built.
+- The First Gasp's pipes are part of her painting and can't light up yet.
+
+**Decided by Steve (2026-12-09).**
+- Keep the second style: rigid pipe, with the last run up to each balloon a hanging hose.
+- The hoses swing with the ship's lean. Not with wind ("that's too much").
+- Laying your own pipe is **backlogged until modular ship building**. He always pictured it as part of building the
+  ship in pieces.
+- Until then, the pre-built pipe is re-laid "in a logical manner with valves that can add an interesting play
+  element (if I am low on heat, I'll close off the workshop, for example)".
+
+What that means to build: a tidy pre-built network with one valve per branch that the player has a reason to shut;
+the boiler and later machines join pre-built pipe when they're built, with no pipe to lay; the pipe-laying code and
+its layout stay in the project, switched off, for modular ships.

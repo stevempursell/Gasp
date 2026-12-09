@@ -4883,6 +4883,38 @@ func _demo_vfx() -> void:
 	await shot("sparkle")
 
 
+## Pictures for the pipe networks question: each control lighting its pipe, then the three ways to draw pipes.
+func _demo_pipes() -> void:
+	var f: Flight = game.flight
+	_forced = true
+	Ship.HOSES = 0
+	await get_to(game.hands.things().filter(func(t: Object) -> bool: return t.get("key") == "crank_right")[0].stand)
+	await wait(0.6)
+	await shot("trace-right-burner-rigid")
+	Ship.HOSES = 1
+	await wait(0.3)
+	await shot("trace-right-burner-balloon-hoses")
+	Ship.HOSES = 2
+	await wait(0.3)
+	await shot("trace-right-burner-all-hoses")
+	Ship.HOSES = 1
+	await get_to(game.hands.things().filter(func(t: Object) -> bool: return t.get("key") == "valve")[0].stand)
+	await wait(0.6)
+	await shot("trace-forge-valve")
+	await take_wheel()
+	await wait(1.0)
+	Ship.HOSES = 0
+	await wait(0.2)
+	await shot("whole-ship-rigid")
+	Ship.HOSES = 1
+	await wait(0.2)
+	await shot("whole-ship-balloon-hoses")
+	Ship.HOSES = 2
+	await wait(0.2)
+	await shot("whole-ship-all-hoses")
+	Ship.HOSES = 1
+
+
 ## Pictures of mending: the key over a break, greyed without a spare, then filling as it's held.
 func _demo_mend() -> void:
 	var f: Flight = game.flight
