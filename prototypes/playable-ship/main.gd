@@ -1690,6 +1690,7 @@ func _signal(raft: int) -> bool:
 		return false
 	World.told.append(raft)
 	_jobs_wait = 9.0
+	ship.signalling = 7.0
 	_sounds.play("click", 0.6, 1.5)
 	_sounds.play("bell", 0.7, 1.0)
 	var left: Array[int] = World.untold()

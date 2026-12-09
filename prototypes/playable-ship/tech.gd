@@ -33,7 +33,7 @@ const CARDS: Array[Dictionary] = [
 		"finds": {"instrument": 2}, "needs": {}, "fit": false},
 	{"key": "chart", "branch": 2, "name": "Chart instruments", "does": "It adds a chart of the whole voyage to the logbook.",
 		"finds": {"instrument": 2, "drawing": 1}, "needs": {}, "fit": false},
-	{"key": "signal", "branch": 2, "name": "Signal lamp", "does": "It can flash a message to the rafts from your rail, for when you have news worth sending.",
+	{"key": "signal", "branch": 2, "name": "Signal lamp", "does": "It can flash a message to the rafts from your bridge, for when you have news worth sending.",
 		"finds": {"instrument": 1, "drawing": 1}, "needs": {"part": 1}, "fit": true},
 ]
 

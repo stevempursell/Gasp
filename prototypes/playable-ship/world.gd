@@ -121,7 +121,7 @@ const UPGRADES: Dictionary[String, Dictionary] = {
 	"helmet": {"name": "Diving helmet", "weight": 1.0,
 		"fitted": "The diving helmet's yours now. It goes on whenever you step outside, and it holds air for more than twice as long as the mask."},
 	"signal": {"name": "Signal lamp", "weight": 1.0,
-		"fitted": "The signal lamp's clamped to the rail. Stop beside a raft when you've news for them, and it'll carry it across."},
+		"fitted": "The signal lamp's standing at the bridge window. Stop beside a raft when you've news for them, and it'll carry it across."},
 	"plates": {"name": "Hull plates", "weight": 8.0,
 		"fitted": "The iron plates are on, and rough weather will have a much harder time breaking things."},
 }

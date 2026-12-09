@@ -4623,6 +4623,7 @@ func _lamp_check() -> void:
 	say(o.contains(String(World.SIDES[rafts[0]]["name"])) and o.contains(String(World.SIDES[rafts[1]]["name"])), "then it names both rafts: %s" % o)
 	await _park(first)
 	say(World.told == [rafts[0]], "stopping beside the first raft signals it (%s)" % [World.told])
+	say(game.ship.signalling > 0.0, "and the lamp on the bridge flashes")
 	o = game.objective()
 	say(o.contains(String(World.SIDES[rafts[1]]["name"])) and not o.contains(String(World.SIDES[rafts[0]]["name"])), "and only the other is left to tell: %s" % o)
 	await _park(second)
@@ -4669,6 +4670,11 @@ func _demo_raft() -> void:
 	var rafts: Array[int] = World.stations()
 	await _park(World.SIDES[rafts[0]]["at"] + Vector2(-6, 2))
 	await wait(1.0)
+	game.flight.fitted["signal"] = true
+	game.flight.sonar_built = true
+	game.ship.signalling = 6.5
+	game.player.wake_at(Vector2(-60, -170))
+	await wait(0.3)
 	await shot("raft")
 	await take_wheel()
 	for k: int in 8:

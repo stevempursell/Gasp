@@ -55,6 +55,8 @@ const WINCH := Vector2(100, 0)
 ## Where the Breath Bubble machine stands, in the cabin (the middle of its feet).
 const BUBBLE_MACHINE := Vector2(46, 0)
 const SONAR := Vector2(50, UPPER_Y - 38)
+## The signal lamp stands on the bridge by the chart desk, at the window where a raft can see it.
+const SIGNAL := Vector2(-20, UPPER_Y - 38)
 const SCOOP_HANDLE := Vector2(318, 0)
 const TANK_AT := Vector2(-170, 0)
 const ENGINE := Vector2(-262, 0)
@@ -125,6 +127,8 @@ var pipe_starts: Array[Vector2] = []
 ## Where you are, so a pole can reach the end of the pipe.
 var pipe_held_by: Vector2 = Vector2.INF
 var at_wheel: bool = false
+## Seconds of flashing left on the signal lamp. The game sets it when you signal a raft.
+var signalling: float = 0.0
 var winch: Winch
 ## What the player would grab, or is holding: {"at", "size", "turn"}. Then what the hook would pick up.
 var lit: Dictionary = {}
@@ -287,6 +291,7 @@ func part_stand(part: int) -> Vector2:
 
 
 func _process(dt: float) -> void:
+	signalling = maxf(0.0, signalling - dt)
 	_t += dt
 	# Lamps and balloons try to hang straight, but take a moment to catch up.
 	var h: float = minf(dt, 0.05) / 4.0
@@ -453,6 +458,7 @@ func _draw() -> void:
 	_draw_winch()
 	_draw_bubble_machine()
 	_draw_sonar()
+	_draw_signal()
 	if _painted != null and flight != null and not flight.room_built:
 		# The stores ledger hangs on the hold's wall, by the hammock.
 		_draw_ledger(LEDGER)
@@ -1313,6 +1319,33 @@ func _draw_bench() -> void:
 
 
 ## The Sonar set: a brass box on the upper deck with a horn that turns, listening.
+## The signal lamp: a brass lantern on a short post, shuttered until you've something to say.
+func _draw_signal() -> void:
+	if flight == null or not flight.fitted.has("signal"):
+		return
+	var at: Vector2 = SIGNAL
+	var dark: Color = Color("2a2420")
+	var brass: Color = Color("c9a25a")
+	draw_rect(Rect2(at.x - 2.0, at.y - 22.0, 4.0, 22.0), dark)
+	draw_rect(Rect2(at.x - 6.0, at.y - 3.0, 12.0, 3.0), dark)
+	var box: Rect2 = Rect2(at.x - 8.0, at.y - 40.0, 16.0, 18.0)
+	draw_rect(box.grow(1.5), dark)
+	draw_rect(box, Color("8a6a3a"))
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 3.0)), brass)
+	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 3.0), Vector2(box.size.x, 3.0)), brass)
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-9.0, -41.5), at + Vector2(9.0, -41.5), at + Vector2(0, -49.0)]), dark)
+	# Long and short flashes while it's talking, and a low pilot flame the rest of the time.
+	var lit: float = 0.18
+	if signalling > 0.0:
+		var beat: float = fmod(signalling * 2.6, 4.0)
+		lit = 1.0 if (beat < 1.4 or (beat > 2.0 and beat < 2.5) or (beat > 3.0 and beat < 3.5)) else 0.1
+	var glass: Rect2 = Rect2(at.x - 5.0, at.y - 36.0, 10.0, 10.0)
+	draw_rect(glass, Color("3a2c1c").lerp(Color("fff0b8"), lit))
+	var puff: Texture2D = soft_puff()
+	var r: float = 10.0 + 54.0 * lit
+	draw_texture_rect(puff, Rect2(glass.get_center() - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.5, 0.15 + 0.5 * lit))
+
+
 func _draw_sonar() -> void:
 	if flight == null or not flight.sonar_built:
 		return
