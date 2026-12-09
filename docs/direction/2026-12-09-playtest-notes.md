@@ -9,8 +9,8 @@ Status: `open`, `in progress`, `done (<date>)`.
 |---|---|---|---|
 | 1 | The burners' flame looks bad. | Replace the three flat triangles with a proper animated flame (the effects pack or a painted flame strip). | open |
 | 2 | The crane's extension looks like cardboard. | Repaint the part of the beam the trolley runs out along, to match the painted crane. | open |
-| 3 | The frame that says "you can use this" is jarring. The key above the character already says it. | Remove the frame and the glow round things in reach or in use. Keep only the key prompt. | open |
-| 4 | The hen: remove it, or draw it better and let it walk the deck. | Remove it for now. A painted hen that wanders is a later nicety. | open |
+| 3 | The frame that says "you can use this" is jarring. The key above the character already says it. | Remove the frame and the glow round things in reach or in use. Keep only the key prompt. | done (2026-12-09): nothing in reach is marked; only what you're holding is |
+| 4 | The hen: remove it, or draw it better and let it walk the deck. | Remove it for now. A painted hen that wanders is a later nicety. | done (2026-12-09): removed |
 | 5 | The Stores board needs art. | Paint the ledger and its opened board. | open |
 | 6 | The ship's name placard needs art. | Paint a name plate, one per mark (First Gasp, Second Wind, Pneuma Horizon). | open |
 | 7 | "How do I know what a valve controls?" | Part of the pipe networks task below. | open |
@@ -20,6 +20,37 @@ Status: `open`, `in progress`, `done (<date>)`.
 | 11 | The propeller looks bad. | Paint a propeller and spin the painting. | open |
 | 12 | "How do I fix things?" Nothing walks you from a break to the forge to fitting the spare. | Teach the first break step by step, as the first dive is taught: make the spare at the forge, walk to the break, open the build menu and fit it. | open |
 | 13 | "Tons of art/assets needed to match the same painted quality", for new ships too. | Every visible thing gets painted art; each ship is commissioned as a whole kit of parts at the same pixel size. | open |
+
+## Task: the menus and the fixing mechanic, audited together
+
+Steve, same day: "Audit both the interface and the fixing mechanic together." He then made it exact: by interface
+he means the **menus**, "like the building menu and stuff". And on fixing: "is it best to fix using parts? Should
+there be just one generic part? etc." He had to ask how to fix things at all.
+
+Fixing today: something breaks and a message names it; you make a spare at the forge from scrap (New part, or
+Pipe); you walk to the break, open the build menu, pick the spare and confirm. Nothing on screen links those steps.
+
+The audit covers, from the player's side:
+
+- **Every menu:** the build menu, the forge, the stores, the blueprint wall, the jobs board, the pause and title
+  menus. For each: what it's for, how you open it, what's in it, how many presses to do the common thing, and
+  whether it could go or merge with another.
+- **The whole path of a repair:** how you learn something broke, where, what it costs you while broken, what you
+  need, where you get it, and how you fit it. Count the steps and the menus.
+- **What you fix with.** The questions Steve put: is fitting spare parts the best way to fix at all; should there
+  be one generic part or several kinds; and the alternatives (mend straight from scrap, mend by hand over time,
+  one "repair kit"). Say what each does to the storm's threat and to the forge's reason to exist.
+- **Where the two meet:** today a repair goes through the build menu. Whether fixing should need a menu at all,
+  or just the use key at the break.
+
+**Decided by Steve (2026-12-09):** "the act of fixing should be a progress bar/hold key." So a repair is: stand
+at the break, hold the use key, and a bar fills. What it uses up is still open, for the audit.
+
+Steve then suggested (his word was "perhaps"): fixing gets its own key, **F**, not E, so it needs less describing.
+When you're by something fixable, the F key hovers over the break itself.
+
+Done means: a written audit with pictures from the game, a proposal put to Steve in plain words with a
+recommendation on each question, then the changes he picks.
 
 ## Task: pipe networks (audit and revisit)
 

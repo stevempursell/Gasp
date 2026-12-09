@@ -348,9 +348,9 @@ func restart() -> void:
 		hands.unhook()
 	World.reset()
 	World.mark = start_mark
-	if Marks.fitted != World.mark or ship.built_for != World.mark:
+	if Marks.fitted != World.mark:
+		# A different ship from the one that's built: fit her and build her solid parts again.
 		Marks.fit(World.mark)
-		ship.built_for = Marks.fitted
 		ship.rebuild()
 	_carried_on = false
 	_ending_shown = false
@@ -903,7 +903,8 @@ func _update_held() -> void:
 	ship.using = ""
 	ship.using_piece = null
 	var in_use: Crate = null
-	if t != null and choice == "":
+	# Only what you're actually holding or working is marked. Something merely in reach has its key above it and nothing else.
+	if t != null and choice == "" and hands.held != null:
 		in_use = t.crate
 		if t.key == "menu":
 			ship.using = {"forge": "bench", "stores": "stores"}.get(t.menu, "")

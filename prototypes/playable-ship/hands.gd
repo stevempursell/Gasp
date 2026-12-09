@@ -178,14 +178,13 @@ func things(everything: bool = false) -> Array[Thing]:
 	# While you're carrying something or building, only the places it can go light up.
 	if not everything and (carrying() != null or is_building() or in_menu()):
 		return []
-	var out: Array[Thing] = [
-		_thing("wheel", Ship.HELM, Ship.HELM + Vector2(0, -Ship.HELM_RISE), Vector2(70, 92)),
-		_thing("crank_left", Ship.CRANK_LEFT, Ship.CRANK_LEFT + Vector2(0, -53), Vector2(54, 108)),
-	]
+	# The order matters when two things are equally near, so it stays the same on every ship.
+	var out: Array[Thing] = [_thing("wheel", Ship.HELM, Ship.HELM + Vector2(0, -Ship.HELM_RISE), Vector2(70, 92))]
 	if Ship.HAS_CRANE:
 		out.append(_thing("winch", Ship.WINCH, Ship.WINCH + Vector2(2, -28), Vector2(56, 60)))
 	else:
 		out.append(_thing("line", Ship.LINE_AT, Ship.LINE_AT + Vector2(4, -12), Vector2(44, 36)))
+	out.append(_thing("crank_left", Ship.CRANK_LEFT, Ship.CRANK_LEFT + Vector2(0, -53), Vector2(54, 108)))
 	if Ship.BAG_COUNT > 1:
 		out.append(_thing("crank_right", Ship.CRANK_RIGHT, Ship.CRANK_RIGHT + Vector2(0, -53), Vector2(54, 108)))
 	if Ship.HAS_BENCH:

@@ -1769,7 +1769,7 @@ func _prompt_check() -> void:
 	var names: Array = items.map(func(i: Dictionary) -> String: return i["name"])
 	say(items.size() == 1 and items[0]["action"] == "grab" and items[0]["name"] == "Take wheel", with + "at the wheel, one prompt says what the use key does (%s)" % [names])
 	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and it doesn't cover you")
-	say(game.ship.using == "wheel", with + "the wheel's teal while it's highlighted")
+	say(game.ship.using == "", with + "nothing marks the wheel while it's only in reach: the key above it is enough")
 	await shot_once("prompt-one-thing")
 	await tap("grab")
 	await wait(0.3)
@@ -1808,7 +1808,7 @@ func _prompt_check() -> void:
 		await wait(0.2)
 		items = game.hud.grab_items
 		say(game.hands.by_mouse and game.hands.target != null and game.hands.target.crate == c and items.size() == 1 and items[0]["name"] == "Pick up", "mouse: over the crate, the crate's highlighted (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
-		say(c.in_use and game.ship.using == "crate", "mouse: and it's teal")
+		say(not c.in_use and game.ship.using == "", "mouse: and nothing else marks it")
 		await shot_once("mouse-picks-the-crate")
 		await mouse_to(game._screen(Ship.HELM + Vector2(0, -60)))
 		await wait(0.2)

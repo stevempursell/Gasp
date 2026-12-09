@@ -272,8 +272,6 @@ func rebuild() -> void:
 
 
 var _solids: Array[StaticBody2D] = []
-## Which mark the solid parts were last built for.
-var built_for: int = 0
 
 
 func _solid(r: Rect2, layer: int) -> CollisionShape2D:
@@ -1445,9 +1443,6 @@ func _draw_bench() -> void:
 			draw_circle(fire + Vector2(sin(float(k) * 7.0) * 26.0 * q, -14.0 - 34.0 * q), 2.6 * (1.0 - q) + 0.8, HOTTER)
 	var scared: bool = flight.rough > 0.0 or flight.in_storm() > 0.5 or absf(lean) > 0.2
 	var bob: float = sin(_t * (17.0 if scared else 2.0)) * (1.6 if scared else 0.7)
-	draw_line(nest + Vector2(-17, 0), nest + Vector2(17, 0), DARK, 9.0)
-	draw_line(nest + Vector2(-16, 0), nest + Vector2(16, 0), Color("d9b25f"), 6.0)
-	Crate.draw_hen_head(self, nest + Vector2(0, -13 + bob), 0.8, scared)
 	# What's still to make. The first one fills up as it's made.
 	for i: int in flight.queue.size():
 		var at: Vector2 = Vector2(-330 + 36.0 * float(i), -140.0)
