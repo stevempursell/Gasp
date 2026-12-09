@@ -13,7 +13,7 @@ Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.
 - The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
 - `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
 - `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
-- The current version is **0.0.1**, the first playtest build.
+- The current version is **0.0.2**, the first build that also plays in the browser.
 
 ## Where builds go
 
@@ -45,9 +45,10 @@ test checks it. An update never wipes a player.
 
 1. Raise `config/version` and write the build's entry in `CHANGELOG.md`.
 2. Run the whole check (`tools/check_all.sh`). All pass.
-3. Export, and run a check on the exported Windows build.
+3. Export Windows, Linux, Windows with checks and Web, and run a check on the exported Windows build.
 4. Commit "Playtest X.Y.Z" and tag `vX.Y.Z`.
-5. Copy the export to `F:\Dev\gasp-playtest\windows` and push it with butler, with `--userversion X.Y.Z`.
+5. Copy the Windows export to `F:\Dev\gasp-playtest\windows` and the Web export to `F:\Dev\gasp-playtest\html5`, and push each with butler
+   (channels `windows` and `html5`), with `--userversion X.Y.Z`. On the itch page the `html5` file is the one marked to play in the browser.
 6. Log it below and in `F:\Dev\gasp-playtest\RELEASES.md`.
 
 ## Release log
@@ -56,3 +57,4 @@ test checks it. An update never wipes a player.
 |---|---|---|---|---|---|
 | 2026-12-09 | 0.1.0-dev.2026-12-09 | Windows, 08:24 | `7fd9758` plus uncommitted work | itch `stevemp/skyship-project:windows` | Unnumbered build, pushed by the distribution session before numbering began |
 | 2026-12-09 | 0.0.1 | Windows, 08:35 | `7badc51`, tag `v0.0.1` | itch `stevemp/skyship-project:windows`, build #2651556 | First numbered playtest build. See `CHANGELOG.md` |
+| 2026-12-09 | 0.0.2 | Web and Windows, 10:15 | `772ad75`, tag `v0.0.2` | itch `stevemp/skyship-project:html5`, build #2652592; `:windows`, build #2652594 | First browser build. Same game as 0.0.1. See `CHANGELOG.md` |
