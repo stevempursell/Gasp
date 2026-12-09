@@ -4670,11 +4670,19 @@ func _demo_raft() -> void:
 	await _park(World.SIDES[rafts[0]]["at"] + Vector2(-6, 2))
 	await wait(1.0)
 	await shot("raft")
+	await take_wheel()
+	for k: int in 8:
+		await _park(World.SIDES[rafts[0]]["at"] + Vector2(-6, 2))
+	await shot("raft-from-wheel")
+	await put_down()
 	World.index = World.PLACES.size() - 1
 	World.ended = true
 	World.told = rafts.duplicate()
 	World.home = true
 	game.flight.fitted["plates"] = true
-	await _park(World.PLACES[World.PLACES.size() - 1]["at"] + Vector2(0, 6))
+	game.flight.storm.patches.clear()
+	await take_wheel()
+	for k: int in 8:
+		await _park(World.PLACES[World.PLACES.size() - 1]["at"] + Vector2(-4, 3))
 	await shot("home")
 	World.reset()

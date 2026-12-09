@@ -42,7 +42,7 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 
 | Item | Source and how it was made | Licence | Status |
 |---|---|---|---|
-| The ship, sailor, wreck, raft, boiler, props, HUD pieces and painted sky layers in `prototypes/playable-ship/pictures/` and `sky/` | Generated with Google's Gemini image model through Steve's API key, after Steve's concept art, then cut and fitted by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
+| The ship, sailor, wreck, raft, flagship, boiler, props, HUD pieces and painted sky layers in `prototypes/playable-ship/pictures/` and `sky/` | Generated with Google's Gemini image model through Steve's API key, after Steve's concept art, then cut and fitted by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
 | Pirate Cove v1.0 by bubbabba (16 px side-scroller pack, with day, sunset, night and cursed palettes) | Bought or downloaded by Steve. Zips kept in `art/third-party/pirate-cove/`, which Git ignores | Pack licence: use and edit in free and commercial games. You may not resell or redistribute the assets themselves (edited or not) as, or inside, another asset pack, tileset or template, use them to train AI models, or mint them as NFTs. Credit (bubbabba) appreciated but not required. Keep the pack out of any public repo | Kept in case it is useful, not used in the game yet |
 
 ## Sound and music

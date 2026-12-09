@@ -82,6 +82,7 @@ func _draw() -> void:
 	var w: Vector2 = offset_to(flight, World.at())
 	_draw_rafts()
 	if not World.is_wreck():
+		_draw_flagship(w)
 		_draw_light(w)
 	elif not World.at_station() and not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
 		draw_set_transform(w + Vector2(0, sin(_t * 0.7) * 4.0), sin(_t * 0.4) * 0.02, Vector2.ONE)
@@ -236,6 +237,18 @@ func _tint(c: Color, m: Color) -> Color:
 
 static var _wreck_picture: Texture2D = null
 static var _raft_picture: Texture2D = null
+static var _flagship_picture: Texture2D = null
+
+
+## The flagship Ardent Lamp, moored at the bottom of the storm. The Deep Light is the lamp at her masthead.
+func _draw_flagship(light: Vector2) -> void:
+	if _flagship_picture == null and ResourceLoader.exists("res://pictures/flagship.png"):
+		_flagship_picture = load("res://pictures/flagship.png")
+	if _flagship_picture == null or absf(light.x) > 4200.0 or absf(light.y) > 2800.0:
+		return
+	draw_set_transform(light + Vector2(0, sin(_t * 0.5) * 4.0), sin(_t * 0.3) * 0.01, Vector2.ONE)
+	draw_texture_rect(_flagship_picture, Rect2(-454.0, -58.0, 900.0, 611.0), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 ## Where the rafts moor beside the Deep Light once they've come down, from the light, in pixels.
 const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(720, -110)]
 
@@ -250,7 +263,7 @@ func _draw_rafts() -> void:
 	var rafts: Array[int] = World.stations()
 	for n: int in rafts.size():
 		# A raft floats off your bow when you stop beside it, not behind your own ship.
-		var at: Vector2 = offset_to(flight, World.SIDES[rafts[n]]["at"]) + Vector2(620, 30)
+		var at: Vector2 = offset_to(flight, World.SIDES[rafts[n]]["at"]) + Vector2(400, 20)
 		if World.told.has(rafts[n]):
 			at = offset_to(flight, World.PLACES[World.PLACES.size() - 1]["at"]) + RAFT_HOME[n % RAFT_HOME.size()]
 		if absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
