@@ -8,11 +8,17 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-/c/Users/Steve/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe}"
 JOBS="${JOBS:-10}"
 OUT="${OUT:-$here/check-logs}"
-ALL="trip1 trip2 trip3 trip4 menu credits marks gasp grow mend firstdive helmet lamp
+# The everyday whole check, run before each commit. It takes about a minute.
+ALL="growtrip menu credits marks gasp grow mend firstdive helmet lamp
 ladder prompt panel valve controls inventory repair zoom
 pad:ladder pad:prompt pad:panel pad:valve pad:controls pad:inventory pad:repair pad:zoom
-broken boiler_pipe level calm worst worst_fix line crowded spots hold salvage upgrades voyage save build
+broken boiler_pipe level calm line crowded spots hold salvage upgrades voyage save build
 bubble sonar music chart wall side jobs noscope board"
+# The long ones: sinking to the bottom with nothing and getting back, with and without mending (4 to 7 minutes each).
+# Run them with "tools/check_all.sh slow" before a playtest build. The four old trip checks (trip1 to trip4) are
+# retired from both lists: they end a trip with the proof of concept's card, which is out of the game.
+SLOW="worst worst_fix"
+[ "$*" = "slow" ] && set -- $SLOW
 parts="${*:-$ALL}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 export GODOT OUT here
