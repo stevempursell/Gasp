@@ -4499,3 +4499,51 @@ func _demo_heat() -> void:
 ## A picture of the credits screen.
 func _demo_credits() -> void:
 	await _credits_check()
+
+
+## The first dive is taught one thing at a time, and only on the first wreck.
+func _firstdive_check() -> void:
+	var f: Flight = game.flight
+	var o: String = game.objective()
+	say(o.contains("wheel") and o.contains(World.place()["name"]), "at the start the logbook sends you to the wheel: %s" % o)
+	await take_wheel()
+	o = game.objective()
+	say(game.at_wheel and o.contains("sink") and not o.contains("scoop"), "at the wheel it says how to sink into the storm: %s" % o)
+	f.height = T.STORM_TOP - 8.0
+	o = game.objective()
+	say(o.contains("scoop's reel") and o.contains("leave the wheel"), "in the storm it sends you to the scoop: %s" % o)
+	await put_down()
+	f.height = T.STORM_TOP - 8.0
+	o = game.objective()
+	say(not game.at_wheel and o.contains("scoop's reel") and not o.contains("leave the wheel"), "off the wheel it only says to lower the scoop: %s" % o)
+	f.scoop_out = 1.0
+	o = game.objective()
+	say(o.contains("Take the wheel") and o.contains("glowing currents"), "with the scoop down it sends you back to steer: %s" % o)
+	await take_wheel()
+	f.height = T.STORM_TOP - 8.0
+	f.scoop_out = 1.0
+	f.tank = 0.0
+	o = game.objective()
+	say(game.at_wheel and o.contains("glowing currents") and o.contains("dark knots"), "at the wheel it says what to steer through and what to avoid: %s" % o)
+	f.tank = f.tank_holds()
+	o = game.objective()
+	say(o.contains("enough heat") and o.contains("reel") and o.contains("climb out"), "with enough heat it says to reel in and climb: %s" % o)
+	f.scoop_out = 0.0
+	o = game.objective()
+	say(o.contains("climb out") and not o.contains("reel"), "with the scoop in it only says to climb: %s" % o)
+	f.height = T.START_HEIGHT
+	o = game.objective()
+	say(o.contains("Follow the beacon"), "out of the storm the usual line is back: %s" % o)
+	# On a controller the words are about the stick, not a key.
+	game.hud.device = game.hud.Device.XBOX
+	f.tank = 0.0
+	o = game.objective()
+	say(o.contains("pull the stick down"), "on a controller it talks about the stick: %s" % o)
+	game.hud.device = game.hud.Device.KEYS
+	# After the first wreck the steps are gone.
+	await put_down()
+	World.index = 1
+	o = game.objective()
+	say(not o.contains("Climb up to the wheel"), "later wrecks get the short line: %s" % o)
+	World.index = 0
+	await again()

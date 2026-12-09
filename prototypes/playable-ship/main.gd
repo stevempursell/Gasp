@@ -1420,7 +1420,11 @@ func objective() -> String:
 			return "Cross to %s and bring its big crate back to your deck, keeping an eye on your air." % p["name"]
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
-		if flight.reach(World.at().x) < World.at().y:
+		var short: bool = flight.reach(World.at().x) < World.at().y
+		var step: String = _first_dive(short)
+		if step != "":
+			return step
+		if short:
 			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
 		return "Follow the beacon to %s, then stop beside it and use the winch." % p["name"]
 	if next_seen:
@@ -1434,6 +1438,41 @@ func objective() -> String:
 	if World.pages.has(World.page_id()):
 		return "Look for the next beacon."
 	return "Unpack the crate from %s: hold %s on it." % [p["name"], hud.word_for("grab")]
+
+
+## The first dive of a new voyage, one thing at a time: take the wheel, sink into the storm, lower the scoop, fill
+## the tank, come back up. Each line is there until you've done what it says. After the first wreck the logbook
+## goes back to its short lines, because by then you know how.
+func _first_dive(short: bool) -> String:
+	if World.index != 0 or World.detour >= 0:
+		return ""
+	var use: String = hud.word_for("grab")
+	var keys: bool = hud.device == hud.Device.KEYS
+	var sink: String = ("hold %s" % hud.word_for("down")) if keys else "pull the stick down"
+	var rise: String = ("hold %s" % hud.word_for("up")) if keys else "push the stick up"
+	var deep: bool = flight.in_storm() > 0.02
+	var scoop: bool = flight.scoop_going_out()
+	if not short:
+		if deep or scoop:
+			if scoop:
+				return "That's enough heat to reach %s. Tap %s on the scoop's reel to bring it in, then take the wheel and %s to climb out." % [World.place()["name"], use, rise]
+			return "That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.place()["name"], rise]
+		return ""
+	if scoop:
+		if deep:
+			if at_wheel:
+				return "Steer so the scoop trails through the glowing currents, and the tank will fill. Keep clear of the dark knots of cloud."
+			return "The scoop's down. Take the wheel and steer it through the glowing currents to fill the tank."
+		if at_wheel:
+			return "The scoop's down, but the heat is in the storm below, so %s to sink into it." % sink
+		return "The scoop's down, but the heat is in the storm below. Take the wheel on the bridge and %s to sink into it." % sink
+	if deep:
+		if at_wheel:
+			return "You're in the storm. Press %s to leave the wheel, then tap %s on the scoop's reel, out on the deck, to lower it." % [use, use]
+		return "Tap %s on the scoop's reel, out on the deck, to lower it into the storm." % use
+	if at_wheel:
+		return "The heat is in the storm below, so %s to sink into it." % sink
+	return "You don't have the heat to reach %s yet. Climb up to the wheel on the bridge and press %s to take it." % [World.place()["name"], use]
 
 
 func _add_page(i: int) -> void:
