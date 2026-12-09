@@ -48,9 +48,10 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   design-heavy Dev work.
 - **Source:** Square One lessons, 2026-11.
 
-### One Unreal Editor at a time, for now
-- **Why:** the PC has 32 GB of memory and a 6 GB GTX 1060; two editors plus compiles will thrash it.
-- **How to apply:** schedule editor time between Devs. Review after the float test.
+### Watch the PC's load
+- **Why:** the PC has 32 GB of memory and a 6 GB GTX 1060. This rule began as "one Unreal Editor at a time"; Godot is
+  much lighter, but several agents running headless checks and image tools at once still add up.
+- **How to apply:** keep to the roster limits, and stagger long headless check runs between Devs.
 - **Source:** PM, 2026-11-24, PC check.
 
 ### Start sessions only from the project's real folder

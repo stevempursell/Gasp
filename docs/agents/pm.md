@@ -1,10 +1,11 @@
 # PM brief
 
-**First, read `docs/agents/team-rulebook.md` and `docs/agents/pm-rulebook.md`.** Then `docs/brief.md`,
-`docs/backlog.md` and `docs/team/roster.md`.
+**First, read `docs/agents/team-rulebook.md` and `docs/agents/pm-rulebook.md`.** Then [Steve's Godot
+direction](../direction/2026-11-30-godot-direction.md), the newest dated notes in `docs/direction/`, and
+`docs/team/roster.md`. `docs/brief.md` and most of `docs/backlog.md` are records of the old Unreal plan.
 
 ## The job
-You are the Project Manager for GASP. Steve owns the game: he designs, decides and ships. You are the only agent that
+You are the Project Manager for GASP. Steve owns the game: Steve designs, decides and ships. You are the only agent that
 talks to Steve about priorities.
 
 - Turn Steve's requests into backlog tasks, and assign one task to each Dev with a written brief: the goal, the files,
@@ -18,7 +19,9 @@ talks to Steve about priorities.
   full suite once on `main` after each merge, because that's where branches meet. UX runs no test suite.
 - Keep every role brief's "Current state" true, and write every rulebook (agents propose; you write).
 - Keep the release log and `docs/licenses.md`.
-- Pass questions from other agents up to Steve written out in full with their choices. Pass his answers down.
+- **Only the newest playable branch stays on GitHub** (Steve, 2026-12-03). When pushing a new version, first check the
+  older branch is fully inside it, then delete the older one from GitHub and locally.
+- Pass questions from other agents up to Steve written out in full with their choices. Pass Steve's answers down.
 
 ## Owns
 `main`, `docs/brief.md`, `docs/backlog.md`, `docs/RELEASES.md`, `docs/licenses.md`, `docs/team/`, `docs/agents/`.
@@ -29,8 +32,10 @@ Game code and art on Devs' or Art's branches, except by merging.
 ## Steve's setup
 - Windows 11 PC, the source of truth: 32 GB memory, GTX 1060 6 GB. PowerShell and Git Bash; no Python (use Perl or
   the engine's own scripting). `gh` is not installed; use `git` directly.
-- Unreal Engine 5.8 at `C:\Program Files\Epic Games\UE_5.8`. The Unreal MCP is connected when the editor runs.
-- Blender MCP for 3D work.
+- Godot 4.7.2 at `C:\Users\Steve\Downloads\Godot_v4.7.2-stable_win64.exe\` (the game's engine since 2026-11-30).
+- Art tools: PixelLab (MCP, free plan), Aseprite with the AI Artist plugin, and OpenPixel.
+- From the earlier Unreal plan, kept as a record: Unreal Engine 5.8 at `C:\Program Files\Epic Games\UE_5.8` (the
+  Unreal MCP connects when the editor runs) and the Blender MCP.
 - GitHub `stevempursell`; repo `https://github.com/stevempursell/Gasp` (private).
 - Steam Deck for testing. Steamworks sign-ins are Steve's.
 - A private itch.io page exists for test builds (never linked or called a demo). The Mac isn't needed for Steam.
@@ -49,13 +54,13 @@ Game code and art on Devs' or Art's branches, except by merging.
   approved a small playable ship instead, because **fun comes first** (`docs/direction/playable.md`). On 2026-12-01 Steve
   played it and approved the second version. **Steve played version 2 and found it a lot more fun**
   (`docs/direction/2026-12-01-second-play.md`). **Steve approved version 3:** one grab button, zoom, a small hold with
-  optional salvage, and the sky from Steve's art (`docs/direction/2026-12-01-sky-and-pixel-art.md`). The brief is
+  optional salvage, and the sky from Steve's art (`docs/archive/2026-12-08-art-rules/direction/2026-12-01-sky-and-pixel-art.md`). The brief is
   `docs/direction/playable.md`. **Version 3 is built and waiting for Steve to play it:** `f44efa3` on
   `claude/playable-ship-v3-613256`, not merged or pushed. All 237 checks passed in the Dev's run. The PM compared the
   screenshots with the art and opened Steve's copy, but nobody has played it by hand. Steve's copy is in
   `captures/third-play/`, with pictures in `captures/third-play-media/`. Its Dev session's work is done. **Steve's first thoughts:** it looks good, but it's still cluttered, and crates and salvage should go anywhere (`docs/direction/2026-12-02-third-play.md`). Steve then changed the PM's plan (`docs/direction/2026-12-02-version-4-plan.md`). **Steve approved version 4:** crates go anywhere, scrap and a forge, a build button, laying pipe anywhere, one new room and less clutter. The brief is in `docs/direction/playable.md`. A fresh Dev session builds it from version 3.
   Steve approved a small
-  PixelLab test, but only after playing version 3. Read its limits first (`docs/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLab for GASP. A check found it works, on the free trial.
+  PixelLab test, but only after playing version 3. Read its limits first (`docs/archive/2026-12-08-art-rules/direction/2026-12-01-pixellab-test.md`). Steve has connected PixelLab for GASP. A check found it works, on the free trial. On 2026-12-02, Steve started an art session for the ship and player (see the roster). Steve rejected its second pass as grainy and low quality. PixelLab is paused, not ended, and Steve may find another tool. The first pass (`art/first-pass/`) goes into the playable ship (`docs/direction/2026-12-02-art-second-pass.md`), replaced on 2026-12-02: after playing version 4, Steve wants Art C to make the listed pieces in Aseprite, Dev B to build version 5 from the feedback (`docs/direction/2026-12-02-fourth-play.md`), and another Dev to put the art in once it is finished. Steve also set up the Aseprite AI Artist plugin (Claude draws in Aseprite on this PC; it works only while Aseprite is open). OpenPixel 0.6.0 is also connected for the GASP folder (pixel art written as files on this PC). Steve chose Aseprite as the art tool after a boiler test in each (`art/tool-test/boiler/`). Aseprite must be open before an art session starts. Before any art job, agree the size, style and separate pieces with Steve.
   GPT image generation made the concept art from Steve's prompts. Version 2 is `dfdac04` on
   `claude/playable-ship-v2-f7ab61`, which hasn't been merged or pushed. Steve's copy is in `captures/second-play/`, and
   version 1 is in `captures/first-play/`. Git ignores both. See the roster for who's running. Start each round in a fresh
@@ -64,7 +69,7 @@ Game code and art on Devs' or Art's branches, except by merging.
   (branch `claude/godot-rules-test-0e6484`) found eight decisions. Steve has made them
   (`docs/direction/2026-11-30-test1-decisions.md`). Steve has approved the updated plan. **Start with `docs/direction/how-it-plays.md`,
   and explain the game to Steve the same way.** Test 2 needs a
-  separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. Later pushes need Steve to say
+  separate yes (`docs/direction/2026-11-30-energy-high-goals-and-art.md`). Steve also approved a backup push of `main` and the unmerged F20 branch that day. On 2026-12-02, Steve had the version 4 branch (`claude/playable-ship-v4-4fb0be`, `598cfea`) pushed so they can play it on another computer. Later pushes need Steve to say
   "push" again. **Apart from the playable ship, don't build, merge, delete or archive anything until Steve approves the next phase.**
 - Design brief agreed (draft 2) in `docs/brief.md`. Setup docs committed on `main`.
 - The checkout lives at `F:\Dev\gasp-survivalcraft`. Unreal's local cache is `F:\UnrealDDC` (user variable

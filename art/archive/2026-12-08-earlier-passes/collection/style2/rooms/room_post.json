@@ -1,0 +1,38 @@
+{ "frames": [
+   {
+    "filename": "Sprite 0.",
+    "frame": { "x": 0, "y": 0, "w": 16, "h": 80 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 80 },
+    "sourceSize": { "w": 16, "h": 80 },
+    "duration": 100
+   },
+   {
+    "filename": "Sprite 1.",
+    "frame": { "x": 16, "y": 0, "w": 16, "h": 80 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 80 },
+    "sourceSize": { "w": 16, "h": 80 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3.18.6-x64",
+  "image": "room_post.png",
+  "format": "RGBA8888",
+  "size": { "w": 32, "h": 80 },
+  "scale": "1",
+  "frameTags": [
+   { "name": "wood", "from": 0, "to": 0, "direction": "forward", "color": "#000000ff" },
+   { "name": "iron", "from": 1, "to": 1, "direction": "forward", "color": "#000000ff" }
+  ],
+  "layers": [
+   { "name": "post", "opacity": 255, "blendMode": "normal" }
+  ],
+  "slices": [
+  ]
+ }
+}

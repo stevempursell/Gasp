@@ -10,7 +10,7 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.
-- **How to apply:** never invent Steve's story or reasons. Label any placeholder as invented and ask him.
+- **How to apply:** never invent Steve's story or reasons. Label any placeholder as invented and ask Steve.
 - **Source:** Square One lessons, 2026-11.
 
 ### Never link the private test build
@@ -26,7 +26,7 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 
 ### Ask Steve before every deploy or post, in your own session
 - **Why:** a relayed approval isn't Steve's approval.
-- **How to apply:** show what's going out and wait for his yes in your session.
+- **How to apply:** show what's going out and wait for Steve's yes in your session.
 - **Source:** Square One lessons, 2026-11.
 
 ### Keep screenshots at every milestone

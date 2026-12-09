@@ -1,5 +1,9 @@
 # Controller layout: walking, building and the helm
 
+> **Out of date (2026-11-30).** This is from the old Unreal first-person game, kept as a record. GASP is now a Godot
+> side-view game: follow [Steve's Godot direction](../direction/2026-11-30-godot-direction.md) and the newest notes in
+> `docs/direction/`.
+
 UX spec, 2026-11-25, draft for Steve's review. Gamepad only; Steam Deck first. The HUD is in `hud-spec.md`.
 
 The bindings below were read from `Source/Gasp/Private/Play/Player/GaspPlayerInput.cpp` and

@@ -1,5 +1,9 @@
 # Float-test HUD (backlog F12)
 
+> **Out of date (2026-11-30).** This is from the old Unreal first-person game, kept as a record. GASP is now a Godot
+> side-view game: follow [Steve's Godot direction](../direction/2026-11-30-godot-direction.md) and the newest notes in
+> `docs/direction/`.
+
 UX spec, 2026-11-25; Steve decided its choices the same day (see "Choices for Steve"). A Dev builds F12
 from this. Controller layouts are in `controls.md`.
 
