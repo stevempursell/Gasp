@@ -140,6 +140,8 @@ static var sides_done: Array[int] = []
 static var told: Array[int] = []
 ## The rafts have followed you down to the Deep Light, and you've met them there.
 static var home: bool = false
+## Which ship you fly: 1 the First Gasp, 2 the Second Wind, 3 the Pneuma Horizon.
+static var mark: int = 3
 
 
 static func reset() -> void:
@@ -150,6 +152,7 @@ static func reset() -> void:
 	sides_done = []
 	told = []
 	home = false
+	mark = 3
 
 
 static func place() -> Dictionary:
@@ -243,13 +246,14 @@ static func add_page(i: int) -> bool:
 
 static func to_save() -> Dictionary:
 	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate(),
-		"told": told.duplicate(), "home": home}
+		"told": told.duplicate(), "home": home, "mark": mark}
 
 
 static func from_save(d: Dictionary) -> void:
 	index = clampi(int(d.get("index", 0)), 0, PLACES.size() - 1)
 	ended = bool(d.get("ended", false))
 	home = bool(d.get("home", false))
+	mark = int(d.get("mark", 3))
 	told = []
 	for t: Variant in d.get("told", []):
 		told.append(int(t))

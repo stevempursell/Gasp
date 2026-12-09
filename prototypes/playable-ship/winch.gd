@@ -28,7 +28,7 @@ class Load:
 var flight: Flight
 var crates: Array[Crate] = []
 ## Where the trolley is. Out on the boom, it can go higher than the beam.
-var at: Vector2 = Vector2(230, Ship.BEAM_Y)
+var at: Vector2 = Vector2(Ship.WINCH_START_X, Ship.BEAM_Y)
 var length: float = SHORTEST
 ## How far the rope is from straight down the ship, and how fast that's changing.
 var swing: float = 0.0

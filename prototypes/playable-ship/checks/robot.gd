@@ -9,6 +9,7 @@ const Tech := preload("res://tech.gd")
 const Jobs := preload("res://jobs.gd")
 const World := preload("res://world.gd")
 const Ship := preload("res://ship.gd")
+const Marks := preload("res://marks.gd")
 const Crate := preload("res://crate.gd")
 const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
@@ -3400,6 +3401,37 @@ func _title_check() -> void:
 
 
 ## The credits and licences screen: it opens from Extras, names everything borrowed, and scrolls on a controller.
+## A ship's shape comes from her own file, and fitting her puts every measurement back.
+func _marks_check() -> void:
+	say(Marks.fitted == 3 and Marks.name_of(3) == "Pneuma Horizon", "the game starts in the Pneuma Horizon (%d, %s)" % [Marks.fitted, Marks.name_of(3)])
+	var helm: Vector2 = Ship.HELM
+	var ladders: int = Ship.LADDERS.size()
+	var tank: Rect2 = Pipes.TANK
+	var zones: int = Flight.ZONES.size()
+	var clear: int = Place.KEEP_CLEAR.size()
+	var rooms: int = Ship.INDOORS.size()
+	var floors: int = Place.FLOORS.size()
+	Ship.HELM = Vector2.ZERO
+	Ship.LADDERS = []
+	Ship.INDOORS = []
+	Ship.DECK_LEFT = 0.0
+	Pipes.TANK = Rect2()
+	Flight.ZONES = []
+	Place.KEEP_CLEAR = []
+	Place.FLOORS = []
+	Marks.fit(3)
+	say(Ship.HELM == helm and Ship.LADDERS.size() == ladders and Ship.INDOORS.size() == rooms and Ship.DECK_LEFT == -432.0, "fitting her puts the decks, ladders, wheel and rooms back")
+	say(Pipes.TANK == tank and Flight.ZONES.size() == zones and Place.KEEP_CLEAR.size() == clear and Place.FLOORS.size() == floors, "and the pipes' tank, the weather's marks and the floors")
+	World.mark = 3
+	var kept: Dictionary = World.to_save()
+	World.mark = 1
+	World.from_save(kept)
+	say(World.mark == 3, "the save remembers which ship you fly")
+	Marks.fit(9)
+	say(Marks.fitted == Marks.FIRST, "a ship that doesn't exist falls back to the first one")
+	Marks.fit(3)
+
+
 func _credits_check() -> void:
 	game.voyage_in_checks = true
 	game.save_file = CHECK_SAVE

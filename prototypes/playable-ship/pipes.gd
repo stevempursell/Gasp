@@ -11,25 +11,25 @@ const T := preload("res://tuning.gd")
 const STEP := T.GRID
 const ORIGIN := Vector2(T.GRID * 0.5, -T.GRID * 0.5)
 ## The grid covers this much of the ship, in cells.
-const LEFT := -24
-const RIGHT := 24
-const TOP := -17
-const BOTTOM := 8
+static var LEFT := -24
+static var RIGHT := 24
+static var TOP := -17
+static var BOTTOM := 8
 ## The four ways a piece can go.
 ## The cabin: under its roof, and left of its open side.
-const CABIN_RIGHT := -166.0
-const CABIN_CEILING := -156.0
+static var CABIN_RIGHT := -166.0
+static var CABIN_CEILING := -156.0
 ## The tank, which pipe can start or end in.
-const TANK := Rect2(-154, -116, 84, 116)
+static var TANK := Rect2(-154, -116, 84, 116)
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Solid things pipe has to go around.
-const SOLID: Array[Rect2] = [
+static var SOLID: Array[Rect2] = [
 	Rect2(-30, 28, 200, 88),        # The iron keel
 	Rect2(-520, -60, 74, 60),       # The workshop
 	Rect2(-318, -52, 60, 52),       # The engine
 ]
 ## The hull below the deck, where pipe is inside.
-const HULL: PackedVector2Array = [
+static var HULL: PackedVector2Array = [
 	Vector2(-534, 22), Vector2(520, 22), Vector2(505, 62), Vector2(440, 138),
 	Vector2(340, 172), Vector2(-390, 172), Vector2(-480, 132), Vector2(-528, 70)]
 

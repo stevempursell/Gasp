@@ -5,6 +5,7 @@ extends Node2D
 ## ship leans. The camera then shows the ship tipping, or keeps the ship still and tips the sky in
 ## the steady view. Because the floors never move under anyone's feet, walking doesn't jitter.
 
+const Marks := preload("res://marks.gd")
 const T := preload("res://tuning.gd")
 const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
@@ -31,14 +32,6 @@ const Settings := preload("res://settings.gd")
 const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
 
-## The cargo at the start: what it is, then where its bottom edge sits.
-static var START: Array[Array] = [
-	[Crate.Kind.PUMPKIN, Vector2(-180, Ship.UPPER_Y)],
-	[Crate.Kind.BOTTLES, Vector2(-300, 0)],
-	[Crate.Kind.FISH, Vector2(-260, Ship.HOLD_FLOOR)],
-	[Crate.Kind.BOTTLES, Vector2(-180, Ship.HOLD_FLOOR)],
-	[Crate.Kind.APPLES, Vector2(200, 0)],
-]
 ## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
 	["The left balloon's pipe burst", "Most of its heat sprays out on the way.", "inside the cabin"],
@@ -88,7 +81,7 @@ var _camera: Camera2D
 var _sky: PaintedSky
 var _front: ColorRect
 var _drift: float = 0.0
-var _look: Vector2 = Vector2(50, -110)
+var _look: Vector2 = Ship.VIEW_REST
 var _zoom: float = T.ZOOM_HOME
 ## How far players have zoomed in at the wheel. It's remembered for next time, even after starting again.
 var wheel_zoom: float = 1.0
@@ -136,6 +129,7 @@ var _ending_shown: bool = false
 
 
 func _ready() -> void:
+	Marks.fit(World.mark)
 	_add_controls()
 	var behind: CanvasLayer = CanvasLayer.new()
 	behind.layer = -10
@@ -389,12 +383,12 @@ func restart() -> void:
 	_set_gravity(Vector2.DOWN)
 	_level_moment = 0.0
 	_start_weight = flight.stores.weight()
-	for item: Array in START:
+	for item: Array in Ship.CARGO_START:
 		var c: Crate = _add_crate(item[0], item[1])
 		_level_moment += c.mass * c.trim_x
 		_start_weight += c.mass
 	player = Player.new()
-	player.setup(Vector2(140, 0))
+	player.setup(Ship.PLAYER_START)
 	player.crates = crates
 	_connect_player()
 	add_child(player)
@@ -967,7 +961,7 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	var at: Vector2 = player.shown_position().rotated(shown)
 	# Close in, the view stays on you. Far out, it shows the whole ship and only leans your way.
 	var close: float = clampf((_zoom - 0.8) / 0.8, 0.0, 1.0)
-	var want: Vector2 = Vector2(50.0 + at.x * T.LOOK_AHEAD, -110.0).lerp(Vector2(at.x, at.y - 50.0), close)
+	var want: Vector2 = Vector2(Ship.VIEW_REST.x + at.x * T.LOOK_AHEAD, Ship.VIEW_REST.y).lerp(Vector2(at.x, at.y - 50.0), close)
 	if on_wreck():
 		want = Vector2(at.x - 60.0, -90.0)
 	elif at_wheel or choice != "":
@@ -1294,8 +1288,6 @@ func boiler_on_wreck() -> bool:
 
 # --- Boarding: get a line on the wreck, haul it alongside, and walk across ---
 
-## Where the wreck's middle sits once it's alongside, from the middle of the ship.
-const DOCK := Vector2(990, 14)
 const HAUL_IN := 150.0
 var boarding: bool = false
 var boarding_in_checks: bool = false
@@ -1333,8 +1325,8 @@ func _step_dock(dt: float) -> void:
 		_cast_off()
 		return
 	if not docked:
-		_wreck.position = _wreck.position.move_toward(DOCK, HAUL_IN * dt)
-		if _wreck.position.distance_to(DOCK) < 0.5:
+		_wreck.position = _wreck.position.move_toward(Ship.DOCK, HAUL_IN * dt)
+		if _wreck.position.distance_to(Ship.DOCK) < 0.5:
 			_dock()
 	var off: Vector2 = _wreck.position.rotated(flight.lean)
 	flight.x = World.at().x - off.x / T.UNIT
@@ -1349,11 +1341,11 @@ func _step_dock(dt: float) -> void:
 
 func _dock() -> void:
 	docked = true
-	_wreck.position = DOCK
+	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
-	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, DOCK.x + WreckDeck.DECK_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + WreckDeck.DECK_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
 	for i: int in winch.salvage_left.duplicate():
-		var c: Crate = _add_crate(Winch.salvage_kind(i), DOCK + Vector2(World.salvage()[i][1], -14.0))
+		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.reset_physics_interpolation()
 		_wreck_crates[c] = i
 	winch.salvage_left.clear()
@@ -1509,10 +1501,6 @@ func _show_next() -> void:
 	save_now()
 
 
-## The sealed parts of the ship, where you can breathe: the bridge, the machine deck and the hold.
-const INDOORS: Array[Rect2] = [Rect2(-270, -262, 345, 96), Rect2(-440, -170, 515, 172), Rect2(-360, 2, 620, 170)]
-## Where you come to after blacking out.
-const WAKE_AT := Vector2(-110, 0)
 var air_in_checks: bool = false
 var _air_warned: bool = false
 var _blackout: float = 0.0
@@ -1535,7 +1523,7 @@ func _step_air(dt: float) -> void:
 	if in_bubble(at):
 		indoors = true
 		from = "Breath Bubble"
-	for r: Rect2 in INDOORS:
+	for r: Rect2 in Ship.INDOORS:
 		if r.has_point(at):
 			indoors = true
 			from = "Cabin air"
@@ -1554,7 +1542,7 @@ func _step_air(dt: float) -> void:
 			hud.say("Your %s is running low, so get inside where you can breathe." % ("helmet" if helmet else "mask"), 4.0)
 		if player.air <= 0.0 and not player.overboard and not player.hauling:
 			# Out of air: everything goes dark, and you come to on the cabin floor.
-			player.wake_at(WAKE_AT)
+			player.wake_at(Ship.WAKE_AT)
 			player.air = T.AIR_WAKE
 			_blackout = 2.5
 			hud.say("You blacked out, and came to inside, gasping.", 5.0)

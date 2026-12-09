@@ -17,7 +17,7 @@ enum Part { PIPE_LEFT, PIPE_RIGHT, PIPE_SCOOP, PIPE_WORKSHOP, PIPE_BOILER, BURNE
 enum Out { COOLING, BURNER, PROPELLER, WORKSHOP, LEAK, VENT, BOILER }
 
 ## Where the weather can hit the ship, and what might break there.
-const ZONES: Array[Array] = [
+static var ZONES: Array[Array] = [
 	[Vector2(-262, -478), [Part.BURNER_LEFT, Part.PIPE_LEFT]],
 	[Vector2(262, -478), [Part.BURNER_RIGHT, Part.PIPE_RIGHT]],
 	[Vector2(-500, 60), [Part.PROPELLER, Part.PIPE_LEFT, Part.PIPE_WORKSHOP]],
@@ -26,7 +26,7 @@ const ZONES: Array[Array] = [
 	[Vector2.ZERO, [Part.SCOOP, Part.PIPE_SCOOP]],   # The scoop itself. It moves, so scoop_at() finds it.
 ]
 const SCOOP_ZONE := 5
-const SCOOP_ANCHOR := Vector2(470, 110)
+static var SCOOP_ANCHOR := Vector2(470, 110)
 
 var storm: Storm = Storm.new()
 
@@ -692,4 +692,4 @@ func reach_if_fixed(goal_x: float) -> float:
 # --- The winch ---
 
 ## Where the boiler has to be, in pixels from the middle of the ship with the sky the right way up.
-const WINCH_REACH := Rect2(500, -480, 780, 720)
+static var WINCH_REACH := Rect2(500, -480, 780, 720)

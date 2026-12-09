@@ -106,6 +106,29 @@ const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
 static var LEDGER := Rect2(100, 98, 34, 50)
 
+## The cargo at the start: what it is, then where its bottom edge sits.
+static var CARGO_START: Array[Array] = [
+	[Crate.Kind.PUMPKIN, Vector2(-180, UPPER_Y)],
+	[Crate.Kind.BOTTLES, Vector2(-300, 0)],
+	[Crate.Kind.FISH, Vector2(-260, HOLD_FLOOR)],
+	[Crate.Kind.BOTTLES, Vector2(-180, HOLD_FLOOR)],
+	[Crate.Kind.APPLES, Vector2(200, 0)],
+]
+## Where the wreck's middle sits once it's alongside, from the middle of the ship.
+static var DOCK := Vector2(990, 14)
+## The sealed parts of the ship, where you can breathe: the bridge, the machine deck and the hold.
+static var INDOORS: Array[Rect2] = [Rect2(-270, -262, 345, 96), Rect2(-440, -170, 515, 172), Rect2(-360, 2, 620, 170)]
+## Where you come to after blacking out.
+static var WAKE_AT := Vector2(-110, 0)
+## Where you stand when a voyage begins.
+static var PLAYER_START := Vector2(140, 0)
+## Where your safety line is made fast: for the bow side, then for the stern side.
+static var LINE_ANCHORS: Array[Vector2] = [Vector2(392, -108), Vector2(-500, UPPER_Y - 50.0)]
+## How far along the beam the trolley starts.
+static var WINCH_START_X := 230.0
+## Where the view rests when nothing is pulling it.
+static var VIEW_REST := Vector2(50, -110)
+
 var flight: Flight
 var lean: float = 0.0
 ## The trolley and the hook, part way between two physics steps.

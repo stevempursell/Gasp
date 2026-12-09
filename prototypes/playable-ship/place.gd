@@ -8,7 +8,7 @@ const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
 
 ## Controls, ladders and machines. Nothing can be put over these, so you can always reach them and climb.
-const KEEP_CLEAR: Array[Rect2] = [
+static var KEEP_CLEAR: Array[Rect2] = [
 	Rect2(-432, -60, 74, 60),        # The workbench
 	Rect2(-292, -52, 60, 52),        # The engine
 	Rect2(-234, -124, 170, 124),     # The tank and the workshop's valve

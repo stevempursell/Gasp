@@ -508,9 +508,7 @@ func wake_at(feet_at: Vector2) -> void:
 
 
 func line_anchor() -> Vector2:
-	if position.x > 0.0:
-		return Vector2(392, -108)
-	return Vector2(-500, Ship.UPPER_Y - 50.0)
+	return Ship.LINE_ANCHORS[0] if position.x > 0.0 else Ship.LINE_ANCHORS[1]
 
 
 # --- Drawing ---
