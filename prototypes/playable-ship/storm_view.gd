@@ -320,27 +320,16 @@ func _draw_next_far_away() -> void:
 		for k: int in 5:
 			draw_circle(at + Vector2(0, 240), 150.0 - 26.0 * float(k), Color(1.0, 0.78, 0.45, 0.09 * clear * glow))
 		return
-	draw_set_transform(at + Vector2(0, sin(_t * 0.6) * 5.0), -0.04, Vector2(0.95, 0.95))
-	var m: Color = Color(1, 1, 1, clear)
-	var body: PackedVector2Array = PackedVector2Array([
-		Vector2(-190, -20), Vector2(-120, -20), Vector2(-120, -150), Vector2(-85, -190), Vector2(-50, -150),
-		Vector2(-50, -20), Vector2(170, -20), Vector2(130, 60), Vector2(-140, 60)])
-	var edge: PackedVector2Array = body.duplicate()
-	edge.append(body[0])
-	draw_colored_polygon(body, _tint(Color("4f6580"), m))
-	draw_polyline(edge, _tint(DARK, m), 5.0)
-	for p: Vector2 in [Vector2(-85, -140), Vector2(-85, -100), Vector2(-85, -60), Vector2(-90, 15), Vector2(-30, 20), Vector2(40, 20)]:
-		var on: float = 0.65 + 0.35 * sin(_t * 1.7 + p.x + p.y)
-		draw_rect(Rect2(p - Vector2(8, 10), Vector2(16, 20)), _tint(Color("ffe9a0") * Color(1, 1, 1, on), m))
-	var size: Vector2 = T.TANKS[1]["size"]
-	var gives: String = World.next_place()["gives"]
-	if gives == "tank":
-		Ship.draw_tank(self, Vector2(60, -18), size, 0.55, _t, clear)
-	else:
-		draw_circle(Vector2(60, -18.0 - size.y * 0.5), 52.0, _tint(Color("2d2231"), m))
-		Art.draw_thing(self, gives, Vector2(60, -18.0 - size.y * 0.5), 2.6)
-	var pulse: float = fmod(_t * 0.6, 1.0)
-	draw_arc(Vector2(60, -18.0 - size.y * 0.5), 95.0 + 60.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, (1.0 - pulse) * clear), 5.0)
+	# A long way off she's the painted wreck, small and hazed by the air between, with one lamp still winking.
+	if _wreck_picture == null and ResourceLoader.exists("res://pictures/wreck.png"):
+		_wreck_picture = load("res://pictures/wreck.png")
+	draw_set_transform(at + Vector2(0, sin(_t * 0.6) * 5.0), -0.04, Vector2(0.62, 0.62))
+	if _wreck_picture != null:
+		draw_texture_rect(_wreck_picture, Rect2(-309.0, -190.0, 559.5, 379.5), false, Color(0.72, 0.80, 0.94, 0.82 * clear))
+	var wink: float = 0.5 + 0.5 * sin(_t * 1.7)
+	var lamp: Texture2D = Ship.soft_puff()
+	draw_texture_rect(lamp, Rect2(Vector2(60, -70) - Vector2(46, 46), Vector2(92, 92)), false, Color(1.0, 0.86, 0.55, (0.25 + 0.45 * wink) * clear))
+	draw_texture_rect(lamp, Rect2(Vector2(60, -70) - Vector2(14, 14), Vector2(28, 28)), false, Color(1.0, 0.96, 0.82, (0.5 + 0.5 * wink) * clear))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
