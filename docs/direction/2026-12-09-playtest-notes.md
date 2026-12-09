@@ -183,3 +183,23 @@ her stern so it doesn't block the bow.
 - Nobody has played this with their hands. The numbers (10 scrap; 20 scrap and 3 drawings) are first guesses.
 - The Pneuma Horizon still asks you to lay pipe to the boiler. Pre-built pipe with valves is the next batch.
 - The board's jobs haven't been audited against "does this send you into the storm".
+
+## Oxygen on the open ships (built 2026-12-09, Steve's design)
+
+Steve's rules: it's a gas giant, so there is no good air in the open sky at any height; oxygen comes in pockets you
+scoop. His idea for the valve: one scoop, and a changeover between the oxygen tank and the heat tank depending on
+what you're trying to scoop, forgiving if you mix them a little by accident.
+
+- The First Gasp and the Second Wind each have an **oxygen tank** (four and six minutes of breathing). It starts
+  full, runs down while you breathe by the wheel, and tops your mask up out of the same supply. Empty, you're on
+  your mask everywhere.
+- **Pale pockets** drift in the storm, richer the deeper they lie. With the **changeover lever** on oxygen, the
+  scoop fills the oxygen tank in one and gathers no heat; on heat, a pocket gives nothing.
+- **Mixing:** heat scooped with the lever on oxygen is lost and makes the air stale. A few seconds does nothing.
+  Badly stale air is used up a third faster at worst, and it clears by itself in under a minute.
+- The lever is a lever with an amber and a blue lamp, so it never reads as one of the heat valves. The HUD has a
+  pale bar under the heat bar and a dot beside whichever tank the scoop is feeding.
+- The Pneuma Horizon keeps her cabin air for now. Pockets are data with a "kind", ready for the other air types.
+
+Not done: the pockets are code-drawn and want painting; they aren't on the radar; nobody has played it, so the tank
+sizes and pocket richness are first guesses; the Pneuma Horizon needs the same system with rooms.

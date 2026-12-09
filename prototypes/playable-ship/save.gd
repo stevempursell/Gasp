@@ -66,6 +66,9 @@ static func pack(game: Node) -> Dictionary:
 	flight["outs"] = f.outs.duplicate()
 	flight["boiler_at"] = _v(f.boiler_at)
 	flight["room_at"] = _v(f.room_at)
+	flight["air_tank"] = f.air_tank
+	flight["scoop_to"] = f.scoop_to
+	flight["stale"] = f.stale
 	flight["fitted"] = f.fitted.keys()
 	flight["known"] = f.known.keys()
 	flight["pinned"] = f.pinned
@@ -168,6 +171,10 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	for i: int in mini(f.outs.size(), (flight.get("outs", []) as Array).size()):
 		f.outs[i] = float(flight["outs"][i])
 	f.boiler_at = _to_v(flight["boiler_at"])
+	# Saves from before the oxygen tank start with a full one.
+	f.air_tank = clampf(float(flight.get("air_tank", Flight.AIR_HOLDS)), 0.0, Flight.AIR_HOLDS)
+	f.scoop_to = int(flight.get("scoop_to", 0)) if Flight.AIR_HOLDS > 0.0 else 0
+	f.stale = float(flight.get("stale", 0.0))
 	f.room_at = _to_v(flight["room_at"])
 	f.fitted.clear()
 	for k: Variant in flight["fitted"]:

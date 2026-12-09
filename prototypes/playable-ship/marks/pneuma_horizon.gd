@@ -72,6 +72,7 @@ static func fit() -> void:
 	Ship.LEDGER = Rect2(100, 98, 34, 50)
 	Ship.NAME_PLATE = Rect2(280, 16, 138, 75)
 	Ship.START_STORES = {}
+	Ship.SCOOP_VALVE = Vector2(90000, 0)
 	Ship.WHEEL_WHERE = "on the bridge"
 	Ship.WHEEL_GO = "Climb up to the wheel on the bridge"
 	Ship.NAME = "The Pneuma Horizon"
@@ -139,6 +140,7 @@ static func fit() -> void:
 	Flight.WINCH_REACH = Rect2(500, -480, 780, 720)
 	Flight.ONE_BAG = false
 	Flight.HULL_WARMTH = 0.0
+	Flight.AIR_HOLDS = 0.0
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.

@@ -80,6 +80,7 @@ func _draw() -> void:
 	_draw_bolts()
 	_draw_next_far_away()
 	var w: Vector2 = offset_to(flight, World.at())
+	_draw_pockets()
 	_draw_rafts()
 	if not World.is_wreck():
 		_draw_flagship(w)
@@ -255,6 +256,33 @@ const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(720, -110)]
 
 ## The rafts: families moored together in the calm air. Each floats where it is until you've told it to come down.
 ## After that it has cast off, and it's waiting beside the Deep Light.
+## Oxygen pockets: a pale, soft bloom in the cloud with bubbles of good air rising through it.
+func _draw_pockets() -> void:
+	for k: Storm.Pocket in flight.storm.pockets:
+		var c: Vector2 = Vector2(Storm.gap(flight.x, k.x), flight.height - k.h) * T.UNIT
+		var r: float = k.r * T.UNIT
+		if absf(c.x) > 3400.0 + r or absf(c.y) > 2400.0 + r:
+			continue
+		var rich: float = clampf(k.air / 18.0, 0.4, 1.0)
+		# A soft bloom: many thin layers, brightest in the middle, wobbling so the edge never sits still.
+		for ring: int in 12:
+			var q: float = 1.0 - float(ring) / 13.0
+			var wob: Vector2 = Vector2(sin(_t * 0.5 + k.phase + float(ring) * 0.7) * 9.0, cos(_t * 0.4 + k.phase + float(ring)) * 6.0) * q
+			draw_circle(c + wob, r * q * (1.0 + 0.04 * sin(_t * 0.9 + float(ring))), Color(0.7, 0.94, 1.0, 0.045 + 0.02 * rich))
+		draw_arc(c, r * 0.97, 0.0, TAU, 64, Color(0.88, 0.98, 1.0, 0.3), 3.0)
+		for b: int in 44:
+			var s1: float = fposmod(sin(float(b) * 12.9898 + k.phase * 78.233) * 43758.5453, 1.0)
+			var s2: float = fposmod(sin(float(b) * 39.346 + k.phase * 11.135) * 24634.6345, 1.0)
+			var rise: float = fposmod(_t * (0.05 + 0.07 * s2) + s1, 1.0)
+			var bx: float = (s1 * 2.0 - 1.0) * r * 0.72 + sin(_t * 1.3 + float(b)) * 7.0
+			var half: float = sqrt(maxf(0.0, 1.0 - pow(bx / r, 2.0))) * r * 0.9
+			var at: Vector2 = c + Vector2(bx, half - 2.0 * half * rise)
+			var px: float = 5.0 + 6.0 * s2
+			var fade: float = sin(PI * rise)
+			draw_rect(Rect2((at - Vector2(px, px) * 0.5).snapped(Vector2(3, 3)), Vector2(px, px)), Color(0.9, 0.99, 1.0, 0.85 * fade), false, 3.0)
+			draw_rect(Rect2((at - Vector2(px, px) * 0.5).snapped(Vector2(3, 3)), Vector2(2.5, 2.5)), Color(1.0, 1.0, 1.0, 0.7 * fade))
+
+
 func _draw_rafts() -> void:
 	if _raft_picture == null and ResourceLoader.exists("res://pictures/raft.png"):
 		_raft_picture = load("res://pictures/raft.png")

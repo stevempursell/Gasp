@@ -177,6 +177,8 @@ var home_glow: float = 0.0
 static var PAINTED_FILE := "res://pictures/ship.png"
 ## Where her wheel is, in words: "Take the wheel <where>", and "<go> and press E to take it".
 static var WHEEL_WHERE := "on the bridge"
+## Where the valve on the scoop's pipe stands, on ships with an oxygen tank.
+static var SCOOP_VALVE := Vector2(90000, 0)
 ## What's in her stores at the start of a voyage, besides the scrap every ship starts with.
 static var START_STORES: Dictionary[String, int] = {}
 ## The shipwright's board is out, and whether you've everything the next ship needs.
@@ -563,6 +565,7 @@ func _draw() -> void:
 	else:
 		_draw_line_coil()
 	_draw_refit()
+	_draw_scoop_valve()
 	_draw_bubble_machine()
 	_draw_sonar()
 	_draw_signal()
@@ -1692,6 +1695,31 @@ func _draw_winch() -> void:
 # --- The boiler ---
 
 ## The trolley, the boom it rides out on, and the hook on its rope.
+## The scoop's changeover: a lever, not a wheel, so it never reads as one of the heat valves. It leans toward the
+## lamp for the tank it's feeding, amber for heat and pale blue for oxygen.
+func _draw_scoop_valve() -> void:
+	if Flight.AIR_HOLDS <= 0.0 or SCOOP_VALVE.x > 80000.0:
+		return
+	var p: Vector2 = SCOOP_VALVE + Vector2(0, -30)
+	_beam(SCOOP_VALVE, p, IRON, 6.0)
+	draw_rect(Rect2(p + Vector2(-22, -6), Vector2(44, 12)), DARK)
+	draw_rect(Rect2(p + Vector2(-19, -3), Vector2(38, 6)), Color("b8793a"))
+	var to_air: bool = flight.scoop_to == 1
+	for side: float in [-1.0, 1.0]:
+		var lamp: Vector2 = p + Vector2(side * 15.0, 0.0)
+		var on: bool = (side > 0.0) == to_air
+		var col: Color = Color("9fe6ff") if side > 0.0 else Color("ffb347")
+		draw_circle(lamp, 5.5, DARK)
+		draw_circle(lamp, 3.8, col if on else col.darkened(0.7))
+		if on:
+			draw_circle(lamp, 12.0, Color(col, 0.22 + 0.08 * sin(_t * 4.0)))
+	var tip: Vector2 = p + Vector2(18.0 if to_air else -18.0, -34.0)
+	draw_line(p, tip, DARK, 8.0)
+	draw_line(p, tip, Color("d9d2c0") if using == "scoop_valve" else Color("8f8a80"), 4.0)
+	draw_circle(tip, 7.5, DARK)
+	draw_circle(tip, 5.5, Color("9fe6ff") if to_air else Color("ffb347"))
+
+
 ## Where the shipwright's board stands while a wreck's alongside: on the gangway between the two hulls.
 static func refit_at() -> Vector2:
 	return Vector2(DECK_RIGHT + 78.0, 0.0)

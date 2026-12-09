@@ -82,13 +82,36 @@ var grab_items: Array[Dictionary] = []
 var mend_item: Dictionary = {}
 ## What the next ship still needs, in one short line under the stores, or "". It glows once you have it all.
 var goal_line: String = ""
+## The oxygen tank, from 0 to 1, or -1 on a ship with none; and where the scoop's valve points (0 heat, 1 oxygen).
+var air_tank: float = -1.0
+var air_tank_filling: bool = false
+var air_stale: bool = false
+var scoop_to: int = -1
 var goal_ready: bool = false
+
+
+## The oxygen tank: a pale bar tucked under the heat bar, with a dot at whichever one the scoop is feeding.
+func _draw_air_tank() -> void:
+	var bar: Rect2 = Rect2(46.0, 42.0, 186.0, 6.0)
+	draw_rect(bar.grow(2.0), Color(INK, 0.85))
+	draw_rect(bar, Color("26303c"))
+	var col: Color = Color("9fe6ff") if not air_stale else Color("b9c7a0")
+	if air_tank < 0.3:
+		col = col.lerp(Color("ff8f7a"), 0.5 + 0.5 * sin(_t * 6.0))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(air_tank, 0.0, 1.0), bar.size.y)), col)
+	if air_tank_filling:
+		draw_rect(bar.grow(2.0), Color(col, 0.5 + 0.4 * sin(_t * 8.0)), false, 1.5)
+	draw_string(_font, Vector2(20.0, 50.0), "O2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
+	if scoop_to >= 0:
+		var dot: Vector2 = Vector2(240.0, 45.0) if scoop_to == 1 else Vector2(240.0, 28.0)
+		draw_circle(dot, 4.5, INK)
+		draw_circle(dot, 3.0, Color("9fe6ff") if scoop_to == 1 else AMBER)
 
 
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
 func _draw_goal() -> void:
 	var ws: Vector2 = _text_size(goal_line, 13)
-	var box: Rect2 = Rect2(16.0, 52.0, ws.x + 34.0, ws.y + 8.0)
+	var box: Rect2 = Rect2(16.0, 58.0 if air_tank >= 0.0 else 52.0, ws.x + 34.0, ws.y + 8.0)
 	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
 	var col: Color = AMBER if goal_ready else Color(CREAM, 0.86)
 	# A little hull with an arrow over it: she grows.
@@ -734,6 +757,8 @@ func _draw() -> void:
 				_draw_mend()
 			if goal_line != "" and not panel.is_open():
 				_draw_goal()
+			if air_tank >= 0.0 and not panel.is_open():
+				_draw_air_tank()
 			if grab_at != Vector2.INF and not panel.is_open():
 				if tidy and labels.is_empty():
 					_draw_key()

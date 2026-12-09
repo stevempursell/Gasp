@@ -31,6 +31,8 @@ static var SCOOP_ANCHOR := Vector2(470, 110)
 static var ONE_BAG := false
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
 static var SCOOP_FIXED := false
+## How much breathing time her oxygen tank holds, in seconds. 0 means she has none, and the old cabin air rules apply.
+static var AIR_HOLDS := 0.0
 ## A boiler built into the hull keeps the ship this warm whenever there's heat in the tank, with nothing to lay or
 ## light. The Second Wind has one. From 0 to 1, on the same scale as a boiler you build yourself.
 static var HULL_WARMTH := 0.0
@@ -71,6 +73,13 @@ var scoop_out: float = 0.0       # 0 is stowed, and 1 is all the way down.
 var scoop_dropping: bool = false
 var scoop_reeling: bool = false  # Coming all the way in by itself.
 var scoop_shut: bool = false     # Knocked shut. Reel it all the way in to open it again.
+## The oxygen tank, in seconds of breathing. It only fills from pockets in the storm.
+var air_tank: float = 0.0
+## Where the valve on the scoop's pipe sends what it gathers: 0 the heat tank, 1 the oxygen tank.
+var scoop_to: int = 0
+## How stale the oxygen is from heat scooped into it, from 0 to 1. It clears by itself.
+var stale: float = 0.0
+var flow_air: float = 0.0        # Good air reaching the oxygen tank each second.
 
 # --- Damage, parts and pipe ---
 var parts: Array[int] = []       # A State for each Part.
@@ -138,6 +147,7 @@ var outs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 func _init() -> void:
+	air_tank = AIR_HOLDS
 	parts.resize(Part.size())
 	leaks.resize(Part.size())
 
@@ -286,6 +296,19 @@ func scoop_offset() -> Vector2:
 func scoop_at() -> Vector2:
 	var p: Vector2 = scoop_offset() / T.UNIT
 	return Vector2(x + p.x, height - p.y)
+
+
+## The good air an undamaged scoop would gather here.
+func scoop_air_here() -> float:
+	if scoop_shut or (scoop_out < 0.3 and not SCOOP_FIXED):
+		return 0.0
+	var at: Vector2 = scoop_at()
+	return storm.air_at(at.x, at.y)
+
+
+## How much faster stale air is used up: 1 when it's fresh enough not to notice.
+func stale_cost() -> float:
+	return 1.0 + T.STALE_COST * clampf((stale - T.STALE_FREE) / (1.0 - T.STALE_FREE), 0.0, 1.0)
 
 
 ## What an undamaged scoop would gather here.
@@ -451,6 +474,15 @@ func _move_heat(dt: float) -> void:
 	leaks.fill(0.0)
 	# A broken scoop gathers very little. A broken pipe sprays out most of what's left.
 	var could: float = scoop_could_gather()
+	# The valve on the scoop's pipe: turned to oxygen, good air goes to its tank, and any heat that comes with it
+	# makes the air a little stale. Turned to heat, good air just blows through and is lost.
+	flow_air = 0.0
+	stale = maxf(0.0, stale - dt / T.STALE_CLEARS)
+	if AIR_HOLDS > 0.0 and scoop_to == 1:
+		flow_air = scoop_air_here() * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
+		air_tank = minf(AIR_HOLDS, air_tank + flow_air * dt)
+		stale = minf(1.0, stale + could * dt * T.STALE_PER_HEAT)
+		could = 0.0
 	flow_scoop = could * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
 	flow_scoop_pipe = could * gets_through(Part.PIPE_SCOOP, Part.SCOOP, T.BROKEN_SCOOP)
 	total_in += flow_scoop * dt

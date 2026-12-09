@@ -50,7 +50,7 @@ static func fit() -> void:
 	Ship.LINE_AT = Vector2(302, 0)
 	Ship.BUBBLE_MACHINE = Vector2(-130, 0)
 	Ship.SONAR = Vector2(-270, 0)
-	Ship.SIGNAL = Vector2(192, 0)
+	Ship.SIGNAL = Vector2(-164, 0)
 	Ship.SCOOP_HANDLE = Vector2(250, 0)
 	Ship.TANK_AT = Vector2(-4, 0)
 	Ship.TANK_GLASS = Rect2(-21, -79, 34, 42)
@@ -82,6 +82,7 @@ static func fit() -> void:
 	Ship.LEDGER = Rect2()
 	Ship.NAME_PLATE = Rect2()
 	Ship.START_STORES = {}
+	Ship.SCOOP_VALVE = Vector2(196, 0)
 	Ship.WHEEL_WHERE = "in the wheelhouse"
 	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"
 	Ship.NAME = "The Second Wind"
@@ -92,9 +93,9 @@ static func fit() -> void:
 		[Crate.Kind.BOTTLES, Vector2(205, 0)],
 	]
 	Ship.DOCK = Vector2(884, 14)
-	# The wheelhouse keeps an air bottle by the wheel, so that's where you can breathe.
+	# The oxygen tank feeds the wheelhouse, so that's where you can breathe.
 	Ship.INDOORS = [Rect2(-330, -150, 160, 152)]
-	Ship.AIR_NAME = "Air bottle"
+	Ship.AIR_NAME = "Oxygen tank"
 	Ship.WAKE_AT = Vector2(-250, 0)
 	Ship.PLAYER_START = Vector2(-150, 0)
 	Ship.LINE_ANCHORS = [Vector2(326, -18), Vector2(-320, -50)]
@@ -134,6 +135,7 @@ static func fit() -> void:
 	Flight.WINCH_REACH = Rect2(392, -480, 780, 720)
 	Flight.ONE_BAG = true
 	Flight.HULL_WARMTH = 0.6
+	Flight.AIR_HOLDS = 360.0
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 3
 	# What has to stay clear, and her one floor.

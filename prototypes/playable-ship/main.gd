@@ -1109,7 +1109,7 @@ func _update_hud() -> void:
 ## What each thing you can use is called, for the labels you see while holding Alt.
 const THING_NAMES: Dictionary[String, String] = {
 	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
-	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "refit": "Shipwright's board", "stores": "Stores", "boiler": "Boiler door",
+	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "refit": "Shipwright's board", "scoop_valve": "Scoop valve", "stores": "Stores", "boiler": "Boiler door",
 	"pipe_valve": "Valve"}
 
 
@@ -1431,6 +1431,7 @@ func grow() -> bool:
 		crates[i].position = Vector2(Ship.DECK_LEFT + 80.0 + spread * (float(i) + 0.5), -20.0)
 		crates[i].rotation = 0.0
 		crates[i].reset_physics_interpolation()
+	flight.air_tank = minf(flight.air_tank, Flight.AIR_HOLDS)
 	flight.tank_kind = 1 if flight.fitted.has("tank") else Flight.FIRST_TANK
 	flight.tank = minf(flight.tank, flight.tank_holds())
 	if to == 3 and not flight.boiler_built and flight.stores.count["boiler"] == 0:
@@ -1718,6 +1719,10 @@ func _step_air(dt: float) -> void:
 			whole += 1
 	hud.integrity = float(whole) / float(Flight.Part.size())
 	_step_bubble(dt)
+	hud.air_tank = flight.air_tank / Flight.AIR_HOLDS if Flight.AIR_HOLDS > 0.0 else -1.0
+	hud.air_tank_filling = flight.flow_air > 0.05
+	hud.air_stale = flight.stale > T.STALE_FREE
+	hud.scoop_to = flight.scoop_to if Flight.AIR_HOLDS > 0.0 else -1
 	if checking and not air_in_checks:
 		return
 	var at: Vector2 = player.feet() + Vector2(0, -12)
@@ -1731,12 +1736,30 @@ func _step_air(dt: float) -> void:
 		if r.has_point(at):
 			indoors = true
 			from = Ship.AIR_NAME
+	# A ship with an oxygen tank: the good air by the tank is the tank's, and it runs down as you breathe it.
+	var tanked: bool = Flight.AIR_HOLDS > 0.0 and indoors and from == Ship.AIR_NAME
+	if tanked and flight.air_tank <= 0.0:
+		tanked = false
+		indoors = false
+		from = "Diving helmet" if helmet else "Storm mask"
+		_tell("oxygen_out", "The oxygen tank is empty. There's good air in the pale pockets down in the storm: turn the scoop's valve to oxygen and fly the scoop through one.", 9.0)
+	elif tanked:
+		flight.air_tank = maxf(0.0, flight.air_tank - dt * flight.stale_cost())
+		if flight.air_tank < Flight.AIR_HOLDS * T.AIR_TANK_LOW:
+			_tell("oxygen_low", "The oxygen tank is getting low. There's good air in the pale pockets down in the storm: turn the scoop's valve to oxygen and fly the scoop through one.", 9.0)
+		if flight.stale > 0.6:
+			_tell("oxygen_stale", "The air tastes of smoke. Heat has got into the oxygen tank, and it'll clear if you keep the scoop out of the hot currents while its valve is on oxygen.", 8.0)
 	hud.air_from = from
 	player.outside = not indoors
 	_blackout = maxf(0.0, _blackout - dt)
 	hud.blackout = _blackout
 	if indoors:
-		player.air = minf(1.0, player.air + dt / T.AIR_REFILL)
+		var gain: float = minf(1.0 - player.air, dt / T.AIR_REFILL)
+		if tanked:
+			# Topping your mask up comes out of the tank too.
+			gain = minf(gain, flight.air_tank / T.AIR_SECONDS)
+			flight.air_tank = maxf(0.0, flight.air_tank - gain * T.AIR_SECONDS)
+		player.air = minf(1.0, player.air + gain)
 		if player.air > 0.99:
 			_air_warned = false
 	else:

@@ -23,6 +23,18 @@ class Patch:
 	var home: float
 	var phase: float
 
+## A pocket of good air. "kind" is there for the other air types to come.
+class Pocket:
+	var x: float
+	var h: float
+	var home: float
+	var r: float
+	var drift: float
+	var air: float
+	var phase: float
+	var kind: String = "oxygen"
+
+var pockets: Array[Pocket] = []
 var currents: Array[Current] = []
 var patches: Array[Patch] = []
 var time: float = 0.0
@@ -40,6 +52,17 @@ func _init() -> void:
 		c.drift = row[5]
 		c.phase = float(i) * 1.9
 		currents.append(c)
+	for i: int in T.POCKETS.size():
+		var row: Array = T.POCKETS[i]
+		var k: Pocket = Pocket.new()
+		k.x = row[0]
+		k.home = row[1]
+		k.h = k.home
+		k.r = row[2]
+		k.drift = row[3]
+		k.air = row[4]
+		k.phase = float(i) * 1.3
+		pockets.append(k)
 	for i: int in T.PATCHES.size():
 		var row: Array = T.PATCHES[i]
 		var p: Patch = Patch.new()
@@ -56,6 +79,9 @@ func step(dt: float) -> void:
 	time += dt
 	for c: Current in currents:
 		c.x += c.drift * dt
+	for k: Pocket in pockets:
+		k.x += k.drift * dt
+		k.h = k.home + sin(time * 0.22 + k.phase) * 2.0
 	for p: Patch in patches:
 		p.x += p.drift * dt
 		p.h = p.home + sin(time * 0.3 + p.phase) * 2.5
@@ -74,6 +100,15 @@ func current_height(c: Current, along: float) -> float:
 func current_thickness(c: Current, along: float) -> float:
 	var k: float = along / c.half
 	return c.thick * sqrt(maxf(0.0, 1.0 - k * k))
+
+
+## How much good air a scoop would gather here each second, in seconds of breathing. Thickest in a pocket's middle.
+func air_at(x: float, h: float) -> float:
+	var best: float = 0.0
+	for k: Pocket in pockets:
+		var off: float = Vector2(gap(k.x, x), h - k.h).length() / k.r
+		best = maxf(best, k.air * clampf((1.0 - off) * 2.5, 0.0, 1.0))
+	return best
 
 
 ## How much heat a scoop would gather here each second.

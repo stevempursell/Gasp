@@ -197,6 +197,8 @@ func things(everything: bool = false) -> Array[Thing]:
 		out.append(_thing("valve", Ship.VALVE_WORKSHOP, Ship.VALVE_WORKSHOP + Vector2(0, -34), Vector2(48, 66)))
 	if Ship.HAS_REEL:
 		out.append(_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)))
+	if Flight.AIR_HOLDS > 0.0 and Ship.SCOOP_VALVE.x < 80000.0:
+		out.append(_thing("scoop_valve", Ship.SCOOP_VALVE, Ship.SCOOP_VALVE + Vector2(0, -36), Vector2(48, 70)))
 	if refit_ready:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
@@ -305,6 +307,8 @@ func action_words(t: Thing) -> String:
 			return "Throw the line"
 		"refit":
 			return "Build the %s" % refit_name
+		"scoop_valve":
+			return "Send the scoop to the heat tank" if flight.scoop_to == 1 else "Send the scoop to the oxygen tank"
 		"crank_left" when Ship.BAG_COUNT == 1:
 			return "Turn the burner"
 		"stores":
@@ -522,6 +526,11 @@ func _begin(t: Thing, down: bool) -> void:
 			_reach_for(t)
 		"refit":
 			refit.emit()
+		"scoop_valve":
+			flight.scoop_to = 1 - flight.scoop_to
+			sounds.play("clunk", 0.6, 1.1)
+			tip.emit("scoop_valve", "The scoop now feeds the oxygen tank, so fly it through a pale pocket. A little heat in with the air does no harm." if flight.scoop_to == 1 else "The scoop now feeds the heat tank again.", 6.0)
+			_reach_for(t)
 		"boiler":
 			_set_amount(t, 0.0 if is_open(t) else 1.0)
 			_reach_for(t)

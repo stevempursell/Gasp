@@ -78,6 +78,19 @@ const CURRENTS: Array[Array] = [
 	[35.0, -24.0, 38.0, 6.5, 3.8, 1.5], [175.0, -20.0, 36.0, 6.5, 3.8, 1.5], [305.0, -26.0, 38.0, 6.5, 3.8, 1.5],
 	[95.0, -57.0, 40.0, 7.5, 5.8, -1.2], [235.0, -61.0, 42.0, 7.5, 5.8, -1.2], [375.0, -56.0, 38.0, 7.5, 5.8, -1.2],
 ]
+# Oxygen pockets: across, height, how big, drift, and the breathing time the scoop gathers each second inside one.
+# There is no good air anywhere else on this world. Richer ones lie deeper.
+const POCKETS: Array[Array] = [
+	[120.0, 16.0, 9.0, 0.5, 9.0], [310.0, 12.0, 9.0, 0.5, 9.0],
+	[205.0, -13.0, 10.0, -0.8, 13.0], [15.0, -31.0, 10.0, -0.8, 13.0],
+	[150.0, -47.0, 11.0, 0.6, 18.0], [345.0, -52.0, 11.0, 0.6, 18.0],
+]
+# Mixing: heat scooped into the oxygen tank makes the air stale. A little does nothing, and it clears by itself.
+const STALE_PER_HEAT := 0.012   # How stale each unit of heat makes it, from 0 to 1.
+const STALE_FREE := 0.3         # Below this you'd never notice.
+const STALE_COST := 0.3         # Fully stale air is used up this much faster.
+const STALE_CLEARS := 45.0      # Seconds for fully stale air to clear.
+const AIR_TANK_LOW := 0.3
 const CURRENT_WAVE := 62.0      # How long each bend is, and how far it swings up and down.
 const CURRENT_SWAY := 5.0
 # Rough patches: across, height, how big, drift. There are more of them deeper down.

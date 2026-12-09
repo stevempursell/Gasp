@@ -81,6 +81,7 @@ static func fit() -> void:
 	Ship.NAME_PLATE = Rect2()
 	# She has no forge, so she carries two repair parts from the start.
 	Ship.START_STORES = {"part": 2}
+	Ship.SCOOP_VALVE = Vector2(-60, 0)
 	Ship.WHEEL_WHERE = "under the awning"
 	Ship.WHEEL_GO = "Go to the wheel under the awning"
 	Ship.NAME = "The First Gasp"
@@ -90,9 +91,9 @@ static func fit() -> void:
 		[Crate.Kind.APPLES, Vector2(-200, 0)],
 	]
 	Ship.DOCK = Vector2(786, 14)
-	# Under the awning there's an air bottle by the wheel, so that's where you can breathe.
+	# The oxygen tank's hose is under the awning by the wheel, so that's where you can breathe.
 	Ship.INDOORS = [Rect2(-236, -130, 124, 132)]
-	Ship.AIR_NAME = "Air bottle"
+	Ship.AIR_NAME = "Oxygen tank"
 	Ship.WAKE_AT = Vector2(-176, 0)
 	Ship.PLAYER_START = Vector2(-80, 0)
 	Ship.LINE_ANCHORS = [Vector2(206, -18), Vector2(-216, -50)]
@@ -132,6 +133,7 @@ static func fit() -> void:
 	Flight.WINCH_REACH = Rect2(296, -480, 780, 720)
 	Flight.ONE_BAG = true
 	Flight.HULL_WARMTH = 0.0
+	Flight.AIR_HOLDS = 240.0
 	Flight.SCOOP_FIXED = true
 	Flight.FIRST_TANK = 2
 	# What has to stay clear, and her one floor.

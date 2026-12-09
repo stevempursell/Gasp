@@ -280,6 +280,8 @@ var PLACES: Dictionary[String, Vector2]:
 			out["scoop"] = Ship.SCOOP_HANDLE
 		if game.hands.refit_ready:
 			out["refit"] = Ship.refit_at()
+		if Flight.AIR_HOLDS > 0.0:
+			out["scoop_valve"] = Ship.SCOOP_VALVE
 		return out
 
 
@@ -369,7 +371,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line" or key == "refit":
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line" or key == "refit" or key == "scoop_valve":
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -4786,7 +4788,7 @@ func _gasp_check() -> void:
 	game.air_in_checks = true
 	await run_to(Ship.WAKE_AT.x)
 	await wait(0.3)
-	say(game.hud.air_from == "Air bottle", "under the awning you breathe from the air bottle (%s)" % game.hud.air_from)
+	say(game.hud.air_from == "Oxygen tank", "under the awning you breathe from the oxygen tank (%s)" % game.hud.air_from)
 	await run_to(120.0)
 	await wait(0.3)
 	say(game.hud.air_from == "Storm mask", "and out on the deck the mask goes on (%s)" % game.hud.air_from)
@@ -4948,6 +4950,94 @@ func _demo_gasp() -> void:
 	await wait(1.0)
 	await shot("gasp-wheel")
 	game.start_mark = 3
+
+
+## Oxygen: there's none in the sky. The tank runs down as you breathe, and only fills from pockets in the storm, when
+## the valve on the scoop's pipe is turned to it.
+func _oxygen_check() -> void:
+	game.start_mark = 1
+	game.restart()
+	await wait(0.5)
+	var f: Flight = game.flight
+	say(Flight.AIR_HOLDS > 0.0 and is_equal_approx(f.air_tank, Flight.AIR_HOLDS) and f.scoop_to == 0, "the First Gasp starts with a full oxygen tank and her scoop feeding the heat tank (%.0f)" % f.air_tank)
+	game.air_in_checks = true
+	await run_to(Ship.WAKE_AT.x)
+	var had: float = f.air_tank
+	await wait(3.0)
+	say(game.hud.air_from == "Oxygen tank" and f.air_tank < had - 2.0 and f.air_tank > had - 5.0, "by the wheel you breathe from the tank, and it runs down (%.1f to %.1f)" % [had, f.air_tank])
+	# High in clear sky, with the valve on oxygen, nothing comes in.
+	say(await take("scoop_valve") and f.scoop_to == 1, "turned the scoop's valve to oxygen")
+	f.height = T.STORM_TOP + 30.0
+	had = f.air_tank
+	game.air_in_checks = false
+	await wait(2.0)
+	say(f.flow_air == 0.0 and f.air_tank <= had, "up in the clear sky there's no good air to scoop (%.2f)" % f.flow_air)
+	# In a pocket, it fills, and the heat tank doesn't.
+	var k: Object = f.storm.pockets[0]
+	var off: Vector2 = Flight.SCOOP_ANCHOR / T.UNIT
+	f.air_tank = 50.0
+	f.tank = 5.0
+	for i: int in 120:
+		f.x = k.x - off.x
+		f.height = k.h + off.y
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.lean = 0.0
+		await frames(1)
+	say(f.air_tank > 55.0 and game.hud.air_tank_filling, "with her scoop in a pocket the oxygen tank fills (%.1f)" % f.air_tank)
+	say(f.tank <= 5.0, "and none of it goes to the heat tank (%.1f)" % f.tank)
+	# Valve back to heat: the pocket's air blows through.
+	f.scoop_to = 0
+	had = f.air_tank
+	for i: int in 60:
+		f.x = k.x - off.x
+		f.height = k.h + off.y
+		f.climb_speed = 0.0
+		await frames(1)
+	say(f.air_tank <= had and f.flow_air == 0.0, "with the valve on heat, a pocket gives the oxygen tank nothing")
+	# Mixing is forgiving: a short pass through a hot current with the valve on oxygen does no harm.
+	var hot: Object = f.storm.currents[0]
+	f.scoop_to = 1
+	f.stale = 0.0
+	var heat_was: float = f.tank
+	for i: int in 240:
+		f.x = hot.x - off.x
+		f.height = f.storm.current_height(hot, 0.0) + off.y
+		f.climb_speed = 0.0
+		await frames(1)
+	say(f.stale > 0.0 and f.stale < T.STALE_FREE and is_equal_approx(f.stale_cost(), 1.0), "two seconds of heat in the oxygen tank is nothing to worry about (%.2f stale)" % f.stale)
+	say(f.tank <= heat_was + 0.01, "though that heat is lost, not stored (%.1f)" % f.tank)
+	f.stale = 1.0
+	say(f.stale_cost() > 1.2 and f.stale_cost() < 1.4, "badly stale air only goes a third faster (%.2f)" % f.stale_cost())
+	f.height = T.STORM_TOP + 30.0
+	await wait(3.0)
+	say(f.stale < 1.0, "and it clears by itself (%.2f)" % f.stale)
+	# An empty tank: no good air by the wheel either.
+	game.air_in_checks = true
+	f.air_tank = 0.0
+	game.player.air = 0.8
+	await run_to(Ship.WAKE_AT.x)
+	await wait(1.5)
+	say(game.hud.air_from == "Storm mask" and game.player.air < 0.8, "with the tank empty you're on your mask even by the wheel (%s, %.2f)" % [game.hud.air_from, game.player.air])
+	game.air_in_checks = false
+	game.player.air = 1.0
+	# The save keeps it.
+	var Save: GDScript = load("res://save.gd")
+	f.air_tank = 123.0
+	f.scoop_to = 1
+	var file: String = "user://oxygen-check.json"
+	Save.write(game, file)
+	game.restart()
+	say(Save.load_into(game, file) and absf(game.flight.air_tank - 123.0) < 1.0 and game.flight.scoop_to == 1, "the save remembers the tank and the valve (%.0f, %d)" % [game.flight.air_tank, game.flight.scoop_to])
+	Save.erase(file)
+	# The Pneuma Horizon has no oxygen tank yet, and nothing of this shows on her.
+	game.start_mark = 3
+	game.restart()
+	await wait(0.3)
+	var keys: Array[String] = []
+	for t: Object in game.hands.things(true):
+		keys.append(str(t.key))
+	say(Flight.AIR_HOLDS == 0.0 and not keys.has("scoop_valve") and game.hud.air_tank < 0.0, "the Pneuma Horizon keeps her cabin air for now")
 
 
 ## Growing the ship: the First Gasp becomes the Second Wind round the Marrow's hull, and the Second Wind becomes the
@@ -5221,6 +5311,40 @@ func _demo_grow() -> void:
 	note("grow: %s" % game.grow())
 	await wait(1.5)
 	await shot("grow-07-pneuma-horizon")
+	game.start_mark = 3
+
+
+## Pictures of oxygen: the First Gasp's valve and gauge, and her scoop in a pocket.
+func _demo_oxygen() -> void:
+	game.start_mark = 1
+	game.restart()
+	await wait(1.0)
+	var f: Flight = game.flight
+	f.air_tank = 150.0
+	game.player.position.x = Ship.SCOOP_VALVE.x - 24.0
+	await wait(1.0)
+	await shot("oxygen-01-valve-on-heat")
+	f.scoop_to = 1
+	await wait(0.3)
+	await shot("oxygen-01b-valve-on-oxygen")
+	var k: Object = f.storm.pockets[2]
+	var off: Vector2 = Flight.SCOOP_ANCHOR / T.UNIT
+	for i: int in 200:
+		f.x = k.x - off.x - 3.0
+		f.height = k.h + off.y + 1.0
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.lean = 0.0
+		await frames(1)
+	await shot("oxygen-02-scoop-in-a-pocket")
+	await take_wheel()
+	for i: int in 150:
+		f.x = k.x - off.x - 16.0
+		f.height = k.h + off.y + 7.0
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		await frames(1)
+	await shot("oxygen-03-pocket-from-the-wheel")
 	game.start_mark = 3
 
 
