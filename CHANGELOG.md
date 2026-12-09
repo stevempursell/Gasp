@@ -1,8 +1,21 @@
 # Playtest builds
 
 One entry per build that goes to playtesters. The newest is at the top. The version is shown on the title screen
-("Playtest v0.0.1"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
+(for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
+
+## v0.0.2, 2026-12-09: plays in the browser
+
+The same game as v0.0.1, now also built to play in a web browser on the itch page. The Windows download is still
+there.
+
+- The browser build has only been tried briefly. The first load takes a while (about 55 MB).
+- Edges look slightly rougher in the browser than in the Windows build, because the browser build can't smooth them.
+
+Known problems are the same as v0.0.1, and for the browser build:
+
+- How smoothly it runs and how it sounds in a browser haven't been measured.
+- It hasn't been tried on a phone, and it has no touch controls.
 
 ## v0.0.1, 2026-12-09: first playtest build
 
