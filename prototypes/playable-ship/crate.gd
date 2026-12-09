@@ -4,29 +4,33 @@ extends RigidBody2D
 const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
+const World := preload("res://world.gd")
 
 signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
-enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER }
+enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds"]
 const SIZES: Array[Vector2] = [
 	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
-	Vector2(84, 90),
+	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52),
 ]
 ## What's in each crate from the wreck.
 const INSIDE: Dictionary[Kind, Dictionary] = {
 	Kind.JUNK: {"scrap": T.JUNK_SCRAP}, Kind.PLANS: {"plans": 1, "scrap": T.PLANS_SCRAP}, Kind.BOILER: {"boiler": 1},
+	Kind.TANK: {"tank": 1}, Kind.PROPELLER: {"propeller": 1}, Kind.PLATES: {"plates": 1},
+	# A strongbox. What it holds depends on the wreck, so the game adds it when the box is opened.
+	Kind.FINDS: {},
 }
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
-	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"),
+	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"),
 ]
 
 var kind: Kind = Kind.APPLES
@@ -47,6 +51,8 @@ var unpacked: bool = false
 var carried: bool = false
 ## You're using it: carrying it, or its menu's open. It has teal corners then.
 var in_use: bool = false
+## Metal corners on a crate you're using. Off keeps the screen clear.
+static var frames: bool = false
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -70,6 +76,7 @@ var _mat: PhysicsMaterial = PhysicsMaterial.new()
 
 
 func setup(new_kind: Kind, feet: Vector2) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	kind = new_kind
 	size = SIZES[kind]
 	position = feet - Vector2(0, size.y * 0.5)
@@ -170,6 +177,10 @@ func fill(things: Dictionary) -> void:
 func describe() -> String:
 	if kind == Kind.BOILER:
 		return "Boiler crate"
+	if kind == Kind.FINDS:
+		return "Strongbox"
+	if kind > Kind.BOILER:
+		return "%s crate" % World.UPGRADES[NAMES[kind]]["name"]
 	if not is_salvage():
 		return "Crate of %s (%d)" % [NAMES[kind], contents.get(NAMES[kind], 0)]
 	return "Crate of %s (%s)" % [NAMES[kind], ", ".join(inside_words())]
@@ -180,7 +191,7 @@ func inside_words() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for k: String in Stores.KINDS:
 		var n: int = contents.get(k, 0)
-		if n == 1 and k in ["plans", "boiler", "pumpkin"]:
+		if n == 1 and (k in ["plans", "boiler", "pumpkin"] or World.UPGRADES.has(k)):
 			out.append(STORE_WORDS[k])
 		elif n > 0:
 			out.append("%d %s" % [n, STORE_WORDS[k]])
@@ -190,7 +201,9 @@ func inside_words() -> PackedStringArray:
 ## What each thing in the stores is called in a list, such as "+4 scrap" or "6 apples".
 const STORE_WORDS: Dictionary[String, String] = {
 	"scrap": "scrap", "pipe": "pipe", "part": "new parts", "boiler": "the boiler", "plans": "plans",
-	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles"}
+	"drawing": "ship drawings", "sample": "air samples", "instrument": "instruments",
+	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles",
+	"tank": "the bigger tank", "propeller": "the brass propeller", "plates": "the hull plates"}
 
 
 ## A small picture of something in the stores. The everyday cargo uses the picture on its crate.
@@ -205,7 +218,7 @@ static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> v
 ## Lost overboard, or opened. Either way, it isn't a crate on the ship any more.
 ## The boiler's crate is too heavy to slide, so it can never be lost. You need what's inside it.
 func never_slides() -> bool:
-	return kind == Kind.BOILER
+	return kind >= Kind.BOILER
 
 
 func gone() -> bool:
@@ -383,9 +396,32 @@ func _draw() -> void:
 		var a: float = 0.3 + 0.7 * strain
 		shake = Vector2(sin(art_time * 61.0 + float(kind)), 0.0) * a * 1.8
 		rock = sin(art_time * 47.0 + float(kind) * 2.0) * a * 0.035
-	draw_box(self, kind, contents.get("scrap", 0), shake, rock, false, in_use)
+	draw_box(self, kind, contents.get("scrap", 0), shake, rock, false, in_use and frames)
 	if tied and rings.size() == 2:
 		_draw_ropes()
+
+
+static var _crate_picture: Texture2D = null
+
+
+## True once the painted crate is there to use.
+static func painted() -> bool:
+	if _crate_picture == null and ResourceLoader.exists("res://pictures/props/crate.png") and ResourceLoader.exists("res://pictures/ship.png"):
+		_crate_picture = load("res://pictures/props/crate.png")
+	return _crate_picture != null
+
+
+## Teal metal corners while you're using it.
+static func _draw_corners(ci: CanvasItem, h: Vector2, teal: bool) -> void:
+	if teal:
+		var arm: float = minf(11.0, minf(h.x, h.y) * 0.6)
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var p: Vector2 = Vector2(sx * h.x, sy * h.y)
+				var corner: PackedVector2Array = PackedVector2Array([p - Vector2(sx * arm, 0), p, p - Vector2(0, sy * arm)])
+				ci.draw_polyline(corner, Color("2a1d22"), 7.0)
+				ci.draw_polyline(corner, Color("e6b85c"), 3.5)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## A crate with its middle at "at". The ones on the wreck use this too. "count" is how many pieces of pipe are
@@ -400,6 +436,20 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		# The lid's off, leaning against it.
 		ci.draw_line(Vector2(h.x - 2.0, -h.y + 4.0), Vector2(h.x + 10.0, -h.y - 18.0), dark, 9.0)
 		ci.draw_line(Vector2(h.x - 2.0, -h.y + 4.0), Vector2(h.x + 10.0, -h.y - 18.0), wood.lightened(0.15), 5.0)
+	if painted():
+		# A painted crate, tinted a little by what it holds, with its mark on the front plank.
+		ci.draw_texture_rect(_crate_picture, Rect2(-h - Vector2.ONE, full + Vector2.ONE * 2.0), false, wood.lerp(Color.WHITE, 0.62))
+		match what:
+			Kind.JUNK:
+				Art.draw_scrap(ci, Vector2.ZERO, 0.8)
+			Kind.PLANS, Kind.FINDS:
+				Art.draw_plans(ci, Vector2.ZERO, 0.7)
+			Kind.BOILER, Kind.TANK, Kind.PROPELLER, Kind.PLATES:
+				Art.draw_thing(ci, NAMES[what], Vector2.ZERO, minf(h.x, h.y) * 0.5 / 17.0)
+			_:
+				draw_symbol(ci, what, Vector2.ZERO, minf(h.x, h.y) * 0.42)
+		_draw_corners(ci, h, teal)
+		return
 	ci.draw_rect(Rect2(-h - Vector2.ONE * 1.5, full + Vector2.ONE * 3.0), dark)
 	ci.draw_rect(Rect2(-h, full), wood.darkened(0.45))
 	var big: float = minf(h.x, h.y) * 0.62
@@ -407,11 +457,13 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		Kind.JUNK:
 			for k: int in mini(count, 4):
 				Art.draw_scrap(ci, Vector2(-11.0 + 22.0 * float(k % 2), 8.0 - 14.0 * float(k >> 1)), 0.8)
-		Kind.PLANS:
+		Kind.PLANS, Kind.FINDS:
 			Art.draw_plans(ci, Vector2.ZERO, 0.95)
 		Kind.BOILER:
 			Art.draw_boiler(ci, at + Vector2(0, h.y - 4.0).rotated(turn), turn, false, 0.0, 0.0, 0.92)
 			ci.draw_set_transform(at, turn, Vector2.ONE)
+		Kind.TANK, Kind.PROPELLER, Kind.PLATES:
+			Art.draw_thing(ci, NAMES[what], Vector2.ZERO, big / 17.0)
 		_:
 			draw_symbol(ci, what, Vector2.ZERO, big)
 	# Slats in front, with gaps so you can see what's inside.
@@ -439,7 +491,7 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 			var p: Vector2 = Vector2(sx * h.x, sy * h.y)
 			var corner: PackedVector2Array = PackedVector2Array([p - Vector2(sx * arm, 0), p, p - Vector2(0, sy * arm)])
 			ci.draw_polyline(corner, dark, 7.0)
-			ci.draw_polyline(corner, Color("4fe0c8"), 3.5)
+			ci.draw_polyline(corner, Color("e6b85c"), 3.5)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_ropes() -> void:

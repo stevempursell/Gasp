@@ -1,6 +1,8 @@
 extends Node2D
 ## Dust, splinters, steam and sparks.
 
+const Ship := preload("res://ship.gd")
+
 class Bit:
 	var p: Vector2
 	var v: Vector2
@@ -83,7 +85,8 @@ func _draw() -> void:
 		var k: float = b.life / b.full
 		var c: Color = Color(b.color, minf(1.0, k * 1.6) * (0.75 if b.shape == 0 else 1.0))
 		if b.shape == 0:
-			draw_circle(b.p, b.size * (1.5 - k * 0.6), c)
+			var r: float = b.size * (1.5 - k * 0.6) * 1.5
+			draw_texture_rect(Ship.soft_puff(), Rect2(b.p - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
 		else:
 			var turn: float = b.full * 40.0 + _t * (9.0 if b.shape == 1 else 4.0)
 			var d: Vector2 = Vector2.from_angle(turn) * b.size

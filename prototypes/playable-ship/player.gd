@@ -4,6 +4,7 @@ extends RigidBody2D
 const T := preload("res://tuning.gd")
 const Crate := preload("res://crate.gd")
 const Ship := preload("res://ship.gd")
+const Art := preload("res://art.gd")
 
 signal stepped
 signal jumped
@@ -19,6 +20,13 @@ signal climbed_on
 
 const HALF := 28.0
 const RADIUS := 13.0
+## The picture of the sailor: each frame's size in its own pixels, and how far in from its left edge the body's middle is.
+static var _parts: Dictionary = {}
+## Which head is on: 0 bare, 1 storm mask, 2 diving helmet.
+var head_kind: int = 0
+## How much air is left in the mask, from 0 to 1, and whether you're out of the cabin.
+var air: float = 1.0
+var outside: bool = false
 
 var facing: float = 1.0
 ## The crate in your hands: carried, or tied down while you untie it. hands.gd decides what you do with it.
@@ -29,6 +37,7 @@ var ladder: int = -1
 var hauling: bool = false
 var grounded: bool = false
 var overboard: bool = false
+var _ladder_rest: bool = false
 ## In the hold, or on its ladder. You walk in front of crates down there, so they can't trap you.
 var in_hold: bool = false
 ## Holding something that uses the movement controls, so they don't make you walk.
@@ -82,6 +91,7 @@ var _scarf: PackedVector2Array = PackedVector2Array()
 
 
 func setup(feet_at: Vector2) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	position = feet_at - Vector2(0, HALF)
 	_was_at = position
 	_now_at = position
@@ -198,9 +208,12 @@ func _step_ladder() -> void:
 	var in_hatch: bool = (f > Ship.UPPER_Y + 5.0 and position.y - HALF < Ship.UPPER_Y + Ship.UPPER_THICK
 		and position.x + RADIUS > Ship.HATCH_LEFT and position.x - RADIUS < Ship.HATCH_RIGHT)
 	if ladder < 0:
+		# Stepping off one ladder, you stop on that deck. Push again to take the next one.
+		if absf(_climb) < 0.1:
+			_ladder_rest = false
 		# Standing at a ladder, up or down climbs it straight away.
 		var start: int = ladder_here(_climb, _move)
-		if start >= 0:
+		if start >= 0 and not _ladder_rest:
 			take_ladder(start)
 			climbed_on.emit()
 	if ladder >= 0:
@@ -211,8 +224,10 @@ func _step_ladder() -> void:
 		elif f <= l.y - 1.5 and _climb < -0.1:
 			leave_ladder()
 			linear_velocity = Vector2.ZERO
+			_ladder_rest = true
 		elif f >= l.z - 1.0 and _climb > 0.1:
 			leave_ladder()
+			_ladder_rest = true
 		elif at_end and absf(_move) > 0.5 and absf(_move) > absf(_climb):
 			# Step off sideways at the top or the bottom.
 			leave_ladder()
@@ -305,7 +320,7 @@ func carry_at(c: Crate) -> Vector2:
 	if in_hold:
 		x = clampf(x, Ship.HOLD.position.x + half, Ship.HOLD.end.x - half)
 	else:
-		x = clampf(x, Ship.DECK_LEFT + half, Ship.DECK_RIGHT - half)
+		x = clampf(x, Ship.DECK_LEFT + half, maxf(Ship.DECK_RIGHT, Ship.extra_deck.end.x) - half)
 	return Vector2(x, position.y + HALF - 12.0 - c.size.y * 0.5)
 
 
@@ -475,6 +490,23 @@ func _end_haul() -> void:
 	hauled_in.emit()
 
 
+## Put the sailor down here, standing still with empty hands.
+func wake_at(feet_at: Vector2) -> void:
+	let_go()
+	leave_ladder()
+	hauling = false
+	overboard = false
+	in_hold = false
+	freeze = false
+	linear_velocity = Vector2.ZERO
+	var to: Transform2D = Transform2D(0.0, feet_at - Vector2(0, HALF))
+	PhysicsServer2D.body_set_state(get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, get_parent().global_transform * to if get_parent() is Node2D else to)
+	position = feet_at - Vector2(0, HALF)
+	_was_at = position
+	_now_at = position
+	_bonk = 1.2
+
+
 func line_anchor() -> Vector2:
 	if position.x > 0.0:
 		return Vector2(392, -108)
@@ -522,48 +554,50 @@ func _step_scarf(dt: float, g: Vector2) -> void:
 		_scarf[i] = _scarf[i - 1] + d.normalized() * 5.0
 
 
-func _limb(a: Vector2, b: Vector2, c: Vector2, w: float, col: Color) -> void:
-	draw_line(a, b, col, w)
-	draw_line(b, c, col, w)
-	for p: Vector2 in [a, b, c]:
-		draw_circle(p, w * 0.5, col)
+## One painted part, pinned at a and reaching to b. The picture hangs straight down, facing right.
+func _part(base: Transform2D, tex: Texture2D, a: Vector2, b: Vector2, wide: float, pin: float = 0.5, over_a: float = 1.5, over_b: float = 1.5) -> void:
+	var d: Vector2 = b - a
+	draw_set_transform_matrix(base * Transform2D(d.angle() - PI * 0.5, a))
+	draw_texture_rect(tex, Rect2(-wide * pin, -over_a, wide, d.length() + over_a + over_b), false)
+
+
+static func _load_parts() -> void:
+	for n: String in ["head", "head-mask", "head-helmet", "coat", "pack", "arm-upper", "arm-lower", "leg-upper", "leg-lower"]:
+		_parts[n] = load("res://pictures/sailor/%s.png" % n)
 
 
 func _draw() -> void:
-	var dark: Color = Color("231a26")
-	var coat: Color = Color("f2c230")
-	var coat_dark: Color = Color("c08a1e")
-	var trousers: Color = Color("3d4c66")
-	var skin: Color = Color("e0a982")
-	var red: Color = Color("d4453c")
+	if _parts.is_empty():
+		_load_parts()
 	var g: Vector2 = shown_position()
 	if overboard or hauling:
 		draw_line(Vector2(0, 2), line_anchor() - g, Color("3a2a1c"), 5.0)
 		draw_line(Vector2(0, 2), line_anchor() - g, Color("f0d9a0"), 2.5)
-	for i: int in range(1, _scarf.size()):
-		draw_line(_scarf[i - 1] - g, _scarf[i] - g, red, 7.0 - float(i) * 0.45)
 	# Everything below is worked out facing right, from the feet up, then turned and flipped to fit.
+	var flailing: bool = _bonk > 0.0 or overboard or hauling
 	var flip: Transform2D = Transform2D(0.0, Vector2((1.0 + _squash * 0.5) * facing, 1.0 - _squash * 0.5), 0.0, Vector2.ZERO)
-	draw_set_transform_matrix(Transform2D(_tilt, Vector2(0, HALF)) * flip)
+	var base: Transform2D = Transform2D(_tilt, Vector2(0, HALF)) * flip
 	var run: float = (linear_velocity.x - _floor_v.x) * facing
 	var stride: float = clampf(absf(run) / 260.0, 0.0, 1.0) if grounded else 0.0
 	var working: bool = held != null or fixing
 	var climbing: bool = ladder >= 0
-	var flailing: bool = _bonk > 0.0 or overboard or hauling
-	var hip: Vector2 = Vector2(0, -22.0 - absf(sin(_phase)) * 2.5 * stride)
+	var breath: float = sin(_art_t * 2.2) * 0.6 * (1.0 - stride)
+	if outside and air < T.AIR_LOW:
+		breath = sin(_art_t * 9.0) * 1.8
+	var hip: Vector2 = Vector2(0, -23.0 - absf(sin(_phase)) * 2.5 * stride)
 	if working:
 		hip.y += 4.0
 	var way: float = -1.0 if run < -5.0 else 1.0
 	var foot: Array[Vector2] = []
 	var hand: Array[Vector2] = []
-	var shoulder: Vector2 = hip + Vector2(1.0, -16.0)
+	var shoulder: Vector2 = hip + Vector2(1.0 + 2.0 * stride, -16.0 + breath)
 	for i: int in 2:
 		var first: bool = i == 0
 		var ph: float = _phase + PI * float(i)
-		var f: Vector2 = Vector2(5.0 if first else -5.0, 0.0)
+		var f: Vector2 = Vector2(4.0 if first else -4.0, 0.0)
 		if working and stride < 0.2:
 			f.x *= 2.4
-		f = f.lerp(Vector2(cos(ph * way) * 15.0, minf(0.0, -sin(ph * way) * 9.0)), stride)
+		f = f.lerp(Vector2(cos(ph * way) * 14.0, minf(0.0, -sin(ph * way) * 8.0)), stride)
 		if climbing:
 			f = Vector2(4.0, -4.0 - 5.0 * (1.0 + sin(_phase * 2.0 + PI * float(i))))
 		elif not grounded:
@@ -571,72 +605,97 @@ func _draw() -> void:
 			if flailing:
 				f.x += sin(_art_t * 17.0 + float(i) * 3.0) * 8.0
 		foot.append(f)
-		var h: Vector2 = shoulder + Vector2(3.0 - cos(ph) * 12.0 * stride, 15.0 - absf(cos(ph)) * 3.0 * stride)
+		var h: Vector2 = shoulder + Vector2(2.0 - cos(ph) * 11.0 * stride, 19.0 - absf(cos(ph)) * 3.0 * stride)
 		if tying() or fixing:
 			var w: float = _art_t * 26.0 + PI * float(i)
 			h = shoulder + Vector2(16.0 + sin(w) * 5.0, 9.0 + cos(w) * 6.0)
 		elif held != null and held.carried:
-			# Arms under it, holding it up.
 			h = shoulder + Vector2(17.0, 6.0 + 7.0 * float(i))
 		elif held != null:
 			h = shoulder + Vector2(19.0, 2.0 + 9.0 * float(i))
 		elif climbing:
 			h = shoulder + Vector2(6.0, -12.0 - 7.0 * sin(_phase * 2.0 + PI * float(i)))
 		elif flailing:
-			h = shoulder + Vector2(13.0, 0).rotated(_art_t * 19.0 + PI * float(i))
+			h = shoulder + Vector2(15.0, 0).rotated(_art_t * 19.0 + PI * float(i))
 		elif not grounded:
-			h = shoulder + (Vector2(12.0, -6.0) if first else Vector2(-11.0, -6.0))
+			h = shoulder + (Vector2(13.0, -6.0) if first else Vector2(-12.0, -6.0))
 		elif absf(gravity_dir.x) > 0.15:
 			# Arms out for balance.
-			var out: Vector2 = Vector2(13.0 if first else -13.0, 3.0 + sin(_art_t * 6.0 + float(i)) * 3.0)
+			var out: Vector2 = Vector2(14.0 if first else -14.0, 4.0 + sin(_art_t * 6.0 + float(i)) * 3.0)
 			h = h.lerp(shoulder + out, 1.0 - stride)
 		if hold_at != Vector2.INF and not fixing:
 			# Reach for what you're holding.
 			var to: Vector2 = (hold_at - g - Vector2(0, HALF)).rotated(-_tilt) * Vector2(facing, 1.0)
-			h = shoulder + (to - shoulder).limit_length(24.0) + Vector2(0, 5.0 * float(i) - 2.0)
+			h = shoulder + (to - shoulder).limit_length(22.0) + Vector2(0, 5.0 * float(i) - 2.0)
 		hand.append(h)
-	_limb(shoulder, (shoulder + hand[1]) * 0.5 + Vector2(-2, 3), hand[1], 6.0, coat_dark)
+	var far: Color = Color(0.72, 0.7, 0.74)
+	_arm(base, shoulder, hand[1], far)
 	for i: int in [1, 0]:
-		var knee: Vector2 = (hip + foot[i]) * 0.5 + Vector2(4.0, 0)
-		_limb(hip, knee, foot[i] + Vector2(0, -4), 7.5, trousers if i == 0 else trousers.darkened(0.25))
-		draw_rect(Rect2(foot[i] + Vector2(-4, -6), Vector2(12, 6)), dark)
-	var back: float = -11.0 - 3.0 * stride
-	var body: PackedVector2Array = PackedVector2Array([
-		shoulder + Vector2(-8, -4), shoulder + Vector2(7, -4), hip + Vector2(10, 3),
-		hip + Vector2(8, 10), hip + Vector2(back, 10), hip + Vector2(-9, 0)])
-	var outline: PackedVector2Array = body.duplicate()
-	outline.append(body[0])
-	draw_polyline(outline, dark, 3.5)
-	draw_colored_polygon(body, coat)
-	draw_line(hip + Vector2(back + 1.0, 8), hip + Vector2(8, 8), coat_dark, 3.0)
-	draw_line(shoulder + Vector2(3, 0), hip + Vector2(4, 7), coat_dark, 1.5)
-	var head: Vector2 = shoulder + Vector2(2.0, -11.0)
-	draw_line(shoulder + Vector2(-7, -4), shoulder + Vector2(8, -4), red, 7.0)
-	draw_circle(head, 9.0, dark)
-	draw_circle(head, 7.6, skin)
-	draw_circle(head + Vector2(8, 1.5), 2.6, skin)
+		var knee: Vector2 = (hip + foot[i]) * 0.5 + Vector2(3.5, -1.0)
+		var shade: Color = Color.WHITE if i == 0 else far
+		draw_set_transform_matrix(base)
+		_leg(base, hip + Vector2(-1.0 if i == 1 else 1.0, 0), knee, foot[i], shade)
+	# The pack rides on the back and bounces a little behind each step.
+	var bounce: float = absf(cos(_phase)) * 1.2 * stride
+	draw_set_transform_matrix(base * Transform2D(-0.06 - 0.05 * stride, shoulder + Vector2(-8.0, 9.0 + bounce)))
+	draw_texture_rect(_parts["pack"], Rect2(-7.5, -15.0, 13.0, 22.0), false)
+	# The coat hangs from the shoulders and swings back as you run.
+	draw_set_transform_matrix(base * Transform2D(-0.05 * stride, shoulder))
+	draw_texture_rect(_parts["coat"], Rect2(-9.0, -6.0, 17.5, 30.0), false)
+	var kind: String = ["head", "head-mask", "head-helmet"][clampi(head_kind, 0, 2)]
+	var tex: Texture2D = _parts[kind]
+	var size: Vector2 = Vector2(tex.get_size()) / 6.0
+	var nod: float = 0.0
 	if _bonk > 0.0:
-		draw_line(head + Vector2(2, -2), head + Vector2(6, 2), dark, 1.6)
-		draw_line(head + Vector2(6, -2), head + Vector2(2, 2), dark, 1.6)
-	else:
-		draw_circle(head + Vector2(4, 0), 1.4 if fmod(_art_t, 3.1) > 0.12 else 0.4, dark)
-	# A wide rain hat.
-	var hat: PackedVector2Array = PackedVector2Array([
-		head + Vector2(-16, 3), head + Vector2(-9, -3), head + Vector2(-6, -11), head + Vector2(5, -11),
-		head + Vector2(8, -4), head + Vector2(13, -2), head + Vector2(8, -1)])
-	draw_colored_polygon(hat, coat)
-	draw_polyline(hat, dark, 1.8)
-	draw_line(head + Vector2(-8, -4), head + Vector2(8, -4), coat_dark, 2.5)
-	_limb(shoulder, (shoulder + hand[0]) * 0.5 + Vector2(-2, 3), hand[0], 6.5, coat.darkened(0.08))
-	for h: Vector2 in hand:
-		draw_circle(h, 3.6, skin)
+		nod = sin(_art_t * 20.0) * 0.25
+	elif working:
+		nod = 0.12
+	draw_set_transform_matrix(base * Transform2D(nod, shoulder + Vector2(1.0, -3.0)))
+	draw_texture_rect(tex, Rect2(-size.x * 0.42, -size.y + 1.0, size.x, size.y), false)
+	_arm(base, shoulder + Vector2(-1.0, 1.0), hand[0], Color.WHITE)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _bonk > 0.0:
 		for i: int in 3:
 			var a: float = _art_t * 9.0 + float(i) * 2.1
-			draw_circle(Vector2(cos(a) * 17.0, -38.0 + sin(a) * 5.0), 3.0, Color("fff1a8"))
+			draw_circle(Vector2(cos(a) * 17.0, -42.0 + sin(a) * 5.0), 3.0, Color("fff1a8"))
 	if held != null and absf(_arm_force.x) > 1500.0:
 		for i: int in 2:
 			var k: float = fmod(_art_t * 1.8 + float(i) * 0.5, 1.0)
-			var drop: Vector2 = Vector2(-facing * (12.0 + k * 14.0), -30.0 - k * 10.0 + k * k * 20.0)
+			var drop: Vector2 = Vector2(-facing * (12.0 + k * 14.0), -34.0 - k * 10.0 + k * k * 20.0)
 			draw_circle(drop, 2.4 * (1.0 - k) + 0.6, Color("bfe6ff"))
+
+
+## Two bones of fixed length from a to b, bending towards bend. Gives the joint.
+static func _joint(a: Vector2, b: Vector2, l1: float, l2: float, bend: float) -> Vector2:
+	var d: Vector2 = b - a
+	var far: float = clampf(d.length(), absf(l1 - l2) + 0.1, l1 + l2 - 0.05)
+	var along: float = (l1 * l1 - l2 * l2 + far * far) / (2.0 * far)
+	var up: float = sqrt(maxf(0.0, l1 * l1 - along * along))
+	var dir: Vector2 = d.normalized() if d.length() > 0.01 else Vector2.DOWN
+	return a + dir * along + dir.orthogonal() * up * bend
+
+
+func _arm(base: Transform2D, shoulder: Vector2, hand: Vector2, shade: Color) -> void:
+	# Elbows bend backwards (to the left when facing right).
+	var reach: Vector2 = shoulder + (hand - shoulder).limit_length(20.5)
+	var elbow: Vector2 = _joint(shoulder, reach, 9.5, 11.5, -1.0 if reach.y > shoulder.y - 4.0 else 1.0)
+	var d: Vector2 = elbow - shoulder
+	draw_set_transform_matrix(base * Transform2D(d.angle() - PI * 0.5, shoulder))
+	draw_texture_rect(_parts["arm-upper"], Rect2(-2.4, -1.5, 4.8, d.length() + 3.0), false, shade)
+	d = reach - elbow
+	draw_set_transform_matrix(base * Transform2D(d.angle() - PI * 0.5, elbow))
+	draw_texture_rect(_parts["arm-lower"], Rect2(-2.9, -1.5, 5.8, d.length() + 3.5), false, shade)
+
+
+func _leg(base: Transform2D, hip: Vector2, _knee: Vector2, sole: Vector2, shade: Color) -> void:
+	# Knees bend forwards. The ankle sits a little above the sole.
+	var ankle: Vector2 = sole + Vector2(-1.0, -4.0)
+	var reach: Vector2 = hip + (ankle - hip).limit_length(19.8)
+	var knee: Vector2 = _joint(hip, reach, 10.0, 10.0, 1.0)
+	var d: Vector2 = knee - hip
+	draw_set_transform_matrix(base * Transform2D(d.angle() - PI * 0.5, hip))
+	draw_texture_rect(_parts["leg-upper"], Rect2(-3.3, -2.0, 6.6, d.length() + 4.0), false, shade)
+	d = reach - knee
+	# The shin picture runs from the knee to the sole; the boot keeps a little of the shin's lean.
+	draw_set_transform_matrix(base * Transform2D((d.angle() - PI * 0.5) * 0.8, knee))
+	draw_texture_rect(_parts["leg-lower"], Rect2(-3.0, -1.5, 7.5, d.length() + 5.5), false, shade)

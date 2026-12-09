@@ -169,6 +169,10 @@ static func _mix(values: Array, height: float) -> Variant:
 
 ## x and height are where the ship is. look is where the camera's looking, in pixels from the ship. zoom is the
 ## camera's zoom, shown is how tipped the ship looks, and lean is how tipped it really is. calm is the steady view.
+## 1 on the title screen, which poses the planet for it.
+var title: float = 0.0
+
+
 func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, shown: float, lean: float, flash: float, calm: bool) -> void:
 	_drift += dt * 11.0
 	_t += dt
@@ -196,8 +200,9 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	b.set_shader_parameter("scroll", Vector2(across * 0.02 + _drift * 0.5 + lean * 90.0, -lift * 0.02 + look.y * 0.02))
 	# The planet's so big that it hardly moves. It drops away a little as you climb, and turns as you fly.
 	var drop: float = 95.0 + maxf(lift, -1500.0) * 0.045 - look.y * 0.03 - lean * 20.0
-	b.set_shader_parameter("radius", PLANET)
-	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET))
+	# On the title screen the planet fills the sky up and to the right, as in the painting the screen is based on.
+	b.set_shader_parameter("radius", lerpf(PLANET, 860.0, title))
+	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title))
 	b.set_shader_parameter("turned", x * 0.0011 + _t * 0.0016)
 	var haze: Color = _mix(SKY["haze"], height)
 	for l: Layer in layers:

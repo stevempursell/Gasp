@@ -1,0 +1,88 @@
+extends Node2D
+## The wreck once there's a line on it. It's hauled in beside the ship, and then it's a deck you can walk on:
+## a gangplank joins the two, and its crates are real crates. Before that, the storm view draws it far off.
+
+const Ship := preload("res://ship.gd")
+
+## The wreck's deck, from its own middle. The deck's top is 14 above the middle.
+const DECK_LEFT := -255.0
+const DECK_RIGHT := 190.0
+const PICTURE := Rect2(-309.0, -190.0, 559.5, 379.5)
+
+var docked: bool = false
+var _picture: Texture2D
+var _body: StaticBody2D
+var _shape: CollisionShape2D
+var _t: float = 0.0
+
+
+func _ready() -> void:
+	z_index = -4
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_picture = load("res://pictures/wreck.png")
+	_body = StaticBody2D.new()
+	_body.collision_layer = Ship.L_WALL
+	_body.collision_mask = 0
+	var mat: PhysicsMaterial = PhysicsMaterial.new()
+	mat.friction = 1.0
+	_body.physics_material_override = mat
+	_shape = CollisionShape2D.new()
+	_shape.shape = RectangleShape2D.new()
+	_shape.disabled = true
+	_body.add_child(_shape)
+	add_child(_body)
+	visible = false
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	if visible:
+		queue_redraw()
+
+
+## Alongside: the plank and the wreck's deck become one floor, level with the ship's deck.
+func set_docked(on: bool) -> void:
+	docked = on
+	if on:
+		var left: float = Ship.DECK_RIGHT - 4.0 - position.x
+		var floor_rect: Rect2 = Rect2(left, -14.0, DECK_RIGHT - left, 16.0)
+		(_shape.shape as RectangleShape2D).size = floor_rect.size
+		_body.position = floor_rect.get_center()
+	_shape.set_deferred("disabled", not on)
+	queue_redraw()
+
+
+func _draw() -> void:
+	# The line from the crane to the wreck.
+	var crane: Vector2 = Vector2(Ship.BEAM_END, Ship.BEAM_Y) - position
+	var cleat: Vector2 = Vector2(DECK_LEFT + 20.0, -20.0)
+	var sag: Vector2 = (crane + cleat) * 0.5 + Vector2(0, 30.0 if docked else 8.0)
+	var rope: PackedVector2Array = PackedVector2Array()
+	for k: int in 13:
+		var q: float = float(k) / 12.0
+		rope.append(crane.lerp(sag, q).lerp(sag.lerp(cleat, q), q))
+	draw_polyline(rope, Color("2a1d22"), 5.0)
+	draw_polyline(rope, Color("b89a6a"), 2.5)
+	if _picture != null:
+		draw_texture_rect(_picture, PICTURE, false)
+	if not docked:
+		return
+	# The gangplank: boards from the ship's bow to the wreck's deck, with a rope rail.
+	var a: Vector2 = Vector2(Ship.DECK_RIGHT + 20.0 - position.x, -14.0)
+	var b: Vector2 = Vector2(DECK_LEFT + 30.0, -14.0)
+	draw_line(a + Vector2(0, 5), b + Vector2(0, 5), Color("2a1d22"), 12.0)
+	draw_line(a + Vector2(0, 4), b + Vector2(0, 4), Color("8a6a4a"), 8.0)
+	draw_line(a + Vector2(0, 1.5), b + Vector2(0, 1.5), Color("b08a5e"), 2.5)
+	var n: int = int(absf(b.x - a.x) / 26.0)
+	for k: int in n + 1:
+		var x: float = lerpf(a.x, b.x, float(k) / float(maxi(n, 1)))
+		draw_line(Vector2(x, 0), Vector2(x, 9), Color("2a1d22", 0.7), 1.5)
+	for post: Vector2 in [a + Vector2(6, 0), b - Vector2(6, 0)]:
+		draw_line(post + Vector2(0, 4), post + Vector2(0, -34), Color("2a1d22"), 6.0)
+		draw_line(post + Vector2(0, 4), post + Vector2(0, -33), Color("7a5a40"), 3.0)
+	var rail: PackedVector2Array = PackedVector2Array()
+	for k: int in 11:
+		var q2: float = float(k) / 10.0
+		rail.append(Vector2(lerpf(a.x + 6.0, b.x - 6.0, q2), -47.0 + 12.0 * sin(q2 * PI) + sin(_t * 1.3 + q2 * 4.0) * 1.2))
+	draw_polyline(rail, Color("2a1d22"), 4.0)
+	draw_polyline(rail, Color("b89a6a"), 2.0)

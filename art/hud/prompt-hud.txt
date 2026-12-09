@@ -1,0 +1,16 @@
+Design a cohesive in-game HUD for this 2D side-view airship salvage game, as one finished 16:9 gameplay screenshot mockup. The first attached image is the current game scene (an airship beside a wreck above storm clouds): keep that scene as the background but REPLACE every existing interface element on it with the new HUD. The second image is the earlier gameplay concept and the third is the menu concept: match their painted pixel-art look.
+HUD style: weathered navy enamel plates with thin worn brass rims and small rivets, parchment inlays, cream lettering in a clean readable pixel font, muted colours (sea green, amber, rust red, cream). Like brass ship instruments and a diving suit's gauges. NOT neon, NOT cyberpunk, NOT glossy sci-fi. Small and tidy: the HUD leaves the middle of the screen clear and covers under a fifth of the picture.
+The HUD must show all of these, each as its own clearly separate instrument with a small icon and a short label:
+1. OXYGEN, bottom left: a round brass gauge with O2 in the middle, a ring showing how much is left, and a label for where the air comes from, reading Storm Mask.
+2. SHIP INTEGRITY, beside oxygen: a second round gauge reading 86%, labelled Hull.
+3. DEPTH, on the left edge: a slim tall brass depth gauge like a barometer tube, with bands from top to bottom for clear sky, cloud tops, storm and deep storm, a marker for the ship, and a small flag marker for the wreck's depth.
+4. HEAT TANK, top left: a slim bar with a flame icon.
+5. CARGO, under the heat bar: three small counters with icons for scrap, food and air canisters.
+6. SPEED AND HEADING, top centre: a small brass telegraph dial reading Stopped, with left and right arrows.
+7. WRECK SCANNER, top right: a small round sonar scope with a sweeping line, one blip, a direction arrow and signal bars, labelled Wreck Detected.
+8. AIR SAMPLE, under the scanner: a small readout of the kind of air current outside, with a tiny coloured vial icon, reading Warm Updraft.
+9. OBJECTIVE, under that: one line on a strip of parchment, reading Board the wreck and bring back the boiler.
+10. INTERACTION PROMPT, floating above the sailor on deck: a small plate with a square key cap showing E and the words Use winch.
+11. MESSAGE STRIP, bottom centre: one line of cream text on a navy plate, reading The wreck is alongside. Mind your air.
+12. ALERT, bottom right: a small rust-red warning tag with a spanner icon, reading Left burner pipe burst.
+All text spelled exactly as given, crisp and legible. No other text, no watermark.

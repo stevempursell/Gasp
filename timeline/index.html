@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GASP Project Timeline</title>
+<meta name="claude:search" content="A timeline of the whole GASP project, an airship survival game, from the first written idea and the first commit on 24 November 2026 to 8 December 2026. It covers the original Aetherdrift idea, the first-person Unreal test, the reset to a side-view Godot game, seven playable versions, the search for an art style and the latest build day, each with a picture, a plain explanation and a note of what was tested. Dark navy page with brass headings, a vertical timeline in phases and a closing list of open items. Also a project history, dev log, changelog or progress report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One visual world, taken from the game's own menus: ink-navy panels, brass rules, cream text.
+   Layout: a summary strip, then one vertical rail with a stamped entry per milestone. */
+:root {
+  color-scheme: dark;
+  --ink: #141c2b;
+  --panel: #1c2638;
+  --rule: #c08a55;
+  --brass: #e8cf9a;
+  --cream: #efe6d2;
+  --muted: #a99c8c;
+  --good: #8fc79a;
+  --warn: #e9b84e;
+  --open: #e08a6a;
+  --display: "Alegreya", Georgia, "Times New Roman", serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); }
+body { margin: 0; background: var(--ink); color: var(--cream); font: 400 17px/1.55 var(--body); }
+main { max-width: 920px; margin: 0 auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 36px; }
+h1, h2, h3 { font-family: var(--display); color: var(--brass); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 2.5rem; font-weight: 700; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.3rem; font-weight: 500; }
+p { margin: 0; max-width: 65ch; }
+header { display: flex; flex-direction: column; gap: 10px; border-bottom: 2px solid var(--rule); padding-bottom: 22px; }
+header .date { color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.85rem; font-weight: 600; }
+
+.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.sum div { background: var(--panel); border-left: 3px solid var(--rule); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.sum b { font-family: var(--display); font-size: 1.7rem; color: var(--brass); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.sum span { color: var(--muted); font-size: 0.95rem; }
+
+.rail { list-style: none; margin: 0; padding: 0 0 0 26px; border-left: 2px solid var(--rule); display: flex; flex-direction: column; gap: 40px; }
+.rail > li { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.rail > li::before { content: ""; position: absolute; left: -34px; top: 7px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 3px solid var(--rule); }
+.rail > li.mark::before { background: var(--rule); }
+.when { color: var(--muted); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 0.82rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.chip.good { color: var(--good); }
+.chip.warn { color: var(--warn); }
+.chip.open { color: var(--open); }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; max-width: 65ch; }
+figure { margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
+figure img { max-width: 100%; height: auto; display: block; border: 2px solid var(--rule); border-radius: 4px; background: var(--panel); }
+figcaption { color: var(--muted); font-size: 0.92rem; max-width: 65ch; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 460px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid #2c3850; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+
+.box { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+section.phase { display: flex; flex-direction: column; gap: 22px; }
+.phasehead { display: flex; flex-direction: column; gap: 8px; border-top: 2px solid var(--rule); padding-top: 18px; }
+blockquote { margin: 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--rule); color: var(--brass); font-family: var(--display); font-size: 1.15rem; max-width: 60ch; }
+blockquote span { display: block; color: var(--muted); font-family: var(--body); font-size: 0.88rem; }
+figure.narrow img { max-width: min(100%, 560px); }
+nav.phases { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.95rem; }
+nav.phases a { color: var(--brass); }
+footer { color: var(--muted); font-size: 0.92rem; border-top: 1px solid #2c3850; padding-top: 16px; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; color: var(--brass); }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="date">24 November to 8 December 2026 · 15 days</div>
+  <h1>GASP project timeline</h1>
+  <p>The whole project so far, from the first record of the idea to today. It began as a written idea for a floating refinery on a gas giant, became a first-person game in Unreal, was reset to a side-view game in Godot after six days, went through seven playable versions, and restarted its art more than once. Today is the last and longest part.</p>
+  <nav class="phases" aria-label="Phases">
+    <a href="#p0">0. The idea</a>
+    <a href="#p1">1. The Unreal float test</a>
+    <a href="#p2">2. The reset</a>
+    <a href="#p3">3. Six playable versions</a>
+    <a href="#p4">4. The search for the art</a>
+    <a href="#p5">5. Today</a>
+  </nav>
+</header>
+
+<section class="sum" aria-label="The project in numbers">
+  <div><b>15 days</b><span>since the idea first appears on record, 24 November. It is older than that by an unknown time</span></div>
+  <div><b>210 commits</b><span>on all branches, 158 of them on the main line</span></div>
+  <div><b>2 engines</b><span>Unreal for 6 days, then Godot</span></div>
+  <div><b>7 versions</b><span>of the playable ship since 30 November</span></div>
+  <div><b>596 / 596</b><span>checks passed on today's last full run</span></div>
+</section>
+
+<section class="phase" id="p0">
+<div class="phasehead">
+  <div class="when">Phase 0 · before and on 24 November</div>
+  <h2>The idea, before any code</h2>
+  <p>The idea is older than the project. The first record of it is a written brief that Steve pasted into the first planning conversation on the evening of 24 November. No picture from this stage exists in the record.</p>
+</div>
+<ol class="rail">
+
+  <li class="mark">
+    <div class="when">Before 24 November · date not on record</div>
+    <h3>"Aetherdrift: Cloud-Core"</h3>
+    <p>Steve arrived with what he called a brainmap: a design brief under the title Aetherdrift: Cloud-Core. You build and run a floating refinery in the upper air of a gas giant. It skims the cloud layers, and you balance lift against weight as gases are cooled into heavy liquids, while riding out storms. It was for PC and the Steam Deck, played on a controller, seen from over the shoulder. The mood was "cozy-industrial", sunlit and approachable, with deep engineering underneath. It named Oxygen Not Included, Stationeers, Astroneer and Studio Ghibli as touchstones, and noted that other skyship games treat the ship as a base and not as a puzzle.</p>
+    <blockquote>"ONI/Buoyancy Physics with Atmospherics. In the gases of a Gas Giant."<span>The first line of the brief Steve pasted, 24 November</span></blockquote>
+    <p>That first line begins "Here's my thought instead", so the brief seems to come out of an earlier conversation. The record doesn't show where or when that was, or what the thought replaced.</p>
+    <div class="chips"><span class="chip good">Steve's pasted brief, in the conversation record</span><span class="chip open">When and where it was written: not on record</span></div>
+  </li>
+
+  <li>
+    <div class="when">24 November, 14:17</div>
+    <h3>An empty home for it</h3>
+    <p>The repository is created with a licence and a two-line readme. The readme calls it "Unnamed Survivalcraft Project".</p>
+    <div class="chips"><span class="chip good">From the commit log</span></div>
+  </li>
+
+  <li>
+    <div class="when">24 November, about 20:35</div>
+    <h3>The first planning conversation</h3>
+    <p>Steve opens a session with a long setup brief for a project manager agent. The way of working comes from Steve's previous game, Square One: Grid Factory, which a team of agents took from a first grid to the App Store in a month. The manager is told to ask about the game one question at a time before anything is built. Steve pastes the Aetherdrift brief and says where it is weak.</p>
+    <blockquote>"There are still holes around resource gathering (how do I mine on a gas giant?) and engine/feasibility/gameplay loop."<span>Steve, 24 November</span></blockquote>
+    <div class="chips"><span class="chip good">From the conversation record</span></div>
+  </li>
+
+  <li class="mark">
+    <div class="when">24 November, 20:54 to 21:54</div>
+    <h3>An hour of answers changes the idea</h3>
+    <p>Most of Steve's answers pick a numbered choice. Five are in his own words, and each one moves the game away from the pasted brief:</p>
+    <ul class="plain">
+      <li><b>Not cosy.</b> "I'd steer away from cozy, that's probably a flaw in the brief. I'm leaning hard science." An easy mode could come later.</li>
+      <li><b>First person, not over the shoulder.</b> "You feel stakes and the view of the gas giant makes you feel small." Taking a control panel would pull the view out to the whole rig, as in Space Engineers.</li>
+      <li><b>Pipes, not hoses.</b> Carried hoses felt too close to another recent game. Steve preferred pipes as solid objects, as in Stationeers.</li>
+      <li><b>Air is earned.</b> You start on oxygen canisters and have to make breathable air yourself.</li>
+      <li><b>GASP is a working name.</b> "The real name will be something better and marketable."</li>
+    </ul>
+    <p>At 21:54 Steve read the summary and said "Looks good". The agreed brief was committed at 23:06, and the next phase began from it.</p>
+    <div class="chips"><span class="chip good">Steve's own words, in the conversation record</span><span class="chip warn">The questions themselves were not read for this page</span></div>
+  </li>
+
+  <li>
+    <div class="when">Unknown</div>
+    <h3>Gaps in the record</h3>
+    <ul class="plain">
+      <li><b>When the idea first came up.</b> Nothing dated earlier than 24 November was found.</li>
+      <li><b>The "original Godot concept".</b> Steve's reset of 30 November speaks of returning to it. The project manager searched and found nothing, and Steve said it was only an idea or a chat.</li>
+      <li><b>Why Unreal.</b> The agreed brief names Unreal 5.8. The setup brief offered Godot again as one choice. None of Steve's typed answers gives a reason for the engine, so it is not on record here.</li>
+    </ul>
+    <div class="chips"><span class="chip open">Not on record</span></div>
+  </li>
+
+</ol>
+</section>
+
+<section class="phase" id="p1">
+<div class="phasehead">
+  <div class="when">Phase 1 · 24 to 28 November</div>
+  <h2>A floating refinery, in first person</h2>
+  <p>The design agreed that evening was a hard-science survival game. You stood on a platform under a giant balloon in the clouds of a gas giant and managed lift, weight, heat and gas. It was built in Unreal Engine 5.8, for a controller and the Steam Deck.</p>
+</div>
+<ol class="rail">
+
+  <li class="mark">
+    <div class="when">24 November</div>
+    <h3>The project starts</h3>
+    <p>The first commit is at 14:17. By the end of the day there is a design brief agreed with Steve, a backlog, release rules, a roster of agent roles with a project manager in charge, and an empty Unreal project with a test runner.</p>
+    <div class="chips"><span class="chip good">From the commit log</span></div>
+  </li>
+
+  <li>
+    <div class="when">25 November</div>
+    <h3>The float test is built in a day</h3>
+    <p>This is the busiest day in the log, with 42 commits. It adds a model of the atmosphere, a rig that floats on hot hydrogen and tilts with its load, a player who walks the deck, a suit with oxygen and warmth, tanks and pipes, a reactor, building with a controller wheel, a helm, a sky with cloud decks, a wreck to tow, and an end to the run at crush depth. Everything is plain shapes with no art.</p>
+    <div class="chips"><span class="chip good">From the commit log</span><span class="chip good">Automated tests on every merge</span></div>
+    <div class="pair">
+      <figure><img src="img/unreal-01-platform.jpg" alt="A small flat platform with yellow railings floating in a brown, empty sky" width="1280" height="800"><figcaption>The platform in the sky. From the picture set made for the later change of direction.</figcaption></figure>
+      <figure><img src="img/unreal-02-build-wheel.jpg" alt="A first-person view of pipes and tanks with a ring of labelled building pieces" width="1280" height="800"><figcaption>Building with the controller wheel. Steve later said placing pipes "is great".</figcaption></figure>
+    </div>
+  </li>
+
+  <li>
+    <div class="when">26 and 27 November</div>
+    <h3>A screen you can read, a keyboard, and the Steam Deck</h3>
+    <p>The test gets its dials and warnings, then keyboard and mouse controls beside the controller. Steve runs the benchmark on a Steam Deck and it holds 40 frames a second on every scene. Engines that burn methane are added, with steering. The test count on the main line reaches 137.</p>
+    <div class="chips"><span class="chip good">Steam Deck run by Steve</span><span class="chip good">137 tests on the main line</span></div>
+    <figure><img src="img/unreal-03-towing.jpg" alt="A platform under a huge round balloon with a wreck hanging below on a line, and rows of flight numbers" width="1280" height="800"><figcaption>Towing a wreck from the helm. The top of the screen is rows of numbers.</figcaption></figure>
+  </li>
+
+  <li class="mark">
+    <div class="when">27 and 28 November</div>
+    <h3>Steve plays it, and it is not fun</h3>
+    <p>Steve played one of these builds on 27 November. The notes say there was no clear goal, no feeling of movement, and no way to tell what the switches and pipes did. Placing pipes was the part that worked. The project manager's brief of 28 November records the verdict and asks for a new game loop. One more test, on thicker air, was started and then stopped unmerged.</p>
+    <blockquote>"This hard science approach is not fun."<span>Steve, as recorded in the brief of 28 November</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span><span class="chip warn">One person, one early build</span></div>
+  </li>
+
+</ol>
+</section>
+
+<section class="phase" id="p2">
+<div class="phasehead">
+  <div class="when">Phase 2 · 30 November</div>
+  <h2>The reset: Godot, side view, a home in the sky</h2>
+  <p>There are no commits on 29 November. On the 30th the project changes engine, view and aim in one day.</p>
+</div>
+<ol class="rail">
+
+  <li class="mark">
+    <div class="when">30 November, morning</div>
+    <h3>A new direction from Steve</h3>
+    <p>Steve sends a written direction. The game moves to Godot and a side view, with a warm, hand-made storybook look. You live aboard a ramshackle airship that grows from a small vessel into a home. The Unreal work is kept as a record and nothing more is built on it.</p>
+    <blockquote>"Build a home in the sky. Keep it flying. Explore the unknown. Bring the world back home with you."<span>Steve's direction, 30 November</span></blockquote>
+    <div class="chips"><span class="chip good">Steve's own words on file</span></div>
+  </li>
+
+  <li>
+    <div class="when">30 November, through the day</div>
+    <h3>What stays, and two outside reviews</h3>
+    <p>Steve keeps three things from the first design: pipes, weight and a ship that leans when it is out of balance. Two independent reviews are written, one on game design and one on engineering, and compared with the project manager's own. Steve adds that heat is the ship's energy, that the safe clouds are high up, and that the depths are dangerous but hold what you need.</p>
+    <div class="chips"><span class="chip good">From the direction notes</span></div>
+  </li>
+
+  <li class="mark">
+    <div class="when">30 November, evening</div>
+    <h3>Fun first</h3>
+    <p>A careful test of the rules had been planned and approved. The same evening Steve sets it aside for something to play: a small ship and one whole trip. By 23:14 the first one exists. A deck tips, crates slide, and you go from spotting a wreck to choosing the next one.</p>
+    <div class="chips"><span class="chip good">From the commit log</span><span class="chip warn">The rules plan is on the shelf, not cancelled</span></div>
+  </li>
+
+</ol>
+</section>
+
+<section class="phase" id="p3">
+<div class="phasehead">
+  <div class="when">Phase 3 · 30 November to 4 December</div>
+  <h2>Six playable versions</h2>
+  <p>Each version was built by an agent, checked by a robot player and shown to Steve, whose notes became the next version. From version 2 on, each had a fresh agent session. The trip stays the same throughout: spot a wreck, dive into the storm for heat, get out, climb to the wreck, and bring its boiler home.</p>
+</div>
+<ol class="rail">
+
+  <li>
+    <div class="when">Version 1 · built 30 November, played 1 December</div>
+    <h3>The first trip</h3>
+    <p>Steve played it twice. The dive felt risky and fun, and the tipping deck was a good small game. Too much of it was pressing one key to be taken somewhere. Steve wanted to steer.</p>
+    <blockquote>"I see the value in the dive loop. It feels risky and fun."<span>Steve, 1 December</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span></div>
+    <figure><img src="img/v1-spot-the-wreck.jpg" alt="A flat-coloured airship with two striped balloons, a small sailor on deck and a wreck in the top corner of the sky" width="1280" height="800"><figcaption>Version 1. The wreck is at the top right. The bar on the left shows how deep you are.</figcaption></figure>
+  </li>
+
+  <li class="mark">
+    <div class="when">Version 2 · 1 December</div>
+    <h3>You fly it yourself</h3>
+    <p>You take the wheel and steer through the storm. Each balloon has its own crank. The scoop goes down on a hose. Rough patches break things, and broken parts keep working but much worse. You can lay pipe.</p>
+    <blockquote>"Overall, that's a LOT more fun."<span>Steve, 1 December</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span></div>
+    <figure><img src="img/v2-rough-patch.jpg" alt="The airship in a dark storm with its scoop hanging into a swirl of cloud and lightning" width="1280" height="800"><figcaption>Version 2, at the wheel in a rough patch with the scoop down.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">Version 3 · 1 December</div>
+    <h3>One grab button, a hold and a painted sky</h3>
+    <p>One button grabs whatever is lit up. You can zoom a little at the wheel. There is a small hold, crates ride the winch, and wrecks give salvage. The sky is painted from Steve's art, with a gas giant and far-off lightning. The robot passed all 237 checks. Steve's first thoughts were that it looked good but was still cluttered, and that crates should go anywhere.</p>
+    <div class="chips"><span class="chip good">237 of 237 checks</span><span class="chip warn">The record does not say if Steve played it by hand</span></div>
+    <figure><img src="img/v3-storm.jpg" alt="The airship seen from further out among dark storm clouds and bands of warm air" width="1280" height="800"><figcaption>Version 3 in the storm, zoomed out.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">Version 4 · 1 and 2 December</div>
+    <h3>Crates anywhere, a forge, and building</h3>
+    <p>You carry crates anywhere and open them into the ship's stores. Junk becomes scrap, and a forge turns scrap and heat into pipe and parts. A build button lets you put the boiler where you like, lay pipe anywhere, and add a store room. Steve found ladders clumsy and could not tell what could be used. Steve also said the basics were now sound enough to start on art.</p>
+    <blockquote>"v4 is in the right direction."<span>Steve, 2 December</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span></div>
+    <figure><img src="img/v4-boiler-built.jpg" alt="The airship with a boiler newly built at the bow and a prompt to lay pipe from the tank to it" width="1280" height="800"><figcaption>Version 4. The boiler is built by the scoop and the game asks for pipe.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">Version 5 · 2 December</div>
+    <h3>Ladders, valves and menus in the middle</h3>
+    <p>Up or down at a ladder climbs it. Valves and the boiler's door decide when the boiler takes heat. Menus open in the middle of the screen, and teal marks what you are using. Steve asked for research into how other side-view games handle this, then had version 5 archived.</p>
+    <blockquote>"The E/Q is better but not quite there."<span>Steve, after version 5</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span><span class="chip open">Archived</span></div>
+  </li>
+
+  <li class="mark">
+    <div class="when">Version 6 · 2 to 4 December</div>
+    <h3>One key, and things work where they are</h3>
+    <p>The controls are rebuilt on the pattern of Barotrauma. One key uses the one thing that is highlighted, and the prompt says what will happen. Valves, crates and the wheel act at once with no menu. Steve's notes over the next two days asked for a scoop that is all the way out or all the way in, crates you can set down anywhere, useful things in crates, an inventory screen and one grid for building. These became version 7.</p>
+    <blockquote>"Okay so the controls feel better."<span>Steve, 3 December</span></blockquote>
+    <div class="chips"><span class="chip good">Steve played it</span></div>
+    <figure><img src="img/v6-one-key.jpg" alt="The airship with one teal highlight on the wheel reading Take wheel, and small name labels on everything usable" width="1280" height="800"><figcaption>Version 6. One prompt on the wheel, and the name of everything you can use.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">2 and 3 December</div>
+    <h3>Two standing decisions</h3>
+    <ul class="plain">
+      <li><b>Screens are rooms.</b> Steve wants the stores, the map and the like to be places on the ship you walk to. On 4 December the inventory screen was allowed to open from anywhere, "for now".</li>
+      <li><b>The Steam Deck stays a target.</b> Everything must work on a controller alone, and text must read on the Deck's screen. Nobody has run the Godot game on a Deck.</li>
+    </ul>
+    <div class="chips"><span class="chip good">From the direction notes</span><span class="chip open">No Steam Deck run in Godot</span></div>
+  </li>
+
+</ol>
+</section>
+
+<section class="phase" id="p4">
+<div class="phasehead">
+  <div class="when">Phase 4 · 1 to 8 December</div>
+  <h2>The search for the art</h2>
+  <p>While the versions were being played, a string of art agents tried to match Steve's concept art. Four approaches were tried and set aside in a week. There are no commits on 5 and 6 December.</p>
+</div>
+<ol class="rail">
+
+  <li>
+    <div class="when">1 and 2 December</div>
+    <h3>PixelLab: a first pass, then a rejected second</h3>
+    <p>A first set of pixel art for the ship and the player was made with PixelLab. Steve asked for the art to match the concept art one to one. A second pass was converted straight from the concept art. Steve rejected it as grainy and paused PixelLab.</p>
+    <div class="chips"><span class="chip open">Second pass rejected</span></div>
+    <figure class="narrow"><img src="img/art-01-pixellab.jpg" alt="A sheet of small pixel-art pieces: a sailor walking and climbing, a wooden hull, a workshop room and two balloons" width="800" height="946"><figcaption>Part of the first PixelLab sheet: the player, the hull, a workshop and balloons.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">2 and 3 December</div>
+    <h3>Aseprite, by hand</h3>
+    <p>A boiler was drawn in two tools and Steve chose Aseprite. An agent drew two styles and tried cutting pieces out of the concept art. Steve kept the second style "for now", and ruled that the concept art is for reference only and is never cut into the game. On 3 December the art role was rewritten as 2D pixel art, and the last traces of Unreal and Blender came out of every agent's brief.</p>
+    <div class="chips"><span class="chip warn">Kept "for now"</span></div>
+    <figure><img src="img/art-02-aseprite-style2.jpg" alt="A dark pixel-art test scene of two rooms with brick and iron walls, pipes, lamps and three small masked figures" width="864" height="320"><figcaption>The style 2 test scene.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">7 December</div>
+    <h3>Steve's gameplay mock, and a third attempt</h3>
+    <p>Steve supplied a style sheet, a character guide and a mock of the game being played, and named the mock as the end goal for the art. A new agent drew the whole main loop in a code-based pixel tool to that brief, and a developer began putting it into the game.</p>
+    <div class="chips"><span class="chip good">End goal named by Steve</span></div>
+    <div class="pair">
+      <figure><img src="img/ref-gameplay-mock.jpg" alt="A detailed painted pixel-art airship in a faint dome, with rooms, pipes, a sailor on deck and dials in the corners" width="1280" height="698"><figcaption>Steve's gameplay mock: the target.</figcaption></figure>
+      <figure><img src="img/art-03-pxl-overview.jpg" alt="A pixel-art airship with three decks, two balloons, torn sails and pink clouds, drawn in code" width="1000" height="944"><figcaption>The agent's overview from that day.</figcaption></figure>
+    </div>
+  </li>
+
+  <li class="mark">
+    <div class="when">8 December, 05:36 to 06:42</div>
+    <h3>The art starts again from one picture</h3>
+    <p>Steve saw the polished version and stopped all agents. Steve then made one source image for agents to redraw from, never to cut up. Within the hour every earlier art pass and every art rule was dated and archived, and the art brief became one short instruction: match the concept art by any method.</p>
+    <blockquote>"The art is still bad. Very bad. We need to start the art again from the ground up with a single image."<span>Steve, 8 December</span></blockquote>
+    <div class="chips"><span class="chip open">Three earlier approaches archived</span></div>
+    <figure><img src="img/ref-source-image.jpg" alt="A cutaway wooden airship with two patched balloons, sails, a boiler room, a forge, a hold and a sailor inside" width="1280" height="800"><figcaption>Steve's source image.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">8 December, morning to 13:22</div>
+    <h3>A redrawn slice, then Gemini</h3>
+    <p>An agent redrew the middle deck three times beside the source image. Steve sent a fuller direction, "illustrated pixel art", as a trial. By 13:22 the first pieces made with Google's Gemini had Steve's approval: the character with a walk and an idle, the boiler, and layers of sky.</p>
+    <div class="chips"><span class="chip good">First Gemini pieces approved by Steve</span></div>
+    <figure><img src="img/art-04-redraw-compare.jpg" alt="Three rows showing the same boiler room and forge: the source image and two redrawn versions" width="1280" height="860"><figcaption>The middle deck of the source image on top, with two redraws under it.</figcaption></figure>
+  </li>
+
+</ol>
+</section>
+
+<section class="phase" id="p5">
+<div class="phasehead">
+  <div class="when">Phase 5 · 8 December, afternoon and evening</div>
+  <h2>Today</h2>
+  <p>What changed in the game today, in order, with a picture of each and a note of how it was tested. "Tested" here always means the robot player ran it. Nobody has played these changes by hand yet. Version 7 is committed. Everything after it is in a working copy and is not committed.</p>
+</div>
+<ol class="rail">
+
+  <li>
+    <div class="when">Committed 13:19</div>
+    <h3>Version 7: Steve's notes on version 6, built</h3>
+    <p>The scoop goes all the way out or all the way in. Let go of a crate and it drops where you stand. Crates say what is in them. Food makes you quicker for a while, and lamp oil gives the tank a burst of heat. One screen shows what you carry, the stores and the hold. The boiler, rooms and pipe share one grid.</p>
+    <div class="chips"><span class="chip good">Committed</span><span class="chip warn">A robot fault was fixed after; the full check was not rerun then</span></div>
+  </li>
+
+  <li class="mark">
+    <div class="when">About 14:25 to 15:45</div>
+    <h3>The painted ship goes into the game</h3>
+    <p>With the art rules lifted, a new ship was generated with Gemini to match the concept art and put into the game, with a new sailor, props and a wreck. The art log shows the ship pictures made between 14:26 and 15:10 and the first screenshots of it in the game at 15:12.</p>
+    <div class="chips"><span class="chip warn">Timings from file stamps and the art log</span></div>
+    <figure><img src="img/today-newlook.jpg" alt="A close view of the painted ship's cabin with the sailor beside a valve, the wheel above and a hammock below" width="1280" height="800"><figcaption>The first picture of the new look, at 15:12. The dials and prompts are still the old ones.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">About 15:47 to 16:05</div>
+    <h3>A shield, and air you can run out of</h3>
+    <p>A first shield was drawn as a dotted dome round the ship. Steve's direction was that the shield is a faint bubble of breathable air. Outside good air the sailor wears a storm mask and the air runs down. This became the Breath Bubble below.</p>
+    <div class="chips"><span class="chip warn">The dotted dome was replaced</span></div>
+    <div class="pair">
+      <figure><img src="img/today-shield.jpg" alt="The whole painted airship inside a dotted dome" width="1280" height="800"><figcaption>The first shield, at 15:47.</figcaption></figure>
+      <figure><img src="img/today-air-mask.jpg" alt="The sailor at the bow with a dial at the bottom left reading Storm mask and another reading Integrity" width="1280" height="800"><figcaption>Outside, with the "Storm mask" dial, at 16:05.</figcaption></figure>
+    </div>
+  </li>
+
+  <li>
+    <div class="when">About 17:00</div>
+    <h3>A new set of dials</h3>
+    <p>The screen furniture was redrawn to follow Steve's gameplay mock: a heat bar and stores at the top, a depth gauge on the left, round dials for air and hull at the bottom, and a scope at the top right.</p>
+    <div class="chips"><span class="chip warn">Timings from file stamps</span></div>
+    <figure><img src="img/today-hud.jpg" alt="The painted airship under way with a heat bar, a depth gauge, two round dials and a round scope" width="1280" height="800"><figcaption>The new dials at 16:59.</figcaption></figure>
+  </li>
+
+  <li class="mark">
+    <div class="when">About 17:50</div>
+    <h3>The Breath Bubble: good air around the ship</h3>
+    <p>Once the boiler is running you can build a Breath Bubble machine in the cabin. While there is heat in the tank, a faint bubble of breathable air surrounds the ship and the sailor goes bare-headed. Rough weather squeezes it, and with no heat it is gone and the storm mask goes back on.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span><span class="chip warn">Heat cost and size are guesses</span></div>
+    <figure><img src="img/bubble-01-up.jpg" alt="The airship with a faint bubble of air around its fore deck" width="1280" height="800"><figcaption>The bubble up. The dial at the bottom left reads "Cabin air".</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">About 17:50</div>
+    <h3>Boarding a wreck on foot</h3>
+    <p>You winch a wreck alongside, walk across a plank, and carry its crates home. Away from your own air the mask is on and your air runs down, so the objective tells you to mind it.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span><span class="chip open">Blacking out on a wreck not tested</span></div>
+    <figure><img src="img/board-04-on-wreck.jpg" alt="The sailor on the deck of a wreck, beside crates, with a plank back to the airship" width="1280" height="800"><figcaption>Aboard The Marrow. The big crate holds its boiler.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">18:05 to 18:50</div>
+    <h3>The hold becomes a place you build in</h3>
+    <p>The checks had been written for the old ship. Refitting them to the new layout turned up real faults in the game, which are now fixed:</p>
+    <ul class="plain">
+      <li>The ladder carried you straight past a deck. It now stops at each one.</li>
+      <li>One tap laid two pieces of pipe. A tap now lays one, and holding lays a run.</li>
+      <li>The rules for where you may build were the old ship's, so a boiler could go on top of the winch. They are rewritten, and building in the hold is allowed.</li>
+      <li>The stores ledger could not be reached. It now hangs on the hold wall.</li>
+      <li>Crates fell down the ladder well. They now rest on its cover.</li>
+    </ul>
+    <div class="chips"><span class="chip good">Tested by the robot</span><span class="chip warn">The hold boiler is hard to see</span></div>
+    <div class="pair">
+      <figure><img src="img/buildbelow-06-piped.jpg" alt="The whole airship with a boiler built in the hold and pipe run to it" width="1280" height="800"><figcaption>A boiler built in the hold and piped to the tank.</figcaption></figure>
+      <figure><img src="img/ledger-01-in-hold.jpg" alt="The hold with the stores ledger on its wall" width="1280" height="800"><figcaption>The stores ledger in its new place.</figcaption></figure>
+    </div>
+  </li>
+
+  <li>
+    <div class="when">About 19:10</div>
+    <h3>A first Controls screen</h3>
+    <p>You asked what the controls were and for a screen that says so. This first version listed every action with its key and its controller button, and lit the column for whichever you were using.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span></div>
+    <figure><img src="img/controlscreen-01-keys.jpg" alt="The first Controls screen, a table of actions with keyboard, Xbox and PlayStation columns" width="1280" height="800"><figcaption>Replaced an hour later by the version below.</figcaption></figure>
+  </li>
+
+  <li class="mark">
+    <div class="when">19:10 to 19:50</div>
+    <h3>A standard pause menu, settings and key bindings</h3>
+    <p>You asked for "your typical PC game settings and pause menu". The pause menu is now Resume, Logbook, Settings, Save and quit to title, Quit to desktop. Settings covers the window, the sound and the steady view, and keeps your choices in a file of their own. On the Controls screen you choose a key and press the new one. If another action had that key, the two swap.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span><span class="chip good">Window modes tested on a real window</span><span class="chip open">Quit to desktop not tested</span></div>
+    <div class="pair">
+      <figure><img src="img/menus-pause.jpg" alt="The pause menu with five choices" width="1280" height="800"><figcaption>The pause menu.</figcaption></figure>
+      <figure><img src="img/menus-settings.jpg" alt="The Settings screen with Display, Sound, Game and Controls sections" width="1280" height="800"><figcaption>Settings. Left and right change a value.</figcaption></figure>
+    </div>
+    <figure><img src="img/menus-controls.jpg" alt="The Controls screen with a changeable key beside each action" width="1280" height="800"><figcaption>Controls. Each key is a button you can change. Controller buttons are left to Steam.</figcaption></figure>
+    <figure><img src="img/settingsreal-01-1600.jpg" alt="The game running in a 1600 by 900 window" width="1280" height="720"><figcaption>The window-size setting at work: the game at 1600 × 900. Borderless, fullscreen, VSync and the frame limit were checked the same way, and the choices were still there on the next start.</figcaption></figure>
+  </li>
+
+  <li class="mark">
+    <div class="when">About 19:45</div>
+    <h3>First real builds, and a real name</h3>
+    <p>The project was still called "Playable Ship" and had never run outside the editor. It is now GASP, with Windows and Linux builds in <code>build\</code>. The robot's checks pass against the exported Windows build, and the shipping build opened and ran cleanly. Both builds were exported again at the end of the day.</p>
+    <div class="chips"><span class="chip good">Windows build tested</span><span class="chip open">Linux build never run</span><span class="chip open">No Steam Deck test</span></div>
+  </li>
+
+  <li>
+    <div class="when">About 19:46</div>
+    <h3>The scope is earned: the Sonar set</h3>
+    <p>A new player has no wreck-finder dial. The objective says in plain words which way the wreck's light is. After your first wreck a Sonar set appears on the build list, and building it turns the dial on. A whole first trip was flown with no scope and passed.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span><span class="chip good">Painted later the same day</span></div>
+    <div class="pair">
+      <figure><img src="img/sonar-01-before.jpg" alt="The game with no scope dial; the objective text says the light is ahead and higher up" width="1280" height="800"><figcaption>Before: no dial, only words.</figcaption></figure>
+      <figure><img src="img/sonar-02-built.jpg" alt="The upper deck with a small brass sonar set by the map table and the scope dial showing" width="1280" height="800"><figcaption>After: the brass set by the map table, and the dial top right.</figcaption></figure>
+    </div>
+  </li>
+
+  <li class="mark">
+    <div class="when">19:48 to 19:55</div>
+    <h3>Music</h3>
+    <p>The game had none. PixelLab refused because its trial plan does not cover music, so I first composed three pieces in code. You then pointed out that Gemini does audio. Google's Lyria 3.5 is on your key, and four generated pieces replaced mine: a title theme, calm skies, into the storm, and aboard a wreck. Each was trimmed, blended end to start so it loops, and levelled. They fade into one another as you play, and Settings has a Music volume.</p>
+    <div class="chips"><span class="chip good">Switching tested by the robot</span><span class="chip good">Wreck piece on boarding tested later</span><span class="chip good">Steve: Lyria was cheap</span><span class="chip open">Not heard by me</span></div>
+  </li>
+
+  <li>
+    <div class="when">About 20:03</div>
+    <h3>The chart</h3>
+    <p>After two wrecks you can fit chart instruments to the map table. The logbook then opens on a side-on chart of the voyage: the storm below, each wreck you have found, the one you are heading for ringed, and your ship.</p>
+    <div class="chips"><span class="chip good">Tested by the robot</span></div>
+    <figure><img src="img/chart-logbook.jpg" alt="The logbook showing a parchment chart with three named wrecks above a dark storm band" width="1280" height="800"><figcaption>The chart with two wrecks behind you and The Wren's Errand ahead.</figcaption></figure>
+  </li>
+
+  <li>
+    <div class="when">About 20:37 to 20:40</div>
+    <h3>Four placeholder parts painted</h3>
+    <p>The Sonar set, the forge bench, the engine and the scoop mouth had been simple shapes drawn in code. They were replaced with painted art generated with Gemini, to sit with the rest of the ship.</p>
+    <div class="chips"><span class="chip good">In the game and in the last full check</span><span class="chip open">Propeller and hold boiler still plain</span></div>
+    <div class="pair">
+      <figure><img src="img/newparts-01-sonar.jpg" alt="The bridge of the painted ship with a brass sonar set beside the map table" width="1280" height="800"><figcaption>The painted Sonar set by the map table.</figcaption></figure>
+      <figure><img src="img/newparts-02-bench.jpg" alt="The sailor at a painted forge bench with tools and a round dial, highlighted with the prompt Use forge" width="1280" height="800"><figcaption>The painted forge bench. This capture is the one named for the bench and the engine.</figcaption></figure>
+    </div>
+  </li>
+
+  <li class="mark">
+    <div class="when">End of the day</div>
+    <h3>The last full check: 596 of 596</h3>
+    <p>The fifth full run finished clean with the chart, the generated music, the title music and the trip with no scope all in it. The builds were exported again and the exported Windows build passed 62 of 62. The boarding check passed 9 of 9, and it now covers the wreck music starting when you go aboard. Steve confirmed that the Lyria music was cheap and approved using the Gemini key for art as well.</p>
+    <div class="chips"><span class="chip good">596 of 596</span><span class="chip good">Windows build 62 of 62</span><span class="chip good">Boarding 9 of 9</span><span class="chip open">Linux build never run</span></div>
+  </li>
+
+</ol>
+</section>
+
+<section class="box">
+  <h2>Today's full check, run by run</h2>
+  <p>The complete check plays four whole trips and every part of the game, on keyboard and on controller. It takes about an hour.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Run</th><th>Result</th><th>What it showed</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>547 of 557</td><td>Ten failures, all from the checks still using the old ship's spots.</td></tr>
+      <tr><td>2</td><td>558 of 567</td><td>Five more check faults fixed afterwards. One rough trip never joined its pipe; it passed when rerun alone and has passed since, so the cause was not found.</td></tr>
+      <tr><td>3</td><td>566 of 566</td><td>Clean, on the game before the Sonar set and music.</td></tr>
+      <tr><td>4</td><td>578 of 578</td><td>Clean, with the Sonar set and the first music.</td></tr>
+      <tr><td>5</td><td>596 of 596</td><td>Clean, with the chart, the Lyria pieces, the title music, the no-scope trip and the painted parts.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="box">
+  <h2>Still open</h2>
+  <ul class="plain">
+    <li><b>Steve's to decide:</b> whether the music suits the game; the air-types proposal; whether the winch should tow wrecks up for you to cross to, and how the sailor moves between ship and wreck.</li>
+    <li><b>Not tested:</b> the Linux build, the Steam Deck, quit to desktop, blacking out on a wreck.</li>
+    <li><b>Not built:</b> painted art for the propeller and a clearer look for the hold boiler, recorded sound effects, more voyage, characters, Steam integration.</li>
+    <li><b>Not committed:</b> everything after version 7.</li>
+    <li><b>Never done:</b> a person playing today's game through by hand.</li>
+  </ul>
+</section>
+
+<footer>Phase 0 comes from Steve's own typed messages in the saved record of the first planning conversation, with times converted to his local time, and from the first two commits. Dates and times after that and before today come from git commit dates in the main project. Steve's words are quoted from the dated direction notes kept there. Times for today's uncommitted work are approximate and come from the clock stamps on screenshot and art files, so they show when a picture was taken, not when the work began. Two early reference pictures of unknown origin are left out. Where the record is thin, the entry says so.</footer>
+
+</main>
+</body>
+</html>

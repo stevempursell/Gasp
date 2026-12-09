@@ -1,0 +1,16 @@
+Design a minimal, unobtrusive in-game HUD for this 2D side-view airship salvage game, as one finished 16:9 gameplay screenshot mockup. The first attached image is the game scene with no interface: keep that scene exactly as the background and add the HUD on top. The second image is an earlier HUD concept: keep its materials (weathered navy enamel, thin worn brass rims, parchment, cream pixel lettering) but make everything about HALF the size, quieter, and far less bulky.
+Rules for the whole HUD:
+- It is small and stays out of the way. All instruments together cover less than one tenth of the picture. They hug the four corners and edges. The whole middle of the screen, the ship and the wreck are completely uncovered.
+- No title bars, no headings, no names of panels. Each instrument is identified only by a tiny icon. The only words on screen are the ones listed below.
+- Mostly see-through or frameless: thin brass outlines and small icons sitting straight on the scene, with only a faint dark backing where text needs it. No big boxes, no heavy frames, no drop shadows, no glow.
+- Muted colours only: cream, soft sea green, amber, rust red. Nothing bright, nothing neon, no radar green.
+Instruments:
+1. Bottom left: two small round brass gauges side by side, each about the size of the sailor. The first has O2 in the middle and a thin sea-green ring three quarters full, with the tiny words Storm Mask under it. The second has a thin amber ring and reads 86%, with a tiny hull icon under it.
+2. Left edge: a very slim vertical depth gauge, only as wide as a pencil, like a thin glass barometer tube with four soft colour bands, a small brass pointer for the ship and a tiny red flag for the wreck. No words on it.
+3. Top left: one thin heat bar with a tiny flame icon, and beside it three tiny icons with small numbers: a gear 22, a food tin 13, an air canister 12.
+4. Top centre: a tiny brass speed indicator, a short horizontal slot with a pointer in the middle and a small arrow at each end. The tiny word Stopped under it.
+5. Top right: a small round brass scope, about the size of the oxygen gauge, with a faint cream sweep line, one amber blip and three small signal bars beside it. Under it one line of small cream text: Board the wreck and bring back the boiler.
+6. Above the sailor on the deck: a very small plate with a square key cap showing E and the words Use winch.
+7. Bottom centre: one line of cream text with only a faint dark strip behind it: The wreck is alongside. Mind your air.
+8. Bottom right: a small rust-red tag with a spanner icon: Left burner pipe burst.
+All text spelled exactly as given, small, crisp and legible. No other text, no watermark.

@@ -1,0 +1,16 @@
+Using the attached airship picture only as the style reference (same painted pixel-art rendering, same worn wood, rusty iron, brass and copper, same colours and lighting), make a sheet of separate game props on a perfectly flat pure magenta (#FF00FF) background. Each prop is seen flat from the side, complete, upright, with clear magenta gaps between props, nothing overlapping. Two tidy rows.
+Top row, left to right:
+1. A tall riveted iron pressure tank with a round glass window showing glowing orange gas inside, on short feet.
+2. A wooden ship's steering wheel with eight spokes, seen face on, on a short brass post.
+3. A round brass pressure gauge dial with a blank cream face and no needle.
+4. A red iron hand-wheel valve seen face on, with four spokes.
+5. A hand winch: an iron drum wound with rope on a small frame, with a crank handle.
+6. A heavy iron crane hook hanging from a short length of chain.
+Bottom row, left to right:
+7. A square wooden cargo crate with iron corner brackets and a blank plank front.
+8. A wider low wooden cargo crate with rope handles and a blank plank front.
+9. A wide brass funnel scoop on the end of a short iron arm, mouth pointing down.
+10. A three-bladed brass propeller seen from the side on a short shaft.
+11. A straight length of copper pipe with a riveted joint collar at each end, lying level.
+12. A copper pipe elbow bend with collars.
+No shadows, no ground, no labels, no text, no numbers, no clouds, no glow or haze on the magenta.

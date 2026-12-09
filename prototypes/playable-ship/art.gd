@@ -7,6 +7,22 @@ const HOT := Color("ffb347")
 const HOTTER := Color("ffe9a0")
 ## The boiler: how wide and tall it is.
 const BOILER_SIZE := Vector2(68, 78)
+## Where the fire shows in the boiler's picture, from the middle of its foot.
+const BOILER_FIRE := Vector2(4.75, -19.0)
+static var _boiler: Texture2D = null
+## Picture art is drawn at the scale of the source picture (the player is 49 x 107 texels there) and goes in the world
+## at this many texels to each world unit, so the game's sizes, speeds and checks don't change. At T.ZOOM_HOME (2.0),
+## one texel is one screen pixel.
+const TEXELS_PER_UNIT := 2.0
+
+
+## A sprite for picture art, the right size in the world and with crisp pixels. Put its middle where it goes.
+static func sprite(texture: Texture2D) -> Sprite2D:
+	var s: Sprite2D = Sprite2D.new()
+	s.texture = texture
+	s.scale = Vector2.ONE / TEXELS_PER_UNIT
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return s
 
 
 ## Something in the stores, with its middle at "at".
@@ -20,8 +36,65 @@ static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> v
 			draw_scrap(ci, at, s)
 		"boiler":
 			draw_boiler(ci, at + Vector2(0, 17) * s, 0.0, false, 1.0, 0.0, s * 0.44)
-		"plans":
+		"plans", "finds":
 			draw_plans(ci, at, s)
+		"drawing":
+			# A rolled drawing.
+			ci.draw_line(at + Vector2(-13, 6) * s, at + Vector2(13, -6) * s, DARK, 11.0 * s)
+			ci.draw_line(at + Vector2(-12, 5.5) * s, at + Vector2(12, -5.5) * s, Color("6d9fd1"), 7.5 * s)
+			ci.draw_circle(at + Vector2(12, -5.5) * s, 4.2 * s, Color("e8f1ff"))
+			ci.draw_line(at + Vector2(-3, -3) * s, at + Vector2(3, 5) * s, Color("d9534a"), 2.5 * s)
+		"sample":
+			# A stoppered jar of air.
+			ci.draw_rect(Rect2(at + Vector2(-8, -8) * s, Vector2(16, 20) * s), DARK)
+			ci.draw_rect(Rect2(at + Vector2(-6, -6) * s, Vector2(12, 16) * s), Color("8fd6c8"))
+			ci.draw_rect(Rect2(at + Vector2(-6, -6) * s, Vector2(4, 16) * s), Color("c9f2ea"))
+			ci.draw_rect(Rect2(at + Vector2(-5, -13) * s, Vector2(10, 6) * s), Color("a8713f"))
+		"instrument":
+			# A brass dial.
+			ci.draw_circle(at, 12.0 * s, DARK)
+			ci.draw_circle(at, 10.0 * s, Color("c9a04e"))
+			ci.draw_circle(at, 7.0 * s, Color("f3ead2"))
+			ci.draw_line(at, at + Vector2(4, -5) * s, DARK, 1.8 * s)
+		"tank":
+			draw_upgrade_tank(ci, at, s)
+		"propeller":
+			draw_upgrade_propeller(ci, at, s)
+		"plates":
+			draw_upgrade_plates(ci, at, s)
+
+
+## A tall copper tank with bands and a glass strip.
+static func draw_upgrade_tank(ci: CanvasItem, at: Vector2, s: float) -> void:
+	ci.draw_rect(Rect2(at + Vector2(-12, -17) * s, Vector2(24, 34) * s), DARK)
+	ci.draw_rect(Rect2(at + Vector2(-10, -15) * s, Vector2(20, 30) * s), COPPER)
+	ci.draw_rect(Rect2(at + Vector2(-3, -11) * s, Vector2(6, 22) * s), HOT)
+	ci.draw_rect(Rect2(at + Vector2(-3, -11) * s, Vector2(6, 8) * s), DARK.lightened(0.15))
+	for y: float in [-9.0, 9.0]:
+		ci.draw_line(at + Vector2(-12, y) * s, at + Vector2(12, y) * s, Color("ffd98a"), 2.5 * s)
+
+
+## Three brass blades on a hub.
+static func draw_upgrade_propeller(ci: CanvasItem, at: Vector2, s: float) -> void:
+	for k: int in 3:
+		var d: Vector2 = Vector2.from_angle(TAU * float(k) / 3.0 - 0.5)
+		var side: Vector2 = d.orthogonal()
+		var blade: PackedVector2Array = PackedVector2Array([at, at + (d * 17.0 + side * 6.0) * s, at + d * 19.0 * s, at + (d * 12.0 - side * 4.0) * s])
+		ci.draw_colored_polygon(blade, Color("e0b04a"))
+		blade.append(at)
+		ci.draw_polyline(blade, DARK, 2.0 * s)
+	ci.draw_circle(at, 5.5 * s, DARK)
+	ci.draw_circle(at, 3.5 * s, Color("ffd98a"))
+
+
+## A stack of riveted iron plates.
+static func draw_upgrade_plates(ci: CanvasItem, at: Vector2, s: float) -> void:
+	for k: int in 3:
+		var p: Vector2 = at + Vector2(-15 + 3 * k, 5 - 8 * k) * s
+		ci.draw_rect(Rect2(p, Vector2(28, 9) * s), DARK)
+		ci.draw_rect(Rect2(p + Vector2(1.5, 1.5) * s, Vector2(25, 6) * s), Color("8d97a3").darkened(0.1 * float(2 - k)))
+		for x: float in [4.0, 24.0]:
+			ci.draw_circle(p + Vector2(x, 4.5) * s, 1.3 * s, DARK)
 
 
 ## Bent bits of metal.
@@ -64,31 +137,18 @@ static func draw_item(ci: CanvasItem, what: int, at: Vector2, s: float) -> void:
 
 
 static func draw_boiler(ci: CanvasItem, at: Vector2, turn: float, is_fixed: bool, mended: float, t: float, s: float = 1.0) -> void:
+	# The picture stands on "at", in the middle. Cold, it's dull and its fire is out.
+	if _boiler == null:
+		_boiler = load("res://pictures/boiler.png")
 	ci.draw_set_transform(at, turn, Vector2.ONE * s)
-	var h: Vector2 = BOILER_SIZE
-	var shell: Color = Color("7a6a68").lerp(Color("d58a50"), 1.0 if is_fixed else clampf(mended, 0.0, 1.0) * 0.7)
-	for x: float in [-24.0, 18.0]:
-		ci.draw_rect(Rect2(x, -8, 7, 8), DARK)
-	ci.draw_rect(Rect2(-h.x * 0.5 - 3, -h.y + 5, h.x + 6, h.y - 10), DARK)
-	ci.draw_circle(Vector2(0, -h.y + 14), 27.0, DARK)
-	ci.draw_circle(Vector2(0, -h.y + 14), 24.0, shell.lightened(0.08))
-	ci.draw_rect(Rect2(-h.x * 0.5, -h.y + 14, h.x, h.y - 22), shell)
-	ci.draw_rect(Rect2(-h.x * 0.5 + 5, -h.y + 16, 8, h.y - 28), shell.lightened(0.25))
-	for y: float in [-h.y + 20.0, -15.0]:
-		ci.draw_line(Vector2(-h.x * 0.5, y), Vector2(h.x * 0.5, y), DARK, 3.0)
-		for k: int in 5:
-			ci.draw_circle(Vector2(-26 + 13 * k, y + 5), 1.7, DARK)
-	ci.draw_circle(Vector2(2, -34), 16.0, DARK)
+	var size: Vector2 = _boiler.get_size() / TEXELS_PER_UNIT
+	var lit: float = 1.0 if is_fixed else clampf(mended, 0.0, 1.0) * 0.5
+	var box: Rect2 = Rect2(Vector2(-size.x * 0.5, -size.y), size)
+	ci.draw_texture_rect(_boiler, box, false, Color(0.62, 0.62, 0.74).lerp(Color.WHITE, lit))
 	if is_fixed:
-		ci.draw_circle(Vector2(2, -34), 13.0, HOT)
-		ci.draw_circle(Vector2(2, -32 + sin(t * 11.0)), 8.0, HOTTER)
+		var glow: Color = HOTTER
+		glow.a = 0.16 + 0.1 * sin(t * 11.0)
+		ci.draw_rect(Rect2(BOILER_FIRE - Vector2(7, 7), Vector2(14, 14)), glow)
 	else:
-		ci.draw_circle(Vector2(2, -34), 13.0, Color("2d2231"))
-		# Cracks close as it's mended.
-		if mended < 0.95:
-			var crack: PackedVector2Array = PackedVector2Array([
-				Vector2(30, -62), Vector2(20, -54), Vector2(24, -46), Vector2(17, -38), Vector2(22, -28), Vector2(14, -20)])
-			ci.draw_polyline(crack.slice(0, 2 + int((1.0 - mended) * 4.0)), DARK, 4.0)
-	for k: int in 3:
-		ci.draw_line(Vector2(-6 + 8 * k, -46), Vector2(-6 + 8 * k, -22), DARK, 2.5)
+		ci.draw_rect(Rect2(BOILER_FIRE - Vector2(7.5, 7.5), Vector2(15, 15)), Color(0.12, 0.09, 0.13, 0.82))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

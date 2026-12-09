@@ -1,0 +1,8 @@
+Using the attached concept image as the exact style and design reference, paint ONLY the airship from it (the ship on the left, the Pneuma Horizon), as a game-ready side-on cutaway for a 2D platformer, on a perfectly flat pure magenta (#FF00FF) background.
+Keep its design and richness: patched canvas sails and awnings on top, the glazed bridge with the ship's wheel and chart table on the top deck, the machine deck below it packed with pipes, gauges and a boiler, the open fore deck with a railing and the crane arm at the bow on the right, and three lower rooms in the hull (a workshop lab with teal light on the left, a cargo hold with crates in the middle, a bunk room with a hammock and warm lamp on the right), the name board on the bow, patchwork iron and copper hull plates, vents and fins. Same painterly pixel-art rendering, teal-and-orange palette, warm interior light, deep shadows.
+Changes for gameplay:
+- Perfectly side-on, no perspective: every floor is a straight, level, horizontal line, and the three levels (bridge, machine deck with the open fore deck at the same height, lower rooms) are clearly separate floors with room for a small character to walk on each.
+- Add wooden ladders joining the levels: one between the bridge and the machine deck, one between the machine deck and the lower rooms.
+- Leave floor space clear to walk: machines and furniture stand against the back walls.
+- No character, no robot, no cables or tether lines, no hanging cargo, no wreck, no clouds, no sky, no interface. Nothing but the ship.
+- The ship fills most of the frame, with a clear magenta margin all round. No glow or haze on the magenta.

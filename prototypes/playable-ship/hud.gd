@@ -4,6 +4,11 @@ extends Control
 const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
 const T := preload("res://tuning.gd")
+const Settings := preload("res://settings.gd")
+const Board := preload("res://board.gd")
+const Wall := preload("res://wall.gd")
+const Chart := preload("res://chart.gd")
+const World := preload("res://world.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
 const Crate := preload("res://crate.gd")
@@ -11,7 +16,13 @@ const MenuPanel := preload("res://panel.gd")
 
 signal restart_chosen
 signal steady_chosen(on: bool)
-signal sound_chosen(on: bool)
+signal continue_chosen
+signal new_voyage_chosen
+## Save, then go back to the title screen.
+signal title_chosen
+## Save, then close the game.
+signal quit_chosen
+signal end_closed
 
 class Prompt:
 	var at: Vector2
@@ -37,13 +48,14 @@ const LABELS: Dictionary[String, Array] = {
 	"pause": ["P", "Menu", "Options"],
 	"choose": ["W S", "D-pad", "D-pad"],
 	"inventory": ["Tab", "LB", "L1"],
+	"logbook": ["L", "RB", "R1"],
 }
 ## Which way to push the stick. Its picture has an arrow for each one.
 const STICK_WAYS: Dictionary[String, Array] = {
 	"left_right": [Vector2.LEFT, Vector2.RIGHT], "up_down": [Vector2.UP, Vector2.DOWN], "down": [Vector2.DOWN], "up": [Vector2.UP],
 	"move_all": [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN],
 }
-const INK := Color("1d1824")
+const INK := Color("1a2230")
 const PAPER := Color("fff4dc")
 
 ## Every piece of text has at least this much room around it, and this much between it and the next one.
@@ -76,8 +88,18 @@ var panel_near: Rect2 = Rect2()
 var grab_avoid: Rect2 = Rect2()
 ## Where that line was drawn, so the checks can see it never covers you.
 var grab_box: Rect2 = Rect2()
+## The screen stays clear: just the key, small, over what you can use. Holding Alt (the look-around key) brings back
+## the words: what the key does, and the line of controls for what you're holding.
+var tidy: bool = true
 var next_seen: bool = false
-var goal: Vector2 = T.WRECK
+## The first new beacon is showing, and flying one way or the other picks what you do next.
+var choosing: bool = false
+## What the beacon's box says, and what the next place gives you (its picture goes in the box).
+var beacon_words: String = "Wreck detected"
+var beacon_gives: String = "tank"
+var goal: Vector2 = World.at()
+## A side wreck the sonar has picked up, or INF.
+var echo: Vector2 = Vector2.INF
 var going: float = 0.0
 var diving: float = 0.0
 ## The stores, shown for a moment when they change.
@@ -89,11 +111,21 @@ var panel: MenuPanel
 var cards: Array[Array] = []
 ## Rough patches off the screen: {"at": where on the screen, "seconds": how soon}.
 var warnings: Array[Dictionary] = []
+## The mask's air, whether to show it, and how dark the screen is after blacking out.
+var air: float = 1.0
+var air_shown: bool = false
+var blackout: float = 0.0
+var air_outside: bool = false
+## Where your air is coming from, under the dial.
+var air_from: String = "Cabin air"
+## How whole the ship is, from 0 to 1.
+var integrity: float = 1.0
 var show_beacon: bool = true
 var beacon_at: Vector2 = Vector2.ZERO
 var beacon_strength: float = 0.0
 var steady: bool = false
-var sound_on: bool = true
+## The player's settings. main.gd hands them over before the HUD is built.
+var settings: Settings = Settings.new()
 
 ## The boxes and text drawn this frame. Boxes move out of each other's way, and the checks measure them.
 var boxes: Array[Rect2] = []
@@ -111,21 +143,25 @@ var _end_age: float = 0.0
 var _flash: float = 0.0
 var _t: float = 0.0
 var _menu: PanelContainer
-var _steady_button: Button
-var _sound_button: Button
 var _first_button: Button
-var _menu_help: Label
+var _quit_button: Button
+var _quit_asked: bool = false
 ## Where the end of the trip's pause button is, so the mouse can use it.
 var pause_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	process_priority = 10
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
 	_build_menu()
+	_build_title()
+	_build_settings()
+	_build_controls()
+	_build_logbook()
 	panel = MenuPanel.new()
 	add_child(panel)
 
@@ -168,8 +204,12 @@ func is_ended() -> bool:
 	return _end_title != ""
 
 
+func is_title() -> bool:
+	return _title.visible
+
+
 func is_menu_open() -> bool:
-	return _menu.visible
+	return _menu.visible or _title.visible or _logbook.visible or _controls.visible or _settings_panel.visible
 
 
 func _input(event: InputEvent) -> void:
@@ -183,6 +223,48 @@ func _input(event: InputEvent) -> void:
 		device = Device.KEYS
 	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 6.0:
 		device = Device.KEYS
+	if wall != null and wall.visible:
+		wall.take(event)
+		return
+	if board != null and board.visible:
+		board.take(event)
+		return
+	if _rebinding != "":
+		# The next key pressed is the new one. Esc, or B on a controller, leaves it as it was.
+		var key: InputEventKey = event as InputEventKey
+		if key != null and key.pressed and not key.echo:
+			if key.physical_keycode != KEY_ESCAPE:
+				settings.set_key(_rebinding, key.physical_keycode)
+			_rebinding = ""
+			_fill_controls()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton and event.is_pressed():
+			_rebinding = ""
+			_fill_controls()
+			get_viewport().set_input_as_handled()
+		return
+	if _controls.visible:
+		_fill_controls()
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+			_close_controls()
+			get_viewport().set_input_as_handled()
+		return
+	if _settings_panel.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+			_close_settings()
+			get_viewport().set_input_as_handled()
+		return
+	if _title.visible:
+		return
+	if _logbook.visible:
+		if event.is_action_pressed("logbook") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+			toggle_logbook()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("logbook") and not _menu.visible and not get_tree().paused and _end_title == "":
+		toggle_logbook()
+		get_viewport().set_input_as_handled()
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and pause_rect.has_point(click.position) and not _menu.visible:
 		get_tree().paused = not get_tree().paused
@@ -206,7 +288,8 @@ func toggle_menu() -> void:
 	_menu.visible = not _menu.visible
 	get_tree().paused = _menu.visible
 	if _menu.visible:
-		_update_menu()
+		_quit_asked = false
+		_quit_button.text = "Quit to desktop"
 		_first_button.grab_focus()
 
 
@@ -218,7 +301,7 @@ func _build_menu() -> void:
 	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(INK, 0.94)
-	style.set_corner_radius_all(14)
+	style.set_corner_radius_all(6)
 	style.set_content_margin_all(26)
 	style.border_color = Color("c08a55")
 	style.set_border_width_all(3)
@@ -227,17 +310,19 @@ func _build_menu() -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
 	_menu.add_child(list)
-	_first_button = _button(list, "Keep playing", toggle_menu)
-	_button(list, "Start again", func() -> void:
+	_label(list, "Paused", 28, Color("e8cf9a"))
+	_first_button = _button(list, "Resume", toggle_menu)
+	_button(list, "Logbook", func() -> void:
 		toggle_menu()
-		restart_chosen.emit())
-	_steady_button = _button(list, "", func() -> void: steady_chosen.emit(not steady))
-	_sound_button = _button(list, "", func() -> void: sound_chosen.emit(not sound_on))
-	_button(list, "Quit", func() -> void: get_tree().quit())
-	_menu_help = Label.new()
-	_menu_help.add_theme_font_size_override("font_size", 17)
-	_menu_help.add_theme_color_override("font_color", Color("cfc3b4"))
-	list.add_child(_menu_help)
+		toggle_logbook())
+	_button(list, "Jobs", func() -> void:
+		toggle_menu()
+		jobs_asked.emit())
+	_button(list, "Settings", func() -> void: show_settings("menu"))
+	_button(list, "Save and quit to title", func() -> void:
+		toggle_menu()
+		title_chosen.emit())
+	_quit_button = _button(list, "Quit to desktop", _on_quit_pressed)
 
 
 func _button(list: VBoxContainer, text: String, action: Callable) -> Button:
@@ -248,7 +333,7 @@ func _button(list: VBoxContainer, text: String, action: Callable) -> Button:
 	b.mouse_entered.connect(b.grab_focus)
 	var focus: StyleBoxFlat = StyleBoxFlat.new()
 	focus.draw_center = false
-	focus.border_color = Color("f2c230")
+	focus.border_color = Color("e9b84e")
 	focus.set_border_width_all(4)
 	focus.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("focus", focus)
@@ -257,21 +342,290 @@ func _button(list: VBoxContainer, text: String, action: Callable) -> Button:
 	return b
 
 
-func refresh_menu(new_steady: bool, new_sound: bool) -> void:
-	steady = new_steady
-	sound_on = new_sound
-	_update_menu()
+# --- Settings: the window, the sound, the steady view, and the way through to the controls. ---
+
+var _settings_panel: PanelContainer
+var _settings_from: String = ""
+var _setting_rows: Dictionary[String, Button] = {}
+const SETTING_NAMES: Dictionary[String, String] = {
+	"window_mode": "Window", "size": "Window size", "vsync": "VSync", "fps": "Frame rate limit",
+	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view"}
 
 
-func _update_menu() -> void:
-	_steady_button.text = "Steady view: " + ("on (the sky tips, not the ship)" if steady else "off")
-	_sound_button.text = "Sound: " + ("on" if sound_on else "off")
-	_menu_help.text = "%s  Grab what's lit up, or let go of it\n%s  Walk, and work whatever you're holding\n%s  Jump, or confirm while you're holding something\n%s  Build, or stop building\n%s  Zoom in and out at the wheel\n%s  Start again" % [
-		word_for("grab"), "Left stick" if device != Device.KEYS else "W A S D", word_for("jump"), word_for("build"),
-		"D-pad up and down" if device != Device.KEYS else "Scroll wheel", word_for("restart")]
+func _menu_box() -> PanelContainer:
+	var box: PanelContainer = PanelContainer.new()
+	box.visible = false
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(INK, 0.97)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(24)
+	style.border_color = Color("c08a55")
+	style.set_border_width_all(3)
+	box.add_theme_stylebox_override("panel", style)
+	add_child(box)
+	return box
+
+
+func _build_settings() -> void:
+	_settings_panel = _menu_box()
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 5)
+	_settings_panel.add_child(list)
+	_label(list, "Settings", 28, Color("e8cf9a"))
+	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady"]]]:
+		var head: Label = _label(list, group[0], 17, Color("e9b84e"))
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for key: String in group[1]:
+			var b: Button = _button(list, "", func() -> void: _change_setting(key, 1))
+			b.custom_minimum_size = Vector2(560, 40)
+			b.add_theme_font_size_override("font_size", 19)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			# Left and right change it too, like a slider.
+			b.gui_input.connect(func(event: InputEvent) -> void:
+				for way: int in [-1, 1]:
+					if event.is_action_pressed("ui_left" if way < 0 else "ui_right", true):
+						_change_setting(key, way)
+						b.accept_event())
+			_setting_rows[key] = b
+	var head2: Label = _label(list, "Controls", 17, Color("e9b84e"))
+	head2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var c: Button = _button(list, "Controls and key bindings…", func() -> void: show_controls())
+	c.custom_minimum_size = Vector2(560, 40)
+	c.add_theme_font_size_override("font_size", 19)
+	c.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_label(list, "Left and right change a setting. Changes are kept straight away.", 15, Color("a99c8c"))
+	var back: Button = _button(list, "Back", _close_settings)
+	back.custom_minimum_size = Vector2(560, 42)
+
+
+## Opens the settings. "from" is where Back goes: "menu" or "title".
+func show_settings(from: String) -> void:
+	_settings_from = from
+	if from == "menu":
+		_menu.visible = false
+	_fill_settings()
+	_settings_panel.visible = true
+	_setting_rows["window_mode"].grab_focus()
+
+
+func _close_settings() -> void:
+	_settings_panel.visible = false
+	if _settings_from == "menu":
+		_menu.visible = true
+		_first_button.grab_focus()
+	else:
+		_title_page(_title_main)
+
+
+static func _bar(v: float) -> String:
+	var n: int = int(round(v * 10.0))
+	return "%s%s  %d%%" % ["■".repeat(n), "□".repeat(10 - n), n * 10]
+
+
+func _fill_settings() -> void:
+	var words: Dictionary[String, String] = {
+		"window_mode": Settings.WINDOW_MODES[settings.window_mode],
+		"size": "%d × %d" % [Settings.SIZES[settings.size].x, Settings.SIZES[settings.size].y] if settings.window_mode == 0 else "the whole screen",
+		"vsync": "on" if settings.vsync else "off",
+		"fps": "%d a second" % settings.fps if settings.fps > 0 else "no limit",
+		"master": _bar(settings.master), "music": _bar(settings.music), "effects": _bar(settings.effects), "ambience": _bar(settings.ambience),
+		"steady": "on (the sky tips, not the ship)" if settings.steady else "off (the ship tips)"}
+	for key: String in _setting_rows:
+		_setting_rows[key].text = "  %s:   ‹ %s ›" % [SETTING_NAMES[key], words[key]]
+	_setting_rows["size"].disabled = settings.window_mode != 0
+
+
+func _change_setting(key: String, way: int) -> void:
+	match key:
+		"window_mode":
+			settings.window_mode = wrapi(settings.window_mode + way, 0, Settings.WINDOW_MODES.size())
+		"size":
+			settings.size = wrapi(settings.size + way, 0, Settings.SIZES.size())
+		"vsync":
+			settings.vsync = not settings.vsync
+		"fps":
+			settings.fps = Settings.FPS[wrapi(Settings.FPS.find(settings.fps) + way, 0, Settings.FPS.size())]
+		"master", "music", "effects", "ambience":
+			settings.set(key, clampf(round((float(settings.get(key)) + 0.1 * float(way)) * 10.0) / 10.0, 0.0, 1.0))
+		"steady":
+			steady_chosen.emit(not settings.steady)
+	if key in ["window_mode", "size", "vsync", "fps"]:
+		settings.apply_display()
+	else:
+		settings.apply_sound()
+	settings.save_file()
+	_fill_settings()
+
+
+# --- The controls screen: every button, for keyboard and mouse and for a controller, side by side. Choose a key to
+# change it. ---
+
+## What you do, the action whose key can be changed ("" if it can't), the keys if they're fixed, then the controller
+## (Xbox names, PlayStation names).
+const CONTROL_ROWS: Array[Array] = [
+	["Walk left", "move_left", "", "Left stick", "Left stick"],
+	["Walk right", "move_right", "", "Left stick", "Left stick"],
+	["Climb up. Holding a control: push it up", "climb_up", "", "Left stick", "Left stick"],
+	["Climb down. Holding a control: push it down", "climb_down", "", "Left stick", "Left stick"],
+	["Use what's lit up, or let go. Hold: unpack, turn a valve", "grab", "", "Y", "Triangle"],
+	["Jump. Holding something: confirm", "jump", "", "A", "Cross"],
+	["Open the build list, or stop building", "build", "", "B", "Circle"],
+	["Stores, and what you're carrying", "inventory", "", "LB", "L1"],
+	["Logbook", "logbook", "", "RB", "R1"],
+	["Hold to name everything nearby", "labels", "", "X", "Square"],
+	["Pause", "pause", "", "Menu", "Options"],
+	["Menu", "", "Esc", "Menu", "Options"],
+	["Zoom in and out", "", "Scroll wheel", "D-pad up and down", "D-pad up and down"],
+	["Point at something in reach and click to use it", "", "Mouse", "", ""],
+]
+
+var _controls: PanelContainer
+var _controls_back: Button
+var _controls_keys: Array[Control] = []
+var _controls_pads: Array[Label] = []
+var _controls_heads: Array[Label] = []
+var _rebinding: String = ""
+
+
+func _build_controls() -> void:
+	_controls = _menu_box()
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	_controls.add_child(list)
+	_label(list, "Controls", 28, Color("e8cf9a"))
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 4)
+	list.add_child(grid)
+	for head: String in ["", "Keyboard and mouse", "Controller"]:
+		var h: Label = Label.new()
+		h.text = head
+		h.add_theme_font_size_override("font_size", 18)
+		grid.add_child(h)
+		_controls_heads.append(h)
+	for row: Array in CONTROL_ROWS:
+		var what: Label = Label.new()
+		what.text = row[0]
+		what.add_theme_font_size_override("font_size", 17)
+		what.add_theme_color_override("font_color", Color("cfc3b4"))
+		grid.add_child(what)
+		var action: String = row[1]
+		if action != "":
+			var b: Button = Button.new()
+			b.custom_minimum_size = Vector2(190, 32)
+			b.add_theme_font_size_override("font_size", 17)
+			b.mouse_entered.connect(b.grab_focus)
+			var focus: StyleBoxFlat = StyleBoxFlat.new()
+			focus.draw_center = false
+			focus.border_color = Color("e9b84e")
+			focus.set_border_width_all(3)
+			focus.set_corner_radius_all(5)
+			b.add_theme_stylebox_override("focus", focus)
+			b.pressed.connect(func() -> void:
+				_rebinding = action
+				_fill_controls())
+			grid.add_child(b)
+			_controls_keys.append(b)
+		else:
+			var k: Label = Label.new()
+			k.text = row[2]
+			k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			k.add_theme_font_size_override("font_size", 17)
+			grid.add_child(k)
+			_controls_keys.append(k)
+		var pad: Label = Label.new()
+		pad.add_theme_font_size_override("font_size", 17)
+		grid.add_child(pad)
+		_controls_pads.append(pad)
+	var note: Label = _label(list, "Choose a key to change it, then press the new one. The arrow keys always walk and climb too.\nThe game follows whichever you touched last. A controller's buttons can be changed in Steam.", 15, Color("a99c8c"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var foot: HBoxContainer = HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	list.add_child(foot)
+	var reset: Button = Button.new()
+	reset.text = "Reset keys"
+	reset.custom_minimum_size = Vector2(200, 42)
+	reset.add_theme_font_size_override("font_size", 19)
+	reset.mouse_entered.connect(reset.grab_focus)
+	reset.pressed.connect(func() -> void:
+		settings.reset_keys()
+		_fill_controls())
+	foot.add_child(reset)
+	_controls_back = Button.new()
+	_controls_back.text = "Back"
+	_controls_back.custom_minimum_size = Vector2(200, 42)
+	_controls_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_controls_back.add_theme_font_size_override("font_size", 19)
+	_controls_back.mouse_entered.connect(_controls_back.grab_focus)
+	_controls_back.pressed.connect(_close_controls)
+	foot.add_child(_controls_back)
+
+
+## Shows the controls, over the settings.
+func show_controls() -> void:
+	_settings_panel.visible = false
+	_rebinding = ""
+	_fill_controls()
+	_controls.visible = true
+	_controls_back.grab_focus()
+
+
+func _close_controls() -> void:
+	_controls.visible = false
+	_rebinding = ""
+	_fill_settings()
+	_settings_panel.visible = true
+	_setting_rows["window_mode"].grab_focus()
+
+
+## The column for what you're using now is bright, and the controller's buttons take its own names.
+func _fill_controls() -> void:
+	var pad: bool = device != Device.KEYS
+	var bright: Color = Color("f3ead2")
+	var dim: Color = Color("8f8578")
+	_controls_heads[1].add_theme_color_override("font_color", dim if pad else Color("e9b84e"))
+	_controls_heads[2].add_theme_color_override("font_color", Color("e9b84e") if pad else dim)
+	_controls_heads[2].text = "PlayStation controller" if device == Device.PLAYSTATION else "Controller"
+	for i: int in CONTROL_ROWS.size():
+		var action: String = CONTROL_ROWS[i][1]
+		if action != "":
+			(_controls_keys[i] as Button).text = "Press a key…" if _rebinding == action else settings.key_name(action)
+		else:
+			(_controls_keys[i] as Label).add_theme_color_override("font_color", dim if pad else bright)
+		_controls_pads[i].text = CONTROL_ROWS[i][4 if device == Device.PLAYSTATION else 3]
+		_controls_pads[i].add_theme_color_override("font_color", bright if pad else dim)
+
+
+## Quitting saves the voyage first, and asks once.
+func _on_quit_pressed() -> void:
+	if not _quit_asked:
+		_quit_asked = true
+		_quit_button.text = "Save and quit? Press again"
+		return
+	quit_chosen.emit()
 
 
 func word_for(action: String) -> String:
+	if device != Device.KEYS:
+		return LABELS[action][device]
+	# The keyboard's names follow whatever the keys are set to.
+	match action:
+		"left_right":
+			return "%s %s" % [settings.key_name("move_left"), settings.key_name("move_right")]
+		"up_down", "choose":
+			return "%s %s" % [settings.key_name("climb_up"), settings.key_name("climb_down")]
+		"down":
+			return settings.key_name("climb_down")
+		"up":
+			return settings.key_name("climb_up")
+		"move_all":
+			return "%s %s %s %s" % [settings.key_name("climb_up"), settings.key_name("move_left"), settings.key_name("climb_down"), settings.key_name("move_right")]
+	if settings.keys.has(action):
+		return settings.key_name(action)
 	return LABELS[action][device]
 
 
@@ -284,6 +638,9 @@ func _process(dt: float) -> void:
 		_stores_left = maxf(0.0, _stores_left - real)
 	_message_age += real
 	_end_age += real
+	_process_logbook(real)
+	if _title.visible:
+		_title_motes.queue_redraw()
 	_flash = maxf(0.0, _flash - real * 3.5)
 	for p: Dictionary in pops:
 		p["age"] = float(p["age"]) + real
@@ -296,10 +653,18 @@ func _draw() -> void:
 	texts.clear()
 	box_of_text.clear()
 	pause_rect = Rect2()
+	if _title.visible:
+		return
+	if blackout > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, clampf(blackout / 1.2, 0.0, 1.0)))
+	if air_shown and air < 0.3:
+		# Short of air, the world closes in.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.45 * (1.0 - air / 0.3) * (0.8 + 0.2 * sin(_t * 9.0))))
 	if _end_title != "":
 		_draw_end()
 	else:
 		_draw_height()
+		_draw_vitals()
 		if not _menu.visible:
 			_draw_speed()
 			_draw_fed()
@@ -308,28 +673,30 @@ func _draw() -> void:
 				# The menu goes in the middle, and everything else moves out of its way. Messages show inside it.
 				_draw_panel()
 			else:
-				_draw_bar()
+				if not tidy or not labels.is_empty():
+					_draw_bar()
 				_draw_message()
 				if _stores_left > 0.0 and stores != null:
-					draw_stores(stores, Vector2(8, size.y - 170.0))
+					draw_stores(stores, Vector2(232, size.y - 170.0))
 			_draw_choice()
 			_draw_beacon()
-			for w: Dictionary in warnings:
-				_draw_warning(w)
 			# What's around you, then what's highlighted, then anything rising out of a crate. None of it covers you.
 			boxes.append(grab_avoid)
 			if not panel.is_open():
 				_draw_labels()
 			if grab_at != Vector2.INF and not panel.is_open():
-				_draw_grab()
+				if tidy and labels.is_empty():
+					_draw_key()
+				else:
+					_draw_grab()
 			_draw_pops()
 			boxes.erase(grab_avoid)
-	if get_tree().paused and not _menu.visible and not panel.is_open():
+	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible):
 		# Stopped with P, or the pause button at the end of the trip.
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
 		var ps: Vector2 = _text_size(words, 22)
 		var pb: Rect2 = Rect2(size.x * 0.5 - ps.x * 0.5 - SIDE, 96.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
-		_round_box(pb, Color("f2c230"), 10)
+		_round_box(pb, Color("e9b84e"), 10)
 		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
@@ -337,10 +704,14 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.45))
 
 
-func _round_box(r: Rect2, color: Color, radius: int = 8) -> void:
+func _round_box(r: Rect2, color: Color, radius: int = 5) -> void:
 	var s: StyleBoxFlat = StyleBoxFlat.new()
 	s.bg_color = color
-	s.set_corner_radius_all(radius)
+	# Panels are navy plates with a thin brass edge and only slightly rounded corners, as on the title screen.
+	s.set_corner_radius_all(mini(radius, 6))
+	if color.get_luminance() < 0.2 and color.a > 0.75 and r.size.y > 20.0:
+		s.border_color = Color(0.61, 0.54, 0.42, color.a)
+		s.set_border_width_all(2)
 	s.anti_aliasing = true
 	draw_style_box(s, r)
 
@@ -394,9 +765,92 @@ func _make_room(want: Rect2) -> Rect2:
 	return r
 
 
-# --- The height chart: where you are, and how high your heat could take you ---
+# --- The instruments: small brass readouts round the edge, so the sky stays the picture ---
 
-const CHART := Rect2(18, 34, 58, 560)
+const BRASS := Color("a8946e")
+const BRASS_DARK := Color("54463a")
+const GLASS := Color("202a2c")
+const CREAM := Color("efe3c6")
+const RUST := Color("9a4a36")
+const AMBER := Color("e9b84e")
+## The scope comes with the Sonar set. Until it's built there's no dial, only words.
+var scope_unlocked: bool = true
+
+
+static var _pics: Dictionary = {}
+## How many jars of sampled air are aboard. Nothing fills it yet: that comes with scooping air types.
+var air_samples: int = 0
+
+
+func _pic(what: String) -> Texture2D:
+	if not _pics.has(what):
+		_pics[what] = load("res://pictures/hud/%s.png" % what)
+	return _pics[what]
+
+
+## A painted piece, centred on a point and this tall.
+func _piece(what: String, c: Vector2, tall: float, tint: Color = Color.WHITE) -> Rect2:
+	var tex: Texture2D = _pic(what)
+	var s: Vector2 = Vector2(tall * float(tex.get_width()) / float(tex.get_height()), tall)
+	var r: Rect2 = Rect2(c - s * 0.5, s)
+	draw_texture_rect(tex, r, false, tint)
+	return r
+
+
+## A painted piece stretched sideways: its ends keep their shape and only the middle stretches.
+func _stretched(what: String, r: Rect2, left: float, right: float) -> void:
+	var tex: Texture2D = _pic(what)
+	var w: float = float(tex.get_width())
+	var h: float = float(tex.get_height())
+	var k: float = r.size.y / h
+	draw_texture_rect_region(tex, Rect2(r.position, Vector2(left * k, r.size.y)), Rect2(0, 0, left, h))
+	draw_texture_rect_region(tex, Rect2(r.position.x + left * k, r.position.y, r.size.x - (left + right) * k, r.size.y), Rect2(left, 0, w - left - right, h))
+	draw_texture_rect_region(tex, Rect2(r.end.x - right * k, r.position.y, right * k, r.size.y), Rect2(w - right, 0, right, h))
+
+
+## The space a piece of frameless text keeps to itself.
+func _own_room(text: String, p: Vector2, font_size: int) -> Rect2:
+	return Rect2(p, _text_size(text, font_size)).grow_individual(16, 10, 16, 10).intersection(Rect2(Vector2.ZERO, size).grow(1.0))
+
+
+## Words straight on the sky, with a dark edge so they read over any cloud.
+func _sky_text(text: String, p: Vector2, font_size: int, color: Color, box: Rect2) -> void:
+	var base: Vector2 = p + Vector2(0, _font.get_ascent(font_size))
+	draw_string_outline(_font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(INK, 0.8 * color.a))
+	# It has no frame, so the room it needs is its own.
+	_text(text, p, font_size, color, _own_room(text, p, font_size))
+
+
+## Air and hull, bottom left, as two filled brass dials. Air shows where your air comes from, and Hull drops as
+## parts break. They're solid so the storm's colours behind never change how they read.
+func _draw_vitals() -> void:
+	var low: bool = air_shown and air < 0.3
+	var air_col: Color = Color("8fcbbd") if not low else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
+	var hull_col: Color = Color("dba54e") if integrity > 0.5 else Color("d2603f")
+	var y: float = size.y - 86.0
+	boxes.append(Rect2(12, y - 44.0, 190, 124))
+	_dial(Vector2(56, y), air, air_col, "O2", air_from)
+	_dial(Vector2(146, y), integrity, hull_col, "%d%%" % int(round(integrity * 100.0)), "")
+	_piece("hull", Vector2(146, y + 53.0), 14.0)
+
+
+func _dial(c: Vector2, full: float, col: Color, inside: String, under: String) -> void:
+	var box: Rect2 = Rect2(c - Vector2(40, 40), Vector2(80, 104))
+	_piece("dial", c, 82.0)
+	var k: float = clampf(full, 0.0, 1.0)
+	if k > 0.005:
+		draw_arc(c, 27.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, col, 7.5)
+		draw_arc(c, 30.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, Color(1, 1, 1, 0.22), 1.5)
+	var ts: Vector2 = _text_size(inside, 17)
+	_text(inside, c - ts * 0.5, 17, INK, _own_room(inside, c - ts * 0.5, 17))
+	if under != "":
+		var us: Vector2 = _text_size(under, 14)
+		_sky_text(under, Vector2(maxf(17.0, c.x - us.x * 0.5), c.y + 43.0), 14, CREAM, box)
+
+
+# --- The depth tube: blue is clear sky, red is deep in the storm ---
+
+const CHART := Rect2(25, 150, 11, 400)
 const CHART_TOP := 122.0
 const CHART_BOTTOM := -96.0
 
@@ -405,87 +859,97 @@ func _chart_y(height: float) -> float:
 	return CHART.position.y + CHART.size.y * clampf(inverse_lerp(CHART_TOP, CHART_BOTTOM, height), 0.0, 1.0)
 
 
+func _depth_colour(height: float) -> Color:
+	var stops: Array[Array] = [
+		[CHART_TOP, Color("7da7cc")], [66.0, Color("a9c4d8")], [T.STORM_TOP, Color("ead9b6")],
+		[-28.0, Color("d49a76")], [-66.0, Color("b5503a")], [CHART_BOTTOM, Color("8c2c22")]]
+	for i: int in stops.size() - 1:
+		if height >= float(stops[i + 1][0]):
+			return (stops[i][1] as Color).lerp(stops[i + 1][1], inverse_lerp(float(stops[i][0]), float(stops[i + 1][0]), height))
+	return stops[-1][1]
+
+
 func _draw_height() -> void:
-	_round_box(CHART.grow(6.0), Color(INK, 0.8), 14)
-	boxes.append(Rect2(CHART.grow(6.0).position, Vector2(110, CHART.size.y + 12.0)))
-	var bands: Array[Array] = [
-		[CHART_TOP, 66.0, Color("4f86c6")], [66.0, T.STORM_TOP, Color("e7b7a6")],
-		[T.STORM_TOP, -28.0, Color("5b4b78")], [-28.0, -66.0, Color("2e2746")], [-66.0, CHART_BOTTOM, Color("a8542c")]]
-	for b: Array in bands:
-		draw_rect(Rect2(CHART.position.x, _chart_y(b[0]), CHART.size.x, _chart_y(b[1]) - _chart_y(b[0])), b[2])
-	var x: float = CHART.get_center().x
-	Ship.draw_mark(self, "cloud", Vector2(x - 12.0, _chart_y(42.0)), 13.0, Color(1, 0.95, 0.9, 0.75))
-	Ship.draw_mark(self, "cloud", Vector2(x + 12.0, _chart_y(58.0)), 11.0, Color(1, 0.95, 0.9, 0.75))
-	Ship.draw_mark(self, "storm", Vector2(x, _chart_y(6.0)), 15.0, Color("ffe08a"))
-	Ship.draw_mark(self, "storm", Vector2(x - 13.0, _chart_y(-40.0)), 14.0, Color("ffb05a"))
-	Ship.draw_mark(self, "storm", Vector2(x + 13.0, _chart_y(-54.0)), 14.0, Color("ffb05a"))
-	if show_beacon:
-		_chart_goal("next" if next_seen else "wreck", goal.y)
-	var right: float = CHART.end.x + 6.0
+	boxes.append(Rect2(CHART.position - Vector2(8, 10), Vector2(52, CHART.size.y + 20.0)))
+	# The painted tube: its caps keep their shape and the glass between them stretches.
+	var tube: Texture2D = _pic("tube")
+	var tw: float = 20.0
+	var k: float = tw / float(tube.get_width())
+	var cap: float = 44.0
+	var tx: float = CHART.get_center().x - tw * 0.5
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - cap * k, tw, cap * k), Rect2(0, 0, tube.get_width(), cap))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y, tw, CHART.size.y), Rect2(0, cap, tube.get_width(), tube.get_height() - cap * 2.0))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y, tw, cap * k), Rect2(0, tube.get_height() - cap, tube.get_width(), cap))
+	var right: float = CHART.end.x + 5.0
 	var now_y: float = _chart_y(flight.height)
+	if show_beacon:
+		# A small red flag marks how deep the wreck is.
+		var gy: float = _chart_y(goal.y)
+		_piece("flag", Vector2(right + 9.0, gy - 9.0), 24.0)
 	# Where the ship will settle. It takes a moment to get there, so this shows what W and S are doing.
 	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.usable()))
 	if absf(settle - flight.height) > 7.0:
 		var to_y: float = _chart_y(settle)
-		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), INK, 6.0, 8.0)
-		draw_dashed_line(Vector2(x, now_y), Vector2(x, to_y), Color("f2c230"), 3.0, 8.0)
-		draw_line(Vector2(CHART.position.x, to_y), Vector2(CHART.end.x, to_y), INK, 7.0)
-		draw_line(Vector2(CHART.position.x, to_y), Vector2(CHART.end.x, to_y), Color("f2c230"), 3.0)
+		draw_line(Vector2(CHART.position.x - 4.0, to_y), Vector2(right + 2.0, to_y), INK, 5.0)
+		draw_line(Vector2(CHART.position.x - 4.0, to_y), Vector2(right + 2.0, to_y), AMBER, 2.5)
+		draw_dashed_line(Vector2(right + 9.0, now_y), Vector2(right + 9.0, to_y), Color(CREAM, 0.8), 2.0, 5.0)
 		if at_wheel:
 			var here_words: String = "You'll level off here"
-			var hs: Vector2 = _text_size(here_words, 16)
-			var hbox: Rect2 = _make_room(Rect2(Vector2(right + 52.0, to_y - hs.y * 0.5 - TOP), hs + Vector2(SIDE, TOP) * 2.0))
-			_round_box(hbox, Color(INK, 0.72), 8)
-			_text(here_words, hbox.position + Vector2(SIDE, TOP), 16, Color("f2c230"), hbox)
-	# An outline of the ship shows how high your heat could take you. You need it level with the wreck.
+			var hs: Vector2 = _text_size(here_words, 14)
+			var hbox: Rect2 = _make_room(Rect2(Vector2(right + 30.0, to_y - hs.y * 0.5 - 4.0), hs + Vector2(16, 8)))
+			draw_rect(hbox, Color(INK, 0.5))
+			_text(here_words, hbox.position + Vector2(8, 4), 14, AMBER, _own_room(here_words, hbox.position + Vector2(8, 4), 14))
+	# A hollow pointer shows how high your heat could take you. You need it level with the wreck.
 	if show_beacon:
 		var best: float = flight.reach(goal.x)
 		var ghost_y: float = _chart_y(best)
-		if absf(ghost_y - now_y) > 34.0:
-			draw_dashed_line(Vector2(right + 24.0, now_y), Vector2(right + 24.0, ghost_y + (16.0 if ghost_y < now_y else -16.0)), Color(PAPER, 0.8), 2.5, 7.0)
-		var p: Vector2 = Vector2(right + 24.0, ghost_y)
-		draw_arc(p, 18.0, 0.0, TAU, 14, Color(INK, 0.8), 6.0)
-		for k: int in 8:
-			draw_arc(p, 18.0, TAU * float(k) / 8.0 + _t * 0.4, TAU * (float(k) + 0.55) / 8.0 + _t * 0.4, 4, PAPER, 2.5)
-		Ship.draw_mark(self, "ship", p, 10.0, Color(PAPER, 0.7))
+		var p: Vector2 = Vector2(right + 2.0, ghost_y)
+		draw_polyline(PackedVector2Array([p, p + Vector2(10, -7), p + Vector2(10, 7), p]), INK, 4.0)
+		draw_polyline(PackedVector2Array([p, p + Vector2(10, -7), p + Vector2(10, 7), p]), CREAM, 1.5)
 		if at_wheel:
 			var enough: bool = best > goal.y
 			var words: String = "Enough heat to reach the wreck" if enough else "Not enough heat to reach the wreck"
 			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
 				words = "Damage is wasting the heat you need"
-			var s: Vector2 = _text_size(words, 16)
-			var box: Rect2 = _make_room(Rect2(Vector2(p.x + 34.0, p.y - s.y * 0.5 - TOP), s + Vector2(SIDE, TOP) * 2.0))
-			_round_box(box, Color(INK, 0.72), 8)
-			_text(words, box.position + Vector2(SIDE, TOP), 16, PAPER, box)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(right - 4.0, now_y), Vector2(right + 8.0, now_y - 9.0), Vector2(right + 8.0, now_y + 9.0)]), Color("f2c230"))
-	draw_circle(Vector2(right + 24.0, now_y), 18.0, INK)
-	draw_circle(Vector2(right + 24.0, now_y), 15.5, Color("f2c230"))
-	Ship.draw_mark(self, "ship", Vector2(right + 24.0, now_y), 10.5, INK)
+			var s: Vector2 = _text_size(words, 14)
+			var box: Rect2 = _make_room(Rect2(Vector2(p.x + 28.0, p.y - s.y * 0.5 - 4.0), s + Vector2(16, 8)))
+			draw_rect(box, Color(INK, 0.5))
+			_text(words, box.position + Vector2(8, 4), 14, CREAM, _own_room(words, box.position + Vector2(8, 4), 14))
+	# The ship: a brass pointer with a line across the glass.
+	draw_line(Vector2(CHART.position.x - 5.0, now_y), Vector2(right, now_y), INK, 5.0)
+	draw_line(Vector2(CHART.position.x - 5.0, now_y), Vector2(right, now_y), CREAM, 2.0)
+	_piece("left", Vector2(right + 9.0, now_y), 22.0, Color(1.3, 1.2, 0.85))
 
 
-func _chart_goal(mark: String, height: float) -> void:
-	var p: Vector2 = Vector2(CHART.get_center().x, _chart_y(height))
-	draw_circle(p, 16.0, INK)
-	draw_circle(p, 13.5, PAPER)
-	Ship.draw_mark(self, mark, p, 9.0, INK)
+# --- Heat and stores, top left ---
 
-
-# --- Speed: the bar is how fast you're going, and the pointer is the speed you've set ---
-
-## A small sign beside the height chart while you're well fed, with how long it has left. It blinks near the end.
 func _draw_fed() -> void:
-	if fed <= 0.0:
-		return
-	var words: String = "Well fed  %d:%02d" % [int(fed) / 60, int(fed) % 60]
-	var s: Vector2 = _text_size(words, 17)
-	var box: Rect2 = Rect2(144.0, 8.0, SIDE + 14.0 + APART + s.x + SIDE, TOP + s.y + TOP)
+	var box: Rect2 = Rect2(12, 10, 380, 52)
 	boxes.append(box)
-	var fading: bool = fed < 10.0 and fmod(_t, 0.8) < 0.3
-	_round_box(box, Color(INK, 0.82), 12)
-	draw_circle(box.position + Vector2(SIDE + 7.0, box.size.y * 0.5), 7.0, Color("e8842f") if not fading else Color("8a5a3a"))
-	_text(words, box.position + Vector2(SIDE + 14.0 + APART, TOP), 17, PAPER if not fading else Color(PAPER, 0.5), box)
+	# A flame, then the heat in the tank as a thin bar.
+	_piece("flame", Vector2(26, 29), 28.0)
+	var frame: Rect2 = Rect2(42, 15, 192, 28)
+	draw_texture_rect(_pic("bar"), frame, false)
+	var bar: Rect2 = Rect2(frame.position + Vector2(7, 7), frame.size - Vector2(14, 14))
+	var k: float = clampf(flight.tank / maxf(flight.tank_holds(), 0.001), 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), Color("e09a3c"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 3.0)), Color("ffd98a", 0.7))
+	# What's in the hold that you reach for most: scrap, food and jars of air.
+	var st: Stores = flight.stores
+	var food: int = st.count["apples"] + st.count["fish"] + st.count["pumpkin"]
+	var x: float = 252.0
+	for item: Array in [["gear", st.count["scrap"], 27.0], ["tin", food, 29.0], ["canister", air_samples, 31.0]]:
+		var got: Rect2 = _piece(String(item[0]), Vector2(x + 10.0, 29.0), float(item[2]))
+		var words: String = str(item[1])
+		_sky_text(words, Vector2(got.end.x + 6.0, 29.0 - _text_size(words, 17).y * 0.5), 17, CREAM, box)
+		x = got.end.x + 6.0 + _text_width(words, 17) + 18.0
+	if fed > 0.0:
+		var fading: bool = fed < 10.0 and fmod(_t, 0.8) < 0.3
+		var fed_words: String = "Well fed  %d:%02d" % [int(fed) / 60, int(fed) % 60]
+		_sky_text(fed_words, Vector2(46, 46), 14, Color(CREAM, 0.5 if fading else 1.0), box)
 
+
+# --- Speed: a slim slot. The fill is how fast you're going, and the handle is the speed you've set ---
 
 func _draw_speed() -> void:
 	var words: String = "Stopped"
@@ -495,61 +959,49 @@ func _draw_speed() -> void:
 			words = "Slowing to a stop"
 		elif flight.propeller_power < 0.3:
 			words = "Coasting"
-	var s: Vector2 = _text_size(words, 18)
-	var box: Rect2 = Rect2(size.x * 0.5 - 126.0, 8, 252, TOP + s.y + APART + 18.0 + TOP)
+	var mid: Vector2 = Vector2(size.x * 0.5, 28.0)
+	var half: float = 76.0
+	var s: Vector2 = _text_size(words, 15)
+	var box: Rect2 = Rect2(mid.x - half - 24.0, 12, half * 2.0 + 48.0, 30.0 + s.y + 6.0)
 	boxes.append(box)
-	_round_box(box, Color(INK, 0.82), 12)
-	_text(words, Vector2(size.x * 0.5 - s.x * 0.5, box.position.y + TOP), 18, PAPER, box)
-	var mid: Vector2 = Vector2(size.x * 0.5, box.end.y - TOP - 9.0)
-	var half: float = 98.0
-	_round_box(Rect2(mid - Vector2(half, 7), Vector2(half * 2.0, 14)), Color("4a4258"), 7)
+	draw_texture_rect(_pic("slot"), Rect2(mid - Vector2(96, 14.5), Vector2(192, 29)), false)
 	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED) * (1.0 + T.CLEAR_AIR)), -1.0, 1.0)
 	if absf(end) > 2.0:
-		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -7), Vector2(absf(end), 14)), Color("f2c230"))
-		var way: float = signf(end)
-		draw_colored_polygon(PackedVector2Array([
-			mid + Vector2(end + way * 14.0, 0), mid + Vector2(end, -11), mid + Vector2(end, 11)]), Color("f2c230"))
-	draw_line(mid + Vector2(0, -10), mid + Vector2(0, 10), PAPER, 3.0)
-	var set_at: Vector2 = mid + Vector2(half * flight.set_speed, -8.0)
-	draw_colored_polygon(PackedVector2Array([set_at, set_at + Vector2(-8, -12), set_at + Vector2(8, -12)]), PAPER)
+		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -6), Vector2(absf(end), 12)), Color(AMBER, 0.9))
+	draw_line(mid + Vector2(0, -5), mid + Vector2(0, 5), Color(CREAM, 0.6), 1.5)
+	for way: float in [-1.0, 1.0]:
+		var lit: bool = signf(flight.set_speed) == way and absf(flight.set_speed) > 0.01
+		_piece("left" if way < 0.0 else "right", mid + Vector2(way * 109.0, 0), 16.0, Color(1.35, 1.25, 0.9) if lit else Color.WHITE)
+	_piece("handle", Vector2(mid.x + half * flight.set_speed, mid.y), 30.0)
+	_sky_text(words, Vector2(mid.x - s.x * 0.5, 46.0), 15, CREAM, box)
 
 
-# --- What's broken ---
+# --- What's broken: small rust tags, bottom right ---
 
 func _draw_cards() -> void:
-	var y: float = 8.0
-	# Two is the most the storm can break at once. If there are ever more, the spanners still show where they are.
-	for c: Array in cards.slice(0, 2):
-		# What broke, and what it's doing. A spanner on the ship shows where it is.
-		var rows: Array[String] = [c[0], c[1]]
-		var sizes: Array[int] = [19, 16]
-		var w: float = 0.0
-		var h: float = TOP * 2.0 + APART
-		for i: int in 2:
-			w = maxf(w, _text_width(rows[i], sizes[i]))
-			h += _text_size(rows[i], sizes[i]).y
-		var box: Rect2 = Rect2(0, y, w + SIDE * 2.0 + 44.0, h)
-		box.position.x = size.x - box.size.x - 8.0
-		boxes.append(box)
-		_round_box(box, Color("4a1f24", 0.93), 12)
-		var mark: Vector2 = Vector2(box.position.x + 32.0, box.get_center().y)
-		draw_circle(mark, 18.0, Color("f2c230"))
-		Ship.draw_mark(self, "fix", mark, 11.0, INK)
-		var ty: float = box.position.y + TOP
-		for i: int in 2:
-			_text(rows[i], Vector2(box.position.x + SIDE + 44.0, ty), sizes[i], Color("ffd98a") if i == 0 else PAPER, box)
-			ty += _text_size(rows[i], sizes[i]).y + APART
-		y = box.end.y + 8.0
+	var y: float = size.y - 14.0
+	var shown: Array[Array] = cards.slice(0, 2)
 	if cards.size() > 2:
-		var more: String = "And %d more to fix" % (cards.size() - 2)
-		var ms: Vector2 = _text_size(more, 16)
-		var mbox: Rect2 = Rect2(size.x - ms.x - SIDE * 2.0 - 8.0, y, ms.x + SIDE * 2.0, ms.y + TOP * 2.0)
-		boxes.append(mbox)
-		_round_box(mbox, Color("4a1f24", 0.93), 12)
-		_text(more, mbox.position + Vector2(SIDE, TOP), 16, PAPER, mbox)
+		shown.append(["And %d more to fix" % (cards.size() - 2), ""])
+	for c: Array in shown:
+		var title: String = c[0]
+		var note: String = c[1]
+		var ts: Vector2 = _text_size(title, 16)
+		var ns: Vector2 = _text_size(note, 13) if note != "" else Vector2.ZERO
+		var h: float = ts.y + (ns.y + 12.0 if note != "" else 0.0) + 20.0
+		var w: float = maxf(ts.x, ns.x) + h * 0.62 + 34.0 + 16.0
+		var box: Rect2 = Rect2(size.x - w - 12.0, y - h, w, h)
+		boxes.append(box)
+		_stretched("tag", box, 70.0, 30.0)
+		var l: float = box.position.x + h * 0.62
+		_piece("spanner", Vector2(l + 11.0, box.get_center().y), 22.0)
+		_text(title, Vector2(l + 30.0, box.position.y + 10.0), 16, CREAM, box)
+		if note != "":
+			_text(note, Vector2(l + 30.0, box.position.y + 10.0 + ts.y + 12.0), 13, Color("f3cdb4"), box)
+		y = box.position.y - 6.0
 
 
-# --- The beacon and warnings ---
+# --- The scope and warnings ---
 
 ## Where something is on the screen, or the closest point on the edge if it's off the screen. Leaves room for a label.
 func _edge_point(at: Vector2, room: Vector2) -> Vector2:
@@ -565,65 +1017,102 @@ func _arrow(tip: Vector2, way: Vector2, s: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([tip + way * s, tip - way * s * 0.5 + side * s * 0.8, tip - way * s * 0.5 - side * s * 0.8]), color)
 
 
+## The scope, top right. Your ship is the middle. The arrow from the middle is where you're heading, and it's longer
+## the faster you go. The amber dot is the wreck, with a marker on the rim so you can steer by it at a glance.
+## Pale dots are rough patches coming. Under it, one line says what you're doing.
 func _draw_beacon() -> void:
-	if not show_beacon:
-		return
-	var words: String = "Wreck detected"
-	var s: Vector2 = _text_size(words, 18)
-	# An arrow, the words, then bars that fill up as you get closer. The next one shows its bigger tank too.
-	var extra: float = 46.0 if next_seen else 0.0
-	var box_size: Vector2 = Vector2(SIDE * 2.0 + 42.0 + s.x + APART + 52.0 + extra, maxf(s.y + TOP * 2.0, 64.0 if next_seen else 46.0))
-	var on_screen: bool = Rect2(Vector2.ZERO, size).has_point(beacon_at)
-	var want: Vector2 = _edge_point(beacon_at, box_size * 0.5 + Vector2(12, 84))
-	if on_screen:
-		want = beacon_at + Vector2(0, -150.0)
-	var box: Rect2 = _make_room(Rect2(want - box_size * 0.5, box_size))
-	var pulse: float = fmod(_t * lerpf(0.5, 1.6, beacon_strength), 1.0)
-	_round_box(box.grow(2.0 + 8.0 * pulse), Color(PAPER, (1.0 - pulse) * 0.5), 18)
-	_round_box(box, Color(INK, 0.92), 14)
-	var middle: Vector2 = box.get_center()
-	var way: Vector2 = (beacon_at - middle).normalized()
-	_arrow(Vector2(box.position.x + SIDE + 15.0, middle.y), way, 17.0, Color("f2c230"))
-	_text(words, Vector2(box.position.x + SIDE + 42.0, middle.y - s.y * 0.5), 18, PAPER, box)
-	var bars: float = box.position.x + SIDE + 42.0 + s.x + APART
-	for k: int in 4:
-		var tall: float = 8.0 + 6.0 * float(k)
-		var on: bool = beacon_strength > 0.04 + 0.24 * float(k)
-		var bar: Rect2 = Rect2(bars + 13.0 * float(k), middle.y + 13.0 - tall, 9, tall)
-		if on:
-			draw_rect(bar, Color("f2c230"))
-		else:
-			draw_rect(bar, Color(PAPER, 0.45), false, 2.0)
-	if next_seen:
-		Ship.draw_tank(self, Vector2(box.end.x - SIDE - 17.0, middle.y + 27.0), Vector2(38, 52), 0.6, _t)
-
-
-func _draw_warning(w: Dictionary) -> void:
-	var words: String = "Rough patch"
-	var s: Vector2 = _text_size(words, 18)
-	var box_size: Vector2 = Vector2(SIDE * 2.0 + 88.0 + s.x, 50.0)
-	var at: Vector2 = w["at"]
-	var box: Rect2 = _make_room(Rect2(_edge_point(at, box_size * 0.5 + Vector2(12, 90)) - box_size * 0.5, box_size))
-	var soon: bool = float(w["seconds"]) < 5.0
-	var blink: float = 0.5 + 0.5 * sin(_t * (14.0 if soon else 6.0))
-	_round_box(box.grow(4.0), Color("cfc6ff", 0.4 + 0.6 * blink), 16)
-	_round_box(box, Color("1b1730"), 13)
-	var middle: Vector2 = box.get_center()
-	_arrow(Vector2(box.position.x + SIDE + 15.0, middle.y), (at - middle).normalized(), 17.0, PAPER)
-	# The same spinning shape as the patch itself.
-	var swirl: Vector2 = Vector2(box.position.x + SIDE + 58.0, middle.y)
-	for arm: int in 3:
-		var pts: PackedVector2Array = PackedVector2Array()
+	var c: Vector2 = Vector2(size.x - 78.0, 72.0)
+	var r: float = 48.0
+	var line_y: float = 14.0
+	if scope_unlocked:
+		line_y = c.y + r + 12.0
+		var box: Rect2 = Rect2(c - Vector2(r + 6.0, r + 6.0), Vector2(r * 2.0 + 30.0, r * 2.0 + 12.0))
+		boxes.append(box)
+		_piece("scope", c, 116.0)
+		# The sweep goes round, trailing a fading wedge.
+		var sweep: float = _t * 1.6
 		for k: int in 10:
-			var q: float = float(k) / 9.0
-			pts.append(swirl + Vector2.from_angle(TAU * float(arm) / 3.0 + _t * 3.0 + q * 3.2) * 18.0 * q)
-		draw_polyline(pts, Color("cfc6ff"), 3.5)
-	_text(words, Vector2(box.position.x + SIDE + 88.0, middle.y - s.y * 0.5), 18, PAPER, box)
+			draw_line(c, c + Vector2.from_angle(sweep - 0.06 * float(k)) * (r - 3.0), Color(CREAM, 0.22 * (1.0 - float(k) / 10.0)), 2.5)
+		for w: Dictionary in warnings:
+			var wway: Vector2 = ((w["at"] as Vector2) - size * 0.5).normalized()
+			var wp: Vector2 = c + wway * r * 0.74
+			draw_circle(wp, 5.5, Color("cfc6ff", 0.25 + 0.2 * sin(_t * 8.0)))
+			draw_circle(wp, 2.8, Color("cfc6ff"))
+		if echo.is_finite():
+			# A fainter, cooler blip for a wreck off the route.
+			var eoff: Vector2 = Vector2(echo.x - flight.x, flight.height - echo.y)
+			var ed: float = eoff.length()
+			var ep: Vector2 = c + (eoff / maxf(ed, 0.01)) * (r - 9.0) * ed / (ed + 30.0)
+			draw_arc(ep, 5.0, 0.0, TAU, 16, Color("9fd8e0", 0.35 + 0.25 * sin(_t * 2.2)), 1.5)
+			draw_circle(ep, 2.4, Color("9fd8e0"))
+		if show_beacon:
+			var off: Vector2 = Vector2(goal.x - flight.x, flight.height - goal.y)
+			var d: float = off.length()
+			var way: Vector2 = off / d if d > 0.01 else Vector2.ZERO
+			var bp: Vector2 = c + way * (r - 9.0) * d / (d + 30.0)
+			var pulse: float = fmod(_t * lerpf(0.5, 1.6, beacon_strength), 1.0)
+			draw_arc(bp, 4.0 + 9.0 * pulse, 0.0, TAU, 20, Color(AMBER, (1.0 - pulse) * 0.7), 1.5)
+			draw_circle(bp, 6.0, Color(AMBER, 0.3))
+			draw_circle(bp, 3.4, Color("ffd98a"))
+			if d > 30.0:
+				# The marker on the rim: steer towards it.
+				var rim: Vector2 = c + way * (r + 4.0)
+				_arrow(rim, way, 8.0, INK)
+				_arrow(rim, way, 6.0, AMBER)
+		# The ship in the middle, and which way and how fast it's going.
+		var going_way: Vector2 = Vector2(
+			clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED) * (1.0 + T.CLEAR_AIR)), -1.0, 1.0),
+			clampf(-flight.climb_speed / 6.0, -1.0, 1.0))
+		var fast: float = minf(going_way.length(), 1.0)
+		if fast > 0.04:
+			var head: Vector2 = c + going_way.normalized() * (7.0 + (r * 0.6 - 7.0) * fast)
+			draw_line(c, head, INK, 5.0)
+			draw_line(c, head, CREAM, 2.5)
+			_arrow(head, going_way.normalized(), 6.5, CREAM)
+		draw_circle(c, 4.5, INK)
+		draw_circle(c, 3.0, CREAM)
+		# How strong the wreck's signal is.
+		if show_beacon:
+			for k: int in 4:
+				var tall: float = 5.0 + 4.0 * float(k)
+				var on: bool = beacon_strength > 0.04 + 0.24 * float(k)
+				var bar: Rect2 = Rect2(size.x - 30.0 + 6.0 * float(k), 30.0 - tall, 4, tall)
+				draw_rect(bar.grow(1.0), Color(INK, 0.7))
+				draw_rect(bar, AMBER if on else Color(CREAM, 0.35))
+	# One line of what you're doing, or what the scope has found.
+	var words: String = objective if objective != "" else (beacon_words if show_beacon else "")
+	if not scope_unlocked and show_beacon and words != "":
+		# No scope yet, so plain words say which way its light is.
+		var off: Vector2 = Vector2(goal.x - flight.x, goal.y - flight.height)
+		var side: String = "ahead" if off.x > 25.0 else ("behind you" if off.x < -25.0 else "")
+		var up: String = "higher up" if off.y > 8.0 else ("lower down" if off.y < -8.0 else "")
+		var where: String = " and ".join([side, up].filter(func(w: String) -> bool: return w != ""))
+		words += " Its light is %s." % (where if where != "" else "right here")
+	if words == "":
+		return
+	var rows: Array[String] = _lines(words, 15, 330.0)
+	if pin != "":
+		rows.append_array(_lines(pin, 15, 330.0))
+	var line_h: float = _text_size("A", 15).y
+	var widest: float = 0.0
+	for row: String in rows:
+		widest = maxf(widest, _text_width(row, 15))
+	# One paragraph, right up against the edge, counted as one piece of text.
+	var para: Rect2 = Rect2(size.x - 18.0 - widest, line_y, widest, (line_h + 3.0) * float(rows.size()) - 3.0)
+	var room: Rect2 = para.grow_individual(16, 10, 16, 10).intersection(Rect2(Vector2.ZERO, size).grow(1.0))
+	boxes.append(room)
+	texts.append(para)
+	box_of_text.append(room)
+	for row: String in rows:
+		var base: Vector2 = Vector2(size.x - 18.0 - _text_width(row, 15), line_y + _font.get_ascent(15))
+		draw_string_outline(_font, base, row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(INK, 0.8))
+		draw_string(_font, base, row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, CREAM)
+		line_y += line_h + 3.0
 
 
-## Once there's somewhere new to go, this shows both choices. Whichever way you fly fills up.
+
 func _draw_choice() -> void:
-	if not next_seen or not at_wheel or _end_title != "":
+	if not choosing or not at_wheel or _end_title != "":
 		return
 	var rows: Array[Array] = [["Head for the new wreck", going, "next"], ["Dive for more heat", diving, "storm"]]
 	var x: float = size.x * 0.5 - 8.0
@@ -635,13 +1124,13 @@ func _draw_choice() -> void:
 		var box: Rect2 = Rect2(left, top, box_size.x, box_size.y)
 		boxes.append(box)
 		_round_box(box, Color(INK, 0.92), 13)
-		Ship.draw_mark(self, rows[i][2], Vector2(box.position.x + SIDE + 13.0, box.position.y + TOP + s.y * 0.5), 12.0, Color("f2c230"))
+		Ship.draw_mark(self, rows[i][2], Vector2(box.position.x + SIDE + 13.0, box.position.y + TOP + s.y * 0.5), 12.0, Color("e9b84e"))
 		_text(rows[i][0], Vector2(box.position.x + SIDE + 40.0, box.position.y + TOP), 20, PAPER, box)
 		var bar: Rect2 = Rect2(box.position.x + SIDE, box.end.y - TOP - 10.0, box.size.x - SIDE * 2.0, 10)
 		_round_box(bar, Color("4a4258"), 5)
 		var full: float = rows[i][1]
 		if full > 0.02:
-			_round_box(Rect2(bar.position, Vector2(bar.size.x * full, 10)), Color("f2c230"), 5)
+			_round_box(Rect2(bar.position, Vector2(bar.size.x * full, 10)), Color("e9b84e"), 5)
 
 
 func _draw_end() -> void:
@@ -653,7 +1142,7 @@ func _draw_end() -> void:
 	for line: String in _end_lines:
 		w = maxf(w, _text_width(line, 20))
 	# Your tank beside the bigger one on the next wreck.
-	var pictures: float = 130.0
+	var pictures: float = 130.0 if end_pictures else 0.0
 	var h: float = 60.0 + title.y + 18.0 + pictures + 22.0 + float(_end_lines.size()) * (line_size.y + APART) + 14.0 + 32.0 + 28.0
 	var box: Rect2 = Rect2((size - Vector2(w + 80.0, h)) * 0.5, Vector2(w + 80.0, h))
 	_round_box(box, Color(INK, 0.95 * fade), 18)
@@ -664,18 +1153,20 @@ func _draw_end() -> void:
 	y += title.y + 18.0 + pictures
 	var mine: Vector2 = T.TANKS[flight.tank_kind]["size"]
 	var theirs: Vector2 = T.TANKS[1]["size"]
-	Ship.draw_tank(self, Vector2(x - 100.0, y), mine * 0.8, clampf(flight.tank / flight.tank_holds(), 0.0, 1.0), _t, fade)
-	_arrow(Vector2(x - 8.0, y - 50.0), Vector2.RIGHT, 20.0, Color("f2c230", fade))
-	Ship.draw_tank(self, Vector2(x + 100.0, y), theirs * 0.85, 0.6, _t, fade)
+	if end_pictures:
+		Ship.draw_tank(self, Vector2(x - 100.0, y), mine * 0.8, clampf(flight.tank / flight.tank_holds(), 0.0, 1.0), _t, fade)
+		_arrow(Vector2(x - 8.0, y - 50.0), Vector2.RIGHT, 20.0, Color("f2c230", fade))
+		Ship.draw_tank(self, Vector2(x + 100.0, y), theirs * 0.85, 0.6, _t, fade)
 	y += 22.0
 	for line: String in _end_lines:
 		_text(line, Vector2(x - _text_width(line, 20) * 0.5, y), 20, Color(PAPER, fade), box)
 		y += line_size.y + APART
-	var words: String = "Start again"
-	var total: float = _icon_width("restart") + 10.0 + _text_width(words, 20)
+	var words: String = "Carry on" if end_carries_on else "Start again"
+	var key: String = "jump" if end_carries_on else "restart"
+	var total: float = _icon_width(key) + 10.0 + _text_width(words, 20)
 	var at: Vector2 = Vector2(x - total * 0.5, y + 14.0 + 16.0)
-	_draw_icon("restart", at)
-	_text(words, at + Vector2(_icon_width("restart") + 10.0, -line_size.y * 0.5), 20, PAPER, box)
+	_draw_icon(key, at)
+	_text(words, at + Vector2(_icon_width(key) + 10.0, -line_size.y * 0.5), 20, PAPER, box)
 
 
 func _text_width(text: String, font_size: int) -> float:
@@ -685,7 +1176,7 @@ func _text_width(text: String, font_size: int) -> float:
 func _icon_width(action: String) -> float:
 	if action == "":
 		return 0.0
-	var label: String = LABELS[action][device]
+	var label: String = word_for(action)
 	if label == "Stick":
 		return 42.0
 	if label.length() == 1 or label in ["Cross", "Square", "Triangle", "Circle"]:
@@ -697,7 +1188,7 @@ func _draw_icon(action: String, p: Vector2) -> void:
 	# p is the middle of the left edge.
 	if action == "":
 		return
-	var label: String = LABELS[action][device]
+	var label: String = word_for(action)
 	var w: float = _icon_width(action)
 	var mid: Vector2 = p + Vector2(w * 0.5, 0)
 	if label == "Stick":
@@ -705,7 +1196,7 @@ func _draw_icon(action: String, p: Vector2) -> void:
 		draw_circle(mid, 8.5, INK)
 		draw_circle(mid, 5.5, PAPER)
 		for way: Vector2 in STICK_WAYS[action]:
-			draw_colored_polygon(PackedVector2Array([mid + way * 21.0, mid + way * 14.0 + way.orthogonal() * 6.0, mid + way * 14.0 - way.orthogonal() * 6.0]), Color("f2c230"))
+			draw_colored_polygon(PackedVector2Array([mid + way * 21.0, mid + way * 14.0 + way.orthogonal() * 6.0, mid + way * 14.0 - way.orthogonal() * 6.0]), Color("e9b84e"))
 	elif device != Device.KEYS and w == 30.0:
 		draw_circle(mid, 15.0, PAPER)
 		draw_circle(mid, 13.0, INK)
@@ -722,9 +1213,8 @@ func _draw_icon(action: String, p: Vector2) -> void:
 			_:
 				_centered(label, mid, 18, PAPER)
 	else:
-		_round_box(Rect2(p.x, p.y - 15, w, 30), PAPER, 7)
-		draw_line(Vector2(p.x + 5, p.y + 13), Vector2(p.x + w - 5, p.y + 13), Color("b7a68c"), 3.0)
-		_centered(label, mid + Vector2(0, -1), 16, INK)
+		_stretched("key", Rect2(p.x - 1.0, p.y - 16, w + 2.0, 32), 22.0, 22.0)
+		_centered(label, mid + Vector2(0, -2), 15, INK)
 
 
 func _centered(text: String, mid: Vector2, font_size: int, color: Color) -> void:
@@ -762,10 +1252,9 @@ func _draw_grab() -> void:
 	var p: Vector2 = item["point"]
 	if p.y - box.end.y > 10.0:
 		draw_line(Vector2(box.get_center().x, box.end.y), p + Vector2(0, -4), Color(INK, 0.6), 5.0)
-		draw_line(Vector2(box.get_center().x, box.end.y), p + Vector2(0, -4), Color("4fe0c8"), 2.0)
-		draw_circle(p + Vector2(0, -4), 4.0, Color("4fe0c8"))
-	_round_box(box.grow(2.0), Color("4fe0c8"), 14)
-	_round_box(box, Color(INK, 0.95), 12)
+		draw_line(Vector2(box.get_center().x, box.end.y), p + Vector2(0, -4), Color("e6b85c"), 2.0)
+		draw_circle(p + Vector2(0, -4), 4.0, Color("e6b85c"))
+	_round_box(box, Color(INK, 0.8), 5)
 	var y: float = box.position.y + TOP
 	if title != "":
 		_text(title, Vector2(box.position.x + SIDE, y), title_size, Color("ffd98a"), box)
@@ -778,7 +1267,27 @@ func _draw_grab() -> void:
 	if fill >= 0.0:
 		var bar: Rect2 = Rect2(box.position.x + SIDE, box.end.y - 7.0, box.size.x - SIDE * 2.0, 4.0)
 		_round_box(bar, Color("3b3346"), 2)
-		_round_box(Rect2(bar.position, Vector2(bar.size.x * clampf(fill, 0.0, 1.0), bar.size.y)), Color("4fe0c8"), 2)
+		_round_box(Rect2(bar.position, Vector2(bar.size.x * clampf(fill, 0.0, 1.0), bar.size.y)), Color("e6b85c"), 2)
+
+
+## Just the key, small, over what you can use. A thin bar under it fills while you hold.
+func _draw_key() -> void:
+	var item: Dictionary = grab_items[0]
+	var iw: float = _icon_width(item["action"])
+	var p: Vector2 = item["point"]
+	var fill: float = item.get("fill", -1.0)
+	var want: Rect2 = Rect2(p.x - iw * 0.5 - 3.0, p.y - 42.0, iw + 6.0, 34.0)
+	if want.grow(4.0).intersects(grab_avoid):
+		want.position.y = grab_avoid.position.y - want.size.y - 6.0
+	var box: Rect2 = _make_room(want)
+	grab_box = box
+	draw_set_transform(box.get_center(), 0.0, Vector2.ONE * 0.8)
+	_draw_icon(item["action"], Vector2(-iw * 0.5, 0.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if fill >= 0.0:
+		var bar: Rect2 = Rect2(box.position.x, box.end.y - 2.0, box.size.x, 4.0)
+		_round_box(bar, Color("3b3346"), 2)
+		_round_box(Rect2(bar.position, Vector2(bar.size.x * clampf(fill, 0.0, 1.0), bar.size.y)), Color("e6b85c"), 2)
 
 
 ## While Alt is held: the name of everything usable nearby, in a small tag above each one.
@@ -829,19 +1338,21 @@ func _draw_message() -> void:
 		return
 	var fade: float = minf(1.0, _message_left * 3.0)
 	var pop: float = 1.0 - exp(-_message_age * 12.0)
-	var rows: Array[String] = _lines(_message, 22, size.x - 420.0)
+	# The job cards sit bottom right, so with them up the words keep to the middle.
+	var rows: Array[String] = _lines(_message, 19, size.x - (740.0 if not cards.is_empty() else 460.0))
 	var w: float = 0.0
 	for row: String in rows:
-		w = maxf(w, _text_width(row, 22))
-	var line_h: float = _text_size("A", 22).y
-	var h: float = line_h * float(rows.size()) + APART * float(rows.size() - 1) + TOP * 2.0
-	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - SIDE - 4.0, size.y - 70.0 - h, w + SIDE * 2.0 + 8.0, h)
+		w = maxf(w, _text_width(row, 19))
+	var line_h: float = _text_size("A", 19).y
+	var h: float = line_h * float(rows.size()) + 12.0 * float(rows.size() - 1) + 20.0
+	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - 16.0, size.y - 70.0 - h, w + 32.0, h)
 	boxes.append(box)
-	_round_box(box, Color(INK, 0.88 * fade * pop), 14)
-	var y: float = box.position.y + TOP
+	# A faint dark strip, no frame.
+	draw_rect(box, Color(INK, 0.58 * fade * pop))
+	var y: float = box.position.y + 10.0
 	for row: String in rows:
-		_text(row, Vector2(size.x * 0.5 - _text_width(row, 22) * 0.5, y), 22, Color(PAPER, fade * pop), box)
-		y += line_h + APART
+		_text(row, Vector2(size.x * 0.5 - _text_width(row, 19) * 0.5, y), 19, Color(PAPER, fade * pop), box)
+		y += line_h + 12.0
 
 
 ## What the controls do for whatever you're holding, in one line at the bottom. It's only there while you're
@@ -868,7 +1379,7 @@ func _draw_bar() -> void:
 		_text(p.text, Vector2(x, y - text_h * 0.5), 17, PAPER if p.action != "" else Color("d9cbb8"), box)
 		x += _text_width(p.text, 17)
 		if p.progress >= 0.0:
-			_round_box(Rect2(start, box.end.y - 8.0, (x - start) * clampf(p.progress, 0.0, 1.0), 5), Color("f2c230"), 2)
+			_round_box(Rect2(start, box.end.y - 8.0, (x - start) * clampf(p.progress, 0.0, 1.0), 5), Color("e9b84e"), 2)
 		x += gap
 
 
@@ -911,7 +1422,9 @@ const PICTURE := 38.0
 
 ## What each kind of thing in the stores is called, for the stores screen.
 const STORE_NAMES: Dictionary[String, String] = {
-	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans"}
+	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans",
+	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
 
 
 ## The inventory screen, in the middle of the screen: three columns for what you're carrying, the stores and the hold.
@@ -992,7 +1505,7 @@ func _draw_inventory() -> void:
 		var skip: bool = r.get("skip", false)
 		if i == panel.pick and not skip:
 			_round_box(row, Color("5b4a3a"), 10)
-			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
+			draw_rect(row.grow(1.0), Color("e9b84e"), false, 3.0)
 		var mid: float = row.get_center().y
 		if r.get("picture", "") != "":
 			Crate.draw_thing(self, r["picture"], Vector2(sx + PICTURE * 0.5, mid), 0.85)
@@ -1005,7 +1518,7 @@ func _draw_inventory() -> void:
 		if r.get("button", "") != "":
 			var bh: float = _text_size("A", button_size).y + TOP * 2.0
 			var b: Rect2 = Rect2(sx + stores_w - button_w, mid - bh * 0.5, button_w, bh)
-			_round_box(b, Color("f2c230") if i == panel.pick else Color("3b3346"), 8)
+			_round_box(b, Color("e9b84e") if i == panel.pick else Color("3b3346"), 8)
 			_text(r["button"], b.position + Vector2(SIDE, TOP), button_size, INK if i == panel.pick else PAPER, b)
 		ry += ROW_H
 	# The hold: a line for each crate down there, with what's in it.
@@ -1023,7 +1536,7 @@ func _draw_inventory() -> void:
 		var words: String = "Paused"
 		var ps: Vector2 = _text_size(words, 22)
 		var pb: Rect2 = Rect2(box.get_center().x - ps.x * 0.5 - SIDE, box.position.y - ps.y - TOP * 2.0 - 12.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
-		_round_box(pb, Color("f2c230"), 10)
+		_round_box(pb, Color("e9b84e"), 10)
 		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
 
 
@@ -1085,7 +1598,7 @@ func _draw_panel() -> void:
 		var ready: bool = r.get("ready", true)
 		if i == panel.pick:
 			_round_box(row, Color("5b4a3a"), 10)
-			draw_rect(row.grow(1.0), Color("f2c230"), false, 3.0)
+			draw_rect(row.grow(1.0), Color("e9b84e"), false, 3.0)
 		var mid: float = row.get_center().y
 		var px: float = box.position.x + SIDE
 		if r.get("picture", "") != "":
@@ -1121,7 +1634,7 @@ func _draw_panel() -> void:
 		boxes.append(grab_avoid)
 		pb = _make_room(pb)
 		boxes.erase(grab_avoid)
-		_round_box(pb, Color("f2c230"), 10)
+		_round_box(pb, Color("e9b84e"), 10)
 		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
 
 
@@ -1316,8 +1829,8 @@ func _draw_pause(top_right: Vector2, _within: Rect2) -> Rect2:
 	var s: Vector2 = _pause_size()
 	var r: Rect2 = Rect2(top_right - Vector2(s.x, 0), s)
 	var hover: bool = r.has_point(get_local_mouse_position())
-	_round_box(r, Color("f2c230") if hover else Color("3b3346"), 10)
-	draw_rect(r, Color("f2c230"), false, 2.0)
+	_round_box(r, Color("e9b84e") if hover else Color("3b3346"), 10)
+	draw_rect(r, Color("e9b84e"), false, 2.0)
 	var mid: Vector2 = Vector2(r.position.x + SIDE + 12.0, r.get_center().y)
 	var col: Color = INK if hover else PAPER
 	if paused:
@@ -1330,3 +1843,370 @@ func _draw_pause(top_right: Vector2, _within: Rect2) -> Rect2:
 	var tx: float = ix + _icon_width("pause") + 8.0
 	_text(words, Vector2(tx, r.get_center().y - _text_size(words, 17).y * 0.5), 17, col, r)
 	return r
+
+
+# --- The title screen and the logbook. Plain panels, like the menu, so a controller moves through them ---
+
+var _title: Control
+var _continue_button: Button
+var _new_button: Button
+var _title_note: Label
+var _confirming: bool = false
+var _logbook: PanelContainer
+var _logbook_text: RichTextLabel
+var _logbook_close: Button
+## What the logbook says to do next. The game sets it.
+var objective: String = ""
+## The card pinned on the blueprint wall and how far along it is. It goes under the objective.
+var pin: String = ""
+## The pages you've brought home: {"name", "text"} each.
+var log_pages: Array[Dictionary] = []
+## The words under the end card: "Carry on" once the voyage goes on, "Start again" in the checks.
+var end_carries_on: bool = true
+## Whether the end card shows your tank beside the bigger one.
+var end_pictures: bool = true
+
+
+func _box() -> PanelContainer:
+	var box: PanelContainer = PanelContainer.new()
+	box.visible = false
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(INK, 0.94)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(26)
+	style.border_color = Color("c08a55")
+	style.set_border_width_all(3)
+	box.add_theme_stylebox_override("panel", style)
+	add_child(box)
+	return box
+
+
+func _label(list: VBoxContainer, text: String, font_size: int, color: Color) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	list.add_child(l)
+	return l
+
+
+func _build_title() -> void:
+	# The whole screen: your ship in the sky behind, the menu at the lower right, the logbook open beside it.
+	_title = Control.new()
+	_title.visible = false
+	_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_title)
+	var shade: ColorRect = ColorRect.new()
+	shade.color = Color(0.05, 0.07, 0.12, 0.10)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.add_child(shade)
+	# Warm motes drifting up past the camera, and the chains the name plate hangs from.
+	_title_motes = Control.new()
+	_title_motes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title_motes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_motes.draw.connect(_draw_title_motes)
+	_title.add_child(_title_motes)
+	var corner: HBoxContainer = HBoxContainer.new()
+	corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.offset_right = -70.0
+	corner.offset_bottom = -44.0
+	corner.alignment = BoxContainer.ALIGNMENT_END
+	corner.add_theme_constant_override("separation", -8)
+	_title.add_child(corner)
+	# The open logbook.
+	var book: PanelContainer = PanelContainer.new()
+	book.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var page: StyleBoxFlat = StyleBoxFlat.new()
+	page.bg_color = Color("efe2c4")
+	page.border_color = Color("6e2f2a")
+	page.set_border_width_all(5)
+	page.set_corner_radius_all(5)
+	page.set_content_margin_all(16)
+	book.add_theme_stylebox_override("panel", page)
+	book.custom_minimum_size = Vector2(300, 190)
+	corner.add_child(book)
+	var book_list: VBoxContainer = VBoxContainer.new()
+	book.add_child(book_list)
+	_label(book_list, "Recent log", 19, Color("4a3426"))
+	_title_note = _label(book_list, "", 15, Color("5b4636"))
+	_title_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_note.custom_minimum_size = Vector2(266, 0)
+	_title_book = book
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 26)
+	corner.add_child(column)
+	var panel_box: PanelContainer = PanelContainer.new()
+	var navy: StyleBoxFlat = StyleBoxFlat.new()
+	navy.bg_color = Color(0.11, 0.14, 0.2, 0.94)
+	navy.border_color = Color("9c8a6a")
+	navy.set_border_width_all(2)
+	navy.set_corner_radius_all(5)
+	navy.set_content_margin_all(12)
+	panel_box.add_theme_stylebox_override("panel", navy)
+	column.add_child(panel_box)
+	_title_panel = panel_box
+	var pages: VBoxContainer = VBoxContainer.new()
+	panel_box.add_child(pages)
+	_title_main = VBoxContainer.new()
+	_title_main.add_theme_constant_override("separation", 2)
+	pages.add_child(_title_main)
+	_continue_button = _title_button(_title_main, "Continue Voyage", func() -> void:
+		_title.visible = false
+		continue_chosen.emit())
+	_new_button = _title_button(_title_main, "New Expedition", _on_new_pressed)
+	_title_button(_title_main, "Settings", func() -> void: show_settings("title"))
+	_title_button(_title_main, "Extras", func() -> void: _title_page(_title_extras))
+	_title_button(_title_main, "Exit to Sky", func() -> void: get_tree().quit())
+	_title_extras = VBoxContainer.new()
+	pages.add_child(_title_extras)
+	var credits: Label = _label(_title_extras, "GASP\nA game about keeping a home aloft.\n\nMade with the Godot Engine.\nThank you for playing.", 17, PAPER)
+	credits.custom_minimum_size = Vector2(300, 0)
+	_title_button(_title_extras, "Back", func() -> void: _title_page(_title_main))
+	# The name plate hangs under the menu.
+	var plate: PanelContainer = PanelContainer.new()
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var brass: StyleBoxFlat = StyleBoxFlat.new()
+	brass.bg_color = Color(0.11, 0.14, 0.2, 0.9)
+	brass.border_color = Color("c9a66b")
+	brass.set_border_width_all(3)
+	brass.set_corner_radius_all(12)
+	brass.content_margin_left = 30.0
+	brass.content_margin_right = 30.0
+	brass.content_margin_top = 2.0
+	brass.content_margin_bottom = 4.0
+	plate.add_theme_stylebox_override("panel", brass)
+	column.add_child(plate)
+	_title_plate = plate
+	var name_list: VBoxContainer = VBoxContainer.new()
+	plate.add_child(name_list)
+	_label(name_list, "GASP", 40, Color("e8cf9a"))
+	var motto: VBoxContainer = VBoxContainer.new()
+	column.add_child(motto)
+	_label(motto, "Salvage  •  Craft  •  Survive", 17, PAPER)
+	# Which build this is, so a playtester can say what they played.
+	_label(motto, "Playtest v%s" % ProjectSettings.get_setting("application/config/version", "?"), 13, Color(PAPER, 0.6))
+
+
+var _title_main: VBoxContainer
+var _title_motes: Control
+var _title_plate: PanelContainer
+var _title_panel: PanelContainer
+
+
+func _draw_title_motes() -> void:
+	var puff: Texture2D = Ship.soft_puff()
+	for i: int in 46:
+		var seed: float = float(i) * 12.9898
+		var speed: float = 9.0 + fmod(seed * 3.7, 16.0)
+		var x: float = fposmod(fmod(seed * 78.233, 1.0) * size.x + _t * speed * 0.9 + sin(_t * 0.4 + seed) * 30.0, size.x + 40.0) - 20.0
+		var y: float = size.y + 20.0 - fposmod(fmod(seed * 37.719, 1.0) * size.y + _t * speed, size.y + 40.0)
+		var r: float = 2.0 + fmod(seed * 5.3, 3.5)
+		var a: float = 0.35 + 0.35 * sin(_t * 1.3 + seed)
+		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r) * 2.2, Vector2(r, r) * 4.4), false, Color(1.0, 0.62, 0.30, a * 0.35))
+		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.62, a))
+	if _title_plate != null and _title_panel != null and _title_plate.is_visible_in_tree():
+		var top: Rect2 = _title_panel.get_global_rect()
+		var plate: Rect2 = _title_plate.get_global_rect()
+		for sx: float in [plate.position.x + 16.0, plate.end.x - 16.0]:
+			var from: Vector2 = Vector2(sx, top.end.y - 1.0) - _title_motes.global_position
+			var to: Vector2 = Vector2(sx, plate.position.y + 3.0) - _title_motes.global_position
+			var links: int = maxi(1, int((to.y - from.y) / 6.0))
+			for k: int in links:
+				var p: Vector2 = from.lerp(to, (float(k) + 0.5) / float(links))
+				_title_motes.draw_arc(p, 2.6, 0.0, TAU, 8, Color("c9a66b") if k % 2 == 0 else Color("7d6641"), 1.4)
+var _title_extras: VBoxContainer
+var _title_book: PanelContainer
+
+
+## A line of the title menu. The one you're on is a pale bar, as in the concept picture.
+func _title_button(list: VBoxContainer, text: String, action: Callable) -> Button:
+	var b: Button = Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(310, 46)
+	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_color_override("font_color", PAPER)
+	b.add_theme_color_override("font_focus_color", Color("fff9ea"))
+	b.add_theme_color_override("font_hover_color", Color("fff9ea"))
+	b.mouse_entered.connect(b.grab_focus)
+	var plain: StyleBoxFlat = StyleBoxFlat.new()
+	plain.bg_color = Color(0, 0, 0, 0)
+	plain.border_color = Color(0.61, 0.54, 0.42, 0.35)
+	plain.border_width_bottom = 1
+	var lit: StyleBoxFlat = StyleBoxFlat.new()
+	lit.bg_color = Color(0.56, 0.54, 0.47, 0.9)
+	lit.border_color = Color("cdbb93")
+	lit.set_border_width_all(1)
+	lit.set_corner_radius_all(4)
+	for which: String in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(which, plain)
+	b.add_theme_stylebox_override("focus", lit)
+	b.pressed.connect(action)
+	list.add_child(b)
+	return b
+
+
+func _title_page(which: VBoxContainer) -> void:
+	for p: VBoxContainer in [_title_main, _title_extras]:
+		p.visible = p == which
+	for c: Node in which.get_children():
+		if c is Button and (c as Button).visible:
+			(c as Button).grab_focus()
+			break
+
+
+
+
+func _on_new_pressed() -> void:
+	# Starting again replaces the saved voyage, so it asks first.
+	if _continue_button.visible and not _confirming:
+		_confirming = true
+		_new_button.text = "Replace the saved voyage?"
+		return
+	_title.visible = false
+	new_voyage_chosen.emit()
+
+
+## Shows the title screen. "saved" is a line about the saved voyage, or "" if there isn't one.
+func show_title(saved: String) -> void:
+	_confirming = false
+	_new_button.text = "New Expedition"
+	_continue_button.visible = saved != ""
+	_title_note.text = saved.replace("  ·  ", "\n") + ("\n\n" + objective if objective != "" else "")
+	_title_book.visible = saved != ""
+	_title.visible = true
+	_title_page(_title_main)
+
+
+func is_title_open() -> bool:
+	return _title.visible
+
+
+var _chart: Chart
+
+
+func _build_logbook() -> void:
+	_logbook = _box()
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 12)
+	_logbook.add_child(list)
+	_label(list, "Logbook", 32, Color("ffd98a"))
+	_chart = Chart.new()
+	_chart.visible = false
+	list.add_child(_chart)
+	_logbook_text = RichTextLabel.new()
+	_logbook_text.bbcode_enabled = true
+	_logbook_text.custom_minimum_size = Vector2(760, 440)
+	_logbook_text.add_theme_font_size_override("normal_font_size", 20)
+	_logbook_text.add_theme_font_size_override("bold_font_size", 22)
+	_logbook_text.add_theme_color_override("default_color", PAPER)
+	_logbook_text.focus_mode = Control.FOCUS_NONE
+	list.add_child(_logbook_text)
+	_logbook_close = _button(list, "Close", toggle_logbook)
+	_logbook_close.custom_minimum_size = Vector2(760, 50)
+	_logbook_close.focus_neighbor_top = _logbook_close.get_path()
+
+
+## Opens or shuts the logbook. The game stops while you read. Up and down scroll it.
+## The rafts' job board. The game stops behind it.
+var board: Board = null
+signal job_handed_in(key: String)
+signal jobs_asked
+signal job_taken(key: String)
+
+
+func show_jobs(at_raft: bool, raft: String = "") -> void:
+	if board == null:
+		board = Board.new()
+		add_child(board)
+		board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		board.handed_in.connect(func(key: String) -> void: job_handed_in.emit(key))
+		board.taken.connect(func(key: String) -> void: job_taken.emit(key))
+		board.closed.connect(close_jobs)
+	board.flight = flight
+	board.at_raft = at_raft
+	board.raft = raft
+	board.note = ""
+	board.ok_word = word_for("jump")
+	board.back_word = word_for("grab")
+	board.visible = true
+	get_tree().paused = true
+
+
+func close_jobs() -> void:
+	if board != null:
+		board.visible = false
+	get_tree().paused = false
+
+
+## The blueprint wall at the forge. The game stops behind it.
+var wall: Wall = null
+signal blueprint_worked(key: String)
+
+
+func show_wall() -> void:
+	if wall == null:
+		wall = Wall.new()
+		add_child(wall)
+		wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		wall.worked.connect(func(key: String) -> void: blueprint_worked.emit(key))
+		wall.closed.connect(close_wall)
+	wall.flight = flight
+	wall.note = ""
+	wall.ok_word = word_for("jump")
+	wall.back_word = word_for("grab")
+	wall.visible = true
+	get_tree().paused = true
+
+
+func close_wall() -> void:
+	if wall != null:
+		wall.visible = false
+	get_tree().paused = false
+
+
+func toggle_logbook() -> void:
+	_logbook.visible = not _logbook.visible
+	get_tree().paused = _logbook.visible
+	if not _logbook.visible:
+		return
+	_chart.visible = flight != null and flight.chart_built
+	_logbook_text.custom_minimum_size.y = 250.0 if _chart.visible else 440.0
+	if _chart.visible:
+		_chart.ship = Vector2(flight.x, flight.height)
+		_chart.queue_redraw()
+	var text: String = "[b]Now[/b]\n%s\n" % objective
+	if log_pages.is_empty():
+		text += "\n[color=#cfc3b4]Pages you bring home from wrecks are kept here.[/color]"
+	for p: Dictionary in log_pages:
+		text += "\n[b]%s[/b]\n[color=#e8dcc4]%s[/color]\n" % [p["name"], p["text"]]
+	_logbook_text.text = text
+	_logbook_text.scroll_to_line(0)
+	_logbook_close.grab_focus()
+
+
+func is_logbook_open() -> bool:
+	return _logbook.visible
+
+
+func _process_logbook(dt: float) -> void:
+	if not _logbook.visible:
+		return
+	var bar: VScrollBar = _logbook_text.get_v_scroll_bar()
+	bar.value += Input.get_axis("climb_up", "climb_down") * 600.0 * dt
+
+
+func close_end() -> void:
+	_end_title = ""
+	end_closed.emit()
+
+
+func end_age() -> float:
+	return _end_age

@@ -1,0 +1,12 @@
+Using the attached character concept as the exact design and style reference, make a puppet parts sheet for 2D cut-out animation of this character, seen from the side facing right, on a perfectly flat pure magenta (#FF00FF) background. Same painted pixel-art rendering, same colours, same proportions and same scale for every part as the leftmost character in the reference.
+Lay the separate parts out in one tidy row with clear magenta gaps between them, each part complete and upright, nothing overlapping, in this order from left to right:
+1. The bare head with brown hair and brass goggles on the forehead, with its neck (the leftmost character's head).
+2. The mask head: dark leather-and-brass storm mask with one glowing red eye lens (the middle character's head), with its neck.
+3. The helmet head: round grey steel diving helmet with a square brass-framed glass port (the right character's head), with its neck.
+4. The torso: the long tan coat from collar to hem with its belt, buckles and strap, with NO arms, NO head and NO backpack. The shoulder area is finished cleanly where an arm will be pinned on.
+5. The backpack alone: the worn brown rucksack with its pockets, brass clasps and the rolled orange bedroll on top.
+6. One upper arm: the coat sleeve from shoulder to elbow, hanging straight down, rounded at both ends.
+7. One forearm: the sleeve cuff from elbow to wrist, with the dark brown glove hand, hanging straight down, rounded at the elbow end.
+8. One thigh: grey-brown patched trouser leg from hip to knee, straight down, rounded at both ends.
+9. One shin with boot: trouser from the knee down into the heavy brown buckled boot, boot toe pointing right, rounded at the knee end.
+No shadows, no ground line, no labels, no text, no clouds. No glow or haze on the magenta.

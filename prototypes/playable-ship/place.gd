@@ -9,23 +9,26 @@ const Crate := preload("res://crate.gd")
 
 ## Controls, ladders and machines. Nothing can be put over these, so you can always reach them and climb.
 const KEEP_CLEAR: Array[Rect2] = [
-	Rect2(-520, -60, 74, 60),        # The workshop
-	Rect2(-318, -52, 60, 52),        # The engine
-	Rect2(-162, -124, 100, 124),     # The tank
-	Rect2(-230, -170, 92, 170),      # The ladder to the cabin roof, its post and the workshop's valve
-	Rect2(-240, -250, 80, 80),       # The top of that ladder
-	Rect2(-48, -82, 64, 82),         # The wheel
-	Rect2(134, -54, 52, 54),         # The winch
-	Rect2(302, -110, 56, 110),       # The right crank
-	Rect2(-324, -280, 56, 110),      # The left crank, on the cabin roof
-	Rect2(432, -56, 44, 56),         # The scoop's handle
+	Rect2(-432, -60, 74, 60),        # The workbench
+	Rect2(-292, -52, 60, 52),        # The engine
+	Rect2(-234, -124, 170, 124),     # The tank and the workshop's valve
+	Rect2(-64, -170, 70, 170),       # The ladder up to the wheelhouse
+	Rect2(-64, -250, 70, 82),        # The top of that ladder
+	Rect2(-64, 0, 70, 170),          # The ladder down into the hold
+	Rect2(-156, -260, 72, 92),       # The wheel
+	Rect2(-243, -278, 56, 110),      # The left crank, in the wheelhouse
+	Rect2(22, -66, 48, 66),          # The Breath Bubble machine
+	Rect2(74, -54, 52, 54),          # The winch
+	Rect2(242, -110, 56, 110),       # The right crank
+	Rect2(288, -58, 62, 58),         # The scoop's handle
+	Rect2(100, 98, 34, 69),          # The stores ledger, in the hold
 ]
 
 ## The floors: how high each one is, and where it starts and ends.
 const FLOORS: Array[Vector3] = [
 	Vector3(0.0, Ship.DECK_LEFT, Ship.HOLD_HATCH_LEFT),
 	Vector3(0.0, Ship.HOLD_HATCH_RIGHT, Ship.DECK_RIGHT),
-	Vector3(Ship.UPPER_Y, Ship.DECK_LEFT, Ship.HATCH_RIGHT),
+	Vector3(Ship.UPPER_Y, Ship.UPPER_LEFT, Ship.HATCH_LEFT),
 	Vector3(Ship.HOLD_FLOOR, Ship.HOLD.position.x, Ship.HOLD.end.x),
 ]
 ## How much room there is under the cabin roof.

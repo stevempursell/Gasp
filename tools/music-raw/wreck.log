@@ -1,0 +1,8 @@
+text: [[A0]]
+[[A1]]
+[[A2]]
+[[A3]]
+[[A4]]
+[[A5]]
+saved music-raw/wreck.mp3 audio/mpeg 4297284
+usage {'promptTokenCount': 97, 'candidatesTokenCount': 1604, 'totalTokenCount': 1701, 'promptTokensDetails': [{'modality': 'TEXT', 'tokenCount': 97}], 'serviceTier': 'standard'}

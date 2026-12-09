@@ -1,0 +1,7 @@
+text: [[A0]]
+[[B1]]
+[[C2]]
+[[D3]]
+[[E4]]
+saved music-raw/title.mp3 audio/mpeg 4341796
+usage {'promptTokenCount': 95, 'candidatesTokenCount': 1330, 'totalTokenCount': 1425, 'promptTokensDetails': [{'modality': 'TEXT', 'tokenCount': 95}], 'serviceTier': 'standard'}

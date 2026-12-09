@@ -48,3 +48,10 @@ benchmarks/
 
 # Packaging writes these file-open-order logs
 Build/*/FileOpenOrder/
+check-logs/
+
+# Scratch output from check runs, films and exports
+/*.log
+/build/
+/clips/
+/film-data/

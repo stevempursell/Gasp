@@ -9,22 +9,28 @@ const Winch := preload("res://winch.gd")
 const Art := preload("res://art.gd")
 const Pipes := preload("res://pipes.gd")
 
-const DECK_LEFT := -520.0
-const DECK_RIGHT := 520.0
+const DECK_LEFT := -432.0
+const DECK_RIGHT := 430.0
 const DECK_THICK := 24.0
-const UPPER_Y := -170.0
+const UPPER_Y := -168.0
+## The bridge is the upper level. It runs from here to here.
+const UPPER_LEFT := -263.0
+const UPPER_RIGHT := 68.0
 const UPPER_THICK := 14.0
-const HATCH_LEFT := -236.0
-const HATCH_RIGHT := -166.0
-const LADDER_X := -201.0
+const HATCH_LEFT := -64.0
+const HATCH_RIGHT := 6.0
+const LADDER_X := -29.0
 ## The hold: a small room under the deck, to the right of the iron keel. Its hatch is open to the sky, so the
 ## winch can reach in. You can walk across the grating over it, but crates fall through.
-const HOLD := Rect2(192, 24, 200, 92)
-const HOLD_FLOOR := 116.0
-const HOLD_HATCH_LEFT := 204.0
-const HOLD_HATCH_RIGHT := 304.0
+const HOLD := Rect2(-351, 24, 601, 143)
+const HOLD_FLOOR := 167.0
+const HOLD_HATCH_LEFT := 150.0
+const HOLD_HATCH_RIGHT := 240.0
+## The ladder down to the lower rooms comes up through the deck here.
+const DOWN_LEFT := -56.0
+const DOWN_RIGHT := -2.0
 ## Each ladder: where it is, its top and its bottom. The first goes to the cabin roof, and the second to the hold.
-const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(222, 0, HOLD_FLOOR)]
+const LADDERS: Array[Vector3] = [Vector3(LADDER_X, UPPER_Y, 0), Vector3(LADDER_X, 0, HOLD_FLOOR)]
 const HOLD_LADDER := 1
 ## What bumps into what. Players walk across the grating over the hold, but crates fall through it.
 const L_WALL := 1
@@ -35,40 +41,47 @@ const L_BOILER := 16
 const L_PLANK := 32
 const L_IN_HOLD := 128   # A player in the hold. Nothing bumps into them there, so they can't get stuck.
 const RAIL_H := 46.0
-const BENCH := Rect2(-520, -60, 74, 60)
-const DECK_AREA := Rect2(-536, -900, 1070, 930)
-const LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(20, -104), Vector2(440, -104), Vector2(350, 24)]
+const BENCH := Rect2(-432, -60, 74, 60)
+const DECK_AREA := Rect2(-446, -900, 890, 930)
+const LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(40, -104), Vector2(-200, 24), Vector2(170, 24)]
 
 # Things you can use, by where you stand.
-const CRANK_LEFT := Vector2(-296, UPPER_Y)
-const CRANK_RIGHT := Vector2(330, 0)
-const WORKBENCH := Vector2(-424, 0)
-const VALVE_WORKSHOP := Vector2(-162, 0)
-const HELM := Vector2(-16, 0)
-const WINCH := Vector2(160, 0)
-const SCOOP_HANDLE := Vector2(454, 0)
-const TANK_AT := Vector2(-112, 0)
-const ENGINE := Vector2(-288, 0)
+const CRANK_LEFT := Vector2(-215, UPPER_Y)
+const CRANK_RIGHT := Vector2(270, 0)
+const WORKBENCH := Vector2(-336, 0)
+const VALVE_WORKSHOP := Vector2(-110, 0)
+const HELM := Vector2(-120, UPPER_Y)
+const WINCH := Vector2(100, 0)
+## Where the Breath Bubble machine stands, in the cabin (the middle of its feet).
+const BUBBLE_MACHINE := Vector2(46, 0)
+const SONAR := Vector2(50, UPPER_Y - 38)
+const SCOOP_HANDLE := Vector2(318, 0)
+const TANK_AT := Vector2(-170, 0)
+const ENGINE := Vector2(-262, 0)
 
 # The beam the winch runs along.
-const BEAM_Y := -318.0
-const BEAM_LEFT := -450.0
+## The painted gas bags: where each is, how big, and how far along its belly the burner sits.
+const BAGS: Array[Vector2] = [Vector2(-434, -349), Vector2(346, -324)]
+const BAG_SIZE: Array[Vector2] = [Vector2(148, 112), Vector2(238, 128)]
+const BAG_BURNER: Array[float] = [-30.0, -60.0]
+const BEAM_Y := -200.0
+const BEAM_LEFT := 80.0
 const BEAM_END := 560.0
-const HANG_Y := -190.0
+const HANG_Y := -120.0
 const BOILER_SIZE := Art.BOILER_SIZE
-const KEEL := Rect2(-30, 28, 200, 88)
-const PROPELLER_AT := Vector2(-566, 86)
+const KEEL := Rect2(-432, 400, 10, 10)
+const PROPELLER_AT := Vector2(-470, 120)
 
 ## Where each pipe bursts, and where you stand to mend each part. The boiler's pipe is wherever you laid it.
 const PART_POINT: Dictionary[int, Vector2] = {
-	Flight.Part.PIPE_LEFT: Vector2(-262, -96), Flight.Part.PIPE_RIGHT: Vector2(118, -92),
-	Flight.Part.PIPE_SCOOP: Vector2(398, 136), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
-	Flight.Part.BURNER_LEFT: Vector2(-296, -184), Flight.Part.BURNER_RIGHT: Vector2(330, -14),
+	Flight.Part.PIPE_LEFT: Vector2(-420, -96), Flight.Part.PIPE_RIGHT: Vector2(118, -92),
+	Flight.Part.PIPE_SCOOP: Vector2(275, 20), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 46),
+	Flight.Part.BURNER_LEFT: Vector2(-464, -245), Flight.Part.BURNER_RIGHT: Vector2(286, -205),
 	Flight.Part.PROPELLER: Vector2(-288, -58), Flight.Part.SCOOP: Vector2(454, -74),
 }
 const PART_STAND: Dictionary[int, Vector2] = {
-	Flight.Part.PIPE_LEFT: Vector2(-262, 0), Flight.Part.PIPE_RIGHT: Vector2(118, 0),
-	Flight.Part.PIPE_SCOOP: Vector2(398, 0), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 0),
+	Flight.Part.PIPE_LEFT: Vector2(-405, 0), Flight.Part.PIPE_RIGHT: Vector2(118, 0),
+	Flight.Part.PIPE_SCOOP: Vector2(275, 0), Flight.Part.PIPE_WORKSHOP: Vector2(-394, 0),
 	Flight.Part.BURNER_LEFT: CRANK_LEFT, Flight.Part.BURNER_RIGHT: CRANK_RIGHT,
 	Flight.Part.PROPELLER: ENGINE, Flight.Part.SCOOP: SCOOP_HANDLE,
 }
@@ -76,6 +89,8 @@ const PART_STAND: Dictionary[int, Vector2] = {
 const BALLOON_Y := -478.0
 
 const DARK := Color("231a26")
+const IRON := Color("6f6468")
+const STEEL := Color("b9aa94")
 const WOOD := Color("7c5238")
 const WOOD_HI := Color("c08a55")
 const COPPER := Color("b36a43")
@@ -84,10 +99,10 @@ const HOT := Color("ffb347")
 const HOTTER := Color("ffe9a0")
 ## Whatever you're using right now turns teal: steering, cranking, a menu open on it, a crate you're carrying.
 ## At rest, everything has its own colours.
-const USE := Color("4fe0c8")
-const USE_PALE := Color("d2fff6")
+const USE := Color("e6b85c")
+const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
-const LEDGER := Rect2(292, 40, 34, 50)
+const LEDGER := Rect2(100, 98, 34, 50)
 
 var flight: Flight
 var lean: float = 0.0
@@ -95,6 +110,14 @@ var lean: float = 0.0
 var hook_from: Vector2 = Vector2.ZERO
 var hook_at: Vector2 = Vector2.ZERO
 var home_glow: float = 0.0
+## The ship's fixed structure, painted. It covers this much of the world.
+const PAINTED_FILE := "res://pictures/ship.png"
+## The picture is 2752 x 1536, and goes in the world at half a unit to each of its pixels.
+const PAINTED_AT := Rect2(-734, -459, 1376, 768)
+var _painted: Texture2D = null
+static var _props: Dictionary = {}
+## What to draw: 0 everything, 1 only the parts that never move (for a picture to paint over), 2 everything but those (the painted picture stands in).
+var show: int = 0
 ## While you're laying pipe: where its end is, and the next piece you'd lay or take up. {"end", "next", "fits", "take"}
 var pipe_aim: Dictionary = {}
 ## The places pipe could start from, while you're choosing one. The one you'd choose is first.
@@ -130,16 +153,22 @@ var _room_walls: Array[CollisionShape2D] = []
 
 
 func _ready() -> void:
-	_solid(Rect2(DECK_LEFT - 14, 0, HOLD_HATCH_LEFT - DECK_LEFT + 14, DECK_THICK), L_WALL)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_solid(Rect2(DECK_LEFT - 14, 0, DOWN_LEFT - DECK_LEFT + 14, DECK_THICK), L_WALL)
+	_solid(Rect2(DOWN_RIGHT, 0, HOLD_HATCH_LEFT - DOWN_RIGHT, DECK_THICK), L_WALL)
+	# Cargo rests on the ladder well's cover. The fore hatch is the one you drop things through.
+	_solid(Rect2(DOWN_LEFT - 2, 0, DOWN_RIGHT - DOWN_LEFT + 4, 8), L_PLANK | L_GRATING)
 	_solid(Rect2(HOLD_HATCH_RIGHT, 0, DECK_RIGHT - HOLD_HATCH_RIGHT, DECK_THICK), L_WALL)
 	_solid(Rect2(HOLD.position.x - 12, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
 	_solid(Rect2(HOLD.end.x, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
 	_solid(Rect2(HOLD.position.x - 12, HOLD_FLOOR, HOLD.size.x + 24, 14), L_WALL)
 	_solid(Rect2(HOLD_HATCH_LEFT - 2, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT + 4, 8), L_PLANK)
 	_solid(Rect2(DECK_LEFT - 14, UPPER_Y, 14, -UPPER_Y), 1)
-	_solid(Rect2(DECK_LEFT, UPPER_Y, HATCH_LEFT - DECK_LEFT, UPPER_THICK), 1)
+	_solid(Rect2(UPPER_LEFT, UPPER_Y, HATCH_LEFT - UPPER_LEFT, UPPER_THICK), 1)
 	_solid(Rect2(HATCH_LEFT, UPPER_Y, HATCH_RIGHT - HATCH_LEFT, UPPER_THICK), 2)
-	_solid(Rect2(DECK_LEFT - 14, UPPER_Y - RAIL_H, 11, RAIL_H), 1)
+	_solid(Rect2(HATCH_RIGHT, UPPER_Y, UPPER_RIGHT - HATCH_RIGHT, UPPER_THICK), 1)
+	_solid(Rect2(UPPER_LEFT - 12, UPPER_Y - 150, 12, 150), 1)
+	_solid(Rect2(UPPER_RIGHT, UPPER_Y - 150, 12, 150), 1)
 	_solid(BENCH, 1)
 	# You can walk in front of the boiler, but it stops crates.
 	_boiler_shape = _solid(Rect2(Vector2.ZERO, BOILER_SIZE), 16)
@@ -211,8 +240,12 @@ func room_box() -> Rect2:
 
 
 ## On the ship, above it, or in the hold.
+## A wreck lashed alongside: its deck and the plank across count as aboard.
+static var extra_deck: Rect2 = Rect2()
+
+
 static func aboard(p: Vector2) -> bool:
-	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p)
+	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p) or extra_deck.has_point(p)
 
 
 static func in_hold(p: Vector2) -> bool:
@@ -229,8 +262,8 @@ static func over_hatch(x: float, half: float, floor_y: float) -> bool:
 ## Where you stand to reach something. You reach anything above the cabin roof from the roof, and the rest from
 ## the deck.
 static func stand_for(at: Vector2) -> Vector2:
-	var from_roof: bool = at.y < UPPER_Y and at.x < HATCH_LEFT
-	return Vector2(clampf(at.x, -430.0, 490.0), UPPER_Y if from_roof else 0.0)
+	var from_roof: bool = at.y < UPPER_Y and at.x > UPPER_LEFT and at.x < UPPER_RIGHT
+	return Vector2(clampf(at.x, DECK_LEFT + 20.0, DECK_RIGHT - 30.0), UPPER_Y if from_roof else 0.0)
 
 
 ## Where the stores' ledger is: in the store room once it's built, or on the wall of the hold.
@@ -310,7 +343,10 @@ func _draw_lights() -> void:
 		var heat: float = fullness(s)
 		_light(_balloon_at(s) + Vector2(0, 70), 130.0, Color(1, 0.8, 0.6, heat * heat * 0.5))
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
-		_light(Vector2(s * T.BALLOON_X, BEAM_Y - 24.0), 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
+		var burner: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 24.0)
+		if _painted != null:
+			burner = BAGS[0 if s < 0.0 else 1] + Vector2(BAG_BURNER[0 if s < 0.0 else 1], BAG_SIZE[0 if s < 0.0 else 1].y * 0.9)
+		_light(burner, 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
 	if flight.flow_scoop > 0.05:
 		_light(scoop_point(), 130.0 + 14.0 * flight.flow_scoop, Color(1, 0.8, 0.5, 0.75 + 0.1 * sin(_t * 13.0)))
 	for p: int in flight.leaks.size():
@@ -352,37 +388,74 @@ func _planks(r: Rect2, col: Color, gap: float, line: Color) -> void:
 
 
 func _draw() -> void:
-	for s: float in [-1.0, 1.0]:
-		for k: float in [0.35, 1.0]:
-			var foot: Vector2 = Vector2(s * (500.0 if k > 0.5 else 130.0), BEAM_Y if k < 0.5 else (UPPER_Y if s < 0.0 else -4.0))
-			_beam(_balloon_at(s) + Vector2(s * 120.0 * (k - 0.6), 90.0).rotated(_sway * 0.5), foot, Color("a88a66"), 1.4, 2.0)
+	if show == 1:
+		_draw_hull()
+		_draw_cabin()
+		_draw_rungs(LADDERS[0])
+		_box(Rect2(-171, UPPER_Y, 6, -UPPER_Y), WOOD)
+		_draw_back_rail()
+		_draw_crane()
+		_draw_solid_wood()
+		_draw_gap()
+		return
+	if not ResourceLoader.exists(PAINTED_FILE):
+		for s: float in [-1.0, 1.0]:
+			for k: float in [0.35, 1.0]:
+				var foot: Vector2 = Vector2(s * (500.0 if k > 0.5 else 130.0), BEAM_Y if k < 0.5 else (UPPER_Y if s < 0.0 else -4.0))
+				_beam(_balloon_at(s) + Vector2(s * 120.0 * (k - 0.6), 90.0).rotated(_sway * 0.5), foot, Color("a88a66"), 1.4, 2.0)
 	_draw_propeller()
-	_draw_hull()
-	_draw_cabin()
-	_draw_rungs(LADDERS[0])
-	_box(Rect2(-171, UPPER_Y, 6, -UPPER_Y), WOOD)
-	_draw_back_rail()
-	_draw_crane()
+	if _painted == null and ResourceLoader.exists(PAINTED_FILE):
+		_painted = load(PAINTED_FILE)
+	if _painted != null:
+		draw_texture_rect(_painted, PAINTED_AT, false)
+		_draw_hold_light()
+	else:
+		_draw_hull()
+		_draw_cabin()
+		_draw_rungs(LADDERS[0])
+		_box(Rect2(-171, UPPER_Y, 6, -UPPER_Y), WOOD)
+		_draw_back_rail()
+		_draw_crane()
 	if flight.room_built:
 		_draw_room(room_box())
 	_draw_pipes()
 	_draw_laid()
 	for s: float in [-1.0, 1.0]:
-		_draw_burner(s)
-		_draw_balloon(s)
+		if _painted != null:
+			_draw_bag(s)
+		else:
+			_draw_burner(s)
+			_draw_balloon(s)
 	_draw_tank()
 	_draw_engine()
 	if flight.boiler_built:
+		if flight.boiler_at.y > 60.0:
+			# Down in the hold it stands in a cleared bay, so it reads against the clutter.
+			var bay: Rect2 = boiler_box().grow_individual(8, 6, 8, 0)
+			draw_rect(bay, Color("5a4638", 0.94))
+			draw_rect(Rect2(bay.position, Vector2(bay.size.x, 10)), Color("f2c079", 0.22))
+			draw_rect(bay, Color("6a4a32"), false, 2.0)
 		Art.draw_boiler(self, flight.boiler_at, 0.0, flight.warmth > 0.05, flight.warmth, _t)
 		_draw_boiler_door()
-	_draw_solid_wood()
+	if _painted != null:
+		# The decks and the cabin's end wall go over the pipes and the tank, as the drawn ones did.
+		for r: Rect2 in [Rect2(UPPER_LEFT - 12, UPPER_Y - 2, UPPER_RIGHT - UPPER_LEFT + 24, UPPER_THICK + 6), Rect2(DECK_LEFT - 16, -2, DECK_RIGHT - DECK_LEFT + 40, DECK_THICK + 4)]:
+			_draw_painted_part(r)
+	else:
+		_draw_solid_wood()
 	_draw_hold_hatch()
 	_draw_hook()
-	_draw_gap()
+	if _painted == null:
+		_draw_gap()
 	_draw_scoop()
 	_draw_bench()
 	_draw_helm()
 	_draw_winch()
+	_draw_bubble_machine()
+	_draw_sonar()
+	if _painted != null and flight != null and not flight.room_built:
+		# The stores ledger hangs on the hold's wall, by the hammock.
+		_draw_ledger(LEDGER)
 	_draw_crank(CRANK_LEFT, flight.set_left, flight.left)
 	_draw_crank(CRANK_RIGHT, flight.set_right, flight.right)
 	_draw_valve(VALVE_WORKSHOP, flight.workshop_amount)
@@ -400,18 +473,45 @@ func _draw() -> void:
 
 ## Hot gas in the air. The scoop, leaks, the vent, the propeller and the balloons all use this, so it always
 ## looks like the same stuff. Pass where it starts and where it ends up.
+## A soft round puff: solid in the middle, fading to nothing at the edge. Smoke, gas and soot are all drawn with it.
+static var _soft_puff: GradientTexture2D
+
+
+static func soft_puff() -> GradientTexture2D:
+	if _soft_puff == null:
+		var g: Gradient = Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+		_soft_puff = GradientTexture2D.new()
+		_soft_puff.gradient = g
+		_soft_puff.fill = GradientTexture2D.FILL_RADIAL
+		_soft_puff.fill_from = Vector2(0.5, 0.5)
+		_soft_puff.fill_to = Vector2(1.0, 0.5)
+		_soft_puff.width = 64
+		_soft_puff.height = 64
+	return _soft_puff
+
+
+func _puff(p: Vector2, r: float, col: Color) -> void:
+	draw_texture_rect(soft_puff(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
 func _gas(from: Vector2, to: Vector2, amount: float, spread: float, size: float = 7.0, hurry: float = 1.2, seed_by: float = 0.0) -> void:
-	var puffs: int = clampi(int(ceilf(amount * 7.0)), 0, 16)
 	if amount < 0.004:
 		return
+	# Lots of soft, overlapping wisps, so it reads as a plume of vapour. It's bright where it comes out, and
+	# cools and thins as it spreads.
+	var puffs: int = clampi(int(ceilf(amount * 16.0)), 0, 34)
 	var across: Vector2 = (to - from).normalized().orthogonal()
 	for k: int in puffs:
-		var q: float = fmod(_t * hurry + float(k) / float(puffs) + seed_by, 1.0)
-		var side: float = sin(float(k) * 2.4 + seed_by * 9.0) * spread * q + sin(_t * 5.0 + float(k)) * 5.0 * q
-		var p: Vector2 = from.lerp(to, q) + across * side
-		var r: float = size * (0.5 + q * 1.2)
-		draw_circle(p, r, Color(HOT.lerp(Color("d9622f"), q), (1.0 - q) * 0.65))
-		draw_circle(p, r * 0.5, Color(HOTTER, (1.0 - q) * 0.9))
+		var q: float = fmod(_t * hurry * (0.8 + 0.4 * fmod(float(k) * 0.37, 1.0)) + float(k) / float(puffs) + seed_by, 1.0)
+		var side: float = sin(float(k) * 2.4 + seed_by * 9.0) * spread * q + sin(_t * 3.0 + float(k) * 1.7) * 7.0 * q
+		var p: Vector2 = from.lerp(to, q * q * 0.35 + q * 0.65) + across * side
+		var r: float = size * (0.8 + q * 2.4)
+		var fade: float = (1.0 - q) * minf(1.0, q * 8.0)
+		_puff(p, r, Color(HOT.lerp(Color("b5563a"), q), fade * 0.30))
+		if q < 0.4:
+			_puff(p, r * 0.55, Color(HOTTER, (1.0 - q / 0.4) * 0.5))
 
 
 func _fairy_light(i: int) -> Vector2:
@@ -427,8 +527,43 @@ func fullness(s: float) -> float:
 
 
 func _balloon_at(s: float) -> Vector2:
+	if _painted != null:
+		return BAGS[0 if s < 0.0 else 1] + Vector2(0, sin(_t * 0.8 + s) * 2.0)
 	var middle: Vector2 = Vector2(0, BALLOON_Y).rotated(_sway * 0.35)
 	return middle + Vector2(s * T.BALLOON_X, (1.0 - fullness(s)) * 34.0 + sin(_t * 0.8 + s) * 4.0)
+
+
+## A painted gas bag: it glows warm as it fills with heat and goes grey and dull as it cools.
+func _draw_bag(s: float) -> void:
+	var i: int = 0 if s < 0.0 else 1
+	var heat: float = clampf(fullness(s), 0.0, 1.0)
+	var at: Vector2 = BAGS[i]
+	var size: Vector2 = BAG_SIZE[i]
+	for k: int in 3:
+		var ring: PackedVector2Array = PackedVector2Array()
+		var by: float = 1.0 - 0.22 * float(k)
+		for j: int in 28:
+			var a: float = TAU * float(j) / 28.0
+			ring.append(at + Vector2(cos(a) * size.x, sin(a) * size.y + size.y * 0.12 * float(k)) * by)
+		draw_colored_polygon(ring, Color(1.0, 0.5, 0.15, 0.11 * heat * (1.0 + 0.1 * sin(_t * 3.0 + s))))
+		if k == 0:
+			draw_colored_polygon(ring, Color(0.12, 0.16, 0.3, 0.3 * (1.0 - heat)))
+	# The burner under it: a small flame that roars while heat goes up.
+	var flow: float = flight.flow_left if s < 0.0 else flight.flow_right
+	var under: Vector2 = at + Vector2(BAG_BURNER[i], size.y * 0.93)
+	if flight.broken(Flight.Part.BURNER_LEFT if s < 0.0 else Flight.Part.BURNER_RIGHT):
+		var waste: float = flight.waste_left if s < 0.0 else flight.waste_right
+		_gas(under, under + Vector2(-150, 60), clampf(waste * 1.2, 0.0, 2.0), 40.0, 11.0, 1.8, 0.2)
+		_gas(under, under + Vector2(150, 60), clampf(waste * 1.2, 0.0, 2.0), 40.0, 11.0, 1.8, 0.7)
+		flow *= 0.5 + 0.5 * sin(_t * 31.0)
+	if (flight.left if s < 0.0 else flight.right) >= 0.3 or flow > 0.01:
+		var tall: float = 12.0 + 40.0 * clampf(flow / T.BURNER_SPEED, 0.0, 1.0) + 4.0 * sin(_t * 23.0 + s)
+		for k: int in 3:
+			var w: float = 11.0 - 3.5 * float(k)
+			var t: float = tall * (1.0 - 0.28 * float(k))
+			draw_colored_polygon(PackedVector2Array([under + Vector2(-w, 10), under + Vector2(w, 10), under + Vector2(sin(_t * 17.0 + s) * 3.0, 10 - t)]), [Color("d9622f"), HOT, HOTTER][k])
+	if flow < -0.05:
+		_gas(under + Vector2(0, -40), under + Vector2(0, 20), -flow * 0.2, 12.0, 6.0, 1.6)
 
 
 func _draw_burner(s: float) -> void:
@@ -438,7 +573,7 @@ func _draw_burner(s: float) -> void:
 	draw_colored_polygon(PackedVector2Array([
 		at + Vector2(-24, -14), at + Vector2(24, -14), at + Vector2(13, 6), at + Vector2(-13, 6)]), DARK)
 	draw_colored_polygon(PackedVector2Array([
-		at + Vector2(-20, -12), at + Vector2(20, -12), at + Vector2(10, 3), at + Vector2(-10, 3)]), Color("8d97a3"))
+		at + Vector2(-20, -12), at + Vector2(20, -12), at + Vector2(10, 3), at + Vector2(-10, 3)]), IRON)
 	if broken:
 		# It coughs out flames and sooty gas that never reach the balloon.
 		var waste: float = flight.waste_left if s < 0.0 else flight.waste_right
@@ -578,6 +713,18 @@ func _draw_ledger(r: Rect2) -> void:
 
 ## The hatch, with an open grating over it. You can walk on it, and see and drop things through it.
 func _draw_hold_hatch() -> void:
+	if _painted != null:
+		# An iron grating let into the fore deck, with the hold's light coming up through it.
+		var wide: float = HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT
+		draw_rect(Rect2(HOLD_HATCH_LEFT - 2, -1, wide + 4, 8), DARK)
+		draw_rect(Rect2(HOLD_HATCH_LEFT, 0, wide, 6), Color("3a2c2a"))
+		draw_rect(Rect2(HOLD_HATCH_LEFT, 1, wide, 4), Color(1.0, 0.75, 0.4, 0.25 + 0.2 * home_glow))
+		var bar: float = HOLD_HATCH_LEFT + 3.0
+		while bar < HOLD_HATCH_RIGHT - 3.0:
+			draw_rect(Rect2(bar, 0, 4, 6), Color("6a5a58"))
+			bar += 9.0
+		draw_line(Vector2(HOLD_HATCH_LEFT, 0.5), Vector2(HOLD_HATCH_RIGHT, 0.5), Color("8a7468"), 1.0)
+		return
 	draw_rect(Rect2(HOLD_HATCH_LEFT, -2, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT, DECK_THICK + 4), Color("241b28"))
 	draw_colored_polygon(PackedVector2Array([
 		Vector2(HOLD_HATCH_LEFT, 0), Vector2(HOLD_HATCH_RIGHT, 0), Vector2(HOLD_HATCH_RIGHT, DECK_THICK + 2),
@@ -604,10 +751,10 @@ func _draw_rungs(l: Vector3) -> void:
 
 func _draw_propeller() -> void:
 	var p: Vector2 = PROPELLER_AT
-	var power: float = flight.flow_propeller / T.PROPELLER_USE   # More than 1 when it's broken.
+	var power: float = flight.flow_propeller / flight.propeller_use()   # More than 1 when it's broken.
 	var way: float = -signf(flight.set_speed)
 	_gas(p + Vector2(way * 12.0, 0), p + Vector2(way * (60.0 + 130.0 * power), 0), power * 1.3, 34.0, 6.0, 1.7, 0.3)
-	_beam(Vector2(-520, p.y), p, Color("8d97a3"), 8.0)
+	_beam(Vector2(-520, p.y), p, IRON, 8.0)
 	var broken: bool = flight.broken(Flight.Part.PROPELLER)
 	for k: int in 3:
 		var a: float = _prop_turn + TAU * float(k) / 3.0
@@ -621,8 +768,18 @@ func _draw_propeller() -> void:
 
 
 func _draw_engine() -> void:
+	var painted: Texture2D = _prop("engine")
+	if painted != null:
+		draw_texture_rect(painted, Rect2(ENGINE.x - 21.0, -54.0, 42.0, 54.0), false)
+		# Two bolts on the flywheel go round with the propeller, so you can see it turning.
+		var hub: Vector2 = ENGINE + Vector2(0.0, -31.0)
+		for k: int in 2:
+			var d: Vector2 = Vector2.from_angle(_prop_turn + PI * float(k))
+			draw_circle(hub + d * 9.5, 2.2, DARK)
+			draw_circle(hub + d * 9.5, 1.3, Color("f0d08a"))
+		return
 	var r: Rect2 = Rect2(ENGINE.x - 30, -52, 60, 52)
-	_box(r, Color("6b7f78"))
+	_box(r, Color("5f5148"))
 	var c: Vector2 = ENGINE + Vector2(0, -28)
 	draw_circle(c, 19.0, DARK)
 	draw_circle(c, 15.5, Color("c9a25a"))
@@ -641,15 +798,31 @@ func _draw_scoop() -> void:
 	var down: Vector2 = Vector2.DOWN.rotated(-lean)
 	if out < 0.03:
 		end = base + down * 14.0
+	# The bell hangs on a chain from the crane beam, so nothing stiff holds it up.
+	var top: Vector2 = Vector2(base.x + 4.0, BEAM_Y)
+	var hang: Vector2 = end + Vector2(0, -8.0).rotated(-lean)
+	# Chain and hose are lashed together, so one curve serves both: it bellies out with the wind of the ship's own
+	# speed and sways a little, most in the middle.
+	var across: Vector2 = (hang - top).normalized().orthogonal()
+	var long: float = top.distance_to(hang)
+	var belly: float = (sin(_t * 1.3) * 2.5 + sin(_t * 2.9) * 1.0 + clampf(flight.speed * 0.05, -9.0, 9.0) + flight.rough * sin(_t * 7.0) * 5.0) * long / 300.0
+	var links: int = maxi(2, int(long / 7.0))
+	var line: PackedVector2Array = PackedVector2Array()
+	for k: int in links + 1:
+		var q: float = float(k) / float(links)
+		line.append(top.lerp(hang, q) + across * belly * sin(PI * q))
+	draw_polyline(line, Color(DARK, 0.9), 1.6)
+	for k: int in links + 1:
+		draw_circle(line[k], 2.4, DARK)
+		draw_circle(line[k], 1.3, Color("8c8478") if k % 2 == 0 else Color("5e574f"))
 	var hose: PackedVector2Array = PackedVector2Array()
-	var bend: Vector2 = base.lerp(end, 0.5) + Vector2(sin(_t * 1.6) * 10.0, 0) * out
-	for k: int in 13:
-		var q: float = float(k) / 12.0
-		hose.append(base.lerp(bend, q).lerp(bend.lerp(end, q), q))
-	_draw_pipe(hose, _flow[3], flight.flow_scoop, out > 0.02, -1.0)
-	for k: int in range(1, 12):
-		var along: Vector2 = (hose[k + 1] - hose[k - 1]).normalized().orthogonal()
-		draw_line(hose[k] - along * 6.0, hose[k] + along * 6.0, DARK, 2.0)
+	for k: int in 25:
+		var q: float = float(k) / 24.0
+		hose.append(top.lerp(end, q) + across * (belly * sin(PI * q) + 4.5 * (1.0 - q)))
+	# Lashings hold the hose to the chain.
+	for k: int in range(3, 24, 4):
+		draw_line(hose[k] - across * 1.0, hose[k] - across * 6.0, Color("d8c9a0"), 2.0)
+	_draw_pipe(hose, _flow[3], flight.flow_scoop, out > 0.02, -1.0, true)
 	var ok: bool = not flight.broken(Flight.Part.SCOOP)
 	var big: float = 1.35 if flight.warmth > 0.0 and flight.near_scoop else 1.0
 	var wide: float = lerpf(20.0, 46.0, minf(1.0, out * 2.0)) * big
@@ -669,11 +842,15 @@ func _draw_scoop() -> void:
 		mouth = PackedVector2Array([Vector2(-10, -6), Vector2(10, -6), Vector2(wide * 0.4, 18), Vector2(wide * 0.9, 34), Vector2(-wide, 24)])
 	var edge: PackedVector2Array = mouth.duplicate()
 	edge.append(mouth[0])
-	draw_colored_polygon(mouth, Color("e0a45a") if big > 1.0 else Color("b5813f"))
-	draw_polyline(edge, DARK, 4.0)
-	if ok:
-		for k: int in 3:
-			draw_line(Vector2(0, 2), Vector2((float(k) - 1.0) * wide * 0.6, 38), DARK, 2.0)
+	var bell: Texture2D = _prop("scoop")
+	if ok and bell != null:
+		draw_texture_rect(bell, Rect2(-wide, -10.0, wide * 2.0, 52.0), false, Color(1.25, 1.12, 0.95) if big > 1.0 else Color.WHITE)
+	else:
+		draw_colored_polygon(mouth, Color("e0a45a") if big > 1.0 else Color("b5813f"))
+		draw_polyline(edge, DARK, 4.0)
+		if ok:
+			for k: int in 3:
+				draw_line(Vector2(0, 2), Vector2((float(k) - 1.0) * wide * 0.6, 38), DARK, 2.0)
 	if flight.scoop_shut:
 		# Shut tight, with a big cross so you can tell from far away.
 		for s: float in [-1.0, 1.0]:
@@ -684,7 +861,14 @@ func _draw_scoop() -> void:
 
 func _draw_scoop_handle() -> void:
 	var c: Vector2 = SCOOP_HANDLE + Vector2(0, -34)
-	_box(Rect2(SCOOP_HANDLE.x - 17, -18, 34, 18), Color("8d97a3"))
+	if _prop("valve") != null:
+		draw_line(SCOOP_HANDLE, c, DARK, 7.0)
+		draw_line(SCOOP_HANDLE, c, Color("6f5a4c"), 4.0)
+		if _trim("scoop", DARK) != DARK:
+			draw_arc(c, 19.0, 0.0, TAU, 24, USE, 4.0)
+		_spin_prop(_prop("valve"), c, 17.0, flight.scoop_out * 14.0, Color(1.0, 0.86, 0.5))
+		return
+	_box(Rect2(SCOOP_HANDLE.x - 17, -18, 34, 18), IRON)
 	draw_line(c, Vector2(SCOOP_HANDLE.x, 24), DARK, 5.0)
 	draw_circle(c, 18.0, DARK)
 	draw_circle(c, 14.5, _trim("scoop", COPPER.lightened(0.15)))
@@ -692,7 +876,7 @@ func _draw_scoop_handle() -> void:
 	for k: int in 2:
 		draw_arc(c, 4.0 + 3.0 * float(k), 0.0, TAU, 16, DARK, 1.5)
 	var arm: Vector2 = Vector2(22, 0).rotated(flight.scoop_out * 14.0)
-	_beam(c, c + arm, Color("c9d1d6"), 4.0)
+	_beam(c, c + arm, STEEL, 4.0)
 	draw_circle(c + arm, 5.5, Color("d4453c"))
 
 
@@ -705,7 +889,7 @@ func _draw_tank() -> void:
 	# The vent on top. It only opens when there's no room left.
 	var top: Vector2 = TANK_AT + Vector2(0, -size.y)
 	var venting: bool = flight.flow_vent > 0.02
-	_box(Rect2(top + Vector2(22, -12), Vector2(12, 12)), Color("8d97a3"), 1.5)
+	_box(Rect2(top + Vector2(22, -12), Vector2(12, 12)), IRON, 1.5)
 	_beam(top + Vector2(20, -14), top + Vector2(38, -14 if not venting else -26), COPPER, 4.0)
 	if venting:
 		var up: Vector2 = Vector2.UP.rotated(-lean)
@@ -722,7 +906,7 @@ static func draw_tank(ci: CanvasItem, at: Vector2, size: Vector2, full: float, t
 	var shell: PackedVector2Array = _capsule(body.grow(6.0), r * 0.7)
 	var glass: PackedVector2Array = _capsule(body, r * 0.62)
 	ci.draw_colored_polygon(shell, Color(DARK, alpha))
-	ci.draw_colored_polygon(_capsule(body.grow(3.0), r * 0.66), Color(Color("9aa5b3"), alpha))
+	ci.draw_colored_polygon(_capsule(body.grow(3.0), r * 0.66), Color(Color("7d5e4e"), alpha))
 	ci.draw_colored_polygon(glass, Color(Color("241b2b"), alpha))
 	var level: float = body.size.y * full
 	if level > 2.0:
@@ -792,9 +976,34 @@ static func draw_mark(ci: CanvasItem, mark: String, p: Vector2, s: float, col: C
 
 # --- Pipes ---
 
-func _draw_pipe(pts: PackedVector2Array, phase: float, flow: float, open: bool, way: float = 1.0) -> void:
-	draw_polyline(pts, DARK, 12.0)
-	draw_polyline(pts, COPPER if open else Color("5d5560"), 8.0)
+func _draw_pipe(pts: PackedVector2Array, phase: float, flow: float, open: bool, way: float = 1.0, soft: bool = false) -> void:
+	if soft:
+		# A canvas hose with a wire rib wound round it.
+		var cloth: Color = Color("6b5a48") if open else Color("4c4640")
+		draw_polyline(pts, DARK, 9.0)
+		draw_polyline(pts, cloth.darkened(0.25), 6.5)
+		draw_polyline(pts, cloth, 4.0)
+		for k: int in range(1, pts.size() - 1):
+			var across: Vector2 = (pts[k + 1] - pts[k - 1]).normalized().orthogonal()
+			draw_line(pts[k] - across * 3.6, pts[k] + across * 3.6, cloth.lightened(0.28), 1.3)
+	elif _painted != null:
+		var body: Color = Color("9a5a3c") if open else Color("54484c")
+		draw_polyline(pts, DARK, 10.0)
+		draw_polyline(pts, body.darkened(0.28), 7.0)
+		draw_polyline(pts, body, 4.5)
+		var shine: PackedVector2Array = PackedVector2Array()
+		for p: Vector2 in pts:
+			shine.append(p + Vector2(-1.2, -1.2))
+		draw_polyline(shine, body.lightened(0.3), 1.2)
+		# A riveted collar at every bend and end.
+		if pts.size() < 8:
+			for p: Vector2 in pts:
+				draw_circle(p, 6.0, DARK)
+				draw_circle(p, 4.4, body.darkened(0.1))
+				draw_circle(p + Vector2(-1.0, -1.0), 1.3, body.lightened(0.35))
+	else:
+		draw_polyline(pts, DARK, 12.0)
+		draw_polyline(pts, COPPER if open else Color("5d5560"), 8.0)
 	if absf(flow) < 0.02:
 		return
 	# Bright beads show which way heat is going.
@@ -808,7 +1017,7 @@ func _draw_pipe(pts: PackedVector2Array, phase: float, flow: float, open: bool, 
 		for i: int in pts.size() - 1:
 			var part: float = pts[i].distance_to(pts[i + 1])
 			if walk <= part:
-				draw_circle(pts[i].lerp(pts[i + 1], walk / part), 4.4, Color(HOTTER, strength))
+				draw_circle(pts[i].lerp(pts[i + 1], walk / part), 2.4 if _painted != null else 4.4, Color(HOTTER, strength))
 				break
 			walk -= part
 		d += 30.0
@@ -822,19 +1031,38 @@ func _draw_pipes() -> void:
 	# The pipes from the bottom of the tank. They sit below the deck, then come up to what they feed.
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 60), DARK, 18.0)
 	draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 58), COPPER, 13.0)
-	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(-262, 34), Vector2(-262, BEAM_Y)]), _flow[0], flight.flow_left, _whole(Flight.Part.PIPE_LEFT))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 34), Vector2(118, 34), Vector2(118, BEAM_Y + 22.0), Vector2(262, BEAM_Y + 22.0), Vector2(262, BEAM_Y)]), _flow[1], flight.flow_right, _whole(Flight.Part.PIPE_RIGHT))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 48), Vector2(-394, 48), Vector2(-394, -34), Vector2(-446, -34)]), _flow[2], flight.flow_workshop, flight.open_workshop and _whole(Flight.Part.PIPE_WORKSHOP))
-	_draw_pipe(PackedVector2Array([Vector2(-112, 58), Vector2(-304, 58), Vector2(-304, -10)]), _flow[4], flight.flow_propeller * 3.0, true)
-	_draw_pipe(PackedVector2Array([Flight.SCOOP_ANCHOR, Vector2(432, 137), Vector2(-70, 137), Vector2(-70, -14)]), _flow[3], flight.flow_scoop_pipe, _whole(Flight.Part.PIPE_SCOOP))
-	for p: Vector2 in [Vector2(-112, 34), Vector2(-262, 34), Vector2(118, 34), Vector2(-394, 48), Vector2(-304, 58), Flight.SCOOP_ANCHOR]:
-		draw_circle(p, 9.0, DARK)
-		draw_circle(p, 6.5, COPPER.lightened(0.2))
+	_draw_pipe(PackedVector2Array([Vector2(-170, 34), Vector2(-420, 34), Vector2(-420, -215), Vector2(-464, -240)]), _flow[0], flight.flow_left, _whole(Flight.Part.PIPE_LEFT))
+	_draw_pipe(PackedVector2Array([Vector2(-170, 34), Vector2(118, 34), Vector2(118, BEAM_Y + 22.0), Vector2(286, BEAM_Y + 22.0), Vector2(286, BEAM_Y - 4.0)]), _flow[1], flight.flow_right, _whole(Flight.Part.PIPE_RIGHT))
+	_draw_pipe(PackedVector2Array([Vector2(-170, 48), Vector2(-394, 48), Vector2(-394, -20)]), _flow[2], flight.flow_workshop, flight.open_workshop and _whole(Flight.Part.PIPE_WORKSHOP))
+	_draw_pipe(PackedVector2Array([Vector2(-170, 58), Vector2(-262, 58), Vector2(-262, -10)]), _flow[4], flight.flow_propeller * 3.0, true)
+	_draw_pipe(PackedVector2Array([Vector2(Flight.SCOOP_ANCHOR.x + 8.5, BEAM_Y + 7.0), Vector2(316, BEAM_Y + 7.0), Vector2(316, -8), Vector2(275, 20), Vector2(-150, 20), Vector2(-150, -6)]), _flow[3], flight.flow_scoop_pipe, _whole(Flight.Part.PIPE_SCOOP))
+	for p: Vector2 in [Vector2(-170, 34)]:
+		draw_circle(p, 8.0, DARK)
+		draw_circle(p, 5.5, Color("9a5a3c"))
 
 
 ## A crank with a dial. The needle is where it's set, and the filled part is how hot the balloon is now.
 func _draw_crank(at: Vector2, setting: float, now: float) -> void:
-	_beam(at, at + Vector2(0, -50), Color("8d97a3"), 7.0)
+	if _prop("gauge") != null:
+		var key: String = "crank_left" if at == CRANK_LEFT else "crank_right"
+		var hub: Vector2 = at + Vector2(0, -34)
+		draw_line(at, at + Vector2(0, -60), DARK, 7.0)
+		draw_line(at, at + Vector2(0, -60), Color("6f5a4c"), 4.0)
+		if _trim(key, DARK) != DARK:
+			draw_arc(hub, 20.0, 0.0, TAU, 24, USE, 4.0)
+		_spin_prop(_prop("valve"), hub, 18.0, setting * 0.7)
+		var face: Vector2 = at + Vector2(0, -84)
+		draw_texture_rect(_prop("gauge"), Rect2(face.x - 22.5, face.y - 23.0, 45.0, 60.0), false)
+		var a0: float = PI * 0.8
+		var sweep: float = PI * 1.4
+		draw_arc(face, 12.5, a0, a0 + sweep, 20, Color("b8a787"), 4.0)
+		if now > 0.4:
+			draw_arc(face, 12.5, a0, a0 + sweep * clampf(now / T.BALLOON_FULL, 0.0, 1.0), 20, Color("d9622f"), 4.0)
+		var hand: Vector2 = Vector2.from_angle(a0 + sweep * setting / T.BALLOON_FULL)
+		draw_line(face, face + hand * 16.0, DARK, 2.5)
+		draw_circle(face, 2.6, DARK)
+		return
+	_beam(at, at + Vector2(0, -50), IRON, 7.0)
 	var c: Vector2 = at + Vector2(0, -40)
 	var turn: float = setting * 0.7
 	draw_circle(c, 19.0, DARK)
@@ -842,7 +1070,7 @@ func _draw_crank(at: Vector2, setting: float, now: float) -> void:
 	for k: int in 4:
 		var d: Vector2 = Vector2.from_angle(turn + TAU * float(k) / 4.0)
 		draw_line(c, c + d * 14.0, Color("f3ead2"), 3.0)
-	_beam(c + Vector2.from_angle(turn) * 15.0, c + Vector2.from_angle(turn) * 15.0 + Vector2(0, -9), Color("c9d1d6"), 4.0)
+	_beam(c + Vector2.from_angle(turn) * 15.0, c + Vector2.from_angle(turn) * 15.0 + Vector2(0, -9), STEEL, 4.0)
 	var dial: Vector2 = at + Vector2(0, -82)
 	draw_circle(dial, 24.0, DARK)
 	draw_circle(dial, 21.0, PAPER)
@@ -870,30 +1098,37 @@ func _draw_damage() -> void:
 			var strong: float = clampf(0.3 + flight.leaks[p] * 0.6, 0.3, 2.0)
 			for a: float in [-0.5, 2.5, 0.7, -2.2]:
 				_gas(at, at + Vector2.from_angle(a + sin(_t * 3.0 + a) * 0.15) * (150.0 + 70.0 * strong), strong * 1.6, 38.0, 14.0, 1.9, a)
-		# A jagged break.
-		var star: PackedVector2Array = PackedVector2Array()
-		for k: int in 12:
-			star.append(at + Vector2.from_angle(TAU * float(k) / 12.0 + 0.2) * (20.0 if k % 2 == 0 else 9.0))
-		draw_colored_polygon(star, DARK)
-		star.append(star[0])
-		draw_polyline(star, HOTTER, 2.0)
-	# A bouncing spanner over each broken thing. It's bigger at the wheel, so you can see it from further away.
+		# Scorched, split metal, spitting the odd spark.
+		_puff(at, 34.0, Color(0.04, 0.03, 0.05, 0.75))
+		for k: int in 5:
+			var a: float = float(k) * 1.31 + float(p) * 0.7
+			var crack: PackedVector2Array = PackedVector2Array([at, at + Vector2.from_angle(a) * 8.0 + Vector2.from_angle(a + 1.3) * 3.0, at + Vector2.from_angle(a + 0.2) * (13.0 + 4.0 * sin(float(k) * 2.1))])
+			draw_polyline(crack, Color(0.03, 0.02, 0.04), 2.0)
+		_puff(at, 9.0, Color(HOT, 0.35 + 0.25 * sin(_t * 9.0 + float(p))))
+		for k: int in 3:
+			var q: float = fmod(_t * (1.1 + 0.3 * float(k)) + float(k) * 0.41 + float(p) * 0.23, 1.0)
+			if q < 0.35:
+				var way: Vector2 = Vector2.from_angle(floorf(_t * (1.1 + 0.3 * float(k)) + float(k) * 0.41) * 2.4 + float(k) * 2.0 - 1.6)
+				var sp: Vector2 = at + way * (6.0 + 70.0 * q) + Vector2(0, 160.0 * q * q)
+				draw_line(sp, sp - way * 7.0, Color(HOTTER, 1.0 - q / 0.35), 1.6)
+	# A small brass tag with a spanner over each broken thing, so you can find it. It's bigger at the wheel, where
+	# you see the ship from further away.
 	for p: int in Flight.Part.size():
 		if flight.parts[p] == Flight.State.BROKEN:
-			var big: float = 1.9 if at_wheel else 1.0
-			var mark: Vector2 = part_point(p) + Vector2(0, -46.0 * big - 6.0 * absf(sin(_t * 4.0)))
-			draw_colored_polygon(PackedVector2Array([
-				mark + Vector2(-9, 14) * big, mark + Vector2(9, 14) * big, mark + Vector2(0, 30) * big]), DARK)
-			draw_circle(mark, 21.0 * big, DARK)
-			draw_circle(mark, 18.0 * big, Color("f2c230"))
-			draw_mark(self, "fix", mark, 11.0 * big, DARK)
+			var big: float = 1.7 if at_wheel else 1.0
+			var mark: Vector2 = part_point(p) + Vector2(0, -40.0 * big)
+			var glow: float = 0.75 + 0.25 * sin(_t * 2.2 + float(p))
+			draw_line(mark + Vector2(0, 11.0 * big), mark + Vector2(0, 24.0 * big), Color("54463a", 0.9), 2.0)
+			draw_circle(mark, 13.0 * big, Color("1a2230", 0.92))
+			draw_arc(mark, 12.0 * big, 0.0, TAU, 28, Color("a8946e", glow), 2.0 * big)
+			draw_mark(self, "fix", mark, 7.5 * big, Color("efe3c6", glow))
 
 
 ## A hand wheel on the pipe. Its spokes turn as you open or shut it, and its middle glows as hot as it's open. Wide
 ## open, the bar follows the pipe; shut, it crosses it, with a cross above.
 func _draw_valve(at: Vector2, amount: float) -> void:
 	var p: Vector2 = at + Vector2(0, -42)
-	_beam(at, p, Color("8d97a3"), 5.0)
+	_beam(at, p, IRON, 5.0)
 	_hand_wheel(p, Vector2.DOWN, amount, using == "valve", 17.0)
 	if amount <= 0.01:
 		for k: float in [-1.0, 1.0]:
@@ -904,6 +1139,15 @@ func _draw_valve(at: Vector2, amount: float) -> void:
 ## A valve's hand wheel: a rim, spokes that turn with how far open it is, and a bar that swings from across the pipe
 ## (shut) to along it (open).
 func _hand_wheel(m: Vector2, along: Vector2, amount: float, active: bool, r: float) -> void:
+	if _prop("valve") != null:
+		if active:
+			draw_arc(m, r + 2.0, 0.0, TAU, 22, USE, 4.0)
+		var warm: Color = Color(0.62, 0.6, 0.62).lerp(Color.WHITE, clampf(amount, 0.0, 1.0))
+		_spin_prop(_prop("valve"), m, r + 1.0, amount * PI * 1.5, warm)
+		var way: Vector2 = along.normalized().orthogonal().rotated(-PI * 0.5 * clampf(amount, 0.0, 1.0)) * (r + 2.0)
+		draw_line(m - way, m + way, DARK, 5.0)
+		draw_line(m - way, m + way, Color("e8d9b4"), 2.5)
+		return
 	draw_circle(m, r, DARK)
 	draw_arc(m, r - 3.0, 0.0, TAU, 22, USE if active else Color("c9a25a"), 4.0)
 	draw_circle(m, r - 7.0, Color("5d5560").lerp(HOT, clampf(amount, 0.0, 1.0)))
@@ -1019,19 +1263,34 @@ func _draw_gap() -> void:
 func _draw_bench() -> void:
 	# The workshop: a stove, tools, and the hen, who likes the warm spot on top.
 	var working: bool = flight.flow_workshop > 0.01
-	_box(BENCH, Color("56707a"))
-	draw_rect(Rect2(BENCH.position, Vector2(BENCH.size.x, 10)), _trim("bench", Color("7f9ba3")))
+	var painted: Texture2D = _prop("bench")
 	var fire: Vector2 = BENCH.position + Vector2(26, 35)
-	if using == "bench":
-		draw_circle(fire, 19.0, USE)
-	draw_circle(fire, 17.0, DARK)
-	draw_circle(fire, 13.0, Color("ffb347") if working else Color("5b3a3a"))
-	for k: int in 3:
-		draw_line(fire + Vector2(-8 + k * 8, -11), fire + Vector2(-8 + k * 8, 11), DARK, 2.5)
-	# The forge: an anvil, with metal on it that glows while it's smelting.
 	var anvil: Vector2 = BENCH.position + Vector2(57, 40)
-	draw_colored_polygon(PackedVector2Array([anvil + Vector2(-13, -9), anvil + Vector2(13, -9), anvil + Vector2(8, -3),
-		anvil + Vector2(5, 10), anvil + Vector2(-5, 10), anvil + Vector2(-8, -3)]), DARK)
+	var nest: Vector2 = BENCH.position + Vector2(52, -4)
+	if painted != null:
+		var r: Rect2 = Rect2(BENCH.position.x - 4.0, -52.0, 93.5, 52.0)
+		draw_texture_rect(painted, r, false)
+		fire = r.position + Vector2(22.5, 32.0)
+		anvil = r.position + Vector2(74.0, 12.0)
+		nest = r.position + Vector2(38.0, 3.0)
+		if using == "bench":
+			draw_arc(fire, 10.5, 0.0, TAU, 24, USE, 3.0)
+		if working:
+			draw_circle(fire, 7.0, Color(1.0, 0.7, 0.28, 0.75 + 0.2 * sin(_t * 9.0)))
+			for k: int in 3:
+				draw_line(fire + Vector2(-4 + k * 4, -6), fire + Vector2(-4 + k * 4, 6), DARK, 1.6)
+	else:
+		_box(BENCH, Color("5c4a44"))
+		draw_rect(Rect2(BENCH.position, Vector2(BENCH.size.x, 10)), _trim("bench", Color("8a6a4a")))
+		if using == "bench":
+			draw_circle(fire, 19.0, USE)
+		draw_circle(fire, 17.0, DARK)
+		draw_circle(fire, 13.0, Color("ffb347") if working else Color("5b3a3a"))
+		for k: int in 3:
+			draw_line(fire + Vector2(-8 + k * 8, -11), fire + Vector2(-8 + k * 8, 11), DARK, 2.5)
+		# The forge: an anvil, with metal on it that glows while it's smelting.
+		draw_colored_polygon(PackedVector2Array([anvil + Vector2(-13, -9), anvil + Vector2(13, -9), anvil + Vector2(8, -3),
+			anvil + Vector2(5, 10), anvil + Vector2(-5, 10), anvil + Vector2(-8, -3)]), DARK)
 	if working:
 		var glow: float = 0.6 + 0.4 * sin(_t * 9.0)
 		draw_rect(Rect2(anvil + Vector2(-9, -15), Vector2(18, 6)), HOT.lerp(HOTTER, glow))
@@ -1040,7 +1299,6 @@ func _draw_bench() -> void:
 			draw_circle(fire + Vector2(sin(float(k) * 7.0) * 26.0 * q, -14.0 - 34.0 * q), 2.6 * (1.0 - q) + 0.8, HOTTER)
 	var scared: bool = flight.rough > 0.0 or flight.in_storm() > 0.5 or absf(lean) > 0.2
 	var bob: float = sin(_t * (17.0 if scared else 2.0)) * (1.6 if scared else 0.7)
-	var nest: Vector2 = BENCH.position + Vector2(52, -4)
 	draw_line(nest + Vector2(-17, 0), nest + Vector2(17, 0), DARK, 9.0)
 	draw_line(nest + Vector2(-16, 0), nest + Vector2(16, 0), Color("d9b25f"), 6.0)
 	Crate.draw_hen_head(self, nest + Vector2(0, -13 + bob), 0.8, scared)
@@ -1054,8 +1312,68 @@ func _draw_bench() -> void:
 		Art.draw_item(self, flight.queue[i], at, 0.6)
 
 
+## The Sonar set: a brass box on the upper deck with a horn that turns, listening.
+func _draw_sonar() -> void:
+	if flight == null or not flight.sonar_built:
+		return
+	var at: Vector2 = SONAR
+	var painted: Texture2D = _prop("sonar")
+	if painted != null:
+		draw_texture_rect(painted, Rect2(at.x - 13.5, at.y - 66.0, 27.0, 66.0), false)
+		# The green glass, with its sweep going round.
+		var glass: Vector2 = at + Vector2(3.5, -13.5)
+		draw_line(glass, glass + Vector2.from_angle(_t * 1.6) * 4.5, Color("c8ffe6"), 1.2)
+		draw_circle(glass, 6.0, Color(0.6, 1.0, 0.8, 0.10 + 0.06 * sin(_t * 3.0)))
+		return
+	draw_rect(Rect2(at.x - 13.0, at.y - 24.0, 26.0, 24.0), Color("2a2420"))
+	draw_rect(Rect2(at.x - 11.0, at.y - 22.0, 22.0, 20.0), Color("8a6a3a"))
+	draw_rect(Rect2(at.x - 11.0, at.y - 22.0, 22.0, 4.0), Color("c9a25a"))
+	var dial: Vector2 = at + Vector2(0, -10.0)
+	draw_circle(dial, 6.0, Color("1c2a2c"))
+	draw_line(dial, dial + Vector2.from_angle(_t * 1.6) * 5.0, Color("9fe6c8"), 1.5)
+	draw_rect(Rect2(at.x - 2.0, at.y - 40.0, 4.0, 16.0), Color("2a2420"))
+	# The horn swings from side to side.
+	var swing: float = sin(_t * 0.9)
+	var mouth: Vector2 = at + Vector2(swing * 12.0, -50.0)
+	var neck: Vector2 = at + Vector2(0, -40.0)
+	var wide: float = 9.0 - 3.0 * absf(swing)
+	draw_colored_polygon(PackedVector2Array([neck + Vector2(-2.5, 0), neck + Vector2(2.5, 0), mouth + Vector2(wide, -4.0), mouth + Vector2(-wide, -4.0)]), Color("c9a25a"))
+	draw_line(mouth + Vector2(-wide, -4.0), mouth + Vector2(wide, -4.0), Color("2a2420"), 2.0)
+
+
+## The Breath Bubble machine: an iron drum with a window of pale, slow-turning air.
+func _draw_bubble_machine() -> void:
+	if flight == null or not flight.bubble_built:
+		return
+	var tex: Texture2D = _prop("bubble")
+	var at: Vector2 = BUBBLE_MACHINE
+	if tex != null:
+		draw_texture_rect(tex, Rect2(at.x - 22.0, at.y - 82.5, 44.0, 82.5), false)
+	else:
+		draw_rect(Rect2(at.x - 20.0, at.y - 80.0, 40.0, 80.0), IRON)
+	var window: Vector2 = at + Vector2(0, -44.0)
+	var on: bool = flight.tank > 0.05
+	draw_circle(window, 7.2, Color("cfeaf2") if on else Color("4a5560"))
+	if on:
+		for k: int in 3:
+			var a: float = _t * 1.4 + TAU * float(k) / 3.0
+			draw_arc(window, 2.0 + 1.6 * float(k), a, a + 2.2, 8, Color(1, 1, 1, 0.8), 1.2)
+		draw_circle(window, 11.0, Color(0.8, 0.95, 1.0, 0.12 + 0.05 * sin(_t * 2.0)))
+
+
 func _draw_helm() -> void:
 	# The wheel turns with the speed you've set: left for left, right for right, and straight up when stopped.
+	if _prop("wheel") != null:
+		var mid: Vector2 = HELM + Vector2(0, -44)
+		draw_rect(Rect2(HELM.x - 6, HELM.y - 30, 12, 30), DARK)
+		draw_rect(Rect2(HELM.x - 4, HELM.y - 30, 8, 30), Color("a8823c"))
+		if _trim("wheel", DARK) != DARK:
+			draw_arc(mid, 25.0, 0.0, TAU, 28, USE, 4.0)
+		_spin_prop(_prop("wheel"), mid, 32.0, _wheel_turn)
+		var top: Vector2 = Vector2.from_angle(_wheel_turn - PI * 0.5)
+		draw_circle(mid + top * 29.0, 3.6, DARK)
+		draw_circle(mid + top * 29.0, 2.4, Color("f2c230"))
+		return
 	_box(Rect2(HELM.x - 9, -32, 18, 32), WOOD)
 	var c: Vector2 = HELM + Vector2(0, -46)
 	draw_circle(c, 25.0, DARK)
@@ -1070,13 +1388,23 @@ func _draw_helm() -> void:
 
 func _draw_winch() -> void:
 	var turn: float = hook_from.x / 22.0 + hook_from.distance_to(hook_at) / 22.0
-	_box(Rect2(WINCH.x - 20, -16, 40, 16), Color("8d97a3"))
+	if _prop("winch") != null:
+		if _trim("winch", DARK) != DARK:
+			draw_rect(Rect2(WINCH.x - 26, -40, 52, 40), USE, false, 3.0)
+		draw_texture_rect(_prop("winch"), Rect2(WINCH.x - 24, -35, 46, 35), false)
+		var axle: Vector2 = WINCH + Vector2(-6, -21)
+		var crank: Vector2 = Vector2(13, 0).rotated(turn)
+		draw_line(axle, axle + crank, DARK, 4.0)
+		draw_line(axle, axle + crank, Color("8a7a70"), 2.0)
+		draw_circle(axle + crank, 3.4, Color("b5493a"))
+		return
+	_box(Rect2(WINCH.x - 20, -16, 40, 16), IRON)
 	var c: Vector2 = WINCH + Vector2(0, -30)
 	draw_circle(c, 20.0, DARK)
 	draw_circle(c, 16.5, _trim("winch", Color("c9a25a")))
 	draw_circle(c, 7.0, DARK)
 	var arm: Vector2 = Vector2(22, 0).rotated(turn)
-	_beam(c, c + arm, Color("c9d1d6"), 4.0)
+	_beam(c, c + arm, STEEL, 4.0)
 	draw_circle(c + arm, 5.5, Color("d4453c"))
 
 
@@ -1085,6 +1413,10 @@ func _draw_winch() -> void:
 ## The trolley, the boom it rides out on, and the hook on its rope.
 func _draw_hook() -> void:
 	var trolley: Vector2 = hook_from
+	if _painted != null:
+		# A cable from the bridge roof out to the tip of the bow crane. The trolley runs along it.
+		draw_line(Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END, BEAM_Y), DARK, 3.5)
+		draw_line(Vector2(BEAM_LEFT, BEAM_Y), Vector2(BEAM_END, BEAM_Y), Color("8a6f4c"), 1.5)
 	if trolley.x > BEAM_END:
 		# The boom slides out of the end of the beam, and tips up to reach higher.
 		var base: Vector2 = Vector2(BEAM_END - 70.0, BEAM_Y)
@@ -1097,10 +1429,20 @@ func _draw_hook() -> void:
 		_beam(Vector2(BEAM_END - 120.0, BEAM_Y), Vector2(BEAM_END - 120.0, BEAM_Y - 72.0), WOOD, 6.0)
 	# The rope goes from the winch up to the beam, along to the trolley, and down to the hook.
 	draw_line(WINCH + Vector2(-12, -38), Vector2(WINCH.x - 12.0, BEAM_Y), Color("8a6f4c"), 2.0)
+	if _prop("hook") != null:
+		draw_line(trolley, hook_at, DARK, 3.0)
+		draw_line(trolley, hook_at, Color("a58a5c"), 1.5)
+		draw_rect(Rect2(trolley - Vector2(9, 6), Vector2(18, 12)), DARK)
+		draw_rect(Rect2(trolley - Vector2(7, 4), Vector2(14, 8)), Color("7a5a48"))
+		if not winch.is_loaded():
+			draw_texture_rect(_prop("hook"), Rect2(hook_at.x - 8.0, hook_at.y - 36.0, 15.0, 54.0), false)
+		else:
+			draw_circle(hook_at, 5.0, DARK)
+		return
 	_beam(trolley, hook_at, Color("f0d9a0"), 3.0)
 	_box(Rect2(trolley - Vector2(15, 10), Vector2(30, 20)), Color("c9a25a"))
 	draw_circle(hook_at, 8.0, DARK)
-	draw_circle(hook_at, 5.5, Color("c9d1d6"))
+	draw_circle(hook_at, 5.5, STEEL)
 	if not winch.is_loaded():
 		for wide: float in [9.0, 4.5]:
 			var col: Color = DARK if wide > 5.0 else Color("f2c230")
@@ -1118,10 +1460,28 @@ func _draw_marks() -> void:
 			_draw_tip(Vector2(r.get_center().x, r.position.y - 22.0), outline["tip"])
 	_draw_pipe_aim()
 	# Only what you're using is marked. What's in reach just has its key above it.
-	if not lit.is_empty() and is_held:
+	if not lit.is_empty() and is_held and frames:
 		_draw_held(lit)
 	if not hook_lit.is_empty():
-		_draw_lit(hook_lit)
+		if frames:
+			_draw_lit(hook_lit)
+		else:
+			_draw_tick(hook_lit)
+
+
+## Frames round what you're using or about to hook. Off, the screen stays clear and the hook's crate only gets
+## four small corner ticks.
+var frames: bool = false
+
+
+func _draw_tick(what: Dictionary) -> void:
+	var half: Vector2 = (what["size"] as Vector2) * 0.5 + Vector2.ONE * 3.0
+	_marks.draw_set_transform(what["at"], what["turn"], Vector2.ONE)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			var p: Vector2 = Vector2(sx, sy) * half
+			_marks.draw_polyline(PackedVector2Array([p - Vector2(sx * 6.0, 0), p, p - Vector2(0, sy * 6.0)]), Color(USE_PALE, 0.8), 2.0, true)
+	_marks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Thick corners that breathe in and out, around a soft glow. Only one thing ever has them.
@@ -1205,7 +1565,7 @@ func _draw_laid() -> void:
 			var m: Vector2 = (a + b) * 0.5
 			var across: Vector2 = (b - a).normalized().orthogonal() * 8.0
 			draw_line(m - across, m + across, DARK, 6.0)
-			draw_line(m - across, m + across, Color("8d97a3"), 3.0)
+			draw_line(m - across, m + across, IRON, 3.0)
 
 
 ## A valve you've built into your pipe. Wide open, its bar runs along the pipe; shut, it crosses it.
@@ -1217,15 +1577,16 @@ func _draw_pipe_valve(m: Vector2, along: Vector2, amount: float, active: bool) -
 func _draw_boiler_door() -> void:
 	var c: Vector2 = boiler_door()
 	if using == "boiler":
-		draw_arc(c, 18.5, 0.0, TAU, 24, USE, 4.0)
+		draw_arc(c, 13.0, 0.0, TAU, 24, USE, 3.0)
 	if not flight.boiler_door_open:
-		draw_circle(c, 15.0, Color("5d5560"))
-		draw_line(c + Vector2(-12, 0), c + Vector2(12, 0), DARK, 4.0)
-		draw_circle(c + Vector2(9, 0), 3.0, Color("f3ead2"))
+		draw_rect(Rect2(c - Vector2(8.5, 8.5), Vector2(17, 17)), DARK)
+		draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color("5d5560"))
+		draw_line(c + Vector2(-6, 0), c + Vector2(6, 0), DARK, 2.0)
+		draw_circle(c + Vector2(4.5, 0), 1.5, Color("f3ead2"))
 
 
 func boiler_door() -> Vector2:
-	return flight.boiler_at + Vector2(2, -34)
+	return flight.boiler_at + Art.BOILER_FIRE
 
 
 ## A small room with a roof, shelves and an open front. Crates inside can't slide out.
@@ -1302,7 +1663,7 @@ func _draw_pipe_aim() -> void:
 	var end: Vector2 = pipe_aim["end"]
 	if pipe_held_by != Vector2.INF and pipe_held_by.distance_to(end) > 40.0:
 		_marks.draw_line(pipe_held_by, end, DARK, 5.0)
-		_marks.draw_line(pipe_held_by, end, Color("c9d1d6"), 2.5)
+		_marks.draw_line(pipe_held_by, end, STEEL, 2.5)
 	_marks.draw_circle(end, 11.0, DARK)
 	_marks.draw_circle(end, 8.0 + 1.5 * sin(_t * 5.0), HOT)
 	if not pipe_aim.has("next"):
@@ -1334,3 +1695,32 @@ func _arrow_mark(at: Vector2, way: Vector2, col: Color) -> void:
 	var pts: PackedVector2Array = PackedVector2Array([at + way * 12.0, at + side, at - side])
 	_marks.draw_colored_polygon(pts, DARK)
 	_marks.draw_colored_polygon(PackedVector2Array([at + way * 8.0, at + side * 0.6, at - side * 0.6]), col)
+
+
+## One piece of the painted structure, drawn again over what\'s in front of the rest.
+## A painted prop, or null while the ship is still the drawn one.
+func _prop(what: String) -> Texture2D:
+	if _painted == null:
+		return null
+	if not _props.has(what):
+		_props[what] = load("res://pictures/props/%s.png" % what)
+	return _props[what]
+
+
+## A round painted prop, turned about its middle.
+func _spin_prop(tex: Texture2D, c: Vector2, r: float, turn: float, tint: Color = Color.WHITE) -> void:
+	draw_set_transform(c, turn, Vector2.ONE)
+	draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_painted_part(r: Rect2) -> void:
+	var scale_by: Vector2 = _painted.get_size() / PAINTED_AT.size
+	draw_texture_rect_region(_painted, r, Rect2((r.position - PAINTED_AT.position) * scale_by, r.size * scale_by))
+
+
+## Daylight comes down into the hold through the hatch.
+func _draw_hold_light() -> void:
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(HOLD_HATCH_LEFT, HOLD.position.y), Vector2(HOLD_HATCH_RIGHT, HOLD.position.y),
+		Vector2(HOLD_HATCH_RIGHT + 24, HOLD.end.y), Vector2(HOLD_HATCH_LEFT - 8, HOLD.end.y)]), Color(1, 0.94, 0.8, 0.1))

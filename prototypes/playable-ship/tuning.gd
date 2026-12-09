@@ -1,6 +1,6 @@
 extends RefCounted
 ## Everything you would change to make the game feel different lives here.
-## Distances are in pixels (the player is about 56 tall), times in seconds, angles in degrees.
+## Distances are in world units, the same as pixels before version 8 (the player is about 56 tall). Times in seconds, angles in degrees.
 
 # --- Places. Distances across and up use the same unit. 50 is the middle of the safe clouds. ---
 const UNIT := 30.0              # Pixels in one unit.
@@ -10,8 +10,6 @@ const GRID := 20.0
 const STORM_TOP := 32.0
 const STORM_DEPTH := 105.0      # How far below its top the storm is at full strength.
 const START_HEIGHT := 51.0
-const WRECK := Vector2(300.0, 84.0)        # How far across, then how high.
-const NEXT_WRECK := Vector2(780.0, 108.0)
 const BEACON_FAR := 330.0       # The beacon is at its weakest this far away.
 
 # --- Heat ---
@@ -31,8 +29,18 @@ const LEAK := 1.3               # What a burst pipe loses from the tank.
 const START_TANK_KIND := 0
 const TANKS: Array[Dictionary] = [
 	{"holds": 100.0, "size": Vector2(84, 116), "weight": 4.0, "gas_weight": 0.03},
-	{"holds": 220.0, "size": Vector2(132, 150), "weight": 7.0, "gas_weight": 0.03},
+	{"holds": 220.0, "size": Vector2(104, 146), "weight": 6.0, "gas_weight": 0.03},
 ]
+
+# --- What the wrecks give you ---
+const BRASS_SPEED := 1.35       # How much faster the brass propeller is...
+const BRASS_USE := 0.7          # ...and how much of the heat it needs.
+const PLATES_HOLD := 2.2        # How much more of a beating the ship takes with iron plates on.
+const ARRIVE := 95.0            # This close to the next place, it becomes the one you're at.
+const LIGHT_NEAR := 16.0        # How close you have to get to the Deep Light, across and up and down.
+
+# --- Saving ---
+const SAVE_EVERY := 45.0        # Seconds between saves, while nothing's in your hands or on the hook.
 
 # --- At the wheel ---
 const LIFT_CHANGE := 3.2        # How fast W and S change each balloon.
@@ -80,6 +88,9 @@ const PATCHES: Array[Array] = [
 ]
 const SHOVE := 11.0
 const TIP := 1.5
+# The whole storm band knocks the ship about a little, more the deeper you are. It never breaks anything.
+const BAND_TIP := 0.12
+const BAND_SHOVE := 0.55
 const WARN_FAR := 120.0         # Rough patches show at the edge of the screen from this far away.
 
 # --- Damage and repairs ---
@@ -109,9 +120,13 @@ const START_SCRAP := 8
 # --- Building. What each thing needs from the stores. ---
 const BUILD_NEEDS: Dictionary[String, Dictionary] = {
 	"pipe": {"pipe": 1}, "valve": {"pipe": 3}, "part": {"part": 1}, "boiler": {"boiler": 1}, "room": {"part": 2},
+	"bubble": {"part": 2, "pipe": 4},
+	"sonar": {"part": 1, "pipe": 2},
+	"chart": {"part": 1, "scrap": 2},
 }
 const MEND_PIPE := 3            # Cells of pipe it takes to mend a burst in the ship's own pipe.
 const LAY_REPEAT := 0.07        # Hold confirm, and another cell of pipe goes down this often.
+const LAY_HOLD := 0.28          # How long you hold confirm before pipe starts going down by itself.
 const ROOM_SIZE := Vector2(110, 100)
 const ROOM_WEIGHT := 3.0        # On the same scale as the cargo.
 const BOOST_FROM := 300.0       # A boiler built this far right is close enough to the scoop to help it.
@@ -141,8 +156,6 @@ const ROPE_STRENGTH := 9000.0
 
 # --- The wreck. The boiler comes in a crate. The junk is scrap for the forge, and one crate has the plans for a
 # store room. Only the boiler is needed. What each one is, then where it is on the wreck.
-const SALVAGE: Array[Array] = [["junk", -150.0], ["boiler", -75.0], ["junk", 10.0], ["plans", 96.0]]
-const BOILER_CRATE := 1
 const JUNK_SCRAP := 4
 const PLANS_SCRAP := 2
 const EMPTY_CRATE := 1.2
@@ -235,9 +248,14 @@ const HAUL_TIME := 1.25
 const LOST_DEPTH := 980.0
 
 # --- Camera ---
-const ZOOM_HOME := 0.82         # Walking around in calm air.
-const ZOOM_WATCH := 0.58        # Walking around in the storm, or with the scoop out.
-const ZOOM_WHEEL := 0.36        # At the wheel, so you can see the weather coming.
+# The new art is drawn at the scale of the source picture (its player is 49 x 107 texels) and goes in the world at
+# Art.TEXELS_PER_UNIT texels to each world unit, so the player is still about 56 units tall. At ZOOM_HOME, one texel
+# is one screen pixel, so the art shows 1:1. The other zooms are whole steps down from it (2:1 and 4:1), so pixel art
+# stays crisp there too. The wheel would see much less weather if it kept its old ratio to home, so it's set to see
+# most of what it did before (0.5 here against 0.36 then: about 72% as far).
+const ZOOM_HOME := 2.0          # Walking around in calm air.
+const ZOOM_WATCH := 1.0         # Walking around in the storm, or with the scoop out.
+const ZOOM_WHEEL := 0.4         # At the wheel, so you can see the weather coming.
 const ZOOM_SPEED := 2.6
 # At the wheel, players can zoom a little. These multiply ZOOM_WHEEL. Zoomed out, they see a bit more weather,
 # but not much more. Zoomed in, rough patches that leave the screen still show at its edge.
@@ -248,3 +266,15 @@ const ZOOM_HOLD := 0.7          # How far it goes each second while the D-pad is
 const ZOOM_QUICK := 9.0         # How quickly it gets there.
 const LOOK_AHEAD := 0.06
 const SHAKE := 1.0
+
+# --- Air ---
+const AIR_SECONDS := 75.0       # How long the storm mask lasts outside the cabin.
+const AIR_REFILL := 4.0         # Seconds indoors to fill it again.
+const AIR_LOW := 0.3            # Below this the sailor gasps and the warning shows.
+const AIR_WAKE := 0.5
+# The Breath Bubble: how big it is at its best, where its middle is, how hard the storm squeezes it, and the heat it burns.
+const BUBBLE_SIZE := Vector2(1640, 1120)
+const BUBBLE_AT := Vector2(-40, -140)
+const BUBBLE_STORM := 0.5
+const BUBBLE_ROUGH := 0.15
+const BUBBLE_HEAT := 0.03           # How much air you come to with after blacking out.

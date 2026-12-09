@@ -4,12 +4,16 @@ The PM owns this file and the release log at the bottom.
 
 ## Version rules
 
+Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.0.1.
+
 - Plain `MAJOR.MINOR.PATCH`.
-- **Only store builds bump the version and get a `v` tag** (`v0.1.0`). Store builds are Steam releases: the demo,
-  Early Access updates and later 1.0.
-- **Test builds are dated dev builds** of the current `-dev` version (`0.1.0-dev, build 2026-12-14`). No tag.
-- `main` runs ahead of every build. Nothing is pushed until Steve says "push".
-- The current version is **0.1.0-dev**. No store release yet.
+- **Every build that goes to playtesters gets the next number and a `v` tag** (`v0.0.1`, `v0.0.2`). The last
+  number goes up by one each time.
+- The middle number is for store builds (the Steam demo, Early Access updates). The first is for 1.0.
+- The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
+- `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
+- `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
+- The current version is **0.0.1**, the first playtest build.
 
 ## Where builds go
 
@@ -37,14 +41,17 @@ test checks it. An update never wipes a player.
 9. Log the build below.
 10. Start the next `-dev` version on `main`.
 
-## Dev build checklist
+## Playtest build checklist
 
-1. Run every test suite headless.
-2. Build from `main` with the date as the build label.
-3. Log it below.
+1. Raise `config/version` and write the build's entry in `CHANGELOG.md`.
+2. Run the whole check (`tools/check_all.sh`). All pass.
+3. Export, and run a check on the exported Windows build.
+4. Commit "Playtest X.Y.Z" and tag `vX.Y.Z`.
+5. Copy the export to `F:\Dev\gasp-playtest\windows` and push it with butler, with `--userversion X.Y.Z`.
+6. Log it below and in `F:\Dev\gasp-playtest\RELEASES.md`.
 
 ## Release log
 
 | Date | Version | Build | Commit | Where | Notes |
 |---|---|---|---|---|---|
-| | | | | | No builds yet |
+| 2026-12-09 | 0.1.0-dev.2026-12-09 | Windows, 08:24 | `7fd9758` plus uncommitted work | itch `stevemp/skyship-project:windows` | Unnumbered build, pushed by the distribution session before numbering began |

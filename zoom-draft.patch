@@ -1,0 +1,54 @@
+diff --git a/prototypes/playable-ship/art.gd b/prototypes/playable-ship/art.gd
+index 163c05b..8d3cdbf 100644
+--- a/prototypes/playable-ship/art.gd
++++ b/prototypes/playable-ship/art.gd
+@@ -7,6 +7,19 @@ const HOT := Color("ffb347")
+ const HOTTER := Color("ffe9a0")
+ ## The boiler: how wide and tall it is.
+ const BOILER_SIZE := Vector2(68, 78)
++## Picture art is drawn at the scale of the source picture (the player is 49 x 107 texels there) and goes in the world
++## at this many texels to each world unit, so the game's sizes, speeds and checks don't change. At T.ZOOM_HOME (2.0),
++## one texel is one screen pixel.
++const TEXELS_PER_UNIT := 2.0
++
++
++## A sprite for picture art, the right size in the world and with crisp pixels. Put its middle where it goes.
++static func sprite(texture: Texture2D) -> Sprite2D:
++	var s: Sprite2D = Sprite2D.new()
++	s.texture = texture
++	s.scale = Vector2.ONE / TEXELS_PER_UNIT
++	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
++	return s
+ 
+ 
+ ## Something in the stores, with its middle at "at".
+diff --git a/prototypes/playable-ship/tuning.gd b/prototypes/playable-ship/tuning.gd
+index 8fc793b..bee2221 100644
+--- a/prototypes/playable-ship/tuning.gd
++++ b/prototypes/playable-ship/tuning.gd
+@@ -1,6 +1,6 @@
+ extends RefCounted
+ ## Everything you would change to make the game feel different lives here.
+-## Distances are in pixels (the player is about 56 tall), times in seconds, angles in degrees.
++## Distances are in world units, the same as pixels before version 8 (the player is about 56 tall). Times in seconds, angles in degrees.
+ 
+ # --- Places. Distances across and up use the same unit. 50 is the middle of the safe clouds. ---
+ const UNIT := 30.0              # Pixels in one unit.
+@@ -235,9 +235,14 @@ const HAUL_TIME := 1.25
+ const LOST_DEPTH := 980.0
+ 
+ # --- Camera ---
+-const ZOOM_HOME := 0.82         # Walking around in calm air.
+-const ZOOM_WATCH := 0.58        # Walking around in the storm, or with the scoop out.
+-const ZOOM_WHEEL := 0.36        # At the wheel, so you can see the weather coming.
++# The new art is drawn at the scale of the source picture (its player is 49 x 107 texels) and goes in the world at
++# Art.TEXELS_PER_UNIT texels to each world unit, so the player is still about 56 units tall. At ZOOM_HOME, one texel
++# is one screen pixel, so the art shows 1:1. The other zooms are whole steps down from it (2:1 and 4:1), so pixel art
++# stays crisp there too. The wheel would see much less weather if it kept its old ratio to home, so it's set to see
++# most of what it did before (0.5 here against 0.36 then: about 72% as far).
++const ZOOM_HOME := 2.0          # Walking around in calm air.
++const ZOOM_WATCH := 1.0         # Walking around in the storm, or with the scoop out.
++const ZOOM_WHEEL := 0.5         # At the wheel, so you can see the weather coming.
+ const ZOOM_SPEED := 2.6
+ # At the wheel, players can zoom a little. These multiply ZOOM_WHEEL. Zoomed out, they see a bit more weather,
+ # but not much more. Zoomed in, rough patches that leave the screen still show at its edge.

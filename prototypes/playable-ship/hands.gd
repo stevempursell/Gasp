@@ -12,6 +12,7 @@ extends RefCounted
 ## and flight.gd does the rest.
 
 const T := preload("res://tuning.gd")
+const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
@@ -46,8 +47,8 @@ class Thing:
 		return o != null and o.key == key and o.crate == crate and o.piece == piece
 
 ## What you can build, and what each one's called.
-const BUILDS: Array[String] = ["pipe", "valve", "part", "boiler", "room"]
-const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "valve": "Valve", "part": "New part", "boiler": "Boiler", "room": "Store room"}
+const BUILDS: Array[String] = ["pipe", "valve", "part", "boiler", "room", "bubble"]
+const BUILD_NAMES: Dictionary[String, String] = {"pipe": "Pipe", "valve": "Valve", "part": "New part", "boiler": "Boiler", "room": "Store room", "bubble": "Breath Bubble", "sonar": "Sonar set", "chart": "Chart instruments"}
 ## Things that work straight away when you tap the use key, with no holding on.
 const VALVES: Array[String] = ["valve", "pipe_valve"]
 ## The ship's parts that a new part replaces. Pipe replaces the rest.
@@ -59,6 +60,10 @@ var flight: Flight
 var ship: Ship
 var player: Player
 var winch: Winch
+## Whether wrecks are boarded, and how far along that is. The game keeps these up to date.
+var boarding: bool = false
+var grappled: bool = false
+var docked: bool = false
 var crates: Array[Crate] = []
 var sounds: Sounds
 var fx: Fx
@@ -124,8 +129,13 @@ var valve_on: Pipes.Piece = null
 ## Something worth saying once per trip. The game decides whether to.
 signal tip(key: String, text: String, seconds: float)
 signal bumped(amount: float)
+## At the winch: get a line on the wreck, or let it go again.
+signal grapple
+signal cast_off
 signal opened(crate: Crate)
 signal built(what: String)
+## You fitted something a wreck gave you.
+signal fitted(what: String)
 ## Something went into the stores, such as "+3 scrap", rising from where it happened.
 signal gained(at: Vector2, words: Array[String])
 
@@ -623,7 +633,10 @@ func _use(dt: float) -> void:
 		"wheel":
 			steering = Vector2(move.x, -move.y)
 			# Jump steps away from the wheel, the same as pressing the use key again.
-			if confirm:
+			if confirm and docked:
+				# Lashed to a wreck, jump at the wheel lets it go.
+				cast_off.emit()
+			elif confirm:
 				let_go()
 		"crank_left", "crank_right":
 			if absf(move.y) > 0.15:
@@ -644,7 +657,7 @@ func _crank(dt: float, side: int, up: float) -> void:
 	flight.crank(side, up * T.CRANK_SPEED * dt)
 	_click()
 	if up > 0.0 and flight.tank < 0.05:
-		tip.emit("crank_empty", "The tank's empty. Try turning the other side down.", 5.0)
+		tip.emit("crank_empty", "The tank's empty, so try turning the other side down instead.", 5.0)
 
 
 ## A tap lowers the scoop all the way, or reels it all the way in. You fly the ship to the heat, not the scoop.
@@ -666,14 +679,14 @@ func _forge(what: int) -> void:
 		hud.say("The forge has plenty to make already.", 2.5)
 		return
 	if not flight.stores.take("scrap", scrap):
-		hud.say("There isn't enough scrap. Junk from wrecks will give you more.", 3.5)
+		hud.say("There isn't enough scrap for that, but junk from wrecks will give you more.", 3.5)
 		return
 	flight.add_to_queue(what)
 	sounds.play("clunk", 0.6, 1.5)
 	if not flight.open_workshop:
-		hud.say("The forge's valve is shut. Open it, by the tank, to start.", 3.5)
+		hud.say("The forge won't start until you open its valve, which is by the tank.", 3.5)
 	elif flight.tank < 0.5:
-		hud.say("The tank's empty. The forge will start when there's heat.", 3.5)
+		hud.say("The forge will start once there's some heat in the tank.", 3.5)
 
 
 # --- Panels: the forge and the stores each open a small one beside them, and so does the build button ---
@@ -743,10 +756,12 @@ func _menu_rows() -> Array[Dictionary]:
 					row["ready"] = false
 					row["note"] = "Need more scrap"
 				rows.append(row)
+			rows.append({"key": "wall", "name": "Blueprints", "picture": "plans", "ready": true,
+				"note": ""})
 		"build":
 			for what: String in unlocked():
 				var ready: bool = can_build(what)
-				rows.append({"key": what, "name": BUILD_NAMES[what], "picture": what if what != "room" else "plans",
+				rows.append({"key": what, "name": BUILD_NAMES[what], "picture": {"room": "plans", "bubble": "part", "sonar": "part", "chart": "plans"}.get(what, what),
 					"needs": T.BUILD_NEEDS[what], "ready": ready, "note": "" if ready else "Need more"})
 	rows.append({"key": "close", "name": "Close"})
 	return rows
@@ -756,11 +771,14 @@ func _menu_rows() -> Array[Dictionary]:
 
 ## Things in the stores you can use from the inventory screen, and the word on their button. Food makes you well fed,
 ## and a bottle of lamp oil goes in the tank.
-const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pumpkin": "Eat", "bottles": "Pour in"}
+const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pumpkin": "Eat", "bottles": "Pour in",
+	"tank": "Fit", "propeller": "Fit", "plates": "Fit"}
 ## What each thing in the stores is called on the inventory screen.
 const ITEM_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "New parts", "boiler": "Boiler", "plans": "Store room plans",
-	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles"}
+	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
+	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles",
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
 
 
 func inventory_open() -> bool:
@@ -825,22 +843,33 @@ func _step_inventory() -> void:
 func _use_item(k: String) -> void:
 	if not flight.stores.has(k):
 		return
+	if World.UPGRADES.has(k):
+		flight.stores.take(k)
+		flight.fit_upgrade(k)
+		ship.refresh_built()
+		hud.say(World.UPGRADES[k]["fitted"], 6.0)
+		sounds.play("boom", 0.7)
+		sounds.play("clang", 0.7, 1.1)
+		sounds.play("bell", 0.6)
+		bumped.emit(0.5)
+		fitted.emit(k)
+		return
 	if T.FOOD.has(k):
 		if player.well_fed > T.FOOD[k] * 0.5:
-			hud.say("You're still well fed. Eat again when it's wearing off.", 2.5)
+			hud.say("You're still well fed, so save it until that's wearing off.", 2.5)
 			sounds.play("click", 0.4, 0.9)
 			return
 		flight.stores.take(k)
 		player.well_fed = T.FOOD[k]
-		hud.say("You eat the %s. You're well fed for a while." % _one_of(k), 3.0)
+		hud.say("You eat the %s, and you'll be well fed for a while." % _one_of(k), 3.0)
 		sounds.play("clink", 0.6, 0.8)
 	elif k == "bottles":
 		if flight.pour_oil() <= 0.0:
-			hud.say("The tank's full. Save the lamp oil for when you're short of heat.", 2.5)
+			hud.say("The tank's already full, so keep the lamp oil for when you're short of heat.", 2.5)
 			sounds.play("click", 0.4, 0.9)
 			return
 		flight.stores.take(k)
-		hud.say("You pour a bottle of lamp oil into the tank. A burst of heat.", 2.5)
+		hud.say("You pour a bottle of lamp oil into the tank and it gives a burst of heat.", 2.5)
 		sounds.play("whoosh", 0.7, 0.8)
 
 
@@ -866,6 +895,10 @@ func _on_chosen(kind: String, key: String) -> void:
 		return
 	match kind:
 		"forge":
+			if key == "wall":
+				panel.close()
+				hud.show_wall()
+				return
 			_forge(Flight.Make.PIPE if key == "pipe" else Flight.Make.PART)
 			refresh_panel()
 		"build":
@@ -912,6 +945,13 @@ func unlocked() -> Array[String]:
 		out.append("boiler")
 	if flight.stores.has("plans") and not flight.room_built:
 		out.append("room")
+	if flight.boiler_built and not flight.bubble_built and flight.known.has("bubble"):
+		out.append("bubble")
+	# The rest come from blueprints you've worked out at the forge.
+	if flight.known.has("sonar") and not flight.sonar_built:
+		out.append("sonar")
+	if flight.known.has("chart") and not flight.chart_built:
+		out.append("chart")
 	return out
 
 
@@ -943,6 +983,40 @@ func _start_building(what: String) -> void:
 	if not can_build(what):
 		hud.say(_still_needs(what), 3.5)
 		return
+	if what == "bubble":
+		# The Breath Bubble machine has its own place in the cabin, so there's nothing to line up.
+		var needs: Dictionary = T.BUILD_NEEDS[what]
+		for k: String in needs:
+			flight.stores.take(k, needs[k])
+		flight.bubble_built = true
+		let_go()
+		sounds.play("boom", 0.8)
+		sounds.play("clang", 0.5, 0.9)
+		fx.dust(Ship.BUBBLE_MACHINE, 14, 1.1)
+		built.emit("bubble")
+		return
+	if what == "chart":
+		# The instruments go on the map table by the wheel.
+		var chart_needs: Dictionary = T.BUILD_NEEDS[what]
+		for k: String in chart_needs:
+			flight.stores.take(k, chart_needs[k])
+		flight.chart_built = true
+		let_go()
+		sounds.play("clink", 0.6)
+		sounds.play("click", 0.5, 0.8)
+		built.emit("chart")
+		return
+	if what == "sonar":
+		# The Sonar set goes beside the ladder on the upper deck.
+		var needs: Dictionary = T.BUILD_NEEDS[what]
+		for k: String in needs:
+			flight.stores.take(k, needs[k])
+		flight.sonar_built = true
+		let_go()
+		sounds.play("clang", 0.6, 1.1)
+		fx.dust(Ship.SONAR, 10, 0.9)
+		built.emit("sonar")
+		return
 	panel.close()
 	sounds.play("clunk", 0.5, 1.3)
 	var key: String = {"pipe": "pipe", "part": "mend", "valve": "fit_valve"}.get(what, "place")
@@ -957,14 +1031,16 @@ func _start_building(what: String) -> void:
 func _still_needs(what: String) -> String:
 	match what:
 		"pipe":
-			return "There's no pipe in the stores. The forge can make some from scrap."
+			return "There's no pipe in the stores, but the forge can make some from scrap."
 		"part":
-			return "There's no new part in the stores. The forge can make one from scrap."
+			return "There's no new part in the stores, but the forge can make one from scrap."
 		"valve":
-			return "A valve takes %d pipe. The forge can make some from scrap." % int(T.BUILD_NEEDS["valve"]["pipe"])
+			return "A valve takes %d pipe, and the forge can make some from scrap." % int(T.BUILD_NEEDS["valve"]["pipe"])
 		"boiler":
-			return "The boiler's on the wreck. Bring its crate aboard and open it."
-	return "It needs %d new parts. The forge can make them from scrap." % int(T.BUILD_NEEDS[what]["part"])
+			return "The boiler's still on the wreck, so bring its crate aboard and open it."
+	if what == "bubble":
+		return "The Breath Bubble takes %d new parts and %d pipe, which the forge can make from scrap." % [int(T.BUILD_NEEDS[what]["part"]), int(T.BUILD_NEEDS[what]["pipe"])]
+	return "It needs %d new parts, which the forge can make from scrap." % int(T.BUILD_NEEDS[what]["part"])
 
 
 ## Where the boiler or the store room would go: in front of you, on the floor you're on, lined up with the pipe.
@@ -979,9 +1055,6 @@ func _find_place() -> Dictionary:
 	var out: Dictionary = {"feet": feet, "why": "", "tip": 0.0, "pipe": -1}
 	var weight: float = T.BOILER_WEIGHT if placing == "boiler" else T.ROOM_WEIGHT * T.CARGO_WEIGHT
 	out["tip"] = clampf(weight * x / 2600.0, -1.0, 1.0)
-	if floor_y == Ship.HOLD_FLOOR:
-		out["why"] = "It needs to go on the deck or the cabin roof."
-		return out
 	var why: String = Place.why_not(r, Place.crate_boxes(crates) + ship.built_boxes(false))
 	if why == Place.OK:
 		for p: Pipes.Piece in flight.pipes.pieces:
@@ -1174,7 +1247,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 		if not confirm:
 			return
 		if starts.is_empty():
-			hud.say("Start from the tank, the boiler or the end of a pipe.", 3.0)
+			hud.say("Pipe has to start from the tank, the boiler or the end of another pipe.", 3.0)
 			return
 		var s: Dictionary = starts[0]
 		if s.has("node"):
@@ -1206,7 +1279,8 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 	var go: bool = confirm or Input.is_action_pressed("jump") and _lay_wait <= 0.0
 	if not go:
 		return
-	_lay_wait = T.LAY_REPEAT if confirm else T.LAY_REPEAT * 0.7
+	# A tap lays one piece. Keep holding, and after a moment they go down one after another.
+	_lay_wait = T.LAY_HOLD if confirm else T.LAY_REPEAT
 	var next: Dictionary = pipe_next()
 	if next.is_empty():
 		return
@@ -1354,6 +1428,11 @@ func wreck_in_reach() -> bool:
 	return boiler_close() and slow_enough()
 
 
+## Near enough to get a line on the wreck, with something still on it.
+func wreck_close() -> bool:
+	return World.is_wreck() and not winch.salvage_left.is_empty() and Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
+
+
 func boiler_close() -> bool:
 	return Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
 
@@ -1368,21 +1447,30 @@ func _use_winch(confirm: bool) -> void:
 		_click()
 	if not confirm:
 		return
+	if boarding and winch.crate == null and winch.can_hook == null:
+		if docked:
+			hud.say("The wreck's alongside, and you can cast off from the wheel when you're done.", 3.5)
+		elif not grappled and wreck_close():
+			if slow_enough():
+				grapple.emit()
+			else:
+				hud.say("You're going too fast to get a line on the wreck.", 3.5)
+		return
 	if winch.crate != null:
 		if winch.is_resting():
 			winch.let_go()
 			sounds.play("unrope", 0.5, 1.2)
 		else:
-			hud.say("Lower it onto something first.", 2.5)
+			hud.say("Lower the crate onto something first.", 2.5)
 	elif winch.can_hook == null:
-		if boiler_close() and winch.salvage_left.has(T.BOILER_CRATE):
+		if boiler_close() and winch.salvage_left.has(World.key_crate()):
 			hud.say("Move the hook down to a crate.", 3.0)
 	elif winch.can_hook.on_wreck and not slow_enough():
 		hud.say("You're going too fast to hook anything on the wreck.", 3.5)
 	else:
-		var heavy: bool = winch.can_hook.on_wreck and winch.can_hook.salvage == T.BOILER_CRATE
+		var heavy: bool = winch.can_hook.on_wreck and winch.can_hook.salvage == World.key_crate()
 		winch.hook_it()
 		sounds.play("clang", 0.5, 0.7 if heavy else 1.1)
 		bumped.emit(0.3 if heavy else 0.08)
 		if heavy:
-			tip.emit("heavy", "The boiler's crate! It's heavy. Put it on deck, then open it.", 5.0)
+			tip.emit("heavy", "That's the boiler's crate, and it's heavy. Put it down on deck before you open it.", 5.0)

@@ -65,6 +65,8 @@ var scoop_shut: bool = false     # Knocked shut. Reel it all the way in to open 
 
 # --- Damage, parts and pipe ---
 var parts: Array[int] = []       # A State for each Part.
+## How hard the storm band itself is knocking the ship about, from 0 to 1. Only rough patches do damage.
+var buffet: float = 0.0
 var rough: float = 0.0           # How hard the weather is hitting the ship, from 0 to 1.
 var beating: float = 0.0
 var safe_left: float = 0.0
@@ -82,9 +84,23 @@ var boiler_x: float = 0.0
 var near_scoop: bool = false     # Built close enough to the scoop to help it.
 var boiler_at: Vector2 = Vector2.ZERO   # The middle of its bottom edge, on the ship.
 var room_built: bool = false
+## The Breath Bubble machine: it holds a bubble of air round the ship while there's heat in the tank.
+var bubble_built: bool = false
+## The Sonar set is built, so the scope shows wrecks and rough weather.
+var sonar_built: bool = false
+## The chart instruments are on the map table, so the logbook has a chart of the voyage.
+var chart_built: bool = false
 var room_at: Vector2 = Vector2.ZERO
 var pipes: Pipes = Pipes.new()
 var warmth: float = 0.0          # How much the boiler is helping, from 0 to 1.
+## What you've fitted from the wrecks: "tank", "propeller" or "plates". World.UPGRADES says what each is.
+var fitted: Dictionary[String, bool] = {}
+## The blueprints you've worked out at the forge (tech.gd), and the one you've pinned.
+var known: Dictionary[String, bool] = {}
+var pinned: String = ""
+## Jobs from the rafts (jobs.gd): 1 for taken, 2 for done. And how many you've finished.
+var jobs: Dictionary[String, int] = {}
+var standing: int = 0
 
 # The cargo and the player. The game updates these.
 var cargo_lost: float = 0.0
@@ -125,6 +141,28 @@ func tank_holds() -> float:
 
 func tank_weight() -> float:
 	return T.TANKS[tank_kind]["weight"] + T.TANKS[tank_kind]["gas_weight"] * tank
+
+
+## How fast the ship goes at full speed. The brass propeller is quicker.
+func full_speed() -> float:
+	return T.FULL_SPEED * (T.BRASS_SPEED if fitted.has("propeller") else 1.0)
+
+
+## What the propeller burns at full speed. The brass one needs less.
+func propeller_use() -> float:
+	return T.PROPELLER_USE * (T.BRASS_USE if fitted.has("propeller") else 1.0)
+
+
+## How much of a beating it takes to break something. Iron plates take much more.
+func breaks_at() -> float:
+	return T.BREAKS_AT * (T.PLATES_HOLD if fitted.has("plates") else 1.0)
+
+
+## Fits something from a wreck. It can't be taken off again.
+func fit_upgrade(what: String) -> void:
+	fitted[what] = true
+	if what == "tank":
+		tank_kind = 1
 
 
 func stored() -> float:
@@ -355,7 +393,7 @@ func _step_scoop(dt: float) -> void:
 
 func _fly(dt: float) -> void:
 	var quick: float = (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_DULLS * scoop_out)
-	var top: float = T.FULL_SPEED * (T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
+	var top: float = full_speed() * (T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
 	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
 	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
@@ -413,7 +451,7 @@ func _move_heat(dt: float) -> void:
 	# Broken parts need more heat to do the same job, and they can only take it so fast.
 	var working: bool = open_workshop and not queue.is_empty()
 	var shop_gets: float = gets_through(Part.PIPE_WORKSHOP)
-	var propeller: float = T.PROPELLER_USE * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
+	var propeller: float = propeller_use() * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
 	var feeding: bool = boiler_open()
 	var throttle: float = boiler_throttle()
 	var need: Array[float] = [
@@ -514,6 +552,14 @@ var tank_moment: float = 0.0
 
 func _feel_storm(dt: float) -> void:
 	rough = 0.0
+	# The deeper into the band, the harder it knocks you, in gusts that come and go. It pushes as much one way as
+	# the other, so it never carries the ship off, and it never breaks anything.
+	var deep: float = in_storm()
+	var gust: float = 0.5 + 0.5 * sin(storm.time * 0.7) * sin(storm.time * 0.23 + 1.0)
+	buffet = pow(deep, 1.5) * (0.35 + 0.65 * gust)
+	lean_v += (sin(storm.time * 5.3) + sin(storm.time * 8.9 + 2.0) * 0.6) * T.BAND_TIP * buffet * dt
+	climb_speed += sin(storm.time * 3.1 + 0.7) * T.BAND_SHOVE * buffet * dt
+	speed += sin(storm.time * 2.3) * T.BAND_SHOVE * 0.6 * buffet * dt
 	safe_left = maxf(0.0, safe_left - dt)
 	var zone: int = -1
 	for p: Storm.Patch in storm.patches:
@@ -550,9 +596,9 @@ func _feel_storm(dt: float) -> void:
 		scoop_shut = true
 		scoop_knocked = true
 	# Going faster, going deeper, or leaving the scoop out makes a hit worse.
-	var hard: float = 0.5 + 0.5 * absf(speed) / T.FULL_SPEED + 0.35 * scoop_out + 0.4 * in_storm()
+	var hard: float = 0.5 + 0.5 * absf(speed) / full_speed() + 0.35 * scoop_out + 0.4 * in_storm()
 	beating += rough * hard * dt
-	if beating > T.BREAKS_AT and safe_left <= 0.0:
+	if beating > breaks_at() and safe_left <= 0.0:
 		_break_something(zone)
 
 
@@ -619,9 +665,9 @@ func reach(goal_x: float) -> float:
 	var gets: float = (burner_gets(0) + burner_gets(1)) * 0.5
 	var slow: float = T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0
 	var hungry: float = T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0
-	var crossing: float = absf(goal_x - x) / (T.FULL_SPEED * slow)
+	var crossing: float = absf(goal_x - x) / (full_speed() * slow)
 	var boiler: float = T.BOILER_USE * boiler_throttle() * crossing if boiler_open() else 0.0
-	var spare: float = maxf(0.0, tank - T.PROPELLER_USE * hungry * crossing - boiler)
+	var spare: float = maxf(0.0, tank - propeller_use() * hungry * crossing - boiler)
 	var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
 	var top: float = height_with(minf(usable(), T.BALLOON_FULL * 2.0))
 	for i: int in 2:

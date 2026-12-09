@@ -3,10 +3,12 @@ extends Node2D
 ## from a leaning ship. Everything is drawn where it really is: if you can see it, you can hit it.
 
 const T := preload("res://tuning.gd")
+const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
+const Art := preload("res://art.gd")
 
 const DARK := Color("231a26")
 const HOT := Color("ffb347")
@@ -19,13 +21,42 @@ var next_seen: float = 0.0
 var show_winch_reach: float = 0.0
 var wreck_ready: bool = false
 var salvage_left: Array[int] = []
+## Once there's a line on the wreck, the game draws it beside the ship instead.
+var hide_wreck: bool = false
 
 var _t: float = 0.0
+
+
+## The glow at the bottom, the hot currents and the rough patches each have a shader, so each is its own layer,
+## drawn behind the wrecks.
+var _glow: Node2D
+var _vapor: Node2D
+var _heads: Node2D
+
+
+func _ready() -> void:
+	_glow = _layer(preload("res://sky/embers.gdshader"), _draw_embers)
+	_vapor = _layer(preload("res://sky/vapor.gdshader"), _draw_currents)
+	_heads = _layer(preload("res://sky/thunderhead.gdshader"), _draw_patches)
+
+
+func _layer(shader: Shader, draws: Callable) -> Node2D:
+	var n: Node2D = Node2D.new()
+	n.show_behind_parent = true
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = shader
+	n.material = mat
+	n.draw.connect(draws)
+	add_child(n)
+	return n
 
 
 func _process(dt: float) -> void:
 	_t += dt
 	queue_redraw()
+	for n: Node2D in [_glow, _vapor, _heads]:
+		(n.material as ShaderMaterial).set_shader_parameter("t", _t)
+		n.queue_redraw()
 
 
 ## Where a place in the sky is from the ship, in pixels, with the sky the right way up.
@@ -35,28 +66,28 @@ static func offset_to(flight_now: Flight, place: Vector2) -> Vector2:
 
 ## Where the boiler's crate sits on the wreck (its bottom edge).
 static func boiler_spot(flight_now: Flight) -> Vector2:
-	return salvage_spot(flight_now, T.BOILER_CRATE)
+	if not World.is_wreck():
+		return offset_to(flight_now, World.at())
+	return salvage_spot(flight_now, World.key_crate())
 
 
 ## Where a salvage crate sits on the wreck (its bottom edge).
 static func salvage_spot(flight_now: Flight, i: int) -> Vector2:
-	return offset_to(flight_now, T.WRECK) + Vector2(T.SALVAGE[i][1], -14)
+	return offset_to(flight_now, World.at()) + Vector2(World.salvage()[i][1], -14)
 
 
 func _draw() -> void:
-	_draw_floor()
-	for c: Storm.Current in flight.storm.currents:
-		_draw_current(c)
-	for p: Storm.Patch in flight.storm.patches:
-		_draw_patch(p)
+	_draw_bolts()
 	_draw_next_far_away()
-	var w: Vector2 = offset_to(flight, T.WRECK)
-	if absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
+	var w: Vector2 = offset_to(flight, World.at())
+	if not World.is_wreck():
+		_draw_light(w)
+	elif not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
 		draw_set_transform(w + Vector2(0, sin(_t * 0.7) * 4.0), sin(_t * 0.4) * 0.02, Vector2.ONE)
 		_draw_wreck()
-		if salvage_left.has(T.BOILER_CRATE):
+		if salvage_left.has(World.key_crate()):
 			var pulse: float = fmod(_t * 0.6, 1.0)
-			draw_arc(Vector2(T.SALVAGE[T.BOILER_CRATE][1], -59), 48.0 + 70.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, 1.0 - pulse), 5.0)
+			draw_arc(Vector2(World.salvage()[World.key_crate()][1], -59), 48.0 + 70.0 * pulse, 0.0, TAU, 40, Color(0.91, 0.72, 0.31, (1.0 - pulse) * 0.9), 3.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for i: int in salvage_left:
 			_draw_salvage(i)
@@ -64,100 +95,112 @@ func _draw() -> void:
 		_draw_winch_reach()
 
 
-# --- Hot currents: glowing ribbons of gas that flow, with bright streaks showing which way ---
+# --- Hot currents: rivers of glowing gas inside the storm. A shader paints them, so they fray into the cloud ---
 
-func _draw_floor() -> void:
+func _draw_embers() -> void:
 	var top: float = (flight.height - T.FLOOR_TOP) * T.UNIT
 	if top > 2600.0:
 		return
-	for k: int in 4:
-		var y: float = top + 70.0 * float(k)
-		var pts: PackedVector2Array = PackedVector2Array()
-		for i: int in 33:
-			var px: float = -3200.0 + 200.0 * float(i)
-			var world: float = px + flight.x * T.UNIT
-			pts.append(Vector2(px, y + sin(world * 0.0021 + _t * 0.4 + float(k)) * 40.0))
-		pts.append(Vector2(3200, y + 2600.0))
-		pts.append(Vector2(-3200, y + 2600.0))
-		draw_colored_polygon(pts, Color(1.0, 0.45 + 0.1 * float(k), 0.16, 0.10))
+	var from: float = top - 240.0
+	var pts: PackedVector2Array = PackedVector2Array([Vector2(-3200, from), Vector2(3200, from), Vector2(3200, top + 2600.0), Vector2(-3200, top + 2600.0)])
+	var uvs: PackedVector2Array = PackedVector2Array()
+	for q: Vector2 in pts:
+		uvs.append(Vector2(q.x / T.UNIT + flight.x, (q.y - top) / T.UNIT))
+	RenderingServer.canvas_item_add_triangle_array(_glow.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([Color.WHITE]), uvs)
+
+
+func _draw_currents() -> void:
+	for c: Storm.Current in flight.storm.currents:
+		_draw_current(c)
 
 
 func _draw_current(c: Storm.Current) -> void:
 	var middle: float = Storm.gap(flight.x, c.x)
 	if absf(middle) > c.half + 85.0 or absf(flight.height - c.h) > 70.0:
 		return
-	var steps: int = 34
+	var steps: int = 48
 	var rich: float = clampf(c.heat / 5.8, 0.3, 1.0)
-	for layer: int in 4:
-		var wide: float = [1.5, 1.0, 0.66, 0.3][layer]
-		# A strip of triangles, so the thin ends always draw properly.
-		var pts: PackedVector2Array = PackedVector2Array()
-		var order: PackedInt32Array = PackedInt32Array()
-		for i: int in steps + 1:
-			var along: float = lerpf(-c.half, c.half, float(i) / float(steps))
-			var y: float = (flight.height - flight.storm.current_height(c, along)) * T.UNIT
-			var t: float = flight.storm.current_thickness(c, along) * T.UNIT * wide
-			t *= 1.0 + 0.07 * sin(along * 0.5 + _t * 1.8 + float(layer))
-			var px: float = (middle + along) * T.UNIT
-			pts.append(Vector2(px, y - t))
-			pts.append(Vector2(px, y + t))
-			if i > 0:
-				order.append_array(PackedInt32Array([i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2]))
-		var col: Color = [Color("c2452a"), Color("e8702e"), HOT, HOTTER][layer]
-		col.a = [0.2, 0.36, 0.5, 0.62][layer] * lerpf(0.75, 1.1, rich)
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, pts, PackedColorArray([col]))
-	# Streaks. Richer currents have more.
-	var way: float = signf(c.drift)
-	for k: int in int(10.0 + 18.0 * rich):
-		var q: float = fmod(float(k) * 0.618 + _t * 0.07, 1.0)
-		var along: float = lerpf(-c.half * 0.93, c.half * 0.93, q if way > 0.0 else 1.0 - q)
-		var lane: float = sin(float(k) * 4.1) * 0.75
-		var pts: PackedVector2Array = PackedVector2Array()
-		for i: int in 5:
-			var a: float = along - way * 0.9 * float(i)
-			if absf(a) < c.half:
-				var y: float = flight.storm.current_height(c, a) + lane * flight.storm.current_thickness(c, a)
-				pts.append(Vector2(middle + a, flight.height - y) * Vector2(T.UNIT, T.UNIT))
-		if pts.size() > 1:
-			draw_polyline(pts, Color(HOTTER, 0.75 * sin(q * PI)), 5.0)
-			draw_circle(pts[0], 7.0, Color(HOTTER, 0.9 * sin(q * PI)))
+	# One wide strip. The shader is told how thick the current really is at each point, and fades out from there.
+	var pts: PackedVector2Array = PackedVector2Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var cols: PackedColorArray = PackedColorArray()
+	var order: PackedInt32Array = PackedInt32Array()
+	for i: int in steps + 1:
+		var along: float = lerpf(-c.half, c.half, float(i) / float(steps))
+		var y: float = (flight.height - flight.storm.current_height(c, along)) * T.UNIT
+		var thick: float = flight.storm.current_thickness(c, along)
+		var reach: float = thick * 2.6 + 1.5
+		var px: float = (middle + along) * T.UNIT
+		var info: Color = Color(rich, 0.5 + 0.5 * signf(c.drift), thick / 16.0, 1.0)
+		pts.append(Vector2(px, y - reach * T.UNIT))
+		pts.append(Vector2(px, y + reach * T.UNIT))
+		uvs.append(Vector2(along + c.phase * 37.0, -reach))
+		uvs.append(Vector2(along + c.phase * 37.0, reach))
+		cols.append(info)
+		cols.append(info)
+		if i > 0:
+			order.append_array(PackedInt32Array([i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2]))
+	RenderingServer.canvas_item_add_triangle_array(_vapor.get_canvas_item(), order, pts, cols, uvs)
 
 
-# --- Rough patches: dark, spinning knots of cloud with jagged edges and lightning ---
+# --- Rough patches: dark knots of cloud that turn slowly, lit from inside by lightning ---
+
+func _draw_patches() -> void:
+	for p: Storm.Patch in flight.storm.patches:
+		_draw_patch(p)
+
+
+## How bright a patch's lightning is right now, and which way each bolt points.
+func _lightning(p: Storm.Patch, near: float) -> Array[Vector2]:
+	var bolts: Array[Vector2] = []
+	for k: int in 3:
+		var beat: float = fmod(_t * (0.8 + near) + float(k) * 0.37 + p.phase, 1.0)
+		if beat <= 0.28:
+			bolts.append(Vector2(floorf(_t * (0.8 + near) + float(k) * 0.37 + p.phase) * 2.1 + float(k) * 2.0, 1.0 - beat * 3.0))
+	return bolts
+
+
+func _patch_at(p: Storm.Patch) -> Vector2:
+	return Vector2(Storm.gap(flight.x, p.x), flight.height - p.h) * T.UNIT
+
 
 func _draw_patch(p: Storm.Patch) -> void:
-	var at: Vector2 = Vector2(Storm.gap(flight.x, p.x), flight.height - p.h) * T.UNIT
+	var at: Vector2 = _patch_at(p)
 	if absf(at.x) > 3400.0 or absf(at.y) > 2300.0:
 		return
 	var r: float = p.r * T.UNIT
 	var near: float = clampf(1.0 - (at.length() - r - 500.0) / 900.0, 0.0, 1.0)
-	# A dark thunderhead, with lumps of cloud going round it. Its pale rim is where it starts to hit you.
-	for layer: int in 3:
-		var grow: float = [9.0, 0.0, 0.0][layer]
-		var col: Color = [Color("a99ce8"), Color("2a2344"), Color("14102a")][layer]
-		var out: float = [0.76, 0.76, 0.45][layer]
-		draw_circle(at, r * out + grow, col)
-		for k: int in 11:
-			var a: float = TAU * float(k) / 11.0 + _t * (0.5 if layer < 2 else 0.9)
-			var lump: float = r * (0.2 + 0.05 * sin(float(k) * 2.7 + p.phase))
-			draw_circle(at + Vector2.from_angle(a) * r * (0.78 if layer < 2 else 0.42), lump + grow, col)
-	for arm: int in 3:
-		var curl: PackedVector2Array = PackedVector2Array()
-		for k: int in 16:
-			var q: float = float(k) / 15.0
-			curl.append(at + Vector2.from_angle(TAU * float(arm) / 3.0 + _t * 1.7 + q * 3.4) * r * (0.08 + 0.8 * q))
-		draw_polyline(curl, Color("cfc6ff", 0.75), 9.0)
-	# Lightning. It flickers more when you're close.
-	for k: int in 3:
-		var beat: float = fmod(_t * (0.8 + near) + float(k) * 0.37 + p.phase, 1.0)
-		if beat > 0.28:
+	var flash: float = 0.0
+	for b: Vector2 in _lightning(p, near):
+		flash = maxf(flash, b.y)
+	var wide: float = 1.4
+	var pts: PackedVector2Array = PackedVector2Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		pts.append(at + corner * r * wide)
+		uvs.append(corner * wide)
+	var info: Color = Color(fmod(p.phase * 0.137, 1.0), near, flash, 1.0)
+	RenderingServer.canvas_item_add_triangle_array(_heads.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([info, info, info, info]), uvs)
+
+
+## Thin, forked lightning inside each patch. It flickers more when you're close.
+func _draw_bolts() -> void:
+	for p: Storm.Patch in flight.storm.patches:
+		var at: Vector2 = _patch_at(p)
+		if absf(at.x) > 3400.0 or absf(at.y) > 2300.0:
 			continue
-		var a: float = floorf(_t * (0.8 + near) + float(k) * 0.37 + p.phase) * 2.1 + float(k) * 2.0
-		var bolt: PackedVector2Array = PackedVector2Array()
-		for i: int in 6:
-			var q: float = 0.15 + 0.95 * float(i) / 5.0
-			bolt.append(at + Vector2.from_angle(a + (0.16 if i % 2 == 0 else -0.16)) * r * q)
-		draw_polyline(bolt, Color("fff6c8", 1.0 - beat * 3.0), 8.0)
+		var r: float = p.r * T.UNIT
+		var near: float = clampf(1.0 - (at.length() - r - 500.0) / 900.0, 0.0, 1.0)
+		for b: Vector2 in _lightning(p, near):
+			var bolt: PackedVector2Array = PackedVector2Array()
+			for i: int in 9:
+				var q: float = 0.08 + 0.72 * float(i) / 8.0
+				var kink: float = sin(b.x * 7.3 + float(i) * 2.4) * 0.22 + sin(b.x * 3.1 + float(i) * 5.7) * 0.12
+				bolt.append(at + Vector2.from_angle(b.x + kink * (1.0 - q * 0.5)) * r * q)
+			draw_polyline(bolt, Color("b9b4ff", 0.22 * b.y), 16.0)
+			draw_polyline(bolt, Color("fffbe6", b.y), 3.0)
+			var fork: PackedVector2Array = PackedVector2Array([bolt[4], bolt[4] + Vector2.from_angle(b.x + 0.7) * r * 0.16, bolt[4] + Vector2.from_angle(b.x + 0.45) * r * 0.3])
+			draw_polyline(fork, Color("fffbe6", b.y * 0.8), 2.0)
 
 
 # --- The wrecks ---
@@ -166,21 +209,22 @@ func _draw_patch(p: Storm.Patch) -> void:
 func _draw_winch_reach() -> void:
 	var r: Rect2 = Flight.WINCH_REACH
 	var a: float = show_winch_reach * (1.0 if wreck_ready else 0.8)
-	var col: Color = Color(PAPER, a)
+	var col: Color = Color(Color("e9b84e") if wreck_ready else Color("efe3c6"), a * (1.0 if wreck_ready else 0.7))
 	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 		var in_x: float = signf(r.get_center().x - corner.x)
 		var in_y: float = signf(r.get_center().y - corner.y)
 		for d: Vector2 in [Vector2(in_x, 0), Vector2(0, in_y)]:
-			draw_line(corner, corner + d * 120.0, Color(DARK, a * 0.8), 26.0)
-			draw_line(corner, corner + d * 120.0, col, 15.0)
+			draw_line(corner - d * 5.0, corner + d * 78.0, Color(DARK, a * 0.6), 11.0)
+			draw_line(corner - d * 2.5, corner + d * 75.0, col, 5.0)
 	if wreck_ready:
 		var ring: Vector2 = boiler_spot(flight) + Vector2(0, -45)
-		draw_arc(ring, 84.0, 0.0, TAU, 32, col, 9.0)
+		draw_arc(ring, 84.0, 0.0, TAU, 48, Color(DARK, a * 0.5), 8.0)
+		draw_arc(ring, 84.0, 0.0, TAU, 48, col, 3.5)
 
 
 ## The same crates you bring aboard.
 func _draw_salvage(i: int) -> void:
-	var kind: int = Crate.Kind.get(String(T.SALVAGE[i][0]).to_upper())
+	var kind: int = Crate.Kind.get(String(World.salvage()[i][0]).to_upper())
 	var size: Vector2 = Crate.SIZES[kind]
 	Crate.draw_box(self, kind, int(Crate.INSIDE[kind].get("scrap", 0)), salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0)
 
@@ -189,7 +233,16 @@ func _tint(c: Color, m: Color) -> Color:
 	return Color(c.r, c.g, c.b, c.a * m.a)
 
 
+static var _wreck_picture: Texture2D = null
+
+
 func _draw_wreck() -> void:
+	if _wreck_picture == null and ResourceLoader.exists("res://pictures/wreck.png"):
+		_wreck_picture = load("res://pictures/wreck.png")
+	if _wreck_picture != null:
+		# The painted wreck. Its deck sits where the salvage crates stand.
+		draw_texture_rect(_wreck_picture, Rect2(-309.0, -190.0, 559.5, 379.5), false)
+		return
 	var m: Color = Color.WHITE
 	var hull: PackedVector2Array = PackedVector2Array([
 		Vector2(-170, -14), Vector2(120, -14), Vector2(160, -60), Vector2(190, -50), Vector2(150, 60),
@@ -222,8 +275,13 @@ func _draw_next_far_away() -> void:
 	var clear: float = next_seen * clampf(1.0 - flight.in_storm() * 5.0, 0.0, 1.0)
 	if clear <= 0.0:
 		return
-	var away: Vector2 = offset_to(flight, T.NEXT_WRECK)
-	var at: Vector2 = Vector2(clampf(away.x * 0.05, -900.0, 620.0), -440.0 + clampf(away.y * 0.08, -60.0, 160.0))
+	var away: Vector2 = offset_to(flight, World.next_at())
+	var at: Vector2 = Vector2(clampf(away.x * 0.05, -900.0, 620.0), -440.0 + clampf(away.y * 0.2, -60.0, 420.0))
+	if World.next_place()["kind"] == World.LIGHT:
+		var glow: float = 0.75 + 0.25 * sin(_t * 1.3)
+		for k: int in 5:
+			draw_circle(at + Vector2(0, 240), 150.0 - 26.0 * float(k), Color(1.0, 0.78, 0.45, 0.09 * clear * glow))
+		return
 	draw_set_transform(at + Vector2(0, sin(_t * 0.6) * 5.0), -0.04, Vector2(0.95, 0.95))
 	var m: Color = Color(1, 1, 1, clear)
 	var body: PackedVector2Array = PackedVector2Array([
@@ -237,7 +295,39 @@ func _draw_next_far_away() -> void:
 		var on: float = 0.65 + 0.35 * sin(_t * 1.7 + p.x + p.y)
 		draw_rect(Rect2(p - Vector2(8, 10), Vector2(16, 20)), _tint(Color("ffe9a0") * Color(1, 1, 1, on), m))
 	var size: Vector2 = T.TANKS[1]["size"]
-	Ship.draw_tank(self, Vector2(60, -18), size, 0.55, _t, clear)
+	var gives: String = World.next_place()["gives"]
+	if gives == "tank":
+		Ship.draw_tank(self, Vector2(60, -18), size, 0.55, _t, clear)
+	else:
+		draw_circle(Vector2(60, -18.0 - size.y * 0.5), 52.0, _tint(Color("2d2231"), m))
+		Art.draw_thing(self, gives, Vector2(60, -18.0 - size.y * 0.5), 2.6)
 	var pulse: float = fmod(_t * 0.6, 1.0)
 	draw_arc(Vector2(60, -18.0 - size.y * 0.5), 95.0 + 60.0 * pulse, 0.0, TAU, 32, Color(1, 0.96, 0.8, (1.0 - pulse) * clear), 5.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Deep Light: a warm glow at the bottom of the storm, with a ship moored in it. You only have to reach it.
+func _draw_light(w: Vector2) -> void:
+	if absf(w.x) > 5200.0 or absf(w.y) > 3600.0:
+		return
+	var glow: float = 0.8 + 0.2 * sin(_t * 1.1)
+	for k: int in 7:
+		draw_circle(w, 760.0 - 100.0 * float(k), Color(1.0, 0.74, 0.4, 0.07 * glow))
+	draw_set_transform(w + Vector2(0, sin(_t * 0.5) * 6.0), 0.0, Vector2(1.5, 1.5))
+	var body: PackedVector2Array = PackedVector2Array([
+		Vector2(-230, -20), Vector2(210, -20), Vector2(170, 70), Vector2(-180, 70)])
+	var edge: PackedVector2Array = body.duplicate()
+	edge.append(body[0])
+	draw_colored_polygon(body, Color("5a4a52"))
+	draw_polyline(edge, DARK, 5.0)
+	for bx: float in [-140.0, 0.0, 140.0]:
+		draw_line(Vector2(bx, -20), Vector2(bx, -150), DARK, 5.0)
+		draw_circle(Vector2(bx, -210), 74.0, DARK)
+		draw_circle(Vector2(bx, -210), 69.0, Color("d9b98a"))
+	for p: Vector2 in [Vector2(-150, 20), Vector2(-90, 20), Vector2(-30, 20), Vector2(30, 20), Vector2(90, 20), Vector2(150, 20)]:
+		draw_rect(Rect2(p - Vector2(9, 12), Vector2(18, 24)), Color("ffe9a0", 0.7 + 0.3 * sin(_t * 1.7 + p.x)))
+	# Her lamp, at the masthead.
+	draw_line(Vector2(0, -280), Vector2(0, -350), DARK, 6.0)
+	draw_circle(Vector2(0, -366), 26.0 + 4.0 * sin(_t * 2.0), Color("ffe9a0", 0.5))
+	draw_circle(Vector2(0, -366), 14.0, Color("fff6d8"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -6,6 +6,7 @@ extends Node2D
 ## the steady view. Because the floors never move under anyone's feet, walking doesn't jitter.
 
 const T := preload("res://tuning.gd")
+const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
@@ -14,22 +15,29 @@ const Weather := preload("res://weather.gd")
 const Crate := preload("res://crate.gd")
 const Player := preload("res://player.gd")
 const Sounds := preload("res://sounds.gd")
+const Music := preload("res://music.gd")
 const Fx := preload("res://fx.gd")
 const Hud := preload("res://hud.gd")
 const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
+const WreckDeck := preload("res://wreck_deck.gd")
+const Shield := preload("res://effects/shield.gd")
 const Place := preload("res://place.gd")
 const Pipes := preload("res://pipes.gd")
+const Save := preload("res://save.gd")
+const Tech := preload("res://tech.gd")
+const Jobs := preload("res://jobs.gd")
+const Settings := preload("res://settings.gd")
 const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
 
 ## The cargo at the start: what it is, then where its bottom edge sits.
 const START: Array[Array] = [
-	[Crate.Kind.PUMPKIN, Vector2(-490, Ship.UPPER_Y)],
-	[Crate.Kind.BOTTLES, Vector2(-425, 0)],
-	[Crate.Kind.FISH, Vector2(358, Ship.HOLD_FLOOR)],
-	[Crate.Kind.BOTTLES, Vector2(264, Ship.HOLD_FLOOR)],
-	[Crate.Kind.APPLES, Vector2(92, 0)],
+	[Crate.Kind.PUMPKIN, Vector2(-180, Ship.UPPER_Y)],
+	[Crate.Kind.BOTTLES, Vector2(-300, 0)],
+	[Crate.Kind.FISH, Vector2(-260, Ship.HOLD_FLOOR)],
+	[Crate.Kind.BOTTLES, Vector2(-180, Ship.HOLD_FLOOR)],
+	[Crate.Kind.APPLES, Vector2(200, 0)],
 ]
 ## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
@@ -63,6 +71,10 @@ var lost: Array[String] = []
 ## "", "go" or "dive".
 var choice: String = ""
 var next_seen: bool = false
+## Counts down to telling you about a side wreck the sonar has found.
+var _echo_note: float = 0.0
+## Counts down to the job board coming up after you stop beside a raft.
+var _jobs_wait: float = 0.0
 ## While choosing: how long you've been flying each way, from 0 to 1.
 var going: float = 0.0
 var diving: float = 0.0
@@ -80,6 +92,8 @@ var _look: Vector2 = Vector2(50, -110)
 var _zoom: float = T.ZOOM_HOME
 ## How far players have zoomed in at the wheel. It's remembered for next time, even after starting again.
 var wheel_zoom: float = 1.0
+## For taking pictures: hold the view at this zoom.
+var zoom_fixed: float = 0.0
 var _zoom_quick: float = 0.0
 ## Counts down while the camera pulls back to show the new wreck.
 var _reveal: float = 0.0
@@ -95,7 +109,6 @@ var _was_connected: bool = false
 var _connected_for: float = 0.0
 var _choice_time: float = 0.0
 var _creak_wait: float = 1.0
-var _hen_wait: float = 2.0
 var _flash: float = 0.0
 var _flash_wait: float = 3.0
 var _steam_wait: float = 0.0
@@ -110,6 +123,16 @@ var _start_weight: float = 0.0
 var _warned: Dictionary[Storm.Patch, bool] = {}
 var _was_rough: bool = false
 var _first_break: bool = false
+## A check is running, so the restart key works and nothing is saved or loaded.
+var checking: bool = false
+## The checks can turn this off to play as a new player does, with no scope until the Sonar set is built.
+var scope_at_start: bool = true
+var music: Music
+var settings: Settings = Settings.new()
+## You've read the first end card and carried on, so the voyage goes on from place to place.
+var _carried_on: bool = false
+var _save_wait: float = 0.0
+var _ending_shown: bool = false
 
 
 func _ready() -> void:
@@ -140,18 +163,51 @@ func _ready() -> void:
 	add_child(_camera)
 	_sounds = Sounds.new()
 	add_child(_sounds)
+	music = Music.new()
+	add_child(music)
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
 	hud = Hud.new()
 	hud.flight = ship.flight
 	hud.to_screen = _screen
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--check") or arg.begins_with("--demo"):
+			settings.live = false
+	settings.load_file()
+	settings.apply_all()
+	hud.settings = settings
+	music.is_title = hud.is_title
 	layer.add_child(hud)
+	set_steady(settings.steady)
 	hud.restart_chosen.connect(restart)
+	hud.continue_chosen.connect(_on_continue)
+	hud.new_voyage_chosen.connect(_on_new_voyage)
+	hud.title_chosen.connect(_on_title)
+	hud.jobs_asked.connect(func() -> void: hud.show_jobs(World.at_station(), String(World.place()["name"]) if World.at_station() else ""))
+	hud.job_taken.connect(func(_key: String) -> void:
+		_sounds.play("click", 0.5, 1.0)
+		save_now())
+	hud.job_handed_in.connect(func(_key: String) -> void:
+		_sounds.play("bell", 0.6, 1.3)
+		save_now())
+	hud.blueprint_worked.connect(func(key: String) -> void:
+		ship.refresh_built()
+		_sounds.play("bell", 0.6, 1.1)
+		_sounds.play("clang", 0.5, 1.2)
+		if Tech.card(key).get("fit", false):
+			hud.say(World.UPGRADES[key]["fitted"], 6.0)
+		save_now())
+	hud.quit_chosen.connect(func() -> void:
+		hands.let_go()
+		if not checking:
+			Save.write(self, save_file)
+		get_tree().quit())
+	hud.end_closed.connect(_carry_on)
 	hud.steady_chosen.connect(set_steady)
-	hud.sound_chosen.connect(func(on: bool) -> void:
-		AudioServer.set_bus_mute(0, not on)
-		hud.refresh_menu(steady, on))
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--check") or arg.begins_with("--demo"):
+			checking = true
 	restart()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
@@ -159,6 +215,10 @@ func _ready() -> void:
 			robot.set("game", self)
 			robot.set("mode", arg)
 			add_child(robot)
+	if not checking:
+		get_tree().paused = true
+		hud.show_title(Save.summary())
+		_title_view()
 
 
 ## Thin clouds that pass in front of the ship.
@@ -192,6 +252,7 @@ func _add_controls() -> void:
 	_bind("labels", [KEY_ALT], [JOY_BUTTON_X])
 	_bind("build", [KEY_B], [JOY_BUTTON_B])
 	_bind("inventory", [KEY_TAB, KEY_I], [JOY_BUTTON_LEFT_SHOULDER])
+	_bind("logbook", [KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
@@ -281,6 +342,13 @@ func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: flo
 func restart() -> void:
 	if hands != null:
 		hands.unhook()
+	World.reset()
+	_carried_on = false
+	_ending_shown = false
+	_save_wait = T.SAVE_EVERY
+	hud.end_carries_on = not checking
+	hud.end_pictures = true
+	hud.log_pages.clear()
 	get_tree().paused = false
 	for c: Crate in crates:
 		c.queue_free()
@@ -288,6 +356,8 @@ func restart() -> void:
 	if player != null:
 		player.queue_free()
 	flight = Flight.new()
+	# The robot's checks were written with the scope there from the start.
+	flight.sonar_built = checking and scope_at_start
 	ship.flight = flight
 	ship.home_glow = 0.0
 	ship.refresh_built()
@@ -324,7 +394,7 @@ func restart() -> void:
 		_level_moment += c.mass * c.trim_x
 		_start_weight += c.mass
 	player = Player.new()
-	player.setup(Vector2(-60, 0))
+	player.setup(Vector2(140, 0))
 	player.crates = crates
 	_connect_player()
 	add_child(player)
@@ -332,7 +402,7 @@ func restart() -> void:
 	winch.flight = flight
 	winch.crates = crates
 	winch.make_crate = _bring_salvage
-	winch.salvage_left.assign(range(T.SALVAGE.size()))
+	winch.salvage_left.assign(range(World.salvage().size()))
 	_view.salvage_left = winch.salvage_left
 	ship.winch = winch
 	_hook_was = winch.hook()
@@ -350,10 +420,30 @@ func restart() -> void:
 	hands.tip.connect(_tell)
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
+	hands.grapple.connect(_grapple)
+	hands.cast_off.connect(_cast_off)
+	boarding = not checking or boarding_in_checks
+	bubble = 0.0
+	if is_instance_valid(_bubble_view):
+		_bubble_view.queue_free()
+	_bubble_view = null
+	winch.board_mode = boarding
+	hands.boarding = boarding
+	grappled = false
+	docked = false
+	_wreck_crates.clear()
+	Ship.extra_deck = Rect2()
+	_view.hide_wreck = false
+	if _wreck == null:
+		_wreck = WreckDeck.new()
+		add_child(_wreck)
+	_wreck.set_docked(false)
+	_wreck.visible = false
 	hands.built.connect(_on_built)
 	hands.gained.connect(hud.pop)
+	hands.fitted.connect(_on_fitted)
 	hud.new_run()
-	hud.say("Wreck detected! There's not enough heat to reach it. Dive into the storm for more.", 8.0)
+	hud.say("There's a wreck out there, but you don't have the heat to reach it yet. Dive into the storm for more.", 8.0)
 
 
 func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
@@ -374,13 +464,16 @@ func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
 	c.reset_physics_interpolation()
 	if kind == Crate.Kind.JUNK:
-		_tell("junk", "Junk is heavy, but open it and it's scrap for the forge.", 5.0)
+		_tell("junk", "Junk is heavy to carry, but once you open it it's scrap for the forge.", 5.0)
 	return c
 
 
 func set_steady(on: bool) -> void:
 	steady = on
-	hud.refresh_menu(steady, hud.sound_on)
+	if settings.steady != on:
+		settings.steady = on
+		settings.save_file()
+	hud.steady = on
 
 
 ## Says something once per trip.
@@ -392,7 +485,7 @@ func _tell(key: String, text: String, seconds: float = 5.0) -> void:
 
 func _connect_player() -> void:
 	player.stepped.connect(func() -> void: _sounds.play("step", 0.22))
-	player.jumped.connect(func() -> void: _sounds.play("whoosh", 0.16, 1.8))
+	player.jumped.connect(func() -> void: _sounds.play("step", 0.3, 0.8))
 	player.landed.connect(func(speed: float) -> void:
 		_sounds.play("knock", clampf(speed / 1500.0, 0.1, 0.5), 0.8)
 		_fx.dust(player.feet(), 5, 0.7))
@@ -446,13 +539,13 @@ func _use_things(dt: float) -> void:
 # --- Choosing what's next: you do it by flying there ---
 
 func _step_choice(dt: float, sideways: float, up: float) -> void:
-	if not next_seen or choice != "":
+	if not next_seen or choice != "" or _carried_on or World.index != 0:
 		return
 	if absf(sideways) > 0.15 or absf(up) > 0.15:
 		_steered = true
 	if not _steered:
 		return
-	var way: float = signf(T.NEXT_WRECK.x - flight.x)
+	var way: float = signf(World.next_at().x - flight.x)
 	if flight.climb_speed < -1.0:
 		diving = minf(1.0, diving + dt / T.CHOOSE_TIME)
 		going = maxf(0.0, going - dt / T.CHOOSE_TIME)
@@ -477,19 +570,19 @@ func _choose(what: String) -> void:
 
 
 func _step_ending(dt: float) -> void:
-	if choice == "" or hud.is_ended():
+	if choice == "" or hud.is_ended() or _ending_shown:
 		return
 	_choice_time += dt
 	if _choice_time < 4.0:
 		return
 	var lines: Array[String] = []
 	var title: String = "You headed for the new wreck" if choice == "go" else "You dived for more heat first"
-	var enough: bool = flight.reach(T.NEXT_WRECK.x) > T.NEXT_WRECK.y
+	var enough: bool = flight.reach(World.next_at().x) > World.next_at().y
 	if choice == "go":
-		lines.append("You've got enough heat to get there." if enough else "You don't have enough heat yet. You'll have to find more on the way.")
+		lines.append("You've got enough heat to get there." if enough else "You don't have enough heat yet, so you'll have to find more on the way.")
 	else:
-		lines.append("You already had enough to get there. Now you'll have some to spare." if enough else "You needed more heat to get there. Now you'll have a better chance.")
-	lines.append("It has a bigger tank, so you could carry much more heat.")
+		lines.append("You already had enough to get there, and now you'll have some to spare." if enough else "You needed more heat to get there, and now you'll have a better chance.")
+	lines.append("Its strongbox should have something for the Blueprints at the forge.")
 	lines.append(_boiler_words())
 	lines.append(_pipe_words())
 	if flight.room_built:
@@ -514,7 +607,9 @@ func _list(words: Array[String]) -> String:
 # --- Every step ---
 
 func _physics_process(dt: float) -> void:
-	if Input.is_action_just_pressed("restart"):
+	if hud.is_ended() and hud.end_carries_on and hud.end_age() > 1.2 and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("grab")):
+		hud.close_end()
+	if checking and Input.is_action_just_pressed("restart"):
 		restart()
 		return
 	_lean_was = flight.lean
@@ -523,11 +618,13 @@ func _physics_process(dt: float) -> void:
 	_use_things(dt)
 	_weigh_cargo()
 	flight.step(dt)
+	_step_dock(dt)
 	var down: Vector2 = Vector2.DOWN.rotated(-flight.lean)
 	_set_gravity(down)
 	_fx.gravity_dir = down
 	player.gravity_dir = down
 	player.step(dt)
+	_step_air(dt)
 	var moving: float = 0.0
 	var rattle: float = 0.0
 	for c: Crate in crates:
@@ -536,14 +633,15 @@ func _physics_process(dt: float) -> void:
 			continue
 		if c.trembling():
 			rattle = maxf(rattle, 0.4 + 0.6 * c.strain)
-			_tell("slip", "The cargo's starting to slip. You can tie it down.", 4.0)
+			_tell("slip", "The cargo's starting to slip, and you can tie it down if you get to it.", 4.0)
 		var fast: float = c.linear_velocity.length()
 		if c.supported:
 			moving += clampf((fast - 15.0) / 300.0, 0.0, 1.0) * sqrt(c.mass)
 		_check_overboard(c, down)
 	_sounds.set_loop("scrape", minf(0.5, moving * 0.3), 0.75 + minf(0.5, moving * 0.25))
-	_sounds.set_loop("rattle", maxf(rattle * 0.22, flight.rough * 0.3))
+	_sounds.set_loop("rattle", maxf(rattle * 0.22, maxf(flight.rough * 0.3, flight.buffet * 0.12)))
 	var storm: float = minf(1.0, flight.in_storm() * 1.8)
+	music.choose(on_wreck(), flight.in_storm())
 	var rushing: float = Vector2(flight.speed, flight.climb_speed).length()
 	_sounds.set_loop("wind", 0.08 + storm * 0.4 + rushing * 0.02 + flight.rough * 0.3, 0.8 + storm * 0.3 + rushing * 0.03)
 	_sounds.set_loop("roll", storm * 0.16 + flight.rough * 0.4, 0.6)
@@ -554,6 +652,7 @@ func _physics_process(dt: float) -> void:
 	_step_story(dt)
 	_step_mood(dt, storm)
 	_step_ending(dt)
+	_step_voyage(dt)
 
 
 func _weigh_cargo() -> void:
@@ -564,6 +663,9 @@ func _weigh_cargo() -> void:
 		# Once a crate's opened, its weight is in the stores, in the middle. A swinging crate rocks the ship more.
 		if c.unpacked:
 			continue
+		# What stands on the wreck is the wreck's to carry, not yours.
+		if docked and c.position.x > Ship.DECK_RIGHT + 150.0 and not c.hung:
+			continue
 		var off: bool = c.lost or c.over_edge
 		if not off:
 			moment += c.mass * c.position.x * (T.HOOK_WEIGHT if c.hung else 1.0)
@@ -573,7 +675,7 @@ func _weigh_cargo() -> void:
 	if flight.room_built:
 		now += T.ROOM_WEIGHT
 		moment += T.ROOM_WEIGHT * flight.room_at.x
-	if not player.overboard:
+	if not player.overboard and not on_wreck():
 		moment += player.position.x * T.PLAYER_WEIGHT
 	flight.cargo_moment = moment
 	flight.cargo_lost = _start_weight - now
@@ -603,7 +705,7 @@ func _check_overboard(c: Crate, down: Vector2) -> void:
 		c.set_deferred("freeze", true)
 		lost.append(Crate.NAMES[c.kind])
 		if choice == "":
-			hud.say("The %s went overboard. That makes the ship a bit lighter." % Crate.NAMES[c.kind], 3.0)
+			hud.say("The %s went overboard, which at least makes the ship a bit lighter." % Crate.NAMES[c.kind], 3.0)
 
 
 ## Short messages when something changes. They say what happened, not what to do next.
@@ -621,41 +723,43 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
-		_tell("broken", "Broken parts still work, but badly. Build a new one over it to fix it.", 6.0)
+		_tell("broken", "A broken part still works, only badly, until you build a new one over it.", 6.0)
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
-		hud.alert("The scoop got knocked shut! Reel it all the way in, then lower it again.", 4.5)
+		hud.alert("The scoop got knocked shut, so reel it all the way in and lower it again.", 4.5)
 	var hit: bool = flight.rough > 0.02
 	if hit and not _was_rough:
 		_sounds.play("boom", 0.5 + 0.4 * flight.rough, 0.7)
 		_bump(0.5)
-		_tell("rough", "A rough patch! Stay in it too long, and something will break.", 5.0)
+		_tell("rough", "You're in a rough patch, and if you stay in it too long something will break.", 5.0)
 	_was_rough = hit
 	if hit:
 		_bump(flight.rough * dt * 4.0)
+	else:
+		_bump(flight.buffet * dt * 0.9)
 	if flight.flow_scoop > 0.1:
-		_tell("gathering", "The scoop's in a hot current. Fly along with it to fill the tank.", 4.5)
+		_tell("gathering", "The scoop has found a hot current, and flying along with it will fill the tank.", 4.5)
 		gathered = true
 	elif flight.scoop_out >= 1.0 and not flight.scoop_shut and not gathered and flight.height > T.STORM_TOP:
-		_tell("too_high", "No hot air up here. The glowing currents are down in the storm.", 5.0)
+		_tell("too_high", "There's no hot air this high up, because the glowing currents are down in the storm.", 5.0)
 	if flight.flow_vent > 0.05 and flight.tank > flight.tank_holds() - 0.5:
 		_tell("vent", "The tank's full, so the extra heat is going out of the vent.", 4.5)
-	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(T.WRECK.x) > T.WRECK.y + 2.0:
+	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(World.at().x) > World.at().y + 2.0:
 		_tell("enough", "There's enough heat to reach the wreck now.", 5.5)
 	if boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0:
-		_tell("wreck", "The wreck! Stop with it between the corner marks, then use the winch.", 6.0)
+		_tell("wreck", "You've found the wreck. Stop with it between the corner marks, then use the winch.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
-		_tell("no_power", "The tank's empty, so the propeller's stopped. The ship's coasting.", 4.5)
+		_tell("no_power", "The tank's empty, so the propeller has stopped and the ship is coasting.", 4.5)
 	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
 			and flight.parts.has(Flight.State.BROKEN) and absf(beacon_place().x - flight.x) > 110.0):
 		_tell("time", "The ship keeps going without you, so there's time to fix things.", 5.5)
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
-		_tell("floor", "Tank empty. The glowing clouds at the very bottom always have heat.", 6.0)
+		_tell("floor", "The tank is empty, but the glowing clouds at the very bottom always have heat.", 6.0)
 	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.boiler_built:
-		_tell("level", "The ship's tipping. Turn up the burner on the low side to level it.", 6.0)
+		_tell("level", "The ship's tipping, and turning up the burner on the low side will level it.", 6.0)
 	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
-		_tell("hungry", "The propeller uses more heat than you're gathering. Stop it at the wheel.", 6.0)
+		_tell("hungry", "The propeller is using more heat than you're gathering, so you may want to stop it at the wheel.", 6.0)
 	var stock: String = flight.stores.describe()
 	if stock != _stores_was:
 		hud.show_stores(flight.stores)
@@ -669,18 +773,18 @@ func _step_story(dt: float) -> void:
 		_fx.splinters(flight.boiler_at + Vector2(0, -35), 16, Color("ffe9a0"))
 		if not next_seen:
 			if flight.tank > 0.5:
-				hud.say("The boiler's alight! Home's warmer, and the ship's lighter and quicker.", 5.0)
+				hud.say("The boiler's alight, so home is warmer and the ship is lighter and quicker.", 5.0)
 			else:
-				hud.say("The boiler's connected. It'll warm the ship once there's heat in the tank.", 5.0)
+				hud.say("The boiler's connected and it'll warm the ship once there's heat in the tank.", 5.0)
 	_was_connected = on
 	_connected_for = _connected_for + dt if on else 0.0
 	if on and next_seen and _connected_for > 18.0 and not flight.pipes.pieces.any(func(p: Pipes.Piece) -> bool: return p.valve):
-		_tell("boiler_valve", "The boiler takes a little heat to keep warm. Shut its door, or a valve you build into its pipe, when heat's short.", 7.0)
-	if on and not next_seen and (flight.warmth >= flight.boiler_helps() * 0.8 or _connected_for > T.WARM_UP + 3.0):
+		_tell("boiler_valve", "The boiler uses a little heat to stay warm, so when heat's short you can shut its door or a valve in its pipe.", 7.0)
+	if on and not next_seen and World.index == 0 and (flight.warmth >= flight.boiler_helps() * 0.8 or _connected_for > T.WARM_UP + 3.0):
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
-		hud.say("A new wreck, with a bigger tank! Head there, or dive for more heat.", 8.0)
+		hud.say("Another wreck has shown up ahead, and you can head for it now or dive for more heat first.", 8.0)
 
 
 func _step_mood(dt: float, storm: float) -> void:
@@ -694,25 +798,21 @@ func _step_mood(dt: float, storm: float) -> void:
 		_flash = 1.0
 		_sounds.play("thunder", 0.35 + 0.5 * storm, randf_range(0.8, 1.1))
 	_flash = maxf(0.0, _flash - dt * 1.1)
-	_hen_wait -= dt * (3.0 if storm > 0.2 or absf(flight.lean) > 0.2 else 1.0)
-	if _hen_wait <= 0.0:
-		_hen_wait = randf_range(4.0, 9.0)
-		_sounds.play("cluck", 0.16, 1.0)
 	if flight.warmth > 0.3:
 		_steam_wait -= dt
 		if _steam_wait <= 0.0:
 			_steam_wait = 0.22
 			_fx.steam(flight.boiler_at + Vector2(14, -Ship.BOILER_SIZE.y - 14.0))
-	if choice == "" and (boiler_on_wreck() or next_seen):
+	if choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck()):
 		_ping_wait -= dt
 		if _ping_wait <= 0.0:
 			var strong: float = beacon_strength()
 			_ping_wait = lerpf(4.5, 1.2, strong)
-			_sounds.play("bell", 0.05 + 0.12 * strong, 2.0)
+			# The beacon used to ping here, a thin high tone every few seconds. It only shows on the scope now.
 
 
 func beacon_place() -> Vector2:
-	return T.NEXT_WRECK if next_seen else T.WRECK
+	return World.next_at() if next_seen else World.at()
 
 
 func beacon_strength() -> float:
@@ -755,9 +855,9 @@ func _process(dt: float) -> void:
 	_update_held()
 	_view.rotation = -lean_now
 	_view.next_seen = move_toward(_view.next_seen, 1.0 if next_seen else 0.0, dt)
-	var wreck_near: bool = boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0
+	var wreck_near: bool = boiler_on_wreck() and not grappled and StormView.boiler_spot(flight).length() < 1900.0
 	_view.show_winch_reach = move_toward(_view.show_winch_reach, 1.0 if wreck_near else 0.0, dt * 2.0)
-	_view.wreck_ready = boiler_on_wreck() and hands.wreck_in_reach()
+	_view.wreck_ready = boiler_on_wreck() and not grappled and hands.wreck_in_reach()
 	_update_warnings()
 	_move_camera(dt, shown, storm)
 	_drift += dt * 14.0
@@ -778,6 +878,7 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("lift", (flight.height - T.START_HEIGHT) * 8.0)
 	mat.set_shader_parameter("storm", storm)
 	mat.set_shader_parameter("cover", _cover)
+	mat.set_shader_parameter("flash", flash)
 	_update_hud()
 	_update_prompts()
 
@@ -853,15 +954,23 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 		want_zoom = T.ZOOM_WATCH
 	if hands.is_holding("winch") and choice == "":
 		want_zoom = T.ZOOM_WATCH
+	if on_wreck():
+		want_zoom = T.ZOOM_HOME * 0.85
 	_reveal = maxf(0.0, _reveal - dt)
 	if _reveal > 0.0 and not at_wheel and choice == "":
 		want_zoom = T.ZOOM_WATCH * 0.8
+	if zoom_fixed > 0.0:
+		want_zoom = zoom_fixed
 	_zoom_quick = maxf(0.0, _zoom_quick - dt)
 	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-(T.ZOOM_QUICK if _zoom_quick > 0.0 else T.ZOOM_SPEED) * dt))
 	_camera.zoom = Vector2(_zoom, _zoom)
 	var at: Vector2 = player.shown_position().rotated(shown)
-	var want: Vector2 = Vector2(50.0 + at.x * T.LOOK_AHEAD, -110.0)
-	if at_wheel or choice != "":
+	# Close in, the view stays on you. Far out, it shows the whole ship and only leans your way.
+	var close: float = clampf((_zoom - 0.8) / 0.8, 0.0, 1.0)
+	var want: Vector2 = Vector2(50.0 + at.x * T.LOOK_AHEAD, -110.0).lerp(Vector2(at.x, at.y - 50.0), close)
+	if on_wreck():
+		want = Vector2(at.x - 60.0, -90.0)
+	elif at_wheel or choice != "":
 		want = Vector2(flight.speed / T.FULL_SPEED * 520.0, -110.0 - flight.climb_speed * 32.0 + 160.0 * flight.scoop_out)
 	elif hands.is_holding("winch"):
 		want = Vector2(clampf(winch.hook().x * 0.55, -60.0, 520.0), -130.0)
@@ -926,7 +1035,7 @@ func _update_warnings() -> void:
 		if not _warned.has(p):
 			_warned[p] = true
 			_sounds.play("thunder", 0.5, 0.8)
-			_tell("warn", "There's a rough patch ahead! You can steer around it.", 4.0)
+			_tell("warn", "There's a rough patch ahead, and there's still time to steer around it.", 4.0)
 	hud.warnings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["seconds"] < b["seconds"])
 	if hud.warnings.size() > 2:
 		hud.warnings.resize(2)
@@ -940,13 +1049,36 @@ func _update_hud() -> void:
 	hands.refresh_panel()
 	hud.next_seen = next_seen
 	hud.goal = beacon_place()
+	var echo: int = World.side_here()
+	var raft_ahead: bool = echo >= 0 and World.SIDES[echo].get("station", false)
+	hud.echo = World.SIDES[echo]["at"] if echo >= 0 and next_seen and World.index > 0 and (flight.sonar_built or raft_ahead) else Vector2.INF
+	if _jobs_wait > 0.0:
+		_jobs_wait -= get_process_delta_time()
+		if _jobs_wait <= 0.0 and World.at_station():
+			hud.show_jobs(true, String(World.place()["name"]))
+	if _echo_note > 0.0:
+		_echo_note -= get_process_delta_time()
+		if _echo_note <= 0.0 and raft_ahead:
+			hud.say("Somebody is flashing a lamp off the route ahead, a little lower down. It looks like ships moored together, and you could stop beside them.", 8.0)
+		elif _echo_note <= 0.0 and echo >= 0:
+			hud.say("The sonar has picked up a second, fainter echo from a wreck off the route and lower down. If you want what's aboard, stop beside it.", 8.0)
 	hud.going = going
 	hud.diving = diving
 	hud.cards.clear()
 	for p: int in Flight.Part.size():
 		if flight.parts[p] == Flight.State.BROKEN:
 			hud.cards.append(BROKE[p])
-	hud.show_beacon = choice == "" and (boiler_on_wreck() or next_seen)
+	hud.scope_unlocked = flight.sonar_built
+	hud.show_beacon = choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck())
+	hud.choosing = next_seen and not _carried_on and World.index == 0
+	hud.objective = objective()
+	hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
+	var promised: String = Jobs.line(flight)
+	if promised != "" and choice == "" and not hud.is_title():
+		hud.pin = promised if hud.pin == "" else hud.pin + " " + promised
+	var target: Dictionary = World.next_place() if next_seen else World.place()
+	hud.beacon_words = "Wreck detected" if checking or World.index == 0 else String(target["name"])
+	hud.beacon_gives = String(World.next_place()["gives"])
 	hud.beacon_at = _sky_to_screen(StormView.offset_to(flight, beacon_place()))
 	hud.beacon_strength = beacon_strength()
 
@@ -1012,12 +1144,17 @@ func _update_prompts() -> void:
 			_prompt("up_down", "Up and down")
 			_prompt("left_right", "Speed")
 			_prompt("zoom", "Zoom")
+			if docked:
+				_prompt("jump", "Cast off the wreck")
 		"crank_left", "crank_right":
 			_prompt("up_down", "More or less heat")
 		"menu":
 			return
 		"winch":
 			_prompt("move_all", "Move the hook")
+			if boarding and winch.crate == null and winch.can_hook == null:
+				if not grappled and hands.wreck_close():
+					_prompt("jump", "Haul the wreck alongside")
 			if winch.crate != null and winch.is_resting():
 				_prompt("jump", "Unhook it")
 			elif winch.crate == null and winch.can_hook != null:
@@ -1102,36 +1239,154 @@ func _prompt_pipe() -> void:
 
 
 func _on_opened(c: Crate) -> void:
+	if c.kind >= Crate.Kind.BOILER:
+		# A strongbox belongs to the side wreck you're at, or else the earliest wreck whose page you haven't got yet.
+		if c.kind == Crate.Kind.FINDS and World.detour >= 0 and not World.at_station() and not World.pages.has(World.page_id()):
+			World.sides_done.append(World.detour)
+			_add_page(World.page_id())
+		else: for i: int in World.index + 1:
+			if World.PLACES[i]["gives"] == Crate.NAMES[c.kind] and not World.pages.has(i):
+				_add_page(i)
+				break
 	match c.kind:
 		Crate.Kind.BOILER:
-			hud.say("The boiler's in the stores. Press %s to build it where you want it." % hud.word_for("build"), 5.0)
+			hud.say("The boiler's in the stores now. Press %s when you've decided where it should go." % hud.word_for("build"), 5.0)
 		Crate.Kind.PLANS:
-			hud.say("Plans for a store room! It's on the build list now.", 4.5)
+			hud.say("Those were plans for a store room, and it's on the build list now.", 4.5)
 		Crate.Kind.JUNK:
-			hud.say("It's scrap now, in the stores. The forge can use it.", 4.0)
+			hud.say("The junk is scrap in the stores now, ready for the forge.", 4.0)
+		Crate.Kind.FINDS:
+			hud.say("The strongbox had papers and instruments in it, and the Blueprints at the forge can make use of them.", 6.0)
+			_show_next()
+		Crate.Kind.TANK, Crate.Kind.PROPELLER, Crate.Kind.PLATES:
+			hud.say("You've got the %s now, and you can fit it from the inventory, which opens with %s." % [World.UPGRADES[Crate.NAMES[c.kind]]["name"], hud.word_for("inventory")], 6.0)
 		_:
 			hud.say("The %s are in the stores now, in the middle of the ship." % Crate.NAMES[c.kind], 3.5)
 
 
 func _on_built(what: String) -> void:
 	if what == "valve":
-		hud.say("A valve! Tap %s to open or shut it, or hold to turn it bit by bit. The boiler only burns heat while it's open." % hud.word_for("grab"), 6.0)
+		hud.say("That's a valve. Tap %s to open or shut it, or hold to turn it a little at a time, because the boiler only burns heat while the valve is open." % hud.word_for("grab"), 6.0)
 	elif what == "boiler":
-		hud.say("Now lay pipe from the tank to it. Press %s and choose pipe." % hud.word_for("build"), 5.5)
+		hud.say("The boiler needs a pipe from the tank, so press %s and choose pipe." % hud.word_for("build"), 5.5)
+	elif what == "chart":
+		hud.say("You've started a chart, and you'll find it in the logbook, which opens with %s." % hud.word_for("logbook"), 6.5)
+	elif what == "sonar":
+		hud.say("The Sonar set is listening now. Its dial shows where the wreck is and warns you of rough weather before it reaches you.", 6.5)
+	elif what == "bubble":
+		hud.say("The Breath Bubble is running, and while there's heat in the tank the whole ship is good air.", 6.0)
 	else:
-		hud.say("The store room's built. Crates in there can't slide out.", 4.5)
+		hud.say("The store room's built, and crates you put in there can't slide out.", 4.5)
 
 
 ## The boiler's crate is still on the wreck.
 func boiler_on_wreck() -> bool:
-	return winch.salvage_left.has(T.BOILER_CRATE)
+	if not World.is_wreck():
+		return false
+	if winch.salvage_left.has(World.key_crate()):
+		return true
+	# Alongside, it's a real crate. It's still on the wreck until it's over your own deck.
+	for c: Crate in _wreck_crates:
+		if _wreck_crates[c] == World.key_crate() and is_instance_valid(c) and not c.gone() and c.position.x > Ship.DECK_RIGHT + 30.0:
+			return true
+	return false
+
+
+# --- Boarding: get a line on the wreck, haul it alongside, and walk across ---
+
+## Where the wreck's middle sits once it's alongside, from the middle of the ship.
+const DOCK := Vector2(990, 14)
+const HAUL_IN := 150.0
+var boarding: bool = false
+var boarding_in_checks: bool = false
+var grappled: bool = false
+var docked: bool = false
+var _wreck: WreckDeck
+var _wreck_crates: Dictionary[Crate, int] = {}
+
+
+## Whether you're standing on the wreck, or on the plank across to it.
+func on_wreck() -> bool:
+	return docked and player != null and player.position.x > Ship.DECK_RIGHT + 150.0
+
+
+func _grapple() -> void:
+	if grappled or not boarding:
+		return
+	grappled = true
+	_wreck.position = StormView.offset_to(flight, World.at()).rotated(-flight.lean)
+	_wreck.visible = true
+	_wreck.reset_physics_interpolation()
+	_view.hide_wreck = true
+	_sounds.play("clang", 0.5, 0.8)
+	_bump(0.15)
+	hud.say("The line's on and you're hauling the wreck alongside.", 4.0)
+
+
+## While there's a line on the wreck, the two hulls move as one: the winch decides where the ship sits.
+func _step_dock(dt: float) -> void:
+	hands.grappled = grappled
+	hands.docked = docked
+	if not grappled:
+		return
+	if not World.is_wreck():
+		_cast_off()
+		return
+	if not docked:
+		_wreck.position = _wreck.position.move_toward(DOCK, HAUL_IN * dt)
+		if _wreck.position.distance_to(DOCK) < 0.5:
+			_dock()
+	var off: Vector2 = _wreck.position.rotated(flight.lean)
+	flight.x = World.at().x - off.x / T.UNIT
+	flight.height = World.at().y + off.y / T.UNIT
+	flight.speed = 0.0
+	flight.climb_speed = 0.0
+	if docked:
+		# Lashed together, the two hulls steady each other, so nothing slides while you work.
+		flight.lean = lerpf(flight.lean, 0.0, 1.0 - exp(-4.0 * dt))
+		flight.lean_v = 0.0
+
+
+func _dock() -> void:
+	docked = true
+	_wreck.position = DOCK
+	_wreck.set_docked(true)
+	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, DOCK.x + WreckDeck.DECK_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+	for i: int in winch.salvage_left.duplicate():
+		var c: Crate = _add_crate(Winch.salvage_kind(i), DOCK + Vector2(World.salvage()[i][1], -14.0))
+		c.reset_physics_interpolation()
+		_wreck_crates[c] = i
+	winch.salvage_left.clear()
+	_sounds.play("thump", 0.5, 0.7)
+	_bump(0.3)
+	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
+
+
+## Lets the wreck go. Anything left on its deck stays with it.
+func _cast_off() -> void:
+	if not grappled:
+		return
+	for c: Crate in _wreck_crates:
+		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
+			winch.salvage_left.append(_wreck_crates[c])
+			crates.erase(c)
+			c.queue_free()
+	_wreck_crates.clear()
+	Ship.extra_deck = Rect2()
+	grappled = false
+	docked = false
+	_wreck.set_docked(false)
+	_wreck.visible = false
+	_view.hide_wreck = false
+	flight.set_speed = 0.0
+	hud.say("You've cast off and the wreck is drifting free.", 3.5)
 
 
 ## Where the boiler went, and what that means.
 func _boiler_words() -> String:
 	var x: float = flight.boiler_x
 	if flight.near_scoop:
-		return "Your boiler's by the scoop. You'll gather more heat, but it tips you towards the gap."
+		return "With your boiler by the scoop you'll gather more heat, but it tips you towards the gap."
 	if absf(x) < 130.0:
 		return "Your boiler's in the middle, so it keeps you level."
 	return "Your boiler's on the %s, so it tips you that way." % ("left" if x < 0.0 else "right")
@@ -1146,5 +1401,392 @@ func _pipe_words() -> String:
 	if outside == 0:
 		return "Its pipe runs inside, so storms can't break it."
 	if outside == flight.pipes.pieces.size():
-		return "Its pipe runs outside. It's short, but storms can break it."
+		return "Its pipe runs outside, which keeps it short but leaves it where storms can break it."
 	return "Some of its pipe runs outside, where storms can break it."
+
+
+# --- The voyage: from place to place, with the logbook and the save file ---
+
+## What the logbook says to do now.
+func objective() -> String:
+	if World.ended:
+		return "The voyage is done, and you're free to keep flying, salvaging and building for as long as you like."
+	var p: Dictionary = World.place()
+	if not World.is_wreck():
+		return "Follow the beacon down to %s, at the bottom of the storm." % p["name"]
+	var gives: String = p["gives"]
+	if boiler_on_wreck():
+		if docked:
+			return "Cross to %s and bring its big crate back to your deck, keeping an eye on your air." % p["name"]
+		if grappled:
+			return "Hauling %s alongside." % p["name"]
+		if flight.reach(World.at().x) < World.at().y:
+			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
+		return "Follow the beacon to %s, then stop beside it and use the winch." % p["name"]
+	if next_seen:
+		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
+	if gives == "boiler":
+		if flight.boiler_built:
+			return "Lay pipe from the tank to the boiler by pressing %s and choosing pipe." % hud.word_for("build")
+		if flight.stores.has("boiler"):
+			return "Press %s to build the boiler wherever you want it." % hud.word_for("build")
+		return "Unpack the boiler's crate: hold %s on it." % hud.word_for("grab")
+	if World.pages.has(World.page_id()):
+		return "Look for the next beacon."
+	return "Unpack the crate from %s: hold %s on it." % [p["name"], hud.word_for("grab")]
+
+
+func _add_page(i: int) -> void:
+	if not World.add_page(i):
+		return
+	# The wreck's findings come with its page.
+	var finds: Dictionary = World.page_place(i).get("finds", {})
+	for k: String in finds:
+		flight.stores.add(k, int(finds[k]))
+	_refresh_pages()
+
+
+func _refresh_pages() -> void:
+	hud.log_pages.clear()
+	for i: int in World.pages:
+		hud.log_pages.append({"name": World.page_place(i)["name"], "text": World.page_place(i)["log"]})
+
+
+## Fitting what a wreck gave you shows the way to the next one.
+func _on_fitted(_what: String) -> void:
+	save_now()
+
+
+## Opening a wreck's strongbox shows the way to the next one.
+func _show_next() -> void:
+	var ahead: int = World.side_here()
+	if ahead >= 0 and World.index > 0 and (flight.sonar_built or World.SIDES[ahead].get("station", false)):
+		_echo_note = 9.5
+	if World.has_next() and not next_seen:
+		next_seen = true
+		_reveal = 9.0
+		_sounds.play("bell", 0.7, 1.2)
+		hud.say("A new beacon has come up for %s. %s" % [World.next_place()["name"], World.next_place()["found"]], 8.0)
+	save_now()
+
+
+## The sealed parts of the ship, where you can breathe: the bridge, the machine deck and the hold.
+const INDOORS: Array[Rect2] = [Rect2(-270, -262, 345, 96), Rect2(-440, -170, 515, 172), Rect2(-360, 2, 620, 170)]
+## Where you come to after blacking out.
+const WAKE_AT := Vector2(-110, 0)
+var air_in_checks: bool = false
+var _air_warned: bool = false
+var _blackout: float = 0.0
+
+
+## Outside the cabin the storm mask goes on and its air runs down. Indoors it comes off and fills again.
+func _step_air(dt: float) -> void:
+	var whole: int = 0
+	for part: int in Flight.Part.size():
+		if not flight.broken(part):
+			whole += 1
+	hud.integrity = float(whole) / float(Flight.Part.size())
+	_step_bubble(dt)
+	if checking and not air_in_checks:
+		return
+	var at: Vector2 = player.feet() + Vector2(0, -12)
+	var indoors: bool = false
+	var from: String = "Storm mask"
+	if in_bubble(at):
+		indoors = true
+		from = "Breath Bubble"
+	for r: Rect2 in INDOORS:
+		if r.has_point(at):
+			indoors = true
+			from = "Cabin air"
+	hud.air_from = from
+	player.outside = not indoors
+	_blackout = maxf(0.0, _blackout - dt)
+	hud.blackout = _blackout
+	if indoors:
+		player.air = minf(1.0, player.air + dt / T.AIR_REFILL)
+		if player.air > 0.99:
+			_air_warned = false
+	else:
+		player.air = maxf(0.0, player.air - dt / T.AIR_SECONDS)
+		if player.air < T.AIR_LOW and not _air_warned:
+			_air_warned = true
+			hud.say("Your mask is running low, so get inside where you can breathe.", 4.0)
+		if player.air <= 0.0 and not player.overboard and not player.hauling:
+			# Out of air: everything goes dark, and you come to on the cabin floor.
+			player.wake_at(WAKE_AT)
+			player.air = T.AIR_WAKE
+			_blackout = 2.5
+			hud.say("You blacked out, and came to inside, gasping.", 5.0)
+	player.head_kind = 0 if indoors else 1
+	hud.air = player.air
+	hud.air_shown = not indoors or player.air < 0.99
+	hud.air_outside = not indoors
+
+
+## How big the Breath Bubble is now, from 0 (none) to 1. The storm squeezes it, and it needs heat in the tank.
+var bubble: float = 0.0
+var _bubble_view: Node2D
+var _bubble_hit_wait: float = 0.0
+
+
+func in_bubble(at: Vector2) -> bool:
+	if bubble < 0.05:
+		return false
+	var off: Vector2 = (at - T.BUBBLE_AT) / (T.BUBBLE_SIZE * 0.5 * bubble)
+	return off.length() < 0.96
+
+
+func _step_bubble(dt: float) -> void:
+	var want: float = 0.0
+	if flight.bubble_built and flight.tank > 0.05:
+		want = clampf(1.0 - T.BUBBLE_STORM * clampf(flight.in_storm() * 1.5, 0.0, 1.0) - T.BUBBLE_ROUGH * flight.rough, 0.3, 1.0)
+		flight.tank = maxf(0.0, flight.tank - T.BUBBLE_HEAT * dt)
+	bubble = move_toward(bubble, want, dt * 0.35)
+	if want > 0.0 and not is_instance_valid(_bubble_view):
+		_bubble_view = Shield.new()
+		_bubble_view.size = T.BUBBLE_SIZE
+		_bubble_view.pixel = 2.5
+		_bubble_view.position = T.BUBBLE_AT
+		_bubble_view.z_index = 7
+		add_child(_bubble_view)
+	elif want <= 0.0 and is_instance_valid(_bubble_view) and bubble < 0.06:
+		_bubble_view.drop()
+		_bubble_view = null
+	if is_instance_valid(_bubble_view):
+		_bubble_view.scale = Vector2.ONE * maxf(bubble, 0.05)
+		# The storm drums on it.
+		_bubble_hit_wait -= dt * (flight.rough * 3.0 + flight.in_storm())
+		if _bubble_hit_wait <= 0.0:
+			_bubble_hit_wait = randf_range(0.5, 1.4)
+			if flight.rough > 0.05 or flight.in_storm() > 0.1:
+				_bubble_view.hit(Vector2.from_angle(randf() * TAU) * T.BUBBLE_SIZE * 0.42)
+
+
+func _step_voyage(dt: float) -> void:
+	if checking and not voyage_in_checks:
+		return
+	# The first new beacon ends with a card. After you carry on, getting near the next place makes it the one you're at.
+	# A side wreck on the way: stop beside it and it's the wreck you're at. Fly on and it's left behind.
+	var side: int = World.side_here()
+	if side >= 0 and next_seen and World.index > 0:
+		var s_at: Vector2 = World.SIDES[side]["at"]
+		if absf(s_at.x - flight.x) < World.SIDE_NEAR and absf(flight.speed) < flight.full_speed() * 0.4:
+			_turn_aside(side)
+	var clear_of_side: bool = World.detour < 0 or absf(World.at().x - flight.x) > World.SIDE_NEAR + 20.0
+	if (next_seen or World.detour >= 0) and clear_of_side and (_carried_on or World.index > 0) and World.has_next() and absf(World.next_at().x - flight.x) < T.ARRIVE:
+		_arrive()
+	if not World.is_wreck() and not World.ended:
+		var off: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)
+		if absf(off.x) < T.LIGHT_NEAR and absf(off.y) < T.LIGHT_NEAR:
+			_finish()
+	_save_wait -= dt
+	if _save_wait <= 0.0 and can_save():
+		save_now()
+
+
+## A check can turn the voyage on, to try it.
+var voyage_in_checks: bool = false
+
+
+func _turn_aside(side: int) -> void:
+	World.detour = side
+	if World.at_station():
+		# A raft has nothing to salvage, so the beacon stays on the next wreck. Its job board comes up in a moment.
+		World.sides_done.append(side)
+		winch.salvage_left.clear()
+		_jobs_wait = 3.0
+		_sounds.play("bell", 0.5, 1.6)
+		hud.say("You've come up beside %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+		save_now()
+		return
+	next_seen = false
+	winch.salvage_left.assign(range(World.salvage().size()))
+	_told.erase("wreck")
+	_told.erase("enough")
+	_sounds.play("bell", 0.5, 1.6)
+	hud.say("You've reached %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+	save_now()
+
+
+func _arrive() -> void:
+	World.advance()
+	next_seen = false
+	choice = ""
+	winch.salvage_left.assign(range(World.salvage().size()))
+	_told.erase("wreck")
+	_told.erase("enough")
+	_sounds.play("bell", 0.6, 1.4)
+	hud.say("You've reached %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+	save_now()
+
+
+## You've reached the last place. The voyage is done, and you can keep flying.
+func _finish() -> void:
+	World.ended = true
+	_ending_shown = true
+	_add_page(World.index)
+	_sounds.play("bell", 0.9, 0.8)
+	_sounds.play("boom", 0.5, 0.6)
+	var lines: Array[String] = _wrap(World.place()["log"], 62)
+	lines.append("")
+	lines.append("You followed the convoy all the way down, and brought your home with you.")
+	lines.append("Thank you for playing.")
+	hud.end_pictures = false
+	hud.end_carries_on = true
+	choice = "end"
+	hud.show_end(World.place()["name"], lines)
+	save_now()
+
+
+## Breaks a long line into shorter ones, at spaces.
+func _wrap(text: String, most: int) -> Array[String]:
+	var out: Array[String] = []
+	var line: String = ""
+	for word: String in text.split(" "):
+		if line.length() + word.length() + 1 > most and line != "":
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return out
+
+
+## Closes the end card, and the voyage goes on.
+func _carry_on() -> void:
+	if checking and not voyage_in_checks:
+		return
+	choice = ""
+	_carried_on = true
+	going = 0.0
+	diving = 0.0
+	save_now()
+
+
+## Nothing's in your hands, on the hook or half done, so the ship can be put back just as it is.
+func can_save() -> bool:
+	return (not checking and not hud.is_title_open() and hands != null and hands.held == null and hands.carrying() == null
+		and not winch.is_loaded() and not grappled and not player.overboard and not player.hauling and choice == "")
+
+
+func save_now() -> void:
+	_save_wait = T.SAVE_EVERY
+	if checking and not voyage_in_checks:
+		return
+	if hands != null and (hands.carrying() != null or winch.is_loaded()):
+		# A crate in your hands or on the hook would be lost, so wait until it's down.
+		_save_wait = 3.0
+		return
+	Save.write(self, save_file)
+
+
+## Where the voyage is saved. A check uses a file of its own.
+var save_file: String = Save.FILE
+
+
+## What's kept about the trip itself, besides the ship: what you've been told, and what the ship's balanced for.
+func trip_to_save() -> Dictionary:
+	return {"next_seen": next_seen, "gathered": gathered, "breaks": breaks, "told": _told.keys(), "carried_on": _carried_on,
+		"start_weight": _start_weight, "level_moment": _level_moment, "replaced": hands.replaced, "steady": steady}
+
+
+func trip_from_save(d: Dictionary) -> void:
+	next_seen = bool(d.get("next_seen", false))
+	gathered = bool(d.get("gathered", false))
+	breaks = int(d.get("breaks", 0))
+	_carried_on = bool(d.get("carried_on", false))
+	_start_weight = float(d.get("start_weight", _start_weight))
+	_level_moment = float(d.get("level_moment", _level_moment))
+	hands.replaced = int(d.get("replaced", 0))
+	_told = {}
+	for k: Variant in d.get("told", []):
+		_told[String(k)] = true
+	_was_connected = flight.connected()
+	_connected_for = 99.0 if _was_connected else 0.0
+	_stores_was = flight.stores.describe()
+	_ending_shown = World.ended
+	_view.next_seen = 1.0 if next_seen else 0.0
+	# The steady view is one of the settings now. Only the robot's checks still take it from the voyage.
+	if not settings.live:
+		set_steady(bool(d.get("steady", false)))
+	_refresh_pages()
+
+
+## Swaps the crates for the saved ones: {"kind", "at", "turn", "tied", "trim_x", "contents"} each.
+func load_crates(rows: Array) -> void:
+	for c: Crate in crates:
+		c.queue_free()
+	crates.clear()
+	for row: Variant in rows:
+		var kind: Crate.Kind = Crate.NAMES.find(String(row["kind"])) as Crate.Kind
+		var at: Vector2 = Vector2(float(row["at"][0]), float(row["at"][1]))
+		var c: Crate = _add_crate(kind, at + Vector2(0, Crate.SIZES[kind].y * 0.5))
+		c.rotation = float(row["turn"])
+		c.trim_x = float(row["trim_x"])
+		if bool(row["tied"]):
+			c.tie()
+		c.reset_physics_interpolation()
+
+
+# --- The title screen ---
+
+func _on_continue() -> void:
+	restart()
+	if not Save.load_into(self, save_file):
+		hud.say("The saved voyage couldn't be read, so this is a new one.", 6.0)
+	else:
+		hud.say("Welcome back. The logbook is on %s if you want a reminder of where you were." % hud.word_for("logbook"), 5.0)
+	get_tree().paused = false
+
+
+func _on_new_voyage() -> void:
+	Save.erase(save_file)
+	restart()
+	get_tree().paused = false
+
+
+## Saves, then goes back to the title screen.
+func _on_title() -> void:
+	hands.let_go()
+	Save.write(self, save_file)
+	get_tree().paused = true
+	hud.show_title(Save.summary(save_file))
+	_title_view()
+
+
+## The game is stopped behind the title screen, so this keeps the sky alive there: the clouds drift, the planet
+## sits where the title wants it, and the ship bobs a little.
+func _title_tick() -> void:
+	var on: bool = hud.is_title()
+	_sky.title = 1.0 if on else 0.0
+	if not on:
+		return
+	var dt: float = get_process_delta_time()
+	_drift += dt * 14.0
+	_dark.color = Color.WHITE
+	_sky.show_at(dt, flight.x, flight.height, Vector2.ZERO, _zoom, 0.0, 0.0, 0.0, true)
+	var holder: Node2D = _front.get_parent()
+	holder.position = get_viewport_rect().size * 0.5
+	holder.rotation = 0.0
+	holder.scale = Vector2.ONE * sqrt(_zoom / T.ZOOM_HOME)
+	var mat: ShaderMaterial = _front.material
+	mat.set_shader_parameter("drift", Vector2(_drift, 0))
+	mat.set_shader_parameter("lift", 0.0)
+	mat.set_shader_parameter("storm", 0.0)
+	mat.set_shader_parameter("cover", 1.0)
+	mat.set_shader_parameter("flash", 0.0)
+	_camera.position = Vector2(560.0, 60.0 + sin(Time.get_ticks_msec() * 0.0007) * 10.0)
+	_camera.force_update_scroll()
+
+
+## The title screen looks at the whole ship from far off, on the left, with the sky around it.
+func _title_view() -> void:
+	_zoom = 0.5
+	_camera.zoom = Vector2(_zoom, _zoom)
+	_camera.rotation = 0.0
+	_camera.position = Vector2(560.0, 60.0)
+	if not get_tree().process_frame.is_connected(_title_tick):
+		get_tree().process_frame.connect(_title_tick)
+	_camera.force_update_scroll()

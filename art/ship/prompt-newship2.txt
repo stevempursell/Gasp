@@ -1,0 +1,7 @@
+Edit this image of a side-on cutaway airship. Keep the ship, its design, its painted style, its exact position and size, and every level floor and ladder exactly as they are. Make only these changes:
+1. Remove all clouds, mist and sky colour at the bottom and anywhere else: everything that is not the ship becomes perfectly flat pure magenta (#FF00FF), including the view through the bridge windows. No glow or haze on the magenta.
+2. Add two patched, rope-netted canvas gas bags (small lifting balloons, weathered cream canvas with stitched patches, like an old airship) high above the ship, one above the stern on the left and one above the bow on the right, tied down to the ship with ropes, sitting among and above the sails. Keep the sails.
+3. Clear the machine deck (the middle level on the left): take out the boiler, the engine and the tangle of pipes and gauges, leaving a mostly bare, dim room with dark riveted iron back wall panels, a few wall brackets and one hanging lamp, and a clear level floor. The crew will build machines there themselves.
+4. In the cargo room (lower middle), take out the heap of crates and junk so the room is an empty hold with plank walls, a hanging lamp and a clear floor. Keep the ladder.
+5. Remove the hook and cable hanging from the crane tip, and remove the ship's wheel from the bridge (leave its stand base area clear). Keep the crane arm.
+Do not change anything else.

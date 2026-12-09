@@ -4,6 +4,7 @@ extends RefCounted
 ## and put it down anywhere it rests. Crates are solid, so they bump into things on the way.
 
 const T := preload("res://tuning.gd")
+const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
 const StormView := preload("res://storm_view.gd")
@@ -41,6 +42,8 @@ var make_crate: Callable
 ## What the hook would pick up now.
 var can_hook: Load = null
 var moving: bool = false
+## When you board wrecks, the hook leaves what's on them alone until the wreck is alongside.
+var board_mode: bool = false
 
 var _v: Vector2 = Vector2.ZERO
 var _since_rest: float = 9.0
@@ -63,6 +66,8 @@ func is_resting() -> bool:
 
 ## How far down there's nothing in the way. Outside the ship, there's no floor.
 static func floor_at(x: float) -> float:
+	if x > Ship.DECK_RIGHT and x < Ship.extra_deck.end.x:
+		return 0.0
 	if x < Ship.DECK_LEFT - 20.0 or x > Ship.DECK_RIGHT + 10.0:
 		return 900.0
 	if x < Ship.HATCH_RIGHT:
@@ -203,7 +208,7 @@ func loads() -> Array[Load]:
 			l.turn = c.rotation
 			l.crate = c
 			out.append(l)
-	for i: int in salvage_left:
+	for i: int in ([] if board_mode else salvage_left):
 		var s: Load = Load.new()
 		var size: Vector2 = Crate.SIZES[salvage_kind(i)]
 		s.at = (StormView.salvage_spot(flight, i) - Vector2(0, size.y)).rotated(-flight.lean)
@@ -216,7 +221,7 @@ func loads() -> Array[Load]:
 
 
 static func salvage_kind(i: int) -> Crate.Kind:
-	return Crate.Kind.get(String(T.SALVAGE[i][0]).to_upper()) as Crate.Kind
+	return Crate.Kind.get(String(World.salvage()[i][0]).to_upper()) as Crate.Kind
 
 
 ## Hooks whatever's in reach.

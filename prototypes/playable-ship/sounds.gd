@@ -1,9 +1,12 @@
 extends Node
-## Every sound is made here in code when the game starts. Nothing is loaded from a file.
+## Sounds. A recording in res://sfx wins: step.ogg, or step-1.ogg, step-2.ogg for takes picked at random, and
+## wind.ogg for a loop. Any sound without a recording is made here in code when the game starts.
 
 const RATE := 22050
 
 var _bank: Dictionary[String, AudioStreamWAV] = {}
+## Recordings found in res://sfx, by sound name.
+var _takes: Dictionary[String, Array] = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _loops: Dictionary[String, AudioStreamPlayer] = {}
@@ -29,10 +32,12 @@ func _ready() -> void:
 	_bank["rope"] = _wav(_zip(0.2, 500.0, 1500.0))
 	_bank["unrope"] = _wav(_zip(0.18, 1400.0, 500.0))
 	_bank["whoosh"] = _wav(_noise_swell(0.5, 0.12))
-	_bank["cluck"] = _wav(_cluck(false))
 	_bank["pop"] = _wav(_zip(0.1, 700.0, 260.0))
+	_find_recordings()
+	preload("res://settings.gd").make_buses()
 	for i: int in 14:
 		var v: AudioStreamPlayer = AudioStreamPlayer.new()
+		v.bus = "Effects"
 		add_child(v)
 		_voices.append(v)
 	_add_loop("flow", _scrape(1.1))
@@ -45,7 +50,10 @@ func _ready() -> void:
 func play(sound: String, volume: float = 1.0, pitch: float = 1.0) -> void:
 	var v: AudioStreamPlayer = _voices[_next]
 	_next = (_next + 1) % _voices.size()
-	v.stream = _bank[sound]
+	var takes: Array = _takes.get(sound, [])
+	if takes.is_empty() and not _bank.has(sound):
+		return
+	v.stream = takes[_rng.randi() % takes.size()] if not takes.is_empty() else _bank[sound]
 	v.volume_db = linear_to_db(clampf(volume, 0.001, 1.0)) - 4.0
 	v.pitch_scale = maxf(0.1, pitch) * _rng.randf_range(0.94, 1.06)
 	v.play()
@@ -64,6 +72,29 @@ func _process(dt: float) -> void:
 		p.volume_db = linear_to_db(maxf(0.0005, now))
 
 
+func recorded(sound: String) -> int:
+	return (_takes.get(sound, []) as Array).size()
+
+
+func _find_recordings() -> void:
+	# In an exported game the folder lists "name.ogg.import", so both spellings are read.
+	for file: String in DirAccess.get_files_at("res://sfx"):
+		var name: String = file.trim_suffix(".import")
+		if not (name.ends_with(".ogg") or name.ends_with(".wav") or name.ends_with(".mp3")):
+			continue
+		var key: String = name.get_basename()
+		var dash: int = key.rfind("-")
+		if dash > 0 and key.substr(dash + 1).is_valid_int():
+			key = key.substr(0, dash)
+		var stream: AudioStream = load("res://sfx/" + name) as AudioStream
+		if stream == null:
+			continue
+		if not _takes.has(key):
+			_takes[key] = []
+		if not _takes[key].has(stream):
+			_takes[key].append(stream)
+
+
 func _add_loop(sound: String, data: PackedFloat32Array) -> void:
 	# Blend the end into the start so you can't hear the join.
 	var n: int = data.size()
@@ -76,7 +107,8 @@ func _add_loop(sound: String, data: PackedFloat32Array) -> void:
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_end = data.size()
 	var p: AudioStreamPlayer = AudioStreamPlayer.new()
-	p.stream = w
+	p.bus = "Ambience"
+	p.stream = (_takes[sound][0] as AudioStream) if _takes.has(sound) else w
 	p.volume_db = -60.0
 	add_child(p)
 	p.play()
@@ -169,21 +201,6 @@ func _noise_swell(seconds: float, smooth: float) -> PackedFloat32Array:
 	for i: int in a.size():
 		low = lerpf(low, _rng.randf_range(-1, 1), smooth)
 		a[i] = low * sin(float(i) / float(a.size()) * PI)
-	return a
-
-
-func _cluck(scared: bool) -> PackedFloat32Array:
-	var seconds: float = 0.55 if scared else 0.16
-	var a: PackedFloat32Array = _blank(seconds)
-	var phase: float = 0.0
-	for i: int in a.size():
-		var k: float = float(i) / float(a.size())
-		var hz: float = lerpf(620.0, 340.0, k)
-		if scared:
-			hz = 560.0 + 420.0 * sin(k * PI) + 50.0 * sin(k * 90.0)
-		phase += hz / RATE
-		var buzz: float = fmod(phase, 1.0) * 2.0 - 1.0
-		a[i] = (buzz * 0.6 + sin(phase * TAU * 2.0) * 0.5) * sin(k * PI)
 	return a
 
 

@@ -1,0 +1,8 @@
+text: [[A0]]
+[[B1]]
+[[C2]]
+[[D3]]
+[[C4]]
+[[E5]]
+saved music-raw/storm.mp3 audio/mpeg 2949992
+usage {'promptTokenCount': 105, 'candidatesTokenCount': 1634, 'totalTokenCount': 1739, 'promptTokensDetails': [{'modality': 'TEXT', 'tokenCount': 105}], 'serviceTier': 'standard'}

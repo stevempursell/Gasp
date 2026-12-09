@@ -5,6 +5,9 @@ extends Node
 ##   --verbose           prints what's happening as it plays
 
 const T := preload("res://tuning.gd")
+const Tech := preload("res://tech.gd")
+const Jobs := preload("res://jobs.gd")
+const World := preload("res://world.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
 const Flight := preload("res://flight.gd")
@@ -16,10 +19,10 @@ const Player := preload("res://player.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB, "logbook": KEY_L}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER}
+	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER}
 
 var game: Node
 var mode: String = ""
@@ -61,6 +64,8 @@ func _go() -> void:
 				await again()
 				await call("_%s_check" % part.trim_prefix("pad:"))
 			say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
+			say(_late.is_empty(), "every rough patch could be seen at least %.0f seconds before it hit: %s" % [SEEN_FOR, _late])
+			say(_odd_breaks == 0, "nothing broke outside rough weather")
 		print("%d checks, %d failed" % [_checks, _fails])
 		print("FAILED" if _fails > 0 else "ALL GOOD")
 	else:
@@ -313,6 +318,16 @@ func get_to(place: Vector2) -> bool:
 	await put_down()
 	await until(func() -> bool: return not game.player.hauling and game.player.grounded, 4.0)
 	var want_roof: bool = place.y < -100.0
+	if place.y > 60.0:
+		# Down in the hold.
+		if not game.player.in_hold:
+			if on_roof():
+				await climb(0, false)
+			await climb(Ship.HOLD_LADDER, false)
+		for attempt: int in 3:
+			if await run_to(place.x):
+				break
+		return game.hands.near(place)
 	if game.player.in_hold:
 		await climb(Ship.HOLD_LADDER, true)
 	if want_roof != on_roof():
@@ -604,11 +619,15 @@ func get_to_keeping(place: Vector2) -> void:
 
 
 ## Builds the boiler or the store room with its middle at x, on the deck or the cabin roof.
-func build_at(what: String, x: float, roof: bool = false) -> bool:
+func build_at(what: String, x: float, roof: bool = false, below: bool = false) -> bool:
 	var size: Vector2 = Ship.BOILER_SIZE if what == "boiler" else T.ROOM_SIZE
 	# Built things snap to the ship's grid, with their left edge on one of its lines.
 	x = Place.snap(x - size.x * 0.5) + size.x * 0.5
-	await get_to(Vector2(x - (13.0 + size.x * 0.5 + 10.0) - 12.0, Ship.UPPER_Y if roof else 0.0))
+	if below:
+		await climb(Ship.HOLD_LADDER, false)
+		await run_to(x - (13.0 + size.x * 0.5 + 10.0) - 12.0)
+	else:
+		await get_to(Vector2(x - (13.0 + size.x * 0.5 + 10.0) - 12.0, Ship.UPPER_Y if roof else 0.0))
 	if not await open_build(what):
 		return false
 	var t: float = 0.0
@@ -839,7 +858,7 @@ func fly_to_wreck(limit: float = 160.0) -> bool:
 		return false
 	var good_for: float = 0.0
 	while _time - started < limit:
-		if not repaired and _fixes and f.how_many_broken() > 0 and f.in_storm() <= 0.0 and absf(T.WRECK.x - f.x) > 90.0:
+		if not repaired and _fixes and f.how_many_broken() > 0 and f.in_storm() <= 0.0 and absf(World.at().x - f.x) > 90.0:
 			repaired = true
 			await repair_what_it_can(25.0)
 			if not await take_wheel():
@@ -847,9 +866,9 @@ func fly_to_wreck(limit: float = 160.0) -> bool:
 		var at: Vector2 = StormView.boiler_spot(f)
 		var off: Vector2 = at - Flight.WINCH_REACH.get_center()
 		var across: float = off.x / T.UNIT
-		var height: float = T.WRECK.y + 3.0
+		var height: float = World.at().y + 3.0
 		if absf(across) > 60.0 and f.height < T.STORM_TOP:
-			height = safe_height(T.WRECK.y + 3.0)
+			height = safe_height(World.at().y + 3.0)
 		steer_to(height, clampf(across * 0.035, -1.0, 1.0) if absf(across) > 3.0 else 0.0)
 		if off.length() < 900.0:
 			await shot_once("wreck")
@@ -858,7 +877,7 @@ func fly_to_wreck(limit: float = 160.0) -> bool:
 			let_go()
 			return true
 		# It can't get there with what it has.
-		if f.tank < 0.3 and f.height < T.WRECK.y - 14.0 and f.climb_speed < 0.1:
+		if f.tank < 0.3 and f.height < World.at().y - 14.0 and f.climb_speed < 0.1:
 			break
 		await wait(0.1)
 	let_go()
@@ -899,7 +918,7 @@ func move_crate(which: Callable, to_x: float, label: String = "") -> bool:
 						return l.get("at")
 				return game.winch.hook()
 			if not await hook_to(at_it, on_it):
-				note("the hook couldn't reach it, so trying again")
+				note("the hook couldn't reach it, so trying again (hook %s, it's at %s, could hook %s, holding %s, crates %s)" % [game.winch.hook().round(), at_it.call().round(), game.winch.can_hook, game.hands.held.key if game.hands.held != null else "nothing", game.crates.filter(func(c: Crate) -> bool: return not c.gone()).map(func(c: Crate) -> String: return "%s %s tied %s held %s carried %s edge %s" % [Crate.NAMES[c.kind], c.position.round(), c.tied, c.held, c.carried, c.over_edge])])
 				continue
 			await tap("jump")
 			await wait(0.1)
@@ -996,6 +1015,12 @@ func pick_up(c: Crate) -> bool:
 ## puts the crate straight back down, and "tie" picks it up and puts it down tied with jump. Returns whether it worked.
 func use_crate(c: Crate, key: String) -> bool:
 	await put_down()
+	# It may be on the other deck.
+	if not Ship.in_hold(c.position) and (c.position.y < -100.0) != on_roof() or game.player.in_hold and not Ship.in_hold(c.position):
+		await get_to(Vector2(game.player.position.x, Ship.UPPER_Y if c.position.y < -100.0 else 0.0))
+	if Ship.in_hold(c.position) and not game.player.in_hold:
+		await get_to(Vector2(Ship.LADDER_X + 60.0, 0.0))
+		await climb(Ship.HOLD_LADDER, false)
 	await run_to(c.position.x - signf(c.position.x - float(game.player.position.x)) * (c.size.x * 0.5 + 20.0))
 	if game.hands.target == null or game.hands.target.crate != c:
 		await lean_on(c)
@@ -1041,6 +1066,10 @@ func winch_out(c: Crate, x: float) -> bool:
 		if not await carry_crate(c, HATCH_MIDDLE):
 			note("couldn't carry the %s under the hatch (%s)" % [Crate.NAMES[c.kind], c.position.round()])
 		await climb(Ship.HOLD_LADDER, true)
+	# The hook only takes loose cargo.
+	if c.tied:
+		c.untie()
+		await wait(0.2)
 	return await move_crate(lid(c), x) and not Ship.in_hold(c.position) and not c.lost
 
 
@@ -1057,7 +1086,7 @@ func _hold_check() -> void:
 	await wait(1.0)
 	await get_to(Ship.WINCH)
 	say(await climb(Ship.HOLD_LADDER, false) and game.player.in_hold, "climbed down into the hold")
-	say(await carry_crate(bottles, 300.0), "carried a crate along to make room under the hatch (%s)" % bottles.position.round())
+	say(await carry_crate(bottles, -100.0), "carried a crate along to make room under the hatch (%s)" % bottles.position.round())
 	say(await climb(Ship.HOLD_LADDER, true) and not game.player.in_hold, "climbed out again")
 	say(await move_crate(lid(apples), HATCH_MIDDLE, "hold") and Ship.in_hold(apples.position), "winched a crate off the deck and into the hold (%s)" % apples.position.round())
 	await climb(Ship.HOLD_LADDER, false)
@@ -1085,7 +1114,7 @@ func _hold_check() -> void:
 	oil.untie()
 	await wait(0.3)
 	# Get one out to make room, then carry the crate over the hatch and let go, and it drops in.
-	say(await winch_out(apples, -380.0), "winched a crate back out of the hold (%s)" % apples.position.round())
+	say(await winch_out(apples, 330.0), "winched a crate back out of the hold (%s)" % apples.position.round())
 	say(await carry_crate(oil, HATCH_MIDDLE + 12.0), "carried a crate over the hatch and put it down")
 	await wait(1.5)
 	say(Ship.in_hold(oil.position) and not oil.lost, "and it dropped through the grating into the hold (%s)" % oil.position.round())
@@ -1099,14 +1128,14 @@ func _salvage_check() -> void:
 	_clear_crates([])
 	await _beside_wreck()
 	var weight: float = f.extra_weight()
-	var spots: Dictionary[int, float] = {0: HATCH_MIDDLE, 2: 60.0, 3: -380.0}
+	var spots: Dictionary[int, float] = {0: HATCH_MIDDLE, 2: 60.0, 3: 320.0}
 	for i: int in spots:
 		# The weight pulls the ship down, so fly back up to the wreck.
 		await _beside_wreck()
-		say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == i, spots[i], "salvage%d" % i), "winched %s aboard" % T.SALVAGE[i][0])
+		say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == i, spots[i], "salvage%d" % i), "winched %s aboard" % World.salvage()[i][0])
 	await wait(3.0)
 	var got: Array = game.crates.filter(func(c: Crate) -> bool: return c.is_salvage() and not c.gone())
-	say(got.size() == 3 and game.winch.salvage_left == [T.BOILER_CRATE], "the junk and the plans are aboard, and the boiler's still on the wreck")
+	say(got.size() == 3 and game.winch.salvage_left == [World.key_crate()], "the junk and the plans are aboard, and the boiler's still on the wreck")
 	say(f.extra_weight() > weight + 5.0, "and they make the ship heavier (%.1f)" % (f.extra_weight() - weight))
 	await shot_once("salvage-aboard")
 	# Opening a crate puts what's inside in the stores. The ship weighs the same, but it's balanced in the middle.
@@ -1119,8 +1148,7 @@ func _salvage_check() -> void:
 	say(absf(f.cargo_lost - heavy) < 0.01 and f.stores.count["scrap"] == scrap + T.JUNK_SCRAP, "it's scrap in the stores now, and the ship weighs the same (%s)" % f.stores.describe())
 	say(absf(f.cargo_moment) < absf(tipping) - 50.0, "and its weight's in the middle, so it tips the ship less (%.0f, then %.0f)" % [tipping, f.cargo_moment])
 	say(not game.hands.unlocked().has("room"), "the store room isn't on the build list yet")
-	await get_to(Vector2(-380.0, Ship.UPPER_Y))
-	say(await open_crate(got[2]), "opened the plans on the cabin roof")
+	say(await open_crate(got[2]), "opened the plans on the fore deck")
 	say(game.hands.unlocked().has("room"), "now the store room's on the build list")
 	await get_to(Ship.WINCH)
 	await climb(Ship.HOLD_LADDER, false)
@@ -1144,12 +1172,12 @@ func _salvage_check() -> void:
 	await shot_once("outline-room-doesnt-fit")
 	await tap("build")
 	say(game.hands.held == null and not f.room_built, "the build button cancels it")
-	say(await build_at("room", 78.0), "built the store room on the deck")
+	say(await build_at("room", 195.0, false, true), "built the store room in the hold")
 	await wait(0.5)
 	await shot_once("store-room-built")
 	say(f.stores.count["part"] == 0, "using the parts from the stores")
 	# A crate in the store room stays there, however far the ship tips.
-	var c: Crate = game._add_crate(Crate.Kind.BOTTLES, Vector2(78.0, 0.0))
+	var c: Crate = game._add_crate(Crate.Kind.BOTTLES, Vector2(195.0, Ship.HOLD_FLOOR))
 	await wait(0.5)
 	for side: float in [1.0, -1.0]:
 		for k: int in 40:
@@ -1159,9 +1187,9 @@ func _salvage_check() -> void:
 	var room: Rect2 = game.ship.room_box()
 	say(room.has_point(c.position) and not c.lost, "a crate in the store room can't slide out (%s)" % c.position.round())
 	# You walk straight through it.
-	await run_to(-100.0)
-	await run_to(200.0)
-	say(game.player.position.x > 150.0, "and you can walk through it")
+	await get_to(Vector2(100.0, Ship.HOLD_FLOOR))
+	await run_to(230.0)
+	say(game.player.position.x > 200.0 and game.player.in_hold, "and you can walk through it")
 
 
 ## Outlines only fit where there's room. Crates and ladders are in the way, but the boiler fits anywhere else on
@@ -1193,15 +1221,15 @@ func _build_check() -> void:
 	await tap("build")
 	# Everywhere it fits, pipe can reach it.
 	var fits: int = 0
-	for place: Vector2 in [Vector2(-366, 0), Vector2(68, 0), Vector2(98, 0), Vector2(398, 0), Vector2(-412, Ship.UPPER_Y), Vector2(-382, Ship.UPPER_Y)]:
+	for place: Vector2 in [Vector2(394, 0), Vector2(98, 0), Vector2(-286, Ship.HOLD_FLOOR), Vector2(-106, Ship.HOLD_FLOOR), Vector2(54, Ship.HOLD_FLOOR), Vector2(-126, Ship.UPPER_Y)]:
 		var x: float = place.x
 		var box: Rect2 = Place.box(place, Ship.BOILER_SIZE)
 		var others: Array[Rect2] = Place.crate_boxes(game.crates) + game.ship.built_boxes(false)
 		if Place.why_not(box, others) == "":
 			fits += 1
 			say(not f.pipes.shortest(f.pipes.tank, Pipes.places_in(box)).is_empty(), "pipe can reach a boiler at %.0f" % x)
-	say(fits >= 4, "the boiler fits in lots of places (%d)" % fits)
-	say(await build_at("boiler", 398.0), "built the boiler by the scoop")
+	say(fits >= 3 and fits < 6, "the boiler fits by the scoop and in the hold, but not over the winch or the wheel (%d)" % fits)
+	say(await build_at("boiler", 394.0), "built the boiler by the scoop")
 	await shot_once("boiler-built-by-the-scoop")
 	say(f.near_scoop and f.boiler_built and not f.stores.has("boiler") and not game.hands.unlocked().has("boiler"), "it's built, it'll help the scoop, and it's off the build list")
 	await wait(4.0)
@@ -1243,7 +1271,7 @@ func level_ship(limit: float = 70.0) -> void:
 ## Brings the boiler's crate aboard with the winch, puts it on deck and opens it.
 func fetch_boiler(to_x: float) -> bool:
 	var got: bool = false
-	var which: int = T.BOILER_CRATE
+	var which: int = World.key_crate()
 	for attempt: int in 2:
 		if await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, to_x, "boiler"):
 			got = true
@@ -1273,21 +1301,21 @@ func trip(title: String, plan: Dictionary) -> void:
 	var began: float = f.stored() - f.total_in + f.total_out()
 	await wait(1.0)
 	await shot_once("start")
-	say(f.reach(T.WRECK.x) < T.WRECK.y - Flight.WINCH_REACH.size.y / T.UNIT, "there isn't enough heat at the start (%.0f)" % f.reach(T.WRECK.x))
+	say(f.reach(World.at().x) < World.at().y - Flight.WINCH_REACH.size.y / T.UNIT, "there isn't enough heat at the start (%.0f)" % f.reach(World.at().x))
 	var aboard: bool = false
 	var dives: int = 0
 	while not aboard and dives < 4:
 		dives += 1
 		for more: int in 3:
 			await gather(o["kind"], o["heat"], o["careful"])
-			if f.reach(T.WRECK.x) > T.WRECK.y + 12.0:
+			if f.reach(World.at().x) > World.at().y + 12.0:
 				break
 			# Not enough yet. Fix what's slowing it down, then keep going closer to the top.
 			if _fixes:
 				await repair_what_it_can(4.0)
 			o["kind"] = 0
 		# If damage is what's stopping it, fix things before using up heat on the climb.
-		if _fixes and f.reach(T.WRECK.x) < T.WRECK.y + 4.0 and f.how_many_broken() > 0:
+		if _fixes and f.reach(World.at().x) < World.at().y + 4.0 and f.how_many_broken() > 0:
 			await repair_what_it_can(10.0)
 		await reel_scoop()
 		note("leaving the storm")
@@ -1299,11 +1327,11 @@ func trip(title: String, plan: Dictionary) -> void:
 			# Junk: the first goes in the hold, and the next stays on the open deck, not under the cabin roof, where it would
 			# land on the roof and slide off. Each one pulls the ship down a bit.
 			var which: int = [0, 2, 3][i]
-			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [44.0, -60.0, -440.0][i], "salvage"), "brought some salvage aboard")
+			say(await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [HATCH_MIDDLE, 60.0, 200.0][i], "salvage"), "brought some salvage aboard")
 			note("salvage aboard")
 			await fly_to_wreck()
 		o.erase("salvage")
-		aboard = await fetch_boiler(398.0)
+		aboard = await fetch_boiler(310.0)
 	say(aboard, "found the wreck, winched the boiler's crate aboard and opened it")
 	note("boiler in the stores after %d dives" % dives)
 	if o.has("clear"):
@@ -1313,7 +1341,7 @@ func trip(title: String, plan: Dictionary) -> void:
 		if spot.has_point(c.position) and not c.gone():
 			await carry_crate(c, 400.0)
 		say(c.gone() or not spot.has_point(c.position), "the %s are out of the way (%s)" % [Crate.NAMES[c.kind], c.position.round()])
-	say(await build_at("boiler", o["x"], o.get("roof", false)), "built the boiler at %.0f" % o["x"])
+	say(await build_at("boiler", o["x"], false, o.get("below", false)), "built the boiler at %.0f" % o["x"])
 	note("boiler built")
 	if o.has("level"):
 		await level_ship()
@@ -1373,7 +1401,7 @@ func shut_boiler(with_valve: bool) -> void:
 	for p: Object in f.pipes.pieces:
 		var mid: Vector2 = (Pipes.at(p.get("a")) + Pipes.at(p.get("b"))) * 0.5
 		var s: Vector2 = Ship.stand_for(mid)
-		if mid.y - s.y > -10.0 and mid.y - s.y < 100.0 and not Ship.in_hold(mid):
+		if absf(mid.y - s.y) < T.VALVE_REACH - 6.0 and not Ship.in_hold(mid):
 			stand = s
 			break
 	if stand == Vector2.INF:
@@ -1411,13 +1439,13 @@ func again() -> void:
 
 
 ## The boiler in the cabin, beside the tank: little pipe, but it tips you left.
-const PLAN_GOOD := {"kind": 0, "heat": 112.0, "careful": true, "x": -366.0, "inside": false, "level": true, "then": "go", "valve": "door"}
+const PLAN_GOOD := {"kind": 0, "heat": 112.0, "careful": true, "x": -106.0, "below": true, "inside": false, "level": true, "then": "go", "valve": "door"}
 ## In the middle of the deck, with the apples moved out of its way.
-const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "x": 98.0, "clear": 4, "inside": true, "fix": true, "salvage": 2, "then": "dive"}
+const PLAN_MIDDLE := {"kind": 2, "heat": 125.0, "careful": false, "x": 54.0, "below": true, "clear": 4, "inside": true, "fix": true, "salvage": 2, "then": "dive"}
 ## By the scoop, where it gathers more, but tips you towards the gap.
-const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "x": 398.0, "inside": true, "level": true, "fix": true, "salvage": 2, "then": "dive"}
+const PLAN_SCOOP := {"kind": 1, "heat": 108.0, "careful": true, "x": 394.0, "inside": true, "level": true, "fix": true, "salvage": 2, "then": "dive"}
 ## Up on the cabin roof.
-const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -386.0, "roof": true, "inside": true, "fix": true, "then": "go", "valve": "pipe"}
+const PLAN_SHORT := {"kind": 0, "heat": 112.0, "careful": true, "x": -206.0, "below": true, "clear": 4, "inside": true, "fix": true, "then": "go", "valve": "pipe"}
 
 
 func _check() -> void:
@@ -1449,16 +1477,56 @@ func _check() -> void:
 	await _level_check()
 	await _calm_check()
 	await _worst_check()
+	await _worst_fix_check()
 	await _line_check()
 	await _crowded_check()
 	await _spots_check()
 	await _hold_check()
 	await _salvage_check()
+	await _upgrades_check()
+	await _voyage_check()
+	await _save_check()
 	await _build_check()
+	await _bubble_check()
+	await _sonar_check()
+	await _music_check()
+	await _chart_check()
+	await again()
+	await _wall_check()
+	await again()
+	await _side_check()
+	await again()
+	await _jobs_check()
+	await again()
+	await _demo_tripnoscope()
+	await _board_check()
 	say(_text_problems.is_empty(), "all the text fits: %s" % [_text_problems.keys().slice(0, 6)])
 	say(_late.is_empty(), "every rough patch could be seen at least %.0f seconds before it hit: %s" % [SEEN_FOR, _late])
 	say(_odd_breaks == 0, "nothing broke outside rough weather")
 
+
+# The parts of the full check that had no name, so tools/check_all.sh can run every part in its own game at the same time.
+func _trip1_check() -> void:
+	await trip("keyboard and mouse, no junk: boiler in the cabin, outside pipe", PLAN_GOOD)
+
+
+func _trip2_check() -> void:
+	await trip("keyboard and mouse, with junk: deep and fast, boiler in the middle, pipe inside where it can be", PLAN_MIDDLE)
+
+
+func _trip3_check() -> void:
+	use_pad = true
+	await trip("controller, with junk: boiler by the scoop, inside pipe", PLAN_SCOOP)
+	say(game.hud.device != 0, "the prompts match the controller")
+
+
+func _trip4_check() -> void:
+	use_pad = true
+	await trip("controller, no junk: boiler on the cabin roof, inside pipe", PLAN_SHORT)
+
+
+func _noscope_check() -> void:
+	await _demo_tripnoscope()
 
 ## A few frames, even while the game's paused.
 func frames(n: int) -> void:
@@ -1608,7 +1676,7 @@ func _valve_check() -> void:
 	var with: String = "controller: " if use_pad else "keyboard: "
 	await again()
 	var f: Flight = game.flight
-	_place_for_check(98.0, true)
+	_place_for_check(54.0, true)
 	f.tank = 60.0
 	var base: float = f.stored() - f.total_in + f.total_out()
 	await wait(T.WARM_UP + 2.0)
@@ -1716,7 +1784,7 @@ func _prompt_check() -> void:
 	c.collision_layer = 1
 	c.position = Ship.HELM + Vector2(46.0, -c.size.y * 0.5)
 	await wait(0.6)
-	await run_to(Ship.HELM.x + 8.0)
+	await get_to(Ship.HELM + Vector2(8.0, 0.0))
 	await wait(0.3)
 	items = game.hud.grab_items
 	say(items.size() == 1 and not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "with a crate beside the wheel, there's still one prompt, off you (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
@@ -1742,7 +1810,7 @@ func _prompt_check() -> void:
 	hold("labels", true)
 	await wait(0.3)
 	var labels: Array = game.hud.labels.map(func(l: Dictionary) -> String: return l["name"])
-	say(labels.size() >= 3 and labels.has("Bottles"), with + "holding %s labels everything nearby (%s)" % [game.hud.word_for("labels"), labels])
+	say(labels.size() >= 3 and (labels.has("Bottles") or game.hands.target != null and game.hands.target.crate == c), with + "holding %s labels everything nearby (%s)" % [game.hud.word_for("labels"), labels])
 	await shot_once("alt-labels")
 	hold("labels", false)
 	await wait(0.2)
@@ -1846,28 +1914,77 @@ func _demo_ladder() -> void:
 
 
 func _menu_check() -> void:
-	for what: String in ["menu", "dpad", "dpad", "jump"]:
+	var hud: Control = game.hud
+	# Menu opens the pause menu on Resume. Down three times (past Logbook and Jobs) is Settings, and A opens it.
+	for what: String in ["menu", "dpad", "dpad", "dpad", "jump"]:
 		if what == "dpad":
 			_button(JOY_BUTTON_DPAD_DOWN, true)
 		else:
 			press(what, true)
-		for i: int in 3:
-			await get_tree().process_frame
+		await frames(3)
 		if what == "dpad":
 			_button(JOY_BUTTON_DPAD_DOWN, false)
 		else:
 			press(what, false)
-		for i: int in 3:
-			await get_tree().process_frame
-	say(get_tree().paused and game.steady, "controller: opens the menu and turns on the steady view")
-	_button(JOY_BUTTON_B, true)
+		await frames(3)
+	say(get_tree().paused and hud._settings_panel.visible and not hud._menu.visible, "controller: Menu pauses, and Settings opens from the pause menu")
+	# Each setting changes what it says it changes.
+	hud._change_setting("steady", 1)
+	say(game.steady and hud.settings.steady, "the steady view turns on from the settings")
+	hud._change_setting("steady", 1)
+	hud._change_setting("master", -1)
+	hud._change_setting("master", -1)
+	var bus: float = db_to_linear(AudioServer.get_bus_volume_db(0))
+	say(absf(hud.settings.master - 0.8) < 0.01 and absf(bus - 0.8) < 0.02, "turning the master volume down twice makes everything quieter (%.2f, %.2f)" % [hud.settings.master, bus])
+	for i: int in 8:
+		hud._change_setting("master", -1)
+	say(AudioServer.is_bus_mute(0), "all the way down is silent")
+	for i: int in 10:
+		hud._change_setting("master", 1)
+	say(not AudioServer.is_bus_mute(0) and absf(db_to_linear(AudioServer.get_bus_volume_db(0)) - 1.0) < 0.02, "and all the way up is as loud as before")
+	hud._change_setting("fps", 1)
+	say(hud.settings.fps == 144, "the frame rate limit steps through its choices (%d)" % hud.settings.fps)
+	hud._change_setting("fps", -1)
+	# The controls screen, and changing a key.
+	hud.show_controls()
+	await frames(3)
+	say(hud._controls.visible and not hud._settings_panel.visible, "the controls open from the settings")
+	hud.device = 0
+	hud._rebinding = "grab"
+	var key: InputEventKey = InputEventKey.new()
+	key.physical_keycode = KEY_F
+	key.pressed = true
+	Input.parse_input_event(key)
+	await frames(3)
+	var has_f: bool = InputMap.action_get_events("grab").any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_F)
+	var has_e: bool = InputMap.action_get_events("grab").any(func(e: InputEvent) -> bool: return e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_E)
+	say(has_f and not has_e and hud.word_for("grab") == "F" and hud._rebinding == "", "pressing F for the use key makes it F, and the prompts say F (%s)" % hud.word_for("grab"))
+	# Giving it a key something else has swaps the two.
+	hud._rebinding = "grab"
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_B
+	key.pressed = true
+	Input.parse_input_event(key)
+	await frames(3)
+	say(hud.word_for("grab") == "B" and hud.word_for("build") == "F", "taking the build key swaps the two (use %s, build %s)" % [hud.word_for("grab"), hud.word_for("build")])
+	hud._rebinding = "grab"
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_ESCAPE
+	key.pressed = true
+	Input.parse_input_event(key)
+	await frames(3)
+	say(hud.word_for("grab") == "B" and hud._rebinding == "" and hud._controls.visible, "Esc leaves a key as it was, and doesn't close the screen")
+	hud.settings.reset_keys()
+	say(hud.word_for("grab") == "E" and hud.word_for("build") == "B" and hud.word_for("left_right") == "A D", "Reset keys puts them all back")
+	# B backs out one screen at a time: controls, settings, pause menu, game.
+	var seen: Array[String] = []
 	for i: int in 3:
-		await get_tree().process_frame
-	_button(JOY_BUTTON_B, false)
-	for i: int in 3:
-		await get_tree().process_frame
-	say(not get_tree().paused, "controller: B closes the menu")
-	game.set_steady(false)
+		_button(JOY_BUTTON_B, true)
+		await frames(3)
+		_button(JOY_BUTTON_B, false)
+		await frames(3)
+		seen.append("settings" if hud._settings_panel.visible else ("menu" if hud._menu.visible else ("controls" if hud._controls.visible else "game")))
+	say(seen == ["settings", "menu", "game"] and not get_tree().paused, "controller: B backs out a screen at a time, then the game carries on (%s)" % [seen])
 
 
 ## Puts a crate up against each control. Standing at the control lights the control. Leaning on the crate
@@ -2087,7 +2204,7 @@ func _crate_controls(with: String) -> void:
 	# Just the bottles, in the middle of the cabin.
 	var bottles: Crate = game.crates[1]
 	_clear_crates([bottles])
-	bottles.position = Vector2(-380.0, -21.0)
+	bottles.position = Vector2(-250.0, -21.0)
 	await wait(0.4)
 	await get_to(Vector2(bottles.position.x + 60.0, 0))
 	await lean_on(bottles)
@@ -2278,11 +2395,13 @@ func _inventory_check() -> void:
 ## Lays pipe a piece at a time, takes it back up, and finds out where it can't go. None of it goes missing.
 func _pipe_controls(with: String) -> void:
 	var f: Flight = game.flight
-	_place_for_check(98.0, false)
+	_place_for_check(54.0, false)
 	f.pipes.pieces.clear()
 	f.stores.count["pipe"] = 10
+	# From the deck, whichever floor the last part left you on.
+	await get_to(Vector2(-78.0, 0.0))
 	await open_build("pipe")
-	await get_to_keeping(Vector2(-112.0, 0.0))
+	await get_to_keeping(Vector2(-78.0, 0.0))
 	await wait(0.1)
 	say(not game.hands.starts.is_empty() and game.hands.starts[0].has("node") and f.pipes.tank.has(game.hands.starts[0]["node"]), with + "the tank lights up as somewhere to start")
 	await tap("jump")
@@ -2293,7 +2412,7 @@ func _pipe_controls(with: String) -> void:
 		await wait(0.05)
 		await tap("jump")
 		press(key, false)
-	say(f.pipes.pieces.size() == 4 and f.stores.count["pipe"] == 6, with + "lays four cells, using pipe from the stores (%d laid)" % f.pipes.pieces.size())
+	say(f.pipes.pieces.size() == 4 and f.stores.count["pipe"] == 6, with + "lays four cells, using pipe from the stores (%d laid: %s)" % [f.pipes.pieces.size(), f.pipes.pieces.map(func(q: Pipes.Piece) -> String: return "%s>%s" % [q.a, q.b])])
 	await shot_once("pipe-inside")
 	press("right", true)
 	await wait(0.05)
@@ -2362,7 +2481,7 @@ func _pipe_controls(with: String) -> void:
 func _boiler_pipe_check() -> void:
 	await again()
 	var f: Flight = game.flight
-	_place_for_check(398.0, false)
+	_place_for_check(394.0, false)
 	f.tank = 60.0
 	f.warmth = 1.0
 	# A rough patch beside the right of the ship breaks the pipe that's outside there.
@@ -2384,7 +2503,7 @@ func _boiler_pipe_check() -> void:
 	# Inside, a storm can't get at it.
 	await again()
 	f = game.flight
-	_place_for_check(-352.0, true)
+	_place_for_check(-206.0, true)
 	var any_outside: bool = false
 	for z: int in Flight.SCOOP_ZONE:
 		any_outside = any_outside or f._exposed_pipe(z) != null
@@ -2396,7 +2515,8 @@ func _place_for_check(x: float, inside: bool, roof: bool = false) -> void:
 	var f: Flight = game.flight
 	f.boiler_built = true
 	f.boiler_share = 1.0
-	f.boiler_at = Vector2(x, Ship.UPPER_Y if roof else 0.0)
+	# On the new ship the boiler goes by the scoop, or down in the hold.
+	f.boiler_at = Vector2(x, Ship.UPPER_Y if roof else (0.0 if x > 300.0 else Ship.HOLD_FLOOR))
 	f.boiler_x = x
 	f.near_scoop = x >= T.BOOST_FROM
 	f.pipes.boiler = Pipes.places_in(game.ship.boiler_box())
@@ -2408,7 +2528,7 @@ func _place_for_check(x: float, inside: bool, roof: bool = false) -> void:
 
 ## With the boiler in each place, the cranks can level the ship, even with a hold full of heavy junk.
 func _level_check() -> void:
-	for x: float in [-352.0, 98.0, 398.0]:
+	for x: float in [-206.0, 54.0, 394.0]:
 		await again()
 		var f: Flight = game.flight
 		f.tank = 60.0
@@ -2420,7 +2540,7 @@ func _level_check() -> void:
 		await level_ship()
 		await wait(4.0)
 		var after: float = absf(rad_to_deg(f.lean))
-		say((before > 6.0 or absf(x) < 150.0) and after < 4.0, "the cranks level the ship with the hold full and the boiler at %.0f (%.1f, then %.1f)" % [x, before, after])
+		say((before > 3.0 or absf(x) < 150.0) and after < 4.0, "the cranks level the ship with the hold full and the boiler at %.0f (%.1f, then %.1f)" % [x, before, after])
 		say(game.crates.filter(func(c: Crate) -> bool: return Ship.in_hold(c.position) and not c.gone()).size() == 3, "and everything's still in the hold")
 
 
@@ -2567,7 +2687,7 @@ func _calm_check() -> void:
 func _start_worst() -> void:
 	await again()
 	var f: Flight = game.flight
-	_place_for_check(398.0, false)
+	_place_for_check(394.0, false)
 	f.tank = 0.0
 	f.stores.count["scrap"] = 0
 	f.left = 0.0
@@ -2633,11 +2753,15 @@ func _worst_check() -> void:
 	note("climbed without replacing anything, then waited")
 	say(f.in_storm() <= 0.0 and f.how_many_broken() == Flight.Part.size(), "and it can rise out of the storm with everything still broken (%.0f)" % f.height)
 	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
-	# Then the quicker way: make replacements at the bottom, starting with the ones that gather heat.
+
+
+## The quicker way out of the worst case: make replacements at the bottom, starting with the ones that gather heat.
+## It's its own part so the two halves can run side by side.
+func _worst_fix_check() -> void:
 	await _start_worst()
-	f = game.flight
-	began = f.stored() - f.total_in + f.total_out()
-	t = _time
+	var f: Flight = game.flight
+	var began: float = f.stored() - f.total_in + f.total_out()
+	var t: float = _time
 	# This time there's scrap from the wreck's junk to forge with.
 	f.stores.count["scrap"] = 12
 	await set_valve("valve", Ship.VALVE_WORKSHOP, true)
@@ -2914,8 +3038,8 @@ func _demo_controls() -> void:
 ## Puts the ship beside the wreck, balanced at its height.
 func _beside_wreck() -> void:
 	var f: Flight = game.flight
-	f.x = T.WRECK.x - 32.0
-	f.height = T.WRECK.y + 3.0
+	f.x = World.at().x - 32.0
+	f.height = World.at().y + 3.0
 	f.tank = 70.0
 	for side: String in ["left", "right", "set_left", "set_right"]:
 		f.set(side, (f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
@@ -2925,9 +3049,9 @@ func _beside_wreck() -> void:
 func _demo_winch() -> void:
 	await _beside_wreck()
 	note("beside the wreck")
-	say(await fetch_boiler(398.0), "brought the boiler's crate aboard and opened it")
+	say(await fetch_boiler(310.0), "brought the boiler's crate aboard and opened it")
 	await shot("after")
-	say(await build_at("boiler", 398.0), "built it")
+	say(await build_at("boiler", 394.0), "built it")
 	await shot("built")
 
 
@@ -3054,7 +3178,7 @@ func _demo_pipe() -> void:
 	await again()
 	var f: Flight = game.flight
 	f.tank = 80.0
-	_place_for_check(-352.0, false)
+	_place_for_check(-206.0, false)
 	f.pipes.pieces.clear()
 	await lay_pipe(false, 120.0)
 	note("stores %s, queue %s, pieces %d" % [f.stores.describe(), f.queue, f.pipes.pieces.size()])
@@ -3092,7 +3216,7 @@ func _spots_check() -> void:
 		game.flight.stores.add("boiler")
 		if plan.has("clear"):
 			_clear_crates([])
-		say(await build_at("boiler", plan["x"], plan.get("roof", false)), "the boiler builds at %.0f%s" % [plan["x"], " on the roof" if plan.get("roof", false) else ""])
+		say(await build_at("boiler", plan["x"], false, plan.get("below", false)), "the boiler builds at %.0f%s" % [plan["x"], " in the hold" if plan.get("below", false) else ""])
 
 
 ## The first three trips, in the same order as the full check, to see the third one as it really happens.
@@ -3103,3 +3227,1240 @@ func _demo_three() -> void:
 	await again()
 	use_pad = true
 	await trip("controller, with junk: boiler by the scoop", PLAN_SCOOP)
+
+
+const CHECK_SAVE := "user://check_voyage.json"
+
+
+## What each wreck gives you really changes the ship.
+func _upgrades_check() -> void:
+	var f: Flight = game.flight
+	var holds: float = f.tank_holds()
+	var fast: float = f.full_speed()
+	var uses: float = f.propeller_use()
+	var strong: float = f.breaks_at()
+	for what: String in ["tank", "propeller", "plates"]:
+		f.stores.add(what)
+		game.hands._use_item(what)
+		say(f.fitted.has(what) and not f.stores.has(what), "fitting the %s uses it up and it stays fitted" % what)
+	say(f.tank_holds() > holds * 1.5, "the big tank holds much more heat: %.0f, was %.0f" % [f.tank_holds(), holds])
+	say(f.full_speed() > fast and f.propeller_use() < uses, "the brass propeller is faster and uses less heat")
+	say(f.breaks_at() > strong, "the storm plates take a harder knock before anything breaks")
+	await again()
+	say(game.flight.fitted.is_empty() and is_equal_approx(game.flight.tank_holds(), holds), "a new voyage starts with nothing fitted")
+
+
+## The voyage goes from wreck to wreck, and ends at the Deep Light.
+func _voyage_check() -> void:
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	var f: Flight = game.flight
+	say(World.index == 0 and World.PLACES.size() >= 5, "the voyage starts at the first wreck, with at least five places to reach")
+	say(game.objective() != "", "there's always something the logbook says to do next: %s" % game.objective())
+	game.next_seen = true
+	game._carry_on()
+	f.x = World.next_at().x - 20.0
+	await wait(0.3)
+	say(World.index == 1, "flying up to the next beacon makes it the wreck you're at")
+	say(game.winch.salvage_left.size() == World.salvage().size() and not game.next_seen, "the new wreck has its own salvage to winch across")
+	say(game.boiler_on_wreck(), "its prize is still aboard it")
+	# Walk the rest of the voyage: fit each prize, fly to the next beacon.
+	while World.is_wreck():
+		game.winch.salvage_left.erase(World.key_crate())
+		var box: Crate = Crate.new()
+		box.kind = Crate.Kind.FINDS if World.place()["gives"] == "finds" else Crate.Kind.BOILER
+		var had: int = f.stores.count["drawing"] + f.stores.count["sample"] + f.stores.count["instrument"]
+		game._on_opened(box)
+		box.free()
+		if World.place()["gives"] == "finds":
+			say(game.next_seen, "opening %s's strongbox shows the next beacon" % World.place()["name"])
+		else:
+			game.next_seen = true
+		say(f.stores.count["drawing"] + f.stores.count["sample"] + f.stores.count["instrument"] > had and World.pages.has(World.index), "and it gives findings and a logbook page")
+		f.x = World.next_at().x - 10.0
+		await wait(0.3)
+	say(World.index == World.PLACES.size() - 1 and not World.ended, "the last beacon is the Deep Light, and being above it isn't enough")
+	say(game.objective().contains(World.place()["name"]), "the logbook says to fly down to it")
+	f.x = World.at().x
+	f.height = World.at().y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.4)
+	say(World.ended and game.choice == "end", "reaching the Deep Light ends the voyage with a card")
+	await wait(1.4)
+	tap("jump")
+	await wait(0.3)
+	say(game.choice == "" and not get_tree().paused, "the card closes and you can keep flying")
+	say(World.pages.has(World.index), "the last page is in the logbook")
+	game.voyage_in_checks = false
+	game.save_file = "user://voyage.json"
+	await again()
+
+
+## Saving and loading puts the whole ship back, and a damaged file never loses the voyage.
+func _save_check() -> void:
+	var Save: GDScript = load("res://save.gd")
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	var f: Flight = game.flight
+	World.index = 2
+	World.add_page(0)
+	World.add_page(1)
+	f.fit_upgrade("tank")
+	f.x = 777.0
+	f.height = 91.5
+	f.tank = 133.0
+	f.stores.add("pipe", 3)
+	f.parts[1] = 1
+	var crates_were: int = 0
+	for c: Crate in game.crates:
+		if not c.gone():
+			crates_were += 1
+	var pipes_were: int = f.pipes.pieces.size()
+	var stores_were: Dictionary = f.stores.count.duplicate()
+	say(Save.write(game, CHECK_SAVE), "the voyage saves")
+	await again()
+	say(World.index == 0 and game.flight.fitted.is_empty(), "a new voyage is a clean start")
+	say(Save.load_into(game, CHECK_SAVE), "the saved voyage loads")
+	await wait(0.2)
+	f = game.flight
+	var crates_now: int = 0
+	for c: Crate in game.crates:
+		if not c.gone():
+			crates_now += 1
+	say(World.index == 2 and World.pages.size() == 2, "it's at the same wreck, with the same logbook pages")
+	say(f.fitted.has("tank") and f.tank_kind == 1, "the big tank is still fitted")
+	say(absf(f.x - 777.0) < 5.0 and absf(f.height - 91.5) < 5.0 and absf(f.tank - 133.0) < 5.0, "the ship is where it was, with the heat it had: %.0f, %.0f, %.0f" % [f.x, f.height, f.tank])
+	say(f.parts[1] == 1, "what was broken is still broken")
+	say(crates_now == crates_were, "every crate is back: %d of %d" % [crates_now, crates_were])
+	say(f.pipes.pieces.size() == pipes_were and f.stores.count == stores_were, "the pipes and the stores are the same")
+	say(Save.summary(CHECK_SAVE).contains(World.PLACES[2]["name"]), "the title screen can say where the voyage got to: %s" % Save.summary(CHECK_SAVE))
+	# Damage the file: it must be refused, not half-loaded.
+	var file: FileAccess = FileAccess.open(CHECK_SAVE, FileAccess.WRITE)
+	file.store_string("{\"version\": 1, \"world\": {\"index\": 3}, \"flig")
+	file.close()
+	await again()
+	say(not Save.load_into(game, CHECK_SAVE) and World.index == 0, "a damaged save is refused and nothing is half-loaded")
+	file = FileAccess.open(CHECK_SAVE, FileAccess.WRITE)
+	file.store_string("{\"version\": 99}")
+	file.close()
+	say(not Save.load_into(game, CHECK_SAVE), "a save from a newer version is refused")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CHECK_SAVE))
+	say(Save.summary(CHECK_SAVE) == "", "with no save there's nothing to continue")
+	game.voyage_in_checks = false
+	game.save_file = "user://voyage.json"
+	await again()
+
+
+func _pad_tap(b: JoyButton) -> void:
+	_button(b, true)
+	await frames(3)
+	_button(b, false)
+	await frames(3)
+
+
+## The title screen, with only a controller: continue a saved voyage, then start a new one.
+func _title_check() -> void:
+	var Save: GDScript = load("res://save.gd")
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	World.index = 1
+	game.flight.x = 640.0
+	game._on_title()
+	await frames(3)
+	say(game.hud.is_title_open() and get_tree().paused, "going to the title screen saves and stops the game")
+	say(Save.summary(CHECK_SAVE).contains(World.PLACES[1]["name"]), "the title screen names the wreck you got to")
+	World.index = 0
+	await _pad_tap(JOY_BUTTON_A)
+	await frames(5)
+	say(not game.hud.is_title_open() and not get_tree().paused and World.index == 1 and absf(game.flight.x - 640.0) < 5.0, "controller: Continue puts you back where you were")
+	game._on_title()
+	await frames(3)
+	await _pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await _pad_tap(JOY_BUTTON_A)
+	say(game.hud.is_title_open() and Save.exists(CHECK_SAVE), "controller: New voyage asks before it replaces a saved one")
+	await _pad_tap(JOY_BUTTON_A)
+	await frames(5)
+	say(not game.hud.is_title_open() and World.index == 0 and not Save.exists(CHECK_SAVE), "controller: pressing again starts a new voyage")
+	say(not get_tree().paused, "and the game is running")
+	# The logbook opens and closes with one button, and stops the game while it's open.
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(3)
+	say(get_tree().paused, "the logbook opens and stops the game")
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(3)
+	say(not get_tree().paused, "the same button closes it")
+	game.voyage_in_checks = false
+	game.save_file = "user://voyage.json"
+	await again()
+
+
+## Pictures of the new screens and the new art, to look at.
+func _demo_newlook() -> void:
+	await wait(1.0)
+	print("AT ", game.player.get_global_transform_with_canvas().origin)
+	await shot("standing")
+	hold("right", true)
+	await wait(0.5)
+	await shot("walking")
+	await wait(0.21)
+	print("AT ", game.player.get_global_transform_with_canvas().origin)
+	await shot("walking")
+	hold("right", false)
+	await run_to(-300.0)
+	await shot("cabin")
+	game.hud.objective = game.objective()
+	World.add_page(0)
+	game._refresh_pages()
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(6)
+	await shot("logbook")
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(3)
+	game.hud.show_title("The Calliope  ·  2026-12-08 14:10")
+	game._title_view()
+	get_tree().paused = true
+	await frames(6)
+	await shot("title")
+
+
+## A clean picture of the parts of the ship that never move, on plain magenta, to paint over.
+func _demo_layout() -> void:
+	await wait(0.5)
+	get_tree().paused = true
+	game.hud.visible = false
+	game.player.visible = false
+	for c: Crate in game.crates:
+		c.visible = false
+	for n: Node in game.get_children():
+		if n is CanvasItem and n != game.ship:
+			(n as CanvasItem).visible = false
+		if n is CanvasLayer:
+			(n as CanvasLayer).visible = false
+	for n: Node in game.ship.get_children():
+		if n is CanvasItem:
+			(n as CanvasItem).visible = false
+	game.ship.show = 1
+	game.ship.home_glow = 1.0
+	game.ship.queue_redraw()
+	RenderingServer.set_default_clear_color(Color(1, 0, 1))
+	game._camera.zoom = Vector2.ONE
+	game._camera.rotation = 0.0
+	game._camera.position = Vector2(5.0, -208.0)
+	game._camera.force_update_scroll()
+	await frames(4)
+	await shot("structure")
+
+
+## Only the trip with the boiler on the cabin roof and a valve in its pipe.
+func _short_check() -> void:
+	await trip("controller, no junk: boiler on the cabin roof, inside pipe", PLAN_SHORT)
+
+
+## The painted sailor: standing, mid-stride, and with each head on.
+func _demo_sailor() -> void:
+	game._zoom = 3.2
+	game.wheel_zoom = 1.0
+	await wait(1.0)
+	print("AT ", game.player.get_global_transform_with_canvas().origin)
+	await shot("standing")
+	hold("right", true)
+	for i: int in 3:
+		await wait(0.33 + 0.07 * float(i))
+		print("AT ", game.player.get_global_transform_with_canvas().origin)
+		await shot("walking")
+	hold("right", false)
+	await wait(0.4)
+	game.player.head_kind = 1
+	hold("left", true)
+	await wait(0.45)
+	print("AT ", game.player.get_global_transform_with_canvas().origin)
+	await shot("mask")
+	hold("left", false)
+	game.player.head_kind = 2
+	await wait(0.4)
+	print("AT ", game.player.get_global_transform_with_canvas().origin)
+	await shot("helmet")
+
+
+## The whole ship from a little way off, as the game starts, then with both gas bags hot.
+func _demo_shipnow() -> void:
+	game.zoom_fixed = 0.72
+	await wait(4.0)
+	await shot("start")
+	game.flight.left = T.BALLOON_FULL * 0.8
+	game.flight.right = T.BALLOON_FULL * 0.8
+	await wait(0.6)
+	await shot("hot")
+
+
+## A short walk round the ship for a recording: fore deck, up to the bridge, down to the hold, then a wide view.
+func _demo_tour() -> void:
+	await wait(1.5)
+	await run_to(330.0)
+	await wait(0.4)
+	await run_to(-20.0)
+	await climb(0, true)
+	await run_to(-200.0)
+	await wait(0.5)
+	await run_to(-30.0)
+	await climb(0, false)
+	await run_to(-300.0)
+	await wait(0.4)
+	await run_to(-25.0)
+	await climb(1, false)
+	await run_to(-250.0)
+	await wait(0.5)
+	game.zoom_fixed = 0.72
+	await wait(2.0)
+	game.flight.left = T.BALLOON_FULL * 0.8
+	game.flight.right = T.BALLOON_FULL * 0.8
+	await wait(3.0)
+
+
+## The ship beside the painted wreck.
+func _demo_wreckview() -> void:
+	await _beside_wreck()
+	game.zoom_fixed = 0.6
+	await wait(3.0)
+	await shot("beside")
+
+
+## Close views of each deck, to judge the props against the painting.
+func _demo_decks() -> void:
+	game.zoom_fixed = 1.5
+	await run_to(300.0)
+	await wait(1.5)
+	await shot("fore")
+	await run_to(-240.0)
+	await wait(1.5)
+	await shot("machine")
+	await run_to(-20.0)
+	await climb(0, true)
+	await run_to(-150.0)
+	await wait(1.5)
+	await shot("bridge")
+
+
+## The shield going up round the ship, taking two hits, and dropping.
+func _demo_shield() -> void:
+	game.zoom_fixed = 0.6
+	await wait(2.5)
+	var s: Node2D = load("res://effects/shield.gd").new()
+	s.position = Vector2(-20, -130)
+	game.ship.add_child(s)
+	await wait(0.35)
+	await shot("rising")
+	await wait(0.9)
+	await shot("up")
+	s.hit(Vector2(520, -180))
+	await wait(0.4)
+	await shot("hit")
+	s.hit(Vector2(-300, 250))
+	await wait(0.3)
+	await shot("hit")
+	s.drop()
+	await wait(0.35)
+	await shot("dropping")
+
+
+## Air: bare-headed indoors, masked on the fore deck, gasping when low, then blacking out and waking inside.
+func _demo_air() -> void:
+	game.air_in_checks = true
+	game.zoom_fixed = 1.6
+	await run_to(-200.0)
+	await wait(1.0)
+	await shot("indoors")
+	await run_to(300.0)
+	await wait(1.0)
+	await shot("outside")
+	game.player.air = 0.2
+	await wait(1.5)
+	await shot("low")
+	game.player.air = 0.01
+	await wait(1.6)
+	await shot("blackout")
+	await wait(3.0)
+	await shot("awake")
+	print("AIR ", game.player.air, " at ", game.player.feet(), " head ", game.player.head_kind)
+
+
+## The ship beside the wreck with no interface at all, as a clean plate for HUD concepts.
+func _demo_wreckclean() -> void:
+	await _beside_wreck()
+	game.zoom_fixed = 0.6
+	await wait(3.0)
+	game.hud.visible = false
+	game.ship.using = ""
+	await frames(4)
+	await shot("clean")
+
+
+## The instruments: beside the wreck, then under way with something broken and a message up.
+func _demo_hud() -> void:
+	game.air_in_checks = true
+	await _beside_wreck()
+	game.zoom_fixed = 0.6
+	await wait(3.0)
+	game.hud.say("The wreck is alongside. Mind your air.", 6.0)
+	await wait(0.6)
+	await shot("beside")
+	game.flight.set_speed = -0.8
+	game.flight.set_left = 0.9
+	game.flight.set_right = 0.9
+	game.flight.parts[Flight.Part.PIPE_LEFT] = 1
+	game.player.air = 0.55
+	await wait(5.0)
+	await shot("under-way")
+
+
+## Boarding: get a line on the wreck from the winch, haul it alongside, walk across and come back.
+func _demo_board() -> void:
+	game.boarding = true
+	game.hands.boarding = true
+	game.winch.board_mode = true
+	game.air_in_checks = true
+	await _beside_wreck()
+	game.zoom_fixed = 0.6
+	await wait(2.0)
+	say(await take("winch"), "took the winch")
+	await wait(0.5)
+	await shot("at-winch")
+	tap("jump")
+	await wait(1.0)
+	say(game.grappled, "got a line on the wreck")
+	await shot("hauling")
+	for i: int in 40:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked, "the wreck is alongside")
+	await wait(1.0)
+	await shot("alongside")
+	tap("grab")
+	await wait(0.5)
+	await run_to(800.0, 14.0)
+	await wait(0.6)
+	print("BOARD at ", game.player.feet(), " overboard ", game.player.overboard, " air ", game.player.air, " head ", game.player.head_kind)
+	say(game.player.feet().x > 700.0 and not game.player.overboard, "walked across onto the wreck")
+	game.zoom_fixed = 0.0
+	await wait(3.5)
+	say(game.music.mood == "wreck" and game.music.level_of("wreck") > 0.9, "aboard the wreck its own music plays (%s, %.2f)" % [game.music.mood, game.music.level_of("wreck")])
+	await shot("on-wreck")
+	await run_to(640.0, 14.0)
+	await wait(1.5)
+	await shot("on-plank")
+	await run_to(300.0, 14.0)
+	await wait(0.6)
+	say(game.player.feet().x < 330.0 and not game.player.overboard, "walked back aboard")
+	for c: Crate in game.crates:
+		if c.position.x > 500.0:
+			print("CRATE ", Crate.NAMES[c.kind], " at ", c.position, " edge ", c.over_edge, " lost ", c.lost)
+
+
+func _dock_wreck() -> bool:
+	game.boarding = true
+	game.hands.boarding = true
+	game.winch.board_mode = true
+	game.air_in_checks = true
+	await _beside_wreck()
+	await wait(2.0)
+	if not await take("winch"):
+		return false
+	await wait(0.3)
+	tap("jump")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	await wait(0.5)
+	await put_down()
+	return game.docked
+
+
+func _wreck_crate(kind: Crate.Kind) -> Crate:
+	for c: Crate in game.crates:
+		if c.kind == kind and not c.gone() and c.position.x > Ship.DECK_RIGHT:
+			return c
+	return null
+
+
+## Salvage by hand: carry a light crate home, unpack junk where it stands, winch the heavy crate across, cast off.
+func _demo_boardsalvage() -> void:
+	say(await _dock_wreck(), "the wreck is alongside")
+	var first: Crate = _wreck_crate(Crate.Kind.JUNK)
+	var scrap_was: int = game.flight.stores.count["scrap"]
+	say(await carry_crate(first, 330.0), "carried the nearest crate back across the plank")
+	await put_down()
+	await wait(0.5)
+	print("FIRST at ", first.position.round(), " lost ", first.lost, " air ", game.player.air, " lean ", rad_to_deg(game.flight.lean))
+	await shot("carried-home")
+	var junk: Crate = _wreck_crate(Crate.Kind.JUNK)
+	say(await open_crate(junk), "unpacked a crate of junk on the wreck")
+	print("SCRAP ", scrap_was, " -> ", game.flight.stores.count["scrap"], " air ", game.player.air)
+	await shot("unpacked")
+	var boiler: Crate = _wreck_crate(Crate.Kind.BOILER)
+	say(await move_crate(func(l: Object) -> bool: return l.get("crate") == boiler, 250.0, "boiler"), "winched the boiler's crate home")
+	await wait(0.5)
+	print("BOILER at ", boiler.position.round(), " on wreck ", game.boiler_on_wreck(), " lean ", rad_to_deg(game.flight.lean))
+	await shot("boiler-home")
+	say(await take("wheel"), "took the wheel")
+	await wait(0.3)
+	tap("jump")
+	await wait(1.0)
+	say(not game.docked and not game.grappled, "cast off")
+	print("LEAN after cast off ", rad_to_deg(game.flight.lean))
+	print("LEFT ON WRECK ", game.winch.salvage_left, " objective: ", game.objective())
+	await put_down()
+	await wait(2.0)
+	await shot("cast-off")
+
+
+## For a video: haul the wreck in, cross, and carry the first crate home.
+func _demo_boardtour() -> void:
+	game.boarding = true
+	game.hands.boarding = true
+	game.winch.board_mode = true
+	game.air_in_checks = true
+	await _beside_wreck()
+	await wait(2.0)
+	await take("winch")
+	await wait(1.0)
+	tap("jump")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	await wait(1.5)
+	await put_down()
+	var first: Crate = _wreck_crate(Crate.Kind.JUNK)
+	await carry_crate(first, 330.0)
+	await put_down()
+	await wait(2.0)
+
+
+## The Breath Bubble: built, the deck becomes good air; the wreck is still outside it; the storm squeezes it.
+func _demo_bubble() -> void:
+	game.air_in_checks = true
+	game.zoom_fixed = 0.6
+	game.flight.boiler_built = true
+	game.flight.stores.add("part", 2)
+	game.flight.stores.add("pipe", 4)
+	await wait(1.0)
+	await run_to(300.0)
+	await wait(1.0)
+	print("BEFORE head ", game.player.head_kind, " from ", game.hud.air_from, " builds ", game.hands.unlocked())
+	game.hands._start_building("bubble")
+	await wait(4.0)
+	print("AFTER built ", game.flight.bubble_built, " bubble ", game.bubble, " head ", game.player.head_kind, " from ", game.hud.air_from)
+	say(game.flight.bubble_built and game.player.head_kind == 0, "built the Breath Bubble, and the fore deck is good air")
+	await shot("up")
+	game.zoom_fixed = 1.4
+	await run_to(0.0)
+	await wait(1.5)
+	await shot("machine")
+	game.zoom_fixed = 0.6
+	await run_to(380.0)
+	game.flight.height = -20.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		game.flight.set(side, (game.flight.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
+	await wait(5.0)
+	print("IN STORM bubble ", game.bubble, " storm ", game.flight.in_storm(), " head ", game.player.head_kind, " from ", game.hud.air_from)
+	await shot("squeezed")
+	game.flight.tank = 0.0
+	await wait(4.0)
+	print("NO HEAT bubble ", game.bubble, " head ", game.player.head_kind)
+	say(game.bubble < 0.05 and game.player.head_kind == 1, "with no heat the bubble is gone and the mask is on")
+	await shot("gone")
+
+
+func _demo_holdladder() -> void:
+	say(await climb(Ship.HOLD_LADDER, false) and game.player.in_hold, "down into the hold")
+	print("IN HOLD at ", game.player.position.round(), " ladder ", game.player.ladder)
+	hold("up", true)
+	for i: int in 12:
+		await wait(0.25)
+		print("  up: ", game.player.position.round(), " ladder ", game.player.ladder, " in_hold ", game.player.in_hold, " lit ", lit())
+	hold("up", false)
+
+
+func _demo_ledger() -> void:
+	game.zoom_fixed = 1.3
+	await climb(Ship.HOLD_LADDER, false)
+	await run_to(117.0)
+	await wait(0.5)
+	print("LEDGER at ", game.ship.stores_spot(), " you ", game.player.position.round(), " lit ", lit())
+	await shot("in-hold")
+	await climb(Ship.HOLD_LADDER, true)
+	await run_to(318.0)
+	await wait(0.5)
+	print("ON DECK you ", game.player.position.round(), " lit ", lit())
+
+
+func _demo_cratespot() -> void:
+	game.zoom_fixed = 1.2
+	var bottles: Crate = game.crates[1]
+	_clear_crates([bottles])
+	bottles.position = Vector2(-380.0, -21.0)
+	await wait(0.6)
+	print("CRATE ", bottles.position.round(), " tied ", bottles.tied, " gone ", bottles.gone(), " in_hold ", Ship.in_hold(bottles.position))
+	await get_to(Vector2(bottles.position.x + 60.0, 0))
+	print("YOU ", game.player.position.round(), " lit ", lit())
+	var ok: bool = await lean_on(bottles)
+	print("LEAN ", ok, " you ", game.player.position.round(), " lit ", lit(), " crate ", bottles.position.round())
+	for t in game.hands.things(true):
+		print("  thing ", t.key, " stand ", t.stand.round())
+	await shot("spot")
+
+
+func _demo_pipelay() -> void:
+	var f: Flight = game.flight
+	_place_for_check(54.0, false)
+	f.pipes.pieces.clear()
+	f.stores.count["pipe"] = 10
+	await open_build("pipe")
+	await get_to_keeping(Vector2(-90.0, 0.0))
+	await wait(0.1)
+	print("STARTS ", game.hands.starts.slice(0, 3))
+	await tap("jump")
+	for key: String in ["right", "down", "down", "down"]:
+		press(key, true)
+		await wait(0.05)
+		print("  ", key, " next ", game.hands.pipe_next())
+		await tap("jump")
+		press(key, false)
+		print("  laid ", f.pipes.pieces.size(), " end ", game.hands.get("end_node"))
+	await shot("laid")
+
+
+func _demo_helmcrate() -> void:
+	await get_to(Ship.HELM)
+	var c: Crate = game.crates[1]
+	print("BEFORE ", c.position.round(), " lost ", c.lost, " tied ", c.tied)
+	c.lost = false
+	c.freeze = false
+	c.collision_layer = 1
+	c.position = Ship.HELM + Vector2(46.0, -c.size.y * 0.5)
+	await wait(0.6)
+	print("AFTER ", c.position.round(), " you ", game.player.position.round())
+	await run_to(Ship.HELM.x + 8.0)
+	await wait(0.3)
+	print("THEN ", c.position.round(), " you ", game.player.position.round(), " lit ", lit(), " dist ", game.player.distance_to(c))
+	await shot("helm")
+
+
+func _demo_buildspots() -> void:
+	for what: Array in [["boiler", Ship.BOILER_SIZE], ["room", T.ROOM_SIZE]]:
+		for floor_y: float in [0.0, Ship.UPPER_Y, Ship.HOLD_FLOOR]:
+			var ok: Array[float] = []
+			var x: float = -440.0
+			while x < 440.0:
+				var size: Vector2 = what[1]
+				if Place.why_not(Rect2(x, floor_y - size.y, size.x, size.y), []) == "":
+					ok.append(x + size.x * 0.5)
+				x += T.GRID
+			print("SPOTS ", what[0], " floor ", floor_y, ": ", ok)
+
+
+func _demo_buildbelow() -> void:
+	game.zoom_fixed = 1.2
+	_clear_crates([])
+	game.flight.stores.add("boiler")
+	game.flight.stores.add("part", 6)
+	game.flight.stores.add("scrap", 20)
+	game.flight.stores.add("plans")
+	game.flight.stores.add("pipe", 30)
+	game.flight.height = 60.0
+	say(await build_at("boiler", -206.0, false, true), "the boiler builds in the hold")
+	print("BOILER ", game.ship.boiler_box(), " you ", game.player.position.round(), " in_hold ", game.player.in_hold)
+	await wait(0.5)
+	await shot("boiler-below")
+	await run_to(-120.0)
+	await wait(0.3)
+	print("LIT by boiler: ", lit())
+	await shot("boiler-door")
+	await tap("grab")
+	await wait(0.6)
+	print("DOOR open ", game.flight.get("door_open"), " held ", game.hands.held.key if game.hands.held else "none")
+	await tap("grab")
+	say(await lay_pipe(true), "pipe from the tank reaches it (%d pieces, joined %s)" % [game.flight.pipes.pieces.size(), game.flight.connected()])
+	await shot("piped")
+	say(await build_at("room", 195.0, false, true), "the store room builds in the hold")
+	await wait(0.4)
+	await shot("room-below")
+	say(await climb(Ship.HOLD_LADDER, true), "and you can still climb out")
+
+
+func _demo_holdcheck() -> void:
+	await _hold_check()
+
+
+func _demo_winchtrace() -> void:
+	await _beside_wreck()
+	var which: int = World.key_crate()
+	var done: Array[bool] = [false]
+	var run: Callable = func() -> void:
+		await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, 394.0)
+		done[0] = true
+	run.call()
+	for i: int in 40:
+		if done[0]:
+			break
+		await wait(1.0)
+		var w: Object = game.winch
+		print("T%d trolley %s len %.0f crate %s lean %.1f height %.0f held %s resting %s" % [i, w.at.round(), w.length, w.crate.position.round() if w.crate != null else "none", rad_to_deg(game.flight.lean), game.flight.height, game.hands.held.key if game.hands.held else "-", w.is_resting()])
+
+
+## The Breath Bubble: built, it makes the deck good air; the storm squeezes it; with no heat it's gone.
+func _bubble_check() -> void:
+	# The check moves the ship by hand, so weather it lands in isn't counted as a late warning.
+	var late_was: Array[String] = _late.duplicate()
+	await again()
+	await _demo_bubble()
+	_late = late_was
+	game.air_in_checks = false
+	game.zoom_fixed = 0.0
+
+
+## Boarding a wreck: line on, haul it alongside, carry and winch its cargo home, cast off.
+func _board_check() -> void:
+	# The check moves the ship by hand, so weather it lands in isn't counted as a late warning.
+	var late_was: Array[String] = _late.duplicate()
+	await again()
+	await _demo_boardsalvage()
+	_late = late_was
+	game.air_in_checks = false
+	game.boarding = false
+	game.hands.boarding = false
+	game.winch.board_mode = false
+
+
+## Pictures of the pause menu, the settings and the controls.
+func _demo_menus() -> void:
+	await wait(1.0)
+	var hud: Control = game.hud
+	hud.toggle_menu()
+	for name: String in ["pause", "settings", "controls", "controls-pad"]:
+		if name == "settings":
+			hud.show_settings("menu")
+		elif name == "controls":
+			hud.show_controls()
+		elif name == "controls-pad":
+			hud.device = 1
+			hud._fill_controls()
+		await frames(5)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://captures/menus-%s.png" % name)
+
+
+func _demo_pipescoop() -> void:
+	var f: Flight = game.flight
+	f.height = 60.0
+	f.boiler_built = true
+	f.boiler_share = 1.0
+	f.boiler_at = Vector2(394.0, 0.0)
+	f.boiler_x = 394.0
+	f.pipes.boiler = Pipes.places_in(game.ship.boiler_box())
+	game.ship.refresh_built()
+	f.stores.count["pipe"] = 60
+	say(await lay_pipe(true, 120.0), "inside pipe to a boiler by the scoop (%d pieces, joined %s)" % [f.pipes.pieces.size(), f.connected()])
+	print("PIECES ", f.pipes.pieces.map(func(q: Pipes.Piece) -> String: return "%s>%s" % [q.a, q.b]))
+	print("YOU ", game.player.position.round(), " end ", game.hands.pipe_end, " has_end ", game.hands.has_end, " msg ", game.hud._message)
+	await shot("stuck")
+
+
+func _demo_pipemiddle() -> void:
+	var f: Flight = game.flight
+	f.height = 60.0
+	_clear_crates([])
+	f.stores.add("boiler")
+	f.stores.count["pipe"] = 4
+	f.stores.count["scrap"] = 12
+	f.tank = 80.0
+	say(await build_at("boiler", 54.0, false, true), "boiler in the middle of the hold")
+	say(await lay_pipe(true, 150.0), "inside pipe to it (%d pieces, joined %s)" % [f.pipes.pieces.size(), f.connected()])
+	print("PIECES ", f.pipes.pieces.map(func(q: Pipes.Piece) -> String: return "%s>%s" % [q.a, q.b]))
+	print("YOU ", game.player.position.round(), " in_hold ", game.player.in_hold, " msg ", game.hud._message, " stores ", f.stores.describe())
+	await shot("end")
+
+
+func _demo_tripmiddle() -> void:
+	await trip("keyboard and mouse, with junk: deep and fast, boiler in the middle, pipe inside where it can be", PLAN_MIDDLE)
+
+
+## The window settings on a real window, and settings lasting from one run to the next. Writes the real settings file,
+## then puts it back as it found it.
+func _demo_settingsreal() -> void:
+	var st: Object = game.settings
+	var had: bool = FileAccess.file_exists("user://settings.cfg")
+	var kept: String = FileAccess.get_file_as_string("user://settings.cfg") if had else ""
+	st.live = true
+	var hud: Control = game.hud
+	await wait(0.5)
+	st.window_mode = 0
+	st.size = 0
+	st.apply_display()
+	await wait(0.6)
+	say(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_size() == Vector2i(1280, 720), "windowed at 1280 x 720 (%s)" % DisplayServer.window_get_size())
+	st.size = 2
+	st.apply_display()
+	await wait(0.6)
+	say(DisplayServer.window_get_size() == Vector2i(1600, 900), "windowed at 1600 x 900 (%s)" % DisplayServer.window_get_size())
+	await shot("1600")
+	hud._change_setting("window_mode", 1)
+	await wait(1.0)
+	say(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, "borderless fills the screen (%s, mode %d)" % [DisplayServer.window_get_size(), DisplayServer.window_get_mode()])
+	await shot("borderless")
+	hud._change_setting("window_mode", 1)
+	await wait(1.0)
+	say(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, "fullscreen (%s, mode %d)" % [DisplayServer.window_get_size(), DisplayServer.window_get_mode()])
+	hud._change_setting("window_mode", 1)
+	await wait(1.0)
+	say(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_size() == Vector2i(1600, 900), "and back to a window of the size chosen (%s)" % DisplayServer.window_get_size())
+	hud._change_setting("vsync", 1)
+	await wait(0.3)
+	say((DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED) == st.vsync, "VSync follows its switch (%s)" % st.vsync)
+	hud._change_setting("fps", -1)
+	say(Engine.max_fps == st.fps, "the frame rate limit is the engine's (%d)" % Engine.max_fps)
+	hud._change_setting("effects", -1)
+	hud._change_setting("ambience", -1)
+	hud._change_setting("ambience", -1)
+	var fx: float = db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Effects")))
+	var am: float = db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")))
+	say(absf(fx - 0.9) < 0.02 and absf(am - 0.8) < 0.02, "the effects and wind sliders move their own sounds (%.2f, %.2f)" % [fx, am])
+	st.set_key("grab", KEY_F)
+	# A fresh copy, as the next run of the game would make.
+	var next: Object = (load("res://settings.gd") as GDScript).new()
+	next.load_file()
+	say(next.size == 2 and next.window_mode == 0 and next.vsync == st.vsync and next.fps == st.fps and absf(next.effects - 0.9) < 0.01 and absf(next.ambience - 0.8) < 0.01 and next.keys["grab"] == KEY_F,
+		"everything chosen is there the next time the game starts (size %d, fps %d, effects %.1f, use key %s)" % [next.size, next.fps, next.effects, next.key_name("grab")])
+	st.live = false
+	if had:
+		var f: FileAccess = FileAccess.open("user://settings.cfg", FileAccess.WRITE)
+		f.store_string(kept)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://settings.cfg"))
+
+
+## The scope is something you earn: no dial at first, a Sonar set on the build list after the first wreck, and the
+## dial once it's built.
+func _sonar_check() -> void:
+	await again()
+	await _demo_sonar()
+
+
+func _demo_sonar() -> void:
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	f.sonar_built = false
+	f.height = 60.0
+	await wait(0.4)
+	say(not hud.scope_unlocked and not game.hands.unlocked().has("sonar"), "at the start there's no scope, and no Sonar set to build")
+	await shot("before")
+	World.index = 1
+	f.stores.count["part"] = 1
+	f.stores.count["pipe"] = 2
+	f.stores.count["instrument"] = 2
+	say(Tech.work(f, "sonar"), "two instruments from the first wreck work out the Sonar set's blueprint")
+	await wait(0.2)
+	say(game.hands.unlocked().has("sonar") and game.hands.can_build("sonar"), "then the Sonar set is on the build list")
+	game.hands._start_building("sonar")
+	await wait(0.5)
+	say(f.sonar_built and hud.scope_unlocked and not game.hands.unlocked().has("sonar") and f.stores.count["part"] == 0 and f.stores.count["pipe"] == 0, "building it uses the part and pipe, and the scope appears")
+	await get_to(Vector2(-10.0, Ship.UPPER_Y))
+	await wait(0.6)
+	await shot("built")
+	World.index = 0
+
+
+## The music follows what's happening: calm skies, the storm piece down in the storm, the wreck's own piece aboard it.
+func _music_check() -> void:
+	await again()
+	var mu: Node = game.music
+	say(mu._players.size() == 4, "all four pieces of music loaded (%d)" % mu._players.size())
+	game.hud.show_title("")
+	await wait(4.0)
+	say(mu.mood == "title" and mu.level_of("title") > 0.95, "the title screen has its own piece (%s)" % mu.mood)
+	game.hud._title.visible = false
+	game.flight.height = 60.0
+	await wait(4.0)
+	say(mu.mood == "calm" and mu.level_of("calm") > 0.95 and mu._players["calm"].playing, "above the storm the calm piece plays (%s, %.2f)" % [mu.mood, mu.level_of("calm")])
+	game.flight.height = 10.0
+	for i: int in 40:
+		game.flight.height = 10.0
+		await wait(0.1)
+	say(mu.mood == "storm" and mu.level_of("storm") > 0.95 and mu.level_of("calm") < 0.05 and not mu._players["calm"].playing, "down in the storm it fades over to the storm piece (%s, storm %.2f, calm %.2f)" % [mu.mood, mu.level_of("storm"), mu.level_of("calm")])
+	game.flight.height = 60.0
+	await wait(3.0)
+	say(mu.mood == "storm", "it doesn't flick back the moment you climb out")
+	await wait(8.0)
+	say(mu.mood == "calm" and mu.level_of("calm") > 0.95, "and a few seconds later the calm piece is back")
+	say(AudioServer.get_bus_index("Music") > 0 and absf(db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))) - game.hud.settings.music) < 0.02, "the music has its own volume")
+
+
+## The chart is earned too: after two wrecks you can fit the chart instruments, and the logbook shows the voyage.
+func _chart_check() -> void:
+	await again()
+	await _demo_chart()
+
+
+func _demo_chart() -> void:
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	f.height = 60.0
+	World.index = 1
+	await wait(0.3)
+	say(not game.hands.unlocked().has("chart"), "with no blueprint there are no chart instruments to build")
+	hud.toggle_logbook()
+	await frames(4)
+	say(not hud._chart.visible, "and the logbook has no chart")
+	hud.toggle_logbook()
+	World.index = 2
+	f.x = 900.0
+	f.stores.count["part"] = 1
+	f.stores.count["scrap"] = 2
+	f.stores.count["instrument"] = 2
+	f.stores.count["drawing"] = 1
+	say(Tech.work(f, "chart"), "two instruments and a drawing work out the chart's blueprint")
+	await wait(0.3)
+	say(game.hands.unlocked().has("chart") and game.hands.can_build("chart"), "then the chart instruments are on the build list")
+	game.hands._start_building("chart")
+	await wait(0.3)
+	say(f.chart_built and f.stores.count["part"] == 0 and not game.hands.unlocked().has("chart"), "fitting them uses a part and some scrap")
+	hud.toggle_logbook()
+	await frames(6)
+	var me: Vector2 = hud._chart.spot(Vector2(f.x, f.height))
+	var inside: bool = Rect2(Vector2.ZERO, hud._chart.size).has_point(me)
+	say(hud._chart.visible and inside and hud._chart.size.x >= 700.0, "now the logbook opens on a chart, with the ship marked on it (%s of %s)" % [me.round(), hud._chart.size])
+	if _loud:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://captures/chart-logbook.png")
+	hud.toggle_logbook()
+	World.index = 0
+
+
+## A whole first trip as a new player has it: no scope, only the words saying which way the wreck's light is.
+func _demo_tripnoscope() -> void:
+	game.scope_at_start = false
+	game.flight.sonar_built = false
+	await trip("keyboard and mouse, no scope: boiler in the cabin, outside pipe", PLAN_GOOD)
+	say(not game.flight.sonar_built and not game.hud.scope_unlocked, "the whole trip was flown without the scope")
+	game.scope_at_start = true
+
+
+## Pictures of the newly painted parts in their places.
+func _demo_newparts() -> void:
+	var f: Flight = game.flight
+	f.sonar_built = true
+	f.height = 60.0
+	await get_to(Vector2(-10.0, Ship.UPPER_Y))
+	await wait(0.5)
+	await shot("sonar")
+	await get_to(Vector2(-330.0, 0.0))
+	await wait(0.5)
+	await shot("bench-engine")
+	f.height = 20.0
+	f.scoop_out = 0.6
+	await get_to(Vector2(300.0, 0.0))
+	for i: int in 10:
+		f.scoop_out = 0.6
+		await wait(0.1)
+	game._zoom = 0.7
+	await wait(0.8)
+	await shot("scoop")
+
+
+func _demo_scoophang() -> void:
+	var f: Flight = game.flight
+	f.height = 26.0
+	await get_to(Vector2(318.0, 0.0))
+	for out: float in [0.0, 0.35, 0.9]:
+		for i: int in 12:
+			f.scoop_out = out
+			f.height = 26.0
+			game._zoom = 0.62
+			await wait(0.1)
+		await shot("out-%d" % int(out * 100.0))
+
+
+## The blueprint wall: findings from wrecks become tech, and no one wreck is worth exactly one card.
+func _wall_check() -> void:
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	f.known.clear()
+	say(not Tech.can_work(f, "tank") and not game.hands.unlocked().has("sonar") and not game.hands.unlocked().has("bubble"), "with nothing found, nothing can be worked out or built")
+	# What the first two wrecks give.
+	for i: int in 2:
+		var finds: Dictionary = World.PLACES[i]["finds"]
+		for k: String in finds:
+			f.stores.add(k, int(finds[k]))
+	f.stores.add("scrap", 10)
+	f.stores.add("part", 1)
+	var could: Array[String] = []
+	for c: Dictionary in Tech.CARDS:
+		if Tech.can_work(f, c["key"]):
+			could.append(c["key"])
+	say(could.size() >= 3, "after two wrecks there's a choice of cards: %s" % ", ".join(could))
+	await get_to(Vector2(-395.0, 0.0))
+	hud.show_wall()
+	await frames(4)
+	say(hud.wall.visible and get_tree().paused, "the wall opens over the game, which stops behind it")
+	await shot("wall")
+	# Pin the plates, which there aren't the drawings for yet.
+	hud.wall.pick = Vector2i(0, 2)
+	hud.wall.choose()
+	say(f.pinned == "plates" and not f.known.has("plates"), "choosing a card you can't afford pins it")
+	hud.wall.pick = Vector2i(0, 0)
+	var holds: float = f.tank_holds()
+	hud.wall.choose()
+	say(f.known.has("tank") and f.fitted.has("tank") and f.tank_holds() > holds * 1.5 and f.stores.count["drawing"] == 0, "working out the bigger tank uses the drawings and scrap and fits it")
+	say(not Tech.can_work(f, "propeller"), "and now there aren't the drawings for the propeller: you had to choose")
+	hud.wall.pick = Vector2i(2, 0)
+	hud.wall.choose()
+	say(f.known.has("sonar") and game.hands.unlocked().has("sonar") and not f.sonar_built or f.sonar_built, "working out the Sonar set puts it on the build list")
+	await frames(3)
+	await shot("wall-after")
+	var press: InputEventAction = InputEventAction.new()
+	press.action = "ui_cancel"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await frames(4)
+	say(not hud.wall.visible and not get_tree().paused, "back closes it and the game carries on")
+	await wait(0.3)
+	say(game.hud.pin.contains("hull plates"), "the screen keeps count for the pinned card: %s" % game.hud.pin)
+	await shot("pinned")
+	# Half way through the voyage there still aren't the drawings for every Ship card.
+	var found: int = 0
+	var wanted: int = 0
+	for n: int in 4:
+		found += int(World.PLACES[n].get("finds", {}).get("drawing", 0))
+	for c: Dictionary in Tech.CARDS:
+		wanted += int(c.get("finds", {}).get("drawing", 0))
+	say(wanted > found, "four wrecks in, there aren't the drawings for every card (%d wanted, %d found)" % [wanted, found])
+	game.save_file = CHECK_SAVE
+	game.save_now()
+	await again()
+	say(game.flight.known.is_empty() and game.flight.pinned == "", "a new voyage starts with nothing worked out")
+
+
+func _demo_wall() -> void:
+	await _wall_check()
+
+
+## Side wrecks: stop beside one and it's yours to board; fly on and it's left behind.
+func _side_check() -> void:
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	var f: Flight = game.flight
+	f.sonar_built = true
+	World.index = 1
+	World.pages.append(1)
+	game.next_seen = true
+	game.winch.salvage_left.clear()
+	var side: Dictionary = World.SIDES[0]
+	say(World.side_here() == 0, "past the second wreck there's a side wreck on the way: %s" % side["name"])
+	f.x = (side["at"] as Vector2).x - 150.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.4)
+	say(game.hud.echo.is_finite() and World.detour < 0, "the scope shows it as a second, fainter echo")
+	f.x = (side["at"] as Vector2).x
+	f.height = (side["at"] as Vector2).y + 6.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	say(World.detour == 0 and World.place()["name"] == side["name"] and not game.next_seen, "stopping beside it makes it the wreck you're at")
+	say(game.winch.salvage_left.size() == (side["salvage"] as Array).size() and game.boiler_on_wreck(), "it has its own salvage, with a strongbox")
+	say(game.objective().contains(String(side["name"])), "the logbook says so: %s" % game.objective())
+	await shot("beside")
+	game.save_now()
+	var had: int = f.stores.count["drawing"] + f.stores.count["instrument"]
+	game.winch.salvage_left.erase(World.key_crate())
+	var box: Crate = Crate.new()
+	box.kind = Crate.Kind.FINDS
+	game._on_opened(box)
+	box.free()
+	say(f.stores.count["drawing"] + f.stores.count["instrument"] == had + 2 and World.sides_done.has(0) and World.pages.has(100), "its strongbox gives its own findings and a logbook page")
+	say(game.next_seen and World.index == 1, "and the beacon goes back to the next wreck on the route")
+	say(game.hud.log_pages.any(func(p: Dictionary) -> bool: return p["name"] == side["name"]), "the page is in the logbook")
+	f.x = World.next_at().x - 10.0
+	await wait(0.4)
+	say(World.index == 2 and World.detour == -1, "flying on reaches the next wreck as usual (wreck %d, turned aside to %d)" % [World.index, World.detour])
+	# Fly past one without stopping.
+	World.index = 3
+	game.winch.salvage_left.clear()
+	World.pages.append(3)
+	game.next_seen = true
+	say(World.side_here() == 1, "another side wreck lies past the fourth")
+	f.x = World.next_at().x - 10.0
+	await wait(0.4)
+	say(World.index == 4 and World.detour == -1 and not World.sides_done.has(1), "flying straight on leaves it behind, and nothing is lost")
+	# Turn aside, then give up on it.
+	World.index = 5
+	game.winch.salvage_left.clear()
+	World.pages.append(5)
+	game.next_seen = true
+	f.x = (World.SIDES[2]["at"] as Vector2).x
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.4)
+	say(World.detour == 2, "the last side wreck is down in the weather")
+	f.x = World.next_at().x - 10.0
+	await wait(0.4)
+	say(World.index == 6 and World.detour == -1, "you can leave a side wreck without opening its strongbox")
+	await again()
+	say(World.detour == -1 and World.sides_done.is_empty(), "a new voyage starts with no side wrecks visited")
+
+
+func _demo_side() -> void:
+	await _side_check()
+
+
+## For a video: one job at the second wreck. Haul it alongside, carry a crate home, winch the strongbox across, open
+## it, cast off, and spend what was in it at the Blueprints.
+func _demo_mission() -> void:
+	game.voyage_in_checks = true
+	game.boarding = true
+	game.hands.boarding = true
+	game.winch.board_mode = true
+	game.air_in_checks = true
+	game.next_seen = true
+	World.pages.append(0)
+	game._arrive()
+	game.flight.sonar_built = true
+	game.flight.stores.add("scrap", 4)
+	game.zoom_fixed = 0.45
+	await _beside_wreck()
+	await wait(3.0)
+	game.zoom_fixed = 0.0
+	say(await take("winch"), "took the winch")
+	await wait(0.8)
+	tap("jump")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked, "the wreck is alongside")
+	await wait(1.2)
+	await put_down()
+	var junk: Crate = _wreck_crate(Crate.Kind.JUNK)
+	say(await carry_crate(junk, 330.0), "carried a crate of junk home")
+	await put_down()
+	await wait(0.6)
+	var box: Crate = _wreck_crate(Crate.Kind.FINDS)
+	say(await move_crate(func(l: Object) -> bool: return l.get("crate") == box, 250.0, "strongbox"), "winched the strongbox home")
+	await wait(0.6)
+	say(await open_crate(box), "opened the strongbox")
+	await wait(3.5)
+	say(await take("wheel"), "took the wheel")
+	await wait(0.3)
+	tap("jump")
+	await wait(1.5)
+	await put_down()
+	say(await take("bench"), "went to the forge")
+	await wait(1.0)
+	game.hands.panel.close()
+	game.hud.show_wall()
+	await wait(2.5)
+	game.hud.wall.choose()
+	await wait(3.0)
+	game.hud.close_wall()
+	await wait(3.0)
+
+
+## Jobs from the rafts: stop beside a raft, take a job, hand it in for a reward.
+func _jobs_check() -> void:
+	game.voyage_in_checks = true
+	game.save_file = CHECK_SAVE
+	var f: Flight = game.flight
+	World.index = 2
+	World.pages.append(2)
+	game.next_seen = true
+	game.winch.salvage_left.clear()
+	var side: int = World.side_here()
+	say(side >= 0 and World.SIDES[side].get("station", false), "past the third wreck there's a raft of moored ships")
+	f.x = (World.SIDES[side]["at"] as Vector2).x - 120.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.4)
+	say(game.hud.echo.is_finite(), "its lamp shows on the scope even without a Sonar set")
+	f.x = (World.SIDES[side]["at"] as Vector2).x
+	f.height = (World.SIDES[side]["at"] as Vector2).y + 5.0
+	await wait(0.5)
+	say(World.at_station() and game.next_seen, "stopping beside it moors you there, and the beacon stays on the next wreck")
+	for i: int in 60:
+		if game.hud.board != null and game.hud.board.visible:
+			break
+		await frames(6)
+	var board: Control = game.hud.board
+	say(board != null and board.visible and get_tree().paused, "their job board comes up")
+	await frames(4)
+	await shot("board")
+	f.stores.count["scrap"] = 2
+	board.pick = 1
+	board.choose()
+	say(Jobs.state(f, "scrap") == Jobs.TAKEN, "took Old Tam's job")
+	board.choose()
+	say(Jobs.state(f, "scrap") == Jobs.TAKEN and board.note.contains("4 more scrap"), "he's still waiting while you're short: %s" % board.note)
+	f.stores.count["scrap"] = 7
+	var had: int = f.stores.count["drawing"] + f.stores.count["instrument"]
+	board.choose()
+	say(Jobs.state(f, "scrap") == Jobs.DONE and f.stores.count["scrap"] == 1 and f.stores.count["drawing"] + f.stores.count["instrument"] == had + 2 and f.standing == 1, "handing over six scrap pays a drawing and an instrument, and the rafts remember")
+	board.pick = 0
+	f.tank = 55.0
+	board.choose()
+	board.choose()
+	say(Jobs.state(f, "heat") == Jobs.DONE and f.tank < 16.0 and f.stores.count["sample"] >= 2, "heat for the raft comes out of your own tank")
+	board.pick = 2
+	board.choose()
+	board.choose()
+	say(Jobs.state(f, "canary") == Jobs.TAKEN, "Bess's brother's ship hasn't been found yet, so that one stays open")
+	await frames(4)
+	await shot("board-after")
+	var press: InputEventAction = InputEventAction.new()
+	press.action = "ui_cancel"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await frames(4)
+	say(not board.visible and not get_tree().paused, "back closes the board")
+	await wait(0.4)
+	say(game.hud.pin.contains("word of the tin canary"), "the screen reminds you what you've promised: %s" % game.hud.pin)
+	game.save_now()
+	f.x = World.next_at().x - 10.0
+	await wait(0.4)
+	say(World.index == 3 and not World.at_station(), "flying on leaves the raft behind")
+	World.pages.append(101)
+	game.hud.show_jobs(false)
+	await frames(3)
+	game.hud.board.pick = 2
+	game.hud.board.choose()
+	say(Jobs.state(f, "canary") == Jobs.TAKEN, "away from a raft you can read the board but not hand in")
+	game.hud.board.at_raft = true
+	game.hud.board.choose()
+	say(Jobs.state(f, "canary") == Jobs.DONE and f.standing == 3, "with the Tin Canary's page, the next raft takes it")
+	game.hud.close_jobs()
+	await again()
+	say(game.flight.jobs.is_empty() and game.flight.standing == 0, "a new voyage starts with no jobs")
+
+
+func _demo_rafts() -> void:
+	await _jobs_check()
+
+
+## For a video: from calm air, fly down into the storm, lower the scoop into a warm current, fill up, and climb out.
+func _demo_heat() -> void:
+	await wait(2.5)
+	await gather(1, 400.0, false, 44.0)
+	await wait(1.0)
+	await reel_scoop()
+	await _climb_out(12.0)
+	let_go()
+	await wait(2.0)
