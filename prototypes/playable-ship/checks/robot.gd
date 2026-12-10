@@ -5021,6 +5021,13 @@ func _oxygen_check() -> void:
 	say(game.hud.air_from == "Storm mask" and game.player.air < 0.8, "with the tank empty you're on your mask even by the wheel (%s, %.2f)" % [game.hud.air_from, game.player.air])
 	game.air_in_checks = false
 	game.player.air = 1.0
+	# The wide-mouth scoop gathers half as much again.
+	f.scoop_to = 1
+	f.x = k.x - off.x
+	f.height = k.h + off.y
+	var plain: float = f.scoop_air_here()
+	f.fit_upgrade("scoop")
+	say(plain > 0.0 and absf(f.scoop_air_here() - plain * T.WIDE_SCOOP) < 0.01, "a wide-mouth scoop gathers half as much again (%.1f to %.1f)" % [plain, f.scoop_air_here()])
 	# The save keeps it.
 	var Save: GDScript = load("res://save.gd")
 	f.air_tank = 123.0
@@ -5314,6 +5321,102 @@ func _demo_grow() -> void:
 	game.start_mark = 3
 
 
+## Jobs that send you down: air from pockets, a dive to the third band, and lightning in the battery. Each shows
+## on the board once the one before it is done.
+func _stormjobs_check() -> void:
+	game.start_mark = 2
+	game.restart()
+	await wait(0.4)
+	var f: Flight = game.flight
+	var Jobs: GDScript = load("res://jobs.gd")
+	var keys: Array[String] = []
+	for j: Dictionary in Jobs.listed(f):
+		keys.append(String(j["key"]))
+	say(keys == ["heat", "scrap", "canary", "fish"], "the board starts with the four first jobs (%s)" % str(keys))
+	# Heat done: Bess asks for air.
+	f.tank = 60.0
+	Jobs.take(f, "heat")
+	say(Jobs.hand_in(f, "heat"), "handed in the heat")
+	keys.clear()
+	for j: Dictionary in Jobs.listed(f):
+		keys.append(String(j["key"]))
+	say(keys.has("air") and not keys.has("deep"), "now Bess asks for air, and Tam's deep job isn't up yet")
+	Jobs.take(f, "air")
+	f.air_tank = 60.0
+	say(Jobs.missing(f, "air").contains("60 more seconds of air"), "it says how much air is still wanted (%s)" % Jobs.missing(f, "air"))
+	f.air_tank = 200.0
+	say(Jobs.hand_in(f, "air") and absf(f.air_tank - 80.0) < 0.5 and f.stores.count["instrument"] >= 2, "handing it in takes two minutes of air out of the oxygen tank and pays in instruments")
+	# Scrap done: Tam asks for a deep dive.
+	f.stores.add("scrap", 6)
+	Jobs.take(f, "scrap")
+	say(Jobs.hand_in(f, "scrap"), "handed in the scrap")
+	Jobs.take(f, "deep")
+	say(Jobs.missing(f, "deep").contains("third band"), "the deep job wants a dive to the third band")
+	game.bands_in_checks = true
+	f.height = -20.0
+	await wait(0.3)
+	say(f.band_reached == 2 and Jobs.missing(f, "deep") != "", "the second band isn't deep enough (band %d)" % f.band_reached)
+	f.height = -48.0
+	await wait(0.3)
+	say(f.band_reached == 3 and f.deepest < -45.0, "down in the third band the ship remembers how deep she's been (%.0f)" % f.deepest)
+	f.height = 60.0
+	await wait(0.2)
+	say(Jobs.missing(f, "deep") == "" and Jobs.hand_in(f, "deep"), "back up top, the job can be handed in")
+	game.bands_in_checks = false
+	# Deep done: Tam asks for lightning.
+	Jobs.take(f, "bolt")
+	say(Jobs.missing(f, "bolt").contains("3 more lightning"), "the lightning job wants three strikes caught")
+	f.caught = 3
+	say(Jobs.hand_in(f, "bolt"), "with three caught, it's done")
+	# The save keeps it all.
+	var Save: GDScript = load("res://save.gd")
+	var file: String = "user://stormjobs-check.json"
+	Save.write(game, file)
+	game.restart()
+	say(Save.load_into(game, file) and game.flight.caught == 3 and game.flight.band_reached == 3 and game.flight.deepest < -45.0, "the save remembers the depth and the strikes")
+	Save.erase(file)
+	game.start_mark = 3
+	game.restart()
+
+
+## Sharing the pipes: with the forge working, the burners go short, and shutting the forge's valve gives it back.
+func _share_check() -> void:
+	await again()
+	var f: Flight = game.flight
+	f.tank = 60.0
+	f.left = 2.0
+	f.right = 2.0
+	f.set_left = 30.0
+	f.set_right = 30.0
+	f.open_workshop = false
+	await wait(1.0)
+	var alone: float = f.flow_left + f.flow_right
+	say(f.branch_short[3] == 0.0 and alone > 10.0, "with the forge shut, the burners take nearly all the pipes can carry (%.1f a second)" % alone)
+	f.stores.add("scrap", 20)
+	f.queue.append(Flight.Make.PART)
+	f.queue.append(Flight.Make.PART)
+	f.open_workshop = true
+	f.workshop_amount = 1.0
+	f.left = 2.0
+	f.right = 2.0
+	await wait(1.0)
+	var shared: float = f.flow_left + f.flow_right
+	say(shared < alone - 1.0 and f.flow_workshop > 1.0, "with the forge working, the burners get less (%.1f, and the forge %.1f)" % [shared, f.flow_workshop])
+	say(f.branch_short[0] > 0.1 and f.branch_short[1] > 0.1, "and the strip marks both burners as going short (%.2f, %.2f)" % [f.branch_short[0], f.branch_short[1]])
+	say(game.hud.pipes_shown and game.hud.pipes_have[3], "the pipes strip is on screen with a column for the forge")
+	f.workshop_amount = 0.0
+	f.left = 2.0
+	f.right = 2.0
+	await wait(1.0)
+	say(f.flow_left + f.flow_right > shared + 1.0 and f.flow_workshop == 0.0, "shut the forge's valve and the burners get it back (%.1f)" % (f.flow_left + f.flow_right))
+	game.start_mark = 1
+	game.restart()
+	await wait(0.3)
+	say(not game.hud.pipes_shown, "the First Gasp has nothing to share with, so no strip")
+	game.start_mark = 3
+	game.restart()
+
+
 ## Holds the ship beside a rough patch until it strikes, or the time runs out. Returns how many strikes landed.
 func beside_patch(seconds: float, how_near: float = 1.25) -> int:
 	var f: Flight = game.flight
@@ -5393,6 +5496,24 @@ func _lightning_check() -> void:
 	game.lightning_in_checks = false
 	game.restart()
 	say(not Flight.LIGHTNING, "the older checks still fly without lightning")
+
+
+## A picture of the pipes strip with the forge taking heat the burners want.
+func _demo_share() -> void:
+	game.start_mark = 2
+	game.restart()
+	await wait(1.0)
+	var f: Flight = game.flight
+	f.tank = 70.0
+	f.set_left = 40.0
+	f.stores.add("scrap", 20)
+	f.queue.append(Flight.Make.PART)
+	f.queue.append(Flight.Make.PART)
+	f.open_workshop = true
+	f.workshop_amount = 1.0
+	await wait(1.2)
+	await shot("share-01-forge-and-burner")
+	game.start_mark = 3
 
 
 ## Pictures of lightning: static building, the strike, and the rod taking one.

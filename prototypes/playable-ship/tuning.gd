@@ -97,7 +97,10 @@ const STRIKE_EVERY := 6.0       # Seconds right at the edge of a patch between s
 const STRIKE_FADES := 9.0       # Seconds for a full charge to leak away in clear air.
 const STRIKE_HEAT := 7.0        # Heat a strike knocks out of the tank.
 const STRIKE_BEATING := 0.55    # How much of the way to breaking something one strike takes you.
-const STRIKE_GAIN := 9.0        # Heat a battery stores from a strike.
+const STRIKE_GAIN := 9.0
+const WIDE_SCOOP := 1.5         # A wide-mouth scoop gathers this much more heat and air from the same pass.        # Heat a battery stores from a strike.
+# The storm's three bands, by height: below each of these you're in the next one down.
+const BANDS: Array[float] = [22.0, -8.0, -40.0]
 const CURRENT_WAVE := 62.0      # How long each bend is, and how far it swings up and down.
 const CURRENT_SWAY := 5.0
 # Rough patches: across, height, how big, drift. There are more of them deeper down.

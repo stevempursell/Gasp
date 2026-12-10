@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 
 
 func choose() -> void:
-	var j: Dictionary = Jobs.JOBS[pick]
+	var j: Dictionary = Jobs.listed(flight)[pick]
 	var key: String = j["key"]
 	var st: int = Jobs.state(flight, key)
 	if st == Jobs.DONE:
@@ -78,7 +78,7 @@ func take(event: InputEvent) -> void:
 		pick = maxi(0, pick - 1)
 		note = ""
 	elif event.is_action("ui_down") or event.is_action("climb_down"):
-		pick = mini(Jobs.JOBS.size() - 1, pick + 1)
+		pick = mini(Jobs.listed(flight).size() - 1, pick + 1)
 		note = ""
 	elif event.is_action("ui_accept") or event.is_action("jump"):
 		choose()
@@ -93,7 +93,7 @@ func _words(text: String, at: Vector2, px: int, colour: Color, wide: float = -1.
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.07, 0.78))
-	var n: int = Jobs.JOBS.size()
+	var n: int = Jobs.listed(flight).size()
 	var board: Vector2 = Vector2(CARD.x + GAP * 2.0, 64.0 + float(n) * (CARD.y + GAP) + 78.0)
 	var s: float = minf(1.0, minf(size.x / (board.x + 20.0), size.y / (board.y + 20.0)))
 	var origin: Vector2 = (size - board * s) * 0.5
@@ -105,7 +105,7 @@ func _draw() -> void:
 	_words(known, Vector2(GAP, 40.0), 15, Color(PAPER, 0.8))
 	_rects.clear()
 	for i: int in n:
-		var j: Dictionary = Jobs.JOBS[i]
+		var j: Dictionary = Jobs.listed(flight)[i]
 		var r: Rect2 = Rect2(Vector2(GAP, 64.0 + float(i) * (CARD.y + GAP)), CARD)
 		_rects.append(Rect2(origin + r.position * s, r.size * s))
 		var st: int = Jobs.state(flight, j["key"])

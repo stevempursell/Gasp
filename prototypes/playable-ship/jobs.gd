@@ -6,8 +6,11 @@ extends RefCounted
 const Flight := preload("res://flight.gd")
 const World := preload("res://world.gd")
 
-## Each job: who asks, what they say, what you hand over ("heat" comes out of the tank, the rest out of the stores),
-## a logbook page you must have found if it needs one, and what they give you.
+## Each job: who asks, what they say, what you hand over ("heat" comes out of the tank, "air" out of the oxygen tank,
+## the rest out of the stores), a logbook page you must have found if it needs one, and what they give you.
+## "proof" is something you must have done: "depth" is how far down the ship has been (a height, lower is deeper),
+## "caught" is how many lightning strikes the storm battery has kept. "after" keeps a job off the board until
+## another is done, so the board asks for more as the rafts come to trust you, and sends you further down.
 const JOBS: Array[Dictionary] = [
 	{"key": "heat", "from": "Bess Holloway", "title": "Heat for the raft",
 		"ask": "Our burner has been out for two days and the little ones are cold. If you can spare forty heat from your tank, we'd be so glad of it.",
@@ -25,8 +28,29 @@ const JOBS: Array[Dictionary] = [
 		"ask": "We've had nothing but pumpkin since the convoy went down. Three fish would make a proper supper for the whole raft.",
 		"give": {"fish": 3}, "reward": {"part": 2},
 		"thanks": "Supper's on, and Tam has turned you two repair parts on his lathe by way of thanks."},
+	{"key": "air", "from": "Bess Holloway", "title": "Air for the little ones", "after": "heat",
+		"ask": "The children's masks are nearly spent and our bottles with them. There's good air in the pale pockets down in the storm, if your scoop can catch it. Two minutes of it from your oxygen tank would see us through.",
+		"give": {"air": 120}, "reward": {"instrument": 2},
+		"thanks": "Bess filled every bottle on the raft, and pressed two of her husband's instruments into your hands."},
+	{"key": "deep", "from": "Old Tam", "title": "How hot does it run?", "after": "scrap",
+		"ask": "I flew the second band for thirty years and never dared the third. Take her down where the currents run white and come back to tell me it's true what they say. Your gauges will remember it.",
+		"proof": {"depth": -45.0}, "reward": {"drawing": 2, "part": 1},
+		"thanks": "Tam listened to every word, then fetched his old drawings from under the bunk. He says they're wasted on a man who never went."},
+	{"key": "bolt", "from": "Old Tam", "title": "Lightning in a jar", "after": "deep",
+		"ask": "They say a ship with a storm battery can drink lightning. Catch three strikes in yours and come and tell me how it sounded, and I'll show you what I've been saving.",
+		"proof": {"caught": 3}, "reward": {"drawing": 2, "instrument": 2},
+		"thanks": "Tam laughed until he coughed. Then he gave you the drawings and instruments off the ship he lost, because you've a better use for them."},
 ]
-const WORDS: Dictionary[String, String] = {"heat": "heat", "scrap": "scrap", "fish": "fish", "drawing": "ship drawings",
+
+
+## The jobs on the board now: all but those still waiting for an earlier one to be done.
+static func listed(f: Flight) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for j: Dictionary in JOBS:
+		if not j.has("after") or state(f, String(j["after"])) == DONE or state(f, j["key"]) != NEW:
+			out.append(j)
+	return out
+const WORDS: Dictionary[String, String] = {"air": "seconds of air", "heat": "heat", "scrap": "scrap", "fish": "fish", "drawing": "ship drawings",
 	"sample": "air samples", "instrument": "instruments", "part": "repair parts"}
 const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part"}
 const NEW := 0
@@ -46,6 +70,8 @@ static func state(f: Flight, key: String) -> int:
 
 
 static func have(f: Flight, what: String) -> int:
+	if what == "air":
+		return int(f.air_tank)
 	return int(f.tank) if what == "heat" else int(f.stores.count[what])
 
 
@@ -57,6 +83,11 @@ static func missing(f: Flight, key: String) -> String:
 	for k: String in give:
 		if have(f, k) < int(give[k]):
 			bits.append("%d more %s" % [int(give[k]) - have(f, k), WORDS[k]])
+	var proof: Dictionary = j.get("proof", {})
+	if proof.has("depth") and f.deepest > float(proof["depth"]):
+		bits.append("a dive down to the third band, where the currents run white")
+	if proof.has("caught") and f.caught < int(proof["caught"]):
+		bits.append("%d more lightning strikes caught in a storm battery" % (int(proof["caught"]) - f.caught))
 	if j.has("page") and not World.pages.has(int(j["page"])):
 		bits.append("the page from the Tin Canary's logbook")
 	return " and ".join(bits)
@@ -75,7 +106,9 @@ static func hand_in(f: Flight, key: String) -> bool:
 	var j: Dictionary = job(key)
 	var give: Dictionary = j.get("give", {})
 	for k: String in give:
-		if k == "heat":
+		if k == "air":
+			f.air_tank -= float(give[k])
+		elif k == "heat":
 			f.tank -= float(give[k])
 		else:
 			f.stores.take(k, int(give[k]))

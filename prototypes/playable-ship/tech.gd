@@ -28,6 +28,8 @@ const CARDS: Array[Dictionary] = [
 	{"key": "hull", "branch": 0, "hidden": true, "hint": "A wreck towed home whole could be bolted on."},
 	{"key": "bubble", "branch": 1, "name": "Breath Bubble", "does": "It keeps a bubble of good air round the ship while there's heat, and it needs the boiler.",
 		"finds": {"sample": 1}, "needs": {}, "fit": false},
+	{"key": "scoop", "branch": 1, "name": "Wide-mouth scoop", "does": "It gathers half as much again from every current and every pocket of air, so dives are shorter.",
+		"finds": {"sample": 1, "drawing": 1}, "needs": {"part": 1}, "fit": true},
 	{"key": "helmet", "branch": 1, "name": "Diving helmet", "does": "It carries its own air, so you can stay outside more than twice as long.",
 		"finds": {"sample": 2, "instrument": 1}, "needs": {"part": 1}, "fit": true},
 	{"key": "still", "branch": 1, "hidden": true, "hint": "Somebody in the convoy knew how to make air from the storm."},

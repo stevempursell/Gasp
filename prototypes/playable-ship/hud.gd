@@ -82,6 +82,9 @@ var grab_items: Array[Dictionary] = []
 var mend_item: Dictionary = {}
 ## What the next ship still needs, in one short line under the stores, or "". It glows once you have it all.
 var goal_line: String = ""
+## The pipes strip: shown on ships with more than burners on the pipe. Which branches she has, in the flight's order.
+var pipes_shown: bool = false
+var pipes_have: Array[bool] = [true, true, true, true, true]
 ## The oxygen tank, from 0 to 1, or -1 on a ship with none; and where the scoop's valve points (0 heat, 1 oxygen).
 var air_tank: float = -1.0
 var air_tank_filling: bool = false
@@ -90,6 +93,35 @@ var scoop_to: int = -1
 ## The nearest oxygen pocket from the ship (across, up), or INF.
 var pocket: Vector2 = Vector2.INF
 var goal_ready: bool = false
+
+
+## Where the heat is going: one small column for each branch of pipe, as tall as its share of what the pipes can
+## carry. A branch that isn't getting what it asked for flashes red, which is the cue to shut a valve somewhere else.
+func _draw_pipes_strip() -> void:
+	const NAMES: Array[String] = ["Left", "Right", "Prop", "Forge", "Boiler"]
+	var cols: Array[int] = []
+	for i: int in 5:
+		if pipes_have[i]:
+			cols.append(i)
+	var busy: float = 0.0
+	for i: int in cols:
+		busy += flight.branch_load[i]
+	var box: Rect2 = Rect2(16.0, size.y - 196.0, 14.0 + 34.0 * float(cols.size()), 58.0)
+	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
+	# The line across the top is how full the pipes are altogether.
+	draw_rect(Rect2(box.position + Vector2(7, 5), Vector2(box.size.x - 14.0, 3.0)), Color("26303c"))
+	draw_rect(Rect2(box.position + Vector2(7, 5), Vector2((box.size.x - 14.0) * clampf(busy, 0.0, 1.0), 3.0)), Color("ff8f7a") if busy > 0.97 else AMBER)
+	for n: int in cols.size():
+		var i: int = cols[n]
+		var x: float = box.position.x + 9.0 + 34.0 * float(n)
+		var well: Rect2 = Rect2(x + 9.0, box.position.y + 12.0, 12.0, 28.0)
+		draw_rect(well, Color("26303c"))
+		var tall: float = well.size.y * clampf(flight.branch_load[i] * 2.0, 0.0, 1.0)
+		draw_rect(Rect2(well.position.x, well.end.y - tall, well.size.x, tall), AMBER)
+		var short: bool = flight.branch_short[i] > 0.1
+		if short:
+			draw_rect(well.grow(2.0), Color("ff8f7a", 0.55 + 0.45 * sin(_t * 7.0)), false, 2.0)
+		draw_string(_font, Vector2(x - 2.0, box.end.y - 5.0), "Burner" if i == 0 and not pipes_have[1] else NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, 34.0, 9, Color("ff8f7a") if short else Color(CREAM, 0.8))
 
 
 ## The oxygen tank: a pale bar tucked under the heat bar, with a dot at whichever one the scoop is feeding.
@@ -767,6 +799,8 @@ func _draw() -> void:
 				_draw_goal()
 			if air_tank >= 0.0 and not panel.is_open():
 				_draw_air_tank()
+			if pipes_shown and not panel.is_open():
+				_draw_pipes_strip()
 			if grab_at != Vector2.INF and not panel.is_open():
 				if tidy and labels.is_empty():
 					_draw_key()

@@ -1195,6 +1195,23 @@ func _update_prompts() -> void:
 	# The mend key floats over a break you could fix from here, and fills as you hold it.
 	hud.mend_item = {}
 	hud.goal_line = grow_line() if choice == "" else ""
+	# The depth ladder: say so the first time she gets down into each band.
+	var band: int = 0
+	for edge: float in T.BANDS:
+		if flight.height < edge:
+			band += 1
+	if band > flight.band_reached and flight.height < T.STORM_TOP:
+		flight.band_reached = band
+		if not checking or bands_in_checks:
+			if band == 2:
+				hud.say("You're down in the second band. The currents run hotter here and the pockets hold more air, but the rough patches crowd closer.", 7.0)
+			elif band == 3:
+				hud.say("This is the third band, where the currents run white. Nothing above fills a tank this fast, and nothing above hits this hard.", 7.0)
+	# The pipes strip, on any ship with a forge or a boiler sharing the pipe with her burners.
+	hud.pipes_shown = Ship.HAS_BENCH and choice == ""
+	hud.pipes_have = [true, Ship.BAG_COUNT > 1, Ship.HAS_ENGINE, Ship.HAS_BENCH, flight.boiler_built]
+	if hud.pipes_shown and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
+		_tell("pipes_full", "The pipes can only carry so much, and the burners are going short while the %s is drawing heat. Shut its valve when you need to climb fast, and open it again after." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
 	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()
 	if not spot.is_empty() and choice == "" and not hud.is_menu_open():
@@ -1758,6 +1775,7 @@ func _show_next() -> void:
 
 
 var air_in_checks: bool = false
+var bands_in_checks: bool = false
 ## The robot's older checks fly close to rough patches and were written before lightning.
 var lightning_in_checks: bool = false
 var _crackle: float = 0.0

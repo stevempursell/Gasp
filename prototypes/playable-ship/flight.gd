@@ -81,6 +81,10 @@ var air_tank: float = 0.0
 var scoop_to: int = 0
 ## How stale the oxygen is from heat scooped into it, from 0 to 1. It clears by itself.
 var stale: float = 0.0
+## What each branch of pipe is carrying, as a share of all the pipes can carry (0 to 1), and how far short of what
+## it asked for it's going (0 to 1). In order: left burner, right burner, propeller, forge, boiler.
+var branch_load: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var branch_short: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var flow_air: float = 0.0        # Good air reaching the oxygen tank each second.
 
 # --- Damage, parts and pipe ---
@@ -95,6 +99,11 @@ var charge: float = 0.0
 ## Strikes the game hasn't shown yet: {"from": where the patch is in the sky, "kind": "hit", "rod" or "battery"}.
 var just_struck: Array[Dictionary] = []
 var strikes: int = 0
+## How many strikes the storm battery has kept, and the lowest the ship has ever been.
+var caught: int = 0
+var deepest: float = 999.0
+## Which band of the storm the ship has reached so far: 0 none, then 1, 2, 3.
+var band_reached: int = 0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.
 var scoop_knocked: bool = false
 var queue: Array[int] = []       # What the workshop is making. It works on the first one.
@@ -310,7 +319,7 @@ func scoop_air_here() -> float:
 	if scoop_shut or (scoop_out < 0.3 and not SCOOP_FIXED):
 		return 0.0
 	var at: Vector2 = scoop_at()
-	return storm.air_at(at.x, at.y)
+	return storm.air_at(at.x, at.y) * (T.WIDE_SCOOP if fitted.has("scoop") else 1.0)
 
 
 ## How much faster stale air is used up: 1 when it's fresh enough not to notice.
@@ -324,7 +333,7 @@ func scoop_could_gather() -> float:
 		return 0.0
 	var at: Vector2 = scoop_at()
 	var boost: float = lerpf(1.0, T.SCOOP_BOOST, boiler_helps()) if near_scoop else 1.0
-	return storm.heat_at(at.x, at.y) * boost
+	return storm.heat_at(at.x, at.y) * boost * (T.WIDE_SCOOP if fitted.has("scoop") else 1.0)
 
 
 # --- The wheel, the cranks and the scoop ---
@@ -413,6 +422,7 @@ func cost_of(what: int) -> float:
 
 func step(dt: float) -> void:
 	storm.step(dt)
+	deepest = minf(deepest, height)
 	_feel_storm(dt)
 	_step_scoop(dt)
 	_move_heat(dt)
@@ -536,6 +546,11 @@ func _move_heat(dt: float) -> void:
 				var more: float = minf(share, need[i] - got[i])
 				got[i] += more
 				supply -= more
+	for i: int in 5:
+		var load: float = got[i] / (T.PIPE_SPEED * dt)
+		var short: float = 1.0 - got[i] / need[i] if need[i] > 0.000001 else 0.0
+		branch_load[i] = lerpf(branch_load[i], load, 1.0 - exp(-6.0 * dt))
+		branch_short[i] = lerpf(branch_short[i], short, 1.0 - exp(-6.0 * dt))
 	tank -= got[0] + got[1] + got[2] + got[3] + got[4]
 	left += got[0] * burner_gets(0)
 	right += got[1] * burner_gets(1)
@@ -688,6 +703,7 @@ func _feel_lightning(dt: float) -> void:
 	var kind: String = "hit"
 	if fitted.has("battery") and fitted.has("rod"):
 		kind = "battery"
+		caught += 1
 		tank = minf(tank_holds(), tank + T.STRIKE_GAIN)
 	elif fitted.has("rod"):
 		kind = "rod"

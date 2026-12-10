@@ -220,3 +220,17 @@ strikes her. Pull away and the charge leaks off.
   tank, so rough patches become worth skirting.
 Not done: the rod and battery aren't drawn on the ship; the bolt and flash are code-drawn; numbers are unplayed.
 The robot's older checks run with lightning off.
+
+## Pipes strip, storm jobs, depth ladder, wide scoop (built 2026-12-09)
+
+- **Pipes strip** (bottom left, on ships with a forge or boiler): one column per branch showing its share of what the
+  pipes can carry; a branch going short flashes red, and a hint the first time says to shut the forge or boiler
+  valve when you need to climb. No balance change: the pipes already carried 12 a second against burners that ask
+  for 13, so the forge and boiler were already slowing a climb without the player being able to see it.
+- **Jobs that send you down.** Three more, each appearing when an earlier one is done: air for Bess (two minutes
+  from the oxygen tank), a dive to the third band for Tam, then three lightning strikes caught in a storm battery.
+  They pay in findings, which are what blueprints and the Pneuma Horizon cost.
+- **Depth ladder.** The storm has three named bands (edges in tuning BANDS). The ship remembers her deepest dive
+  and the first time into the second and third bands is announced. Currents and pockets were already richer deeper.
+- **Wide-mouth scoop** blueprint (Air): half as much again from every current and pocket.
+- Effects: the strike bolt, static and pocket bubbles now use the Sprite Fusion ports in effects/pixelfx.gd.
