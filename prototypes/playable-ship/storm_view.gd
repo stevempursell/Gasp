@@ -32,12 +32,14 @@ var _t: float = 0.0
 var _glow: Node2D
 var _vapor: Node2D
 var _heads: Node2D
+var _airs: Node2D
 
 
 func _ready() -> void:
 	_glow = _layer(preload("res://sky/embers.gdshader"), _draw_embers)
 	_vapor = _layer(preload("res://sky/vapor.gdshader"), _draw_currents)
 	_heads = _layer(preload("res://sky/thunderhead.gdshader"), _draw_patches)
+	_airs = _layer(preload("res://sky/pocket.gdshader"), _draw_pocket_clouds)
 
 
 func _layer(shader: Shader, draws: Callable) -> Node2D:
@@ -54,7 +56,7 @@ func _layer(shader: Shader, draws: Callable) -> Node2D:
 func _process(dt: float) -> void:
 	_t += dt
 	queue_redraw()
-	for n: Node2D in [_glow, _vapor, _heads]:
+	for n: Node2D in [_glow, _vapor, _heads, _airs]:
 		(n.material as ShaderMaterial).set_shader_parameter("t", _t)
 		n.queue_redraw()
 
@@ -256,6 +258,22 @@ const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(720, -110)]
 
 ## The rafts: families moored together in the calm air. Each floats where it is until you've told it to come down.
 ## After that it has cast off, and it's waiting beside the Deep Light.
+## The painted part of each pocket, on its own shader layer.
+func _draw_pocket_clouds() -> void:
+	for k: Storm.Pocket in flight.storm.pockets:
+		var c: Vector2 = Vector2(Storm.gap(flight.x, k.x), flight.height - k.h) * T.UNIT
+		var r: float = k.r * T.UNIT
+		if absf(c.x) > 3400.0 + r or absf(c.y) > 2400.0 + r:
+			continue
+		var pts: PackedVector2Array = PackedVector2Array()
+		var uvs: PackedVector2Array = PackedVector2Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			pts.append(c + corner * r * 1.5)
+			uvs.append(corner * 1.5)
+		var info: Color = Color(fmod(k.phase * 0.137, 1.0), clampf(k.air / 18.0, 0.0, 1.0), 0.0, 1.0)
+		RenderingServer.canvas_item_add_triangle_array(_airs.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([info, info, info, info]), uvs)
+
+
 ## Oxygen pockets: a pale, soft bloom in the cloud with bubbles of good air rising through it.
 func _draw_pockets() -> void:
 	for k: Storm.Pocket in flight.storm.pockets:
@@ -264,13 +282,7 @@ func _draw_pockets() -> void:
 		if absf(c.x) > 3400.0 + r or absf(c.y) > 2400.0 + r:
 			continue
 		var rich: float = clampf(k.air / 18.0, 0.4, 1.0)
-		# A soft bloom: many thin layers, brightest in the middle, wobbling so the edge never sits still.
-		for ring: int in 12:
-			var q: float = 1.0 - float(ring) / 13.0
-			var wob: Vector2 = Vector2(sin(_t * 0.5 + k.phase + float(ring) * 0.7) * 9.0, cos(_t * 0.4 + k.phase + float(ring)) * 6.0) * q
-			draw_circle(c + wob, r * q * (1.0 + 0.04 * sin(_t * 0.9 + float(ring))), Color(0.7, 0.94, 1.0, 0.045 + 0.02 * rich))
-		draw_arc(c, r * 0.97, 0.0, TAU, 64, Color(0.88, 0.98, 1.0, 0.3), 3.0)
-		for b: int in 44:
+		for b: int in 18:
 			var s1: float = fposmod(sin(float(b) * 12.9898 + k.phase * 78.233) * 43758.5453, 1.0)
 			var s2: float = fposmod(sin(float(b) * 39.346 + k.phase * 11.135) * 24634.6345, 1.0)
 			var rise: float = fposmod(_t * (0.05 + 0.07 * s2) + s1, 1.0)

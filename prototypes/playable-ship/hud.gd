@@ -87,6 +87,8 @@ var air_tank: float = -1.0
 var air_tank_filling: bool = false
 var air_stale: bool = false
 var scoop_to: int = -1
+## The nearest oxygen pocket from the ship (across, up), or INF.
+var pocket: Vector2 = Vector2.INF
 var goal_ready: bool = false
 
 
@@ -1130,6 +1132,13 @@ func _draw_beacon() -> void:
 			var wp: Vector2 = c + wway * r * 0.74
 			draw_circle(wp, 5.5, Color("cfc6ff", 0.25 + 0.2 * sin(_t * 8.0)))
 			draw_circle(wp, 2.8, Color("cfc6ff"))
+		if pocket.is_finite():
+			# A pale blue ring for the nearest oxygen pocket, brighter while the scoop is set to oxygen.
+			var pd: float = pocket.length()
+			var pp: Vector2 = c + (Vector2(pocket.x, -pocket.y) / maxf(pd, 0.01)) * (r - 9.0) * pd / (pd + 30.0)
+			var keen: float = 1.0 if scoop_to == 1 or (air_tank >= 0.0 and air_tank < 0.3) else 0.55
+			draw_arc(pp, 4.5 + 1.2 * sin(_t * 3.0), 0.0, TAU, 16, Color("9fe6ff", keen), 2.0)
+			draw_circle(pp, 1.6, Color("e8fbff", keen))
 		if echo.is_finite():
 			# A fainter, cooler blip for a wreck off the route.
 			var eoff: Vector2 = Vector2(echo.x - flight.x, flight.height - echo.y)

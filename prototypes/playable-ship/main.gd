@@ -1029,6 +1029,17 @@ func _sky_to_screen(offset: Vector2) -> Vector2:
 ## Points at any rough patch you're going to hit that isn't on the screen yet.
 func _update_warnings() -> void:
 	hud.warnings.clear()
+	# The nearest oxygen pocket, for the scope: how far across and how far up it is from the ship.
+	hud.pocket = Vector2.INF
+	if Flight.AIR_HOLDS > 0.0:
+		var best: float = 160.0
+		for k: Storm.Pocket in flight.storm.pockets:
+			var to: Vector2 = Vector2(Storm.gap(flight.x, k.x), k.h - flight.height)
+			if to.length() < best:
+				best = to.length()
+				hud.pocket = to
+		if best < 34.0 and flight.height < T.STORM_TOP and not checking:
+			_tell("oxygen_seen", "That pale clearing in the cloud is a pocket of good air. Pull the lever by the tank over to oxygen and fly the scoop through it to fill the oxygen tank, then put the lever back for heat.", 10.0)
 	if choice != "":
 		return
 	var screen: Rect2 = Rect2(Vector2.ZERO, get_viewport_rect().size)
