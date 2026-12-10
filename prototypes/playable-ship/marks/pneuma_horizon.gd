@@ -102,6 +102,7 @@ static func fit() -> void:
 	Ship.VIEW_REST = Vector2(50, -110)
 	Ship.PAINTED_FILE = "res://pictures/ship.png"
 	Ship.HOSES = 2
+	Ship.DAVITS = [Vector3(118, -186, 300), Vector3(316, -203, 472)]
 	Ship.FRONT_FILE = ""
 	Ship.PAINTED_AT = Rect2(-734, -459, 1376, 768)
 	Ship.HAS_UPPER = true

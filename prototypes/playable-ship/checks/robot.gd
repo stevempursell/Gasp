@@ -4543,6 +4543,9 @@ func _demo_city() -> void:
 		await wait(0.5)
 	say(game.docked and game.at_city, "tied up at the city")
 	await put_down()
+	game.zoom_fixed = 0.16
+	await wait(1.0)
+	await shot("tied-up-whole")
 	game.zoom_fixed = 0.3
 	await wait(1.0)
 	await shot("tied-up-wide")

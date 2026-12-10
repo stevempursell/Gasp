@@ -96,6 +96,7 @@ static func fit() -> void:
 	Ship.NAME = "The First Gasp"
 	Ship.PAINTED_FILE = "res://pictures/first_gasp.png"
 	Ship.HOSES = 1
+	Ship.DAVITS = []
 	Ship.FRONT_FILE = "res://pictures/first_gasp_front.png"
 	Ship.PAINTED_AT = Rect2(-259.2, -358.6, 522.0, 483.1)
 	Ship.CARGO_START = [

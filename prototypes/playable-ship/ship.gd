@@ -117,6 +117,9 @@ static var TRACES: Dictionary[String, int] = {"crank_left": 0, "crank_right": 1,
 const FEEDS: Array[String] = ["Left balloon", "Right balloon", "Forge", "Propeller", "Tank"]
 ## How the pipes are drawn: 0 all rigid, 1 the feeds up to the balloons hang as hoses and sway, 2 every pipe is a hose.
 static var HOSES: int = 1
+## Painted davit posts that hoses and the scoop's chain hang from, so no pipe has to hold anything up. Each is
+## where its post stands, how high its arm is, and where the arm's tip is (to the left of the post turns it round).
+static var DAVITS: Array[Vector3] = []
 ## The pipe that's lit because you're at its control, or -1.
 var trace: int = -1
 ## Where the painted name plate hangs, chains and all. No area means this ship has none yet.
@@ -1349,7 +1352,28 @@ func _whole(part: Flight.Part) -> bool:
 	return not flight.broken(part)
 
 
+static var _davit: Texture2D = null
+
+
+func _draw_davits() -> void:
+	if DAVITS.is_empty() or not ResourceLoader.exists("res://pictures/props/davit.png"):
+		return
+	# Kept, because a picture loaded and dropped inside one draw is gone before it reaches the screen.
+	if _davit == null:
+		_davit = load("res://pictures/props/davit.png")
+	var tex: Texture2D = _davit
+	for dv: Vector3 in DAVITS:
+		# In the picture the post's middle is 0.14 across, the pulley 0.88 across, and the arm's middle 0.09 down.
+		var wide: float = absf(dv.z - dv.x) / 0.74
+		var tall: float = -dv.y / 0.91
+		var way: float = signf(dv.z - dv.x)
+		draw_set_transform(Vector2(dv.x, 0.0), 0.0, Vector2(way, 1.0))
+		draw_texture_rect(tex, Rect2(-0.14 * wide, dv.y - 0.09 * tall, wide, tall), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_pipes() -> void:
+	_draw_davits()
 	# The pipes from the bottom of the tank. They sit below the deck, then come up to what they feed.
 	if not TANK_GLASS.has_area():
 		draw_line(TANK_AT + Vector2(0, -6), TANK_AT + Vector2(0, 60), DARK, 18.0)

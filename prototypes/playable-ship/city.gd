@@ -16,9 +16,11 @@ const AT := Vector2(62.0, 52.0)
 ## How the painting sits round the pier's end, and how far along you can walk.
 const PICTURE := Rect2(-16.8, -786.0, 2300.0, 1283.6)
 const QUAY_RIGHT := 2150.0
+## The skyline behind: its foot is hidden by the waterfront, and it thins into haze at its edges.
+const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
 const REACH := Vector2(1100.0, 420.0)
-const BUBBLE := Rect2(-260.0, -1000.0, 2800.0, 1500.0)
+const BUBBLE := Rect2(-900.0, -2800.0, 4900.0, 3500.0)
 
 ## Every stall along the promenade, left to right. "open" ones do something. The shut ones are room for services
 ## to come: each only needs its "open" set and something to do in main.gd's _on_city().
@@ -42,6 +44,7 @@ var docked: bool = false
 ## How close the ship's bow is, for the line drawn to it while you haul in.
 var grappled: bool = false
 var _picture: Texture2D
+var _skyline: Texture2D
 var _people: Array[Texture2D] = []
 var _folk: Array[Dictionary] = []
 var _body: StaticBody2D
@@ -65,6 +68,8 @@ func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	if ResourceLoader.exists("res://pictures/city/city.png"):
 		_picture = load("res://pictures/city/city.png")
+	if ResourceLoader.exists("res://pictures/city/skyline.png"):
+		_skyline = load("res://pictures/city/skyline.png")
 	for i: int in 8:
 		var path: String = "res://pictures/city/person_%d.png" % i
 		if ResourceLoader.exists(path):
@@ -151,6 +156,9 @@ func set_docked(on: bool) -> void:
 
 
 func _draw() -> void:
+	# The rest of the city climbs away behind the waterfront, far taller and wider than it, pale with distance.
+	if _skyline != null:
+		draw_texture_rect(_skyline, SKYLINE, false)
 	if _picture != null:
 		# The Flue carries on down out of sight: the painting's last strip of it, drawn again and again, darker each time.
 		var strip: Rect2 = Rect2(0.0, float(_picture.get_height()) - 120.0, float(_picture.get_width()), 120.0)
@@ -184,7 +192,7 @@ func _draw_signs() -> void:
 func _draw_people() -> void:
 	for f: Dictionary in _folk:
 		var tex: Texture2D = _people[int(f["who"])]
-		var k: float = 0.235
+		var k: float = 0.178
 		var size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * k
 		var walking: bool = float(f["v"]) != 0.0
 		# A walker rocks from foot to foot, and somebody standing just breathes.
