@@ -18,6 +18,7 @@ const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
 const Player := preload("res://player.gd")
 const Winch := preload("res://winch.gd")
+const City := preload("res://city.gd")
 const StormView := preload("res://storm_view.gd")
 const Sounds := preload("res://sounds.gd")
 const Fx := preload("res://fx.gd")
@@ -66,6 +67,10 @@ var grappled: bool = false
 var docked: bool = false
 ## The shipwright's board is out on the gangway, and the name of the ship it would build.
 var refit_ready: bool = false
+## The city: whether its pier is in reach of the line, whether you're tied up at it, and where its pier ends.
+var city_close: bool = false
+var city_docked: bool = false
+var city_at: Vector2 = Vector2.ZERO
 var refit_name: String = ""
 var crates: Array[Crate] = []
 var sounds: Sounds
@@ -134,6 +139,10 @@ signal tip(key: String, text: String, seconds: float)
 signal bumped(amount: float)
 ## At the winch: get a line on the wreck, or let it go again.
 signal grapple
+## The line went onto the city's pier.
+signal grapple_city
+## The use key went down at one of the city's stalls.
+signal city_use(key: String)
 ## You've used the shipwright's board, to build the next ship round the wreck alongside.
 signal refit
 signal cast_off
@@ -199,6 +208,10 @@ func things(everything: bool = false) -> Array[Thing]:
 		out.append(_thing("scoop", Ship.SCOOP_HANDLE, Ship.SCOOP_HANDLE + Vector2(4, -28), Vector2(62, 60)))
 	if Flight.AIR_HOLDS > 0.0 and Ship.SCOOP_VALVE.x < 80000.0:
 		out.append(_thing("scoop_valve", Ship.SCOOP_VALVE, Ship.SCOOP_VALVE + Vector2(0, -36), Vector2(48, 70)))
+	if city_docked:
+		for s: Dictionary in City.SERVICES:
+			var stand: Vector2 = city_at + Vector2(float(s["x"]), 0.0)
+			out.append(_thing("city_" + String(s["key"]), stand, stand + Vector2(0, -60), Vector2(120, 130)))
 	if refit_ready:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
@@ -305,6 +318,8 @@ func action_words(t: Thing) -> String:
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
 		"line":
 			return "Throw the line"
+		var k when k.begins_with("city_"):
+			return String(City.service(k.substr(5))["do"])
 		"refit":
 			return "Build the %s" % refit_name
 		"scoop_valve":
@@ -515,6 +530,9 @@ func step(dt: float, locked: bool) -> void:
 
 ## The use key went down on something. Simple things happen now. Valves and crates wait to see if it's a tap or a hold.
 func _begin(t: Thing, down: bool) -> void:
+	if t.key.begins_with("city_"):
+		city_use.emit(t.key.substr(5))
+		return
 	match t.key:
 		"bench", "stores":
 			_open_menu(t)
@@ -1558,10 +1576,17 @@ func slow_enough() -> bool:
 
 ## With no crane, you throw a grappling line from the bow and haul the wreck in by hand.
 func _throw_line() -> void:
-	if docked:
+	if docked and city_docked:
+		hud.say("You're tied up at the pier, and you can cast off from the wheel when you're done.", 3.5)
+	elif docked:
 		hud.say("The wreck's alongside, and you can cast off from the wheel when you're done.", 3.5)
 	elif grappled:
 		return
+	elif city_close and not wreck_close():
+		if slow_enough():
+			grapple_city.emit()
+		else:
+			hud.say("You're going too fast to get a line on the pier.", 3.5)
 	elif not wreck_close():
 		hud.say("There's nothing near enough to get a line on.", 3.0)
 	elif not slow_enough():

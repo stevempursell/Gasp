@@ -49,7 +49,7 @@ func choose() -> void:
 		note = "That one's done, and they haven't forgotten it."
 		return
 	if not at_raft:
-		note = "You'd have to be beside one of the rafts to do that."
+		note = "You'd have to be at a raft or at Ember Reach to do that."
 		return
 	if st == Jobs.NEW:
 		Jobs.take(flight, key)
@@ -101,7 +101,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, board).grow(4.0), BRASS)
 	draw_rect(Rect2(Vector2.ZERO, board), Color("2a2230"))
 	_words("Jobs for the rafts" if raft == "" else "Jobs at %s" % raft, Vector2(GAP, 8.0), 26, GOLD)
-	var known: String = "Nobody on the rafts knows you yet." if flight.standing == 0 else ("You've done one job for the rafts." if flight.standing == 1 else "You've done %d jobs for the rafts, and they talk about you." % flight.standing)
+	var known: String = "Nobody up here knows you yet." if flight.standing == 0 else ("You've done one job so far." if flight.standing == 1 else "You've done %d jobs, and people talk about you." % flight.standing)
 	_words(known, Vector2(GAP, 40.0), 15, Color(PAPER, 0.8))
 	_rects.clear()
 	for i: int in n:

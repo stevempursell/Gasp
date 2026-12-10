@@ -2394,6 +2394,7 @@ func show_jobs(at_raft: bool, raft: String = "") -> void:
 	board.at_raft = at_raft
 	board.raft = raft
 	board.note = ""
+	board.pick = 0
 	board.ok_word = word_for("jump")
 	board.back_word = word_for("grab")
 	board.visible = true

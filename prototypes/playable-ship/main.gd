@@ -22,6 +22,7 @@ const Hud := preload("res://hud.gd")
 const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
 const WreckDeck := preload("res://wreck_deck.gd")
+const City := preload("res://city.gd")
 const Shield := preload("res://effects/shield.gd")
 const Place := preload("res://place.gd")
 const Pipes := preload("res://pipes.gd")
@@ -180,7 +181,10 @@ func _ready() -> void:
 	hud.continue_chosen.connect(_on_continue)
 	hud.new_voyage_chosen.connect(_on_new_voyage)
 	hud.title_chosen.connect(_on_title)
-	hud.jobs_asked.connect(func() -> void: hud.show_jobs(World.at_station(), String(World.place()["name"]) if World.at_station() else ""))
+	hud.jobs_asked.connect(func() -> void:
+		var tied_up: bool = at_city and docked
+		Jobs.where = "city" if tied_up else "raft"
+		hud.show_jobs(tied_up or World.at_station(), City.NAME if tied_up else (String(World.place()["name"]) if World.at_station() else "")))
 	hud.job_taken.connect(func(_key: String) -> void:
 		_sounds.play("click", 0.5, 1.0)
 		save_now())
@@ -445,6 +449,8 @@ func restart() -> void:
 	hands.grapple.connect(_grapple)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
+	hands.grapple_city.connect(_grapple_city)
+	hands.city_use.connect(_on_city)
 	boarding = not checking or boarding_in_checks
 	bubble = 0.0
 	if is_instance_valid(_bubble_view):
@@ -462,6 +468,12 @@ func restart() -> void:
 		add_child(_wreck)
 	_wreck.set_docked(false)
 	_wreck.visible = false
+	at_city = false
+	if _city == null:
+		_city = City.new()
+		add_child(_city)
+	_city.set_docked(false)
+	_city.grappled = false
 	hands.built.connect(_on_built)
 	hands.gained.connect(hud.pop)
 	hands.fitted.connect(_on_fitted)
@@ -1128,6 +1140,7 @@ func _update_hud() -> void:
 	if _jobs_wait > 0.0:
 		_jobs_wait -= get_process_delta_time()
 		if _jobs_wait <= 0.0 and World.at_station():
+			Jobs.where = "raft"
 			hud.show_jobs(true, String(World.place()["name"]))
 	if _echo_note > 0.0:
 		_echo_note -= get_process_delta_time()
@@ -1164,6 +1177,8 @@ const THING_NAMES: Dictionary[String, String] = {
 
 
 func _thing_name(t: Hands.Thing) -> String:
+	if t.key.begins_with("city_"):
+		return String(City.service(t.key.substr(5))["name"])
 	if t.crate != null:
 		return "Boiler crate" if t.crate.kind == Crate.Kind.BOILER else Crate.NAMES[t.crate.kind].capitalize()
 	return THING_NAMES.get(t.key, t.key.capitalize())
@@ -1242,7 +1257,7 @@ func _update_prompts() -> void:
 			_prompt("left_right", "Speed")
 			_prompt("zoom", "Zoom")
 			if docked:
-				_prompt("jump", "Cast off the wreck")
+				_prompt("jump", "Cast off from the pier" if at_city else "Cast off the wreck")
 		"crank_left", "crank_right":
 			_prompt("up_down", "More or less heat")
 		"menu":
@@ -1402,7 +1417,7 @@ func grow_to() -> int:
 ## Whether the wreck alongside could carry the next ship.
 func grow_here() -> bool:
 	var to: int = grow_to()
-	return to > 0 and docked and World.detour < 0 and World.is_wreck() and not World.consumed.has(World.index) \
+	return to > 0 and docked and not at_city and World.detour < 0 and World.is_wreck() and not World.consumed.has(World.index) \
 		and World.index >= int(Marks.GROW[to]["from"])
 
 
@@ -1558,7 +1573,7 @@ var _wreck_crates: Dictionary[Crate, int] = {}
 
 ## Whether you're standing on the wreck, or on the plank across to it.
 func on_wreck() -> bool:
-	return docked and player != null and player.position.x > Ship.DECK_RIGHT + 150.0
+	return docked and not at_city and player != null and player.position.x > Ship.DECK_RIGHT + 150.0
 
 
 func _grapple() -> void:
@@ -1583,6 +1598,9 @@ func _step_dock(dt: float) -> void:
 	hands.refit_name = Marks.name_of(grow_to()) if board else ""
 	ship.refit_ready = board
 	ship.refit_can = board and grow_missing() == ""
+	_step_city(dt)
+	if at_city:
+		return
 	if not grappled:
 		_view.hide_wreck = World.detour < 0 and World.consumed.has(World.index)
 		return
@@ -1619,9 +1637,133 @@ func _dock() -> void:
 	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
 
 
+# --- Ember Reach: the city you tie up at ---
+
+## Tied up at the city, or hauling in to it.
+var at_city: bool = false
+var _city: City
+## A check can turn the city on, to try it.
+var city_in_checks: bool = false
+
+
+func _city_dock() -> Vector2:
+	return Vector2(Ship.DECK_RIGHT + 150.0, 0.0)
+
+
+## The city floats where it is until there's a line on its pier. Then the ship hauls itself in, and the two are one floor.
+func _step_city(dt: float) -> void:
+	if checking and not city_in_checks:
+		_city.visible = false
+		hands.city_close = false
+		hands.city_docked = false
+		return
+	hands.city_at = _city.position
+	hands.city_docked = at_city and docked
+	if not at_city:
+		var off: Vector2 = StormView.offset_to(flight, City.AT).rotated(-flight.lean)
+		_city.position = off
+		_city.visible = absf(off.x) < 9000.0 and absf(off.y) < 5000.0
+		var bow: Vector2 = off - Vector2(Ship.DECK_RIGHT, 0.0)
+		hands.city_close = not grappled and bow.x > -200.0 and bow.x < City.REACH.x and absf(bow.y) < City.REACH.y
+		if hands.city_close and absf(flight.speed) < flight.full_speed() * 0.5:
+			_tell("city", "That's %s. Stop beside its pier and throw the line from the bow, and they'll haul you in." % City.NAME, 7.0)
+		return
+	hands.city_close = false
+	if not docked:
+		_city.position = _city.position.move_toward(_city_dock(), HAUL_IN * 2.0 * dt)
+		if _city.position.distance_to(_city_dock()) < 0.5:
+			_dock_city()
+	var at: Vector2 = _city.position.rotated(flight.lean)
+	flight.x = City.AT.x - at.x / T.UNIT
+	flight.height = City.AT.y + at.y / T.UNIT
+	flight.speed = 0.0
+	flight.climb_speed = 0.0
+	flight.set_speed = 0.0
+	if docked:
+		flight.lean = lerpf(flight.lean, 0.0, 1.0 - exp(-4.0 * dt))
+		flight.lean_v = 0.0
+
+
+func _grapple_city() -> void:
+	if grappled:
+		return
+	grappled = true
+	at_city = true
+	_city.grappled = true
+	_city.reset_physics_interpolation()
+	_sounds.play("clang", 0.5, 0.8)
+	_bump(0.15)
+	hud.say("The line's on the pier, and you're hauling in to %s." % City.NAME, 4.0)
+
+
+func _dock_city() -> void:
+	docked = true
+	_city.position = _city_dock()
+	_city.set_docked(true)
+	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + City.QUAY_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+	_sounds.play("thump", 0.5, 0.7)
+	_sounds.play("bell", 0.5, 1.2)
+	_bump(0.2)
+	hud.say("You're tied up at %s. The air's good under its bubble, so take your mask off and go ashore." % City.NAME, 7.0)
+	save_now()
+
+
+## What each stall does. A shut one only tells you why.
+func _on_city(key: String) -> void:
+	var s: Dictionary = City.service(key)
+	if s.is_empty():
+		return
+	if not s["open"]:
+		hud.say(String(s["shut"]), 6.0)
+		return
+	match key:
+		"jobs":
+			Jobs.where = "city"
+			hud.show_jobs(true, City.NAME)
+		"repair":
+			var mended: int = 0
+			for part: int in flight.parts.size():
+				if flight.parts[part] == Flight.State.BROKEN:
+					flight.fit_new(part)
+					mended += 1
+			_sounds.play("clang", 0.6, 1.2)
+			if mended == 0:
+				hud.say("The shipwright walked her from bow to stern and found nothing that wants mending.", 5.0)
+			else:
+				hud.say("The yard's arms were over her before you'd finished asking. %s mended, and it's on the city's account." % ("One break is" if mended == 1 else "%d breaks are" % mended), 6.0)
+		"fuel":
+			var full: bool = flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= Flight.AIR_HOLDS - 0.5)
+			flight.tank = flight.tank_holds()
+			if Flight.AIR_HOLDS > 0.0:
+				flight.air_tank = Flight.AIR_HOLDS
+				flight.stale = 0.0
+			_sounds.play("clunk", 0.6, 0.9)
+			if full:
+				hud.say("Her tanks are full already.", 3.5)
+			elif Flight.AIR_HOLDS > 0.0:
+				hud.say("They've filled her heat tank straight from %s, and topped up the oxygen from the bubble." % City.FLUE, 6.0)
+			else:
+				hud.say("They've filled her heat tank straight from %s. Nobody here will say what burns at the bottom of it." % City.FLUE, 6.0)
+	save_now()
+
+
+func _leave_city() -> void:
+	Ship.extra_deck = Rect2()
+	grappled = false
+	docked = false
+	at_city = false
+	_city.set_docked(false)
+	_city.grappled = false
+	flight.set_speed = 0.0
+	hud.say("You've cast off from %s." % City.NAME, 3.5)
+
+
 ## Lets the wreck go. Anything left on its deck stays with it.
 func _cast_off() -> void:
 	if not grappled:
+		return
+	if at_city:
+		_leave_city()
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -1666,6 +1808,8 @@ func _pipe_words() -> String:
 
 ## What the logbook says to do now.
 func objective() -> String:
+	if at_city and docked:
+		return "You're tied up at %s. The mission office, the shipwright and the Flue station are along the promenade, and you can cast off from the wheel when you're ready." % City.NAME
 	if World.ended:
 		return _after_voyage()
 	var p: Dictionary = World.place()
@@ -1830,6 +1974,10 @@ func _step_air(dt: float) -> void:
 		if r.has_point(at):
 			indoors = true
 			from = Ship.AIR_NAME
+	# Under the city's bubble the air is good everywhere, on its promenade and on your own deck.
+	if at_city and docked:
+		indoors = true
+		from = "%s's air" % City.NAME
 	# A ship with an oxygen tank: the good air by the tank is the tank's, and it runs down as you breathe it.
 	var tanked: bool = Flight.AIR_HOLDS > 0.0 and indoors and from == Ship.AIR_NAME
 	if tanked and flight.air_tank <= 0.0:

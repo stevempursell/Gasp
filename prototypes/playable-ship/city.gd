@@ -1,0 +1,240 @@
+extends Node2D
+## Ember Reach: a city held aloft by lift engines and by the Deep Flue, a shaft that runs down into the storm further
+## than anyone has dived. You stop beside its pier, throw the line and haul yourself in, and then its promenade is a
+## floor you can walk on, under one great Breath Bubble. Its stalls are services: missions, repairs and fuel today,
+## with shuttered ones waiting for more.
+##
+## The node's own middle is the left end of the pier, at the height you walk at.
+
+const Ship := preload("res://ship.gd")
+const Shield := preload("res://effects/shield.gd")
+
+const NAME := "Ember Reach"
+const FLUE := "the Deep Flue"
+## Where it floats on the voyage (the left end of its pier).
+const AT := Vector2(62.0, 52.0)
+## How the painting sits round the pier's end, and how far along you can walk.
+const PICTURE := Rect2(-16.8, -786.0, 2300.0, 1283.6)
+const QUAY_RIGHT := 2150.0
+## The line reaches the pier from this far off the bow, and this far above or below.
+const REACH := Vector2(1100.0, 420.0)
+const BUBBLE := Rect2(-260.0, -1000.0, 2800.0, 1500.0)
+
+## Every stall along the promenade, left to right. "open" ones do something. The shut ones are room for services
+## to come: each only needs its "open" set and something to do in main.gd's _on_city().
+const SERVICES: Array[Dictionary] = [
+	{"key": "jobs", "name": "Mission office", "x": 547.0, "open": true, "do": "Read the mission board"},
+	{"key": "repair", "name": "Shipwright's yard", "x": 870.0, "open": true, "do": "Have her mended"},
+	{"key": "fuel", "name": "Flue station", "x": 1207.0, "open": true, "do": "Fill her tanks"},
+	{"key": "chandler", "name": "Chandler", "x": 1503.0, "open": false, "do": "Read the notice",
+		"shut": "The chandler's shutter is down, and a chalked note says they'll trade stores again once the supply runs start."},
+	{"key": "charts", "name": "Chart room", "x": 1750.0, "open": false, "do": "Read the notice",
+		"shut": "The chart room is shut. A card in the window says the cartographer is away sounding the lower bands."},
+	{"key": "outfitter", "name": "Outfitter", "x": 1991.0, "open": false, "do": "Read the notice",
+		"shut": "The outfitter's is boarded up for now, with a sign saying they're waiting on a new cutter."},
+]
+
+## The lift engines under the keel and the top of the Deep Flue, for their glow.
+const ENGINES: Array[Vector2] = [Vector2(615.0, 250.0), Vector2(922.0, 250.0), Vector2(1708.0, 250.0), Vector2(2012.0, 250.0)]
+const FLUE_AT := Vector2(1322.0, 330.0)
+
+var docked: bool = false
+## How close the ship's bow is, for the line drawn to it while you haul in.
+var grappled: bool = false
+var _picture: Texture2D
+var _people: Array[Texture2D] = []
+var _folk: Array[Dictionary] = []
+var _body: StaticBody2D
+var _shape: CollisionShape2D
+var _bubble: Node2D
+var _glow: Node2D
+var _t: float = 0.0
+var _font: Font
+
+
+static func service(key: String) -> Dictionary:
+	for s: Dictionary in SERVICES:
+		if s["key"] == key:
+			return s
+	return {}
+
+
+func _ready() -> void:
+	z_index = -4
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_font = ThemeDB.fallback_font
+	if ResourceLoader.exists("res://pictures/city/city.png"):
+		_picture = load("res://pictures/city/city.png")
+	for i: int in 8:
+		var path: String = "res://pictures/city/person_%d.png" % i
+		if ResourceLoader.exists(path):
+			_people.append(load(path))
+	_body = StaticBody2D.new()
+	_body.collision_layer = Ship.L_WALL
+	_body.collision_mask = 0
+	var mat: PhysicsMaterial = PhysicsMaterial.new()
+	mat.friction = 1.0
+	_body.physics_material_override = mat
+	_shape = CollisionShape2D.new()
+	_shape.shape = RectangleShape2D.new()
+	_shape.disabled = true
+	_body.add_child(_shape)
+	add_child(_body)
+	# The glow of the engines and the Flue is added light, over the painting.
+	_glow = Node2D.new()
+	var add: CanvasItemMaterial = CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = add
+	_glow.draw.connect(_draw_glow)
+	add_child(_glow)
+	_bubble = Shield.new()
+	_bubble.size = BUBBLE.size
+	_bubble.pixel = 4.0
+	_bubble.position = BUBBLE.get_center()
+	add_child(_bubble)
+	_people_out()
+	visible = false
+
+
+## Who is out on the promenade: some stand at their stalls, and the rest stroll up and down it.
+func _people_out() -> void:
+	_folk.clear()
+	if _people.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	# The harbourmaster, the shipwright and the engineer keep to their own stalls.
+	for i: int in 3:
+		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 70.0, "home": float(SERVICES[i]["x"]) + 70.0, "roam": 26.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
+	for i: int in range(3, _people.size()):
+		var x: float = rng.randf_range(420.0, QUAY_RIGHT - 80.0)
+		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
+	# A few more of the same faces further along, so the place feels lived in.
+	for i: int in [4, 7, 3, 6]:
+		if i < _people.size():
+			var x2: float = rng.randf_range(500.0, QUAY_RIGHT - 80.0)
+			_folk.append({"who": i, "x": x2, "home": x2, "roam": rng.randf_range(200.0, 600.0), "v": 0.0, "wait": rng.randf_range(0.0, 6.0), "face": -1.0})
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	if not visible:
+		return
+	for f: Dictionary in _folk:
+		f["wait"] = float(f["wait"]) - dt
+		if float(f["wait"]) <= 0.0:
+			if float(f["v"]) != 0.0:
+				# Stops for a while, to talk or look at something.
+				f["v"] = 0.0
+				f["wait"] = 1.5 + fmod(absf(float(f["x"])) * 0.37 + _t, 4.0)
+			else:
+				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
+				to = clampf(to, 380.0, QUAY_RIGHT - 40.0)
+				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
+				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
+				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))
+		f["x"] = float(f["x"]) + float(f["v"]) * dt
+	queue_redraw()
+	_glow.queue_redraw()
+
+
+## Alongside: the pier and the promenade become one floor, level with the ship's deck.
+func set_docked(on: bool) -> void:
+	docked = on
+	if on:
+		var left: float = Ship.DECK_RIGHT - 4.0 - position.x
+		var floor_rect: Rect2 = Rect2(left, 0.0, QUAY_RIGHT - left, 16.0)
+		(_shape.shape as RectangleShape2D).size = floor_rect.size
+		_body.position = floor_rect.get_center()
+	_shape.set_deferred("disabled", not on)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _picture != null:
+		# The Flue carries on down out of sight: the painting's last strip of it, drawn again and again, darker each time.
+		var strip: Rect2 = Rect2(0.0, float(_picture.get_height()) - 120.0, float(_picture.get_width()), 120.0)
+		var k: float = PICTURE.size.x / float(_picture.get_width())
+		var tall: float = strip.size.y * k
+		for n: int in 60:
+			var shade: float = clampf(1.0 - float(n) / 60.0, 0.0, 1.0)
+			var from: Rect2 = Rect2(strip.position.x + 2050.0, strip.position.y, 760.0, strip.size.y)
+			draw_texture_rect_region(_picture, Rect2(PICTURE.position.x + from.position.x * k, PICTURE.end.y + float(n) * tall - 1.0, from.size.x * k, tall + 1.0), from, Color(shade, shade * 0.9, shade * 0.9, 1.0))
+		draw_texture_rect(_picture, PICTURE, false)
+	_draw_signs()
+	_draw_people()
+	if grappled or docked:
+		_draw_gangway()
+
+
+## Each stall's name on a board over it. The shut ones say so.
+func _draw_signs() -> void:
+	for s: Dictionary in SERVICES:
+		var name: String = String(s["name"]) if s["open"] else "Opening soon"
+		var px: int = 15
+		var w: float = _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var at: Vector2 = Vector2(float(s["x"]), -232.0)
+		var box: Rect2 = Rect2(at.x - w * 0.5 - 10.0, at.y - 13.0, w + 20.0, 26.0)
+		draw_rect(box.grow(2.0), Color("2a1d22"))
+		draw_rect(box, Color("6b4a32") if s["open"] else Color("4a4650"))
+		draw_rect(Rect2(box.position, Vector2(box.size.x, 3.0)), Color("8a6a4a") if s["open"] else Color("5c5864"))
+		draw_string(_font, Vector2(box.position.x + 10.0, at.y + 5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("ffe2a8") if s["open"] else Color("b8b2c0"))
+
+
+func _draw_people() -> void:
+	for f: Dictionary in _folk:
+		var tex: Texture2D = _people[int(f["who"])]
+		var k: float = 0.235
+		var size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * k
+		var walking: bool = float(f["v"]) != 0.0
+		# A walker rocks from foot to foot, and somebody standing just breathes.
+		var step: float = sin(_t * 9.0 + float(f["home"])) if walking else 0.0
+		var bob: float = -absf(step) * 2.2 if walking else sin(_t * 1.6 + float(f["home"])) * 0.6
+		var at: Vector2 = Vector2(float(f["x"]), bob)
+		draw_set_transform(at, step * 0.045, Vector2(float(f["face"]), 1.0))
+		draw_texture_rect(tex, Rect2(-size.x * 0.5, -size.y, size.x, size.y), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Boards from the ship's bow to the pier, with a rope rail, and the line you hauled in on.
+func _draw_gangway() -> void:
+	var a: Vector2 = Vector2(Ship.DECK_RIGHT + 20.0 - position.x, -position.y)
+	var b: Vector2 = Vector2(34.0, 0.0)
+	if not docked:
+		var rope: PackedVector2Array = PackedVector2Array()
+		var sag: Vector2 = (a + b) * 0.5 + Vector2(0, 40.0)
+		for i: int in 13:
+			var q: float = float(i) / 12.0
+			rope.append(a.lerp(sag, q).lerp(sag.lerp(b, q), q))
+		draw_polyline(rope, Color("2a1d22"), 5.0)
+		draw_polyline(rope, Color("b89a6a"), 2.5)
+		return
+	draw_line(a + Vector2(0, 5), b + Vector2(0, 5), Color("2a1d22"), 12.0)
+	draw_line(a + Vector2(0, 4), b + Vector2(0, 4), Color("8a6a4a"), 8.0)
+	draw_line(a + Vector2(0, 1.5), b + Vector2(0, 1.5), Color("b08a5e"), 2.5)
+	var n: int = int(absf(b.x - a.x) / 26.0)
+	for i: int in n + 1:
+		var x: float = lerpf(a.x, b.x, float(i) / float(maxi(n, 1)))
+		draw_line(Vector2(x, 0), Vector2(x, 9), Color("2a1d22", 0.7), 1.5)
+	for post: Vector2 in [a + Vector2(6, 0), b - Vector2(6, 0)]:
+		draw_line(post + Vector2(0, 4), post + Vector2(0, -34), Color("2a1d22"), 6.0)
+		draw_line(post + Vector2(0, 4), post + Vector2(0, -33), Color("7a5a40"), 3.0)
+	var rail: PackedVector2Array = PackedVector2Array()
+	for i: int in 11:
+		var q2: float = float(i) / 10.0
+		rail.append(Vector2(lerpf(a.x + 6.0, b.x - 6.0, q2), -47.0 + 12.0 * sin(q2 * PI) + sin(_t * 1.3 + q2 * 4.0) * 1.2))
+	draw_polyline(rail, Color("2a1d22"), 4.0)
+	draw_polyline(rail, Color("b89a6a"), 2.0)
+
+
+## The engines flicker, and the Flue breathes: a slow pulse of red light from far below.
+func _draw_glow() -> void:
+	for i: int in ENGINES.size():
+		var flick: float = 0.75 + 0.25 * sin(_t * 17.0 + float(i) * 2.1) * sin(_t * 7.3 + float(i))
+		for r: int in 5:
+			var q: float = float(r) / 4.0
+			_glow.draw_circle(ENGINES[i] + Vector2(0, 40.0 + 90.0 * q), 70.0 - 34.0 * q, Color(1.0, 0.55, 0.25, 0.05 * flick))
+	var breath: float = 0.5 + 0.5 * sin(_t * 0.7)
+	for r: int in 9:
+		var q2: float = float(r) / 8.0
+		_glow.draw_circle(FLUE_AT + Vector2(0, 60.0 + 900.0 * q2), 150.0 + 220.0 * q2, Color(1.0, 0.25, 0.08, (0.02 + 0.05 * breath) * (0.4 + 0.6 * q2)))

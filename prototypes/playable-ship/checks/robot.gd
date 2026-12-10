@@ -4519,6 +4519,77 @@ func _side_check() -> void:
 	say(World.detour == -1 and World.sides_done.is_empty(), "a new voyage starts with no side wrecks visited")
 
 
+## Ember Reach: come up beside the city, throw the line, go ashore, and use each stall.
+func _demo_city() -> void:
+	const CityScript := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	var f: Flight = game.flight
+	f.x = CityScript.AT.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT
+	f.height = CityScript.AT.y
+	f.tank = 20.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, (f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
+	f.parts[Flight.Part.PIPE_LEFT] = Flight.State.BROKEN
+	game.zoom_fixed = 0.3
+	await wait(2.0)
+	await shot("far")
+	game.zoom_fixed = 0.0
+	say(game.hands.city_close, "the pier is near enough for a line")
+	say(await take("line"), "threw the line at the pier")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	say(game.docked and game.at_city, "tied up at the city")
+	await put_down()
+	game.zoom_fixed = 0.3
+	await wait(1.0)
+	await shot("tied-up-wide")
+	game.zoom_fixed = 0.0
+	var dock: Vector2 = game._city_dock()
+	await run_to(dock.x + 300.0, 20.0)
+	await wait(0.5)
+	say(not game.player.outside and not game.player.overboard, "ashore on the pier, breathing the city's air (%s)" % game.player.position.round())
+	await shot("pier")
+	await run_to(dock.x + 547.0, 20.0)
+	await wait(0.4)
+	await shot("mission-office")
+	await tap("grab")
+	await wait(0.6)
+	say(game.hud.board != null and game.hud.board.visible, "the mission board opened")
+	await shot("missions")
+	await tap("jump")
+	await wait(0.3)
+	say(game.flight.jobs.get("city_iron", 0) == 1, "took the harbourmaster's mission")
+	await tap("grab")
+	await wait(0.4)
+	await run_to(dock.x + 870.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.5)
+	say(f.how_many_broken() == 0, "the shipwright mended the broken pipe")
+	await shot("shipwright")
+	await run_to(dock.x + 1207.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.5)
+	say(f.tank >= f.tank_holds() - 0.5, "the Flue station filled the tank (%.0f)" % f.tank)
+	await shot("flue-station")
+	await run_to(dock.x + 1750.0, 25.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.5)
+	await shot("shut-stall")
+	await run_to(100.0, 40.0)
+	say(await take("wheel"), "back aboard at the wheel")
+	await wait(0.3)
+	tap("jump")
+	await wait(1.0)
+	say(not game.docked and not game.at_city, "cast off from the city")
+	await put_down()
+
+
 func _demo_side() -> void:
 	await _side_check()
 

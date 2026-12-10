@@ -40,13 +40,37 @@ const JOBS: Array[Dictionary] = [
 		"ask": "They say a ship with a storm battery can drink lightning. Catch three strikes in yours and come and tell me how it sounded, and I'll show you what I've been saving.",
 		"proof": {"caught": 3}, "reward": {"drawing": 2, "instrument": 2},
 		"thanks": "Tam laughed until he coughed. Then he gave you the drawings and instruments off the ship he lost, because you've a better use for them."},
+	# Ember Reach's mission office. The city wants what only a ship that dives can bring it.
+	{"key": "city_iron", "at": "city", "from": "Harbourmaster Marlow", "title": "Iron for the second pier",
+		"ask": "We're building a second pier so more than one ship can tie up, and the foundry's short of iron. Ten pieces of scrap off the wrecks would see the frame up.",
+		"give": {"scrap": 10}, "reward": {"drawing": 2, "part": 1},
+		"thanks": "Marlow had the scrap carted off to the foundry before you'd finished counting it, and sent back two ship drawings and a repair part."},
+	{"key": "city_fish", "at": "city", "from": "Odile at the Kettle", "title": "Fish for the Kettle",
+		"ask": "Half the city eats at my counter and I've had no fresh fish in a week. Bring me four and I'll see you're looked after.",
+		"give": {"fish": 4}, "reward": {"part": 2},
+		"thanks": "Odile has the fish in the pan already, and she's had two repair parts sent down from her brother's shop."},
+	{"key": "city_air", "at": "city", "from": "Doctor Sen", "title": "Good air for the bubble", "after": "city_iron",
+		"ask": "The bubble over the city is fed from the pale pockets down in the storm, and our own scoops can't keep up with it. A minute and a half of good air from your oxygen tank would help more than you'd think.",
+		"give": {"air": 90}, "reward": {"instrument": 2, "sample": 1},
+		"thanks": "Doctor Sen piped your air straight into the works, and gave you two instruments and a sample she's finished with."},
+	{"key": "city_sound", "at": "city", "from": "Doctor Sen", "title": "A reading from the third band", "after": "city_iron",
+		"ask": "Nobody knows how far down the Deep Flue goes, and I'd like to. Take your ship down to the third band, where the currents run white, and your gauges will bring me back the reading.",
+		"proof": {"depth": -45.0}, "reward": {"drawing": 3},
+		"thanks": "Doctor Sen copied the reading off your gauges twice over. She says the Flue goes deeper still, and gave you three ship drawings from the city's own yard."},
 ]
 
 
-## The jobs on the board now: all but those still waiting for an earlier one to be done.
+## Whose board is up: "raft" for the rafts, "city" for Ember Reach's mission office.
+static var where: String = "raft"
+
+
+## The jobs on the board now: the ones asked for here, and any you've taken elsewhere and could hand in. Those
+## still waiting for an earlier one to be done are left off.
 static func listed(f: Flight) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for j: Dictionary in JOBS:
+		if String(j.get("at", "raft")) != where and state(f, j["key"]) != TAKEN:
+			continue
 		if not j.has("after") or state(f, String(j["after"])) == DONE or state(f, j["key"]) != NEW:
 			out.append(j)
 	return out
@@ -136,4 +160,4 @@ static func line(f: Flight) -> String:
 			open.append(String(j["title"]))
 	if open.is_empty():
 		return ""
-	return "You've promised the rafts: %s." % ", ".join(open).to_lower()
+	return "You've promised: %s." % ", ".join(open).to_lower()
