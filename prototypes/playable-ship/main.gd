@@ -90,6 +90,8 @@ var _zoom: float = T.ZOOM_HOME
 var wheel_zoom: float = 1.0
 ## For taking pictures: hold the view at this zoom.
 var zoom_fixed: float = 0.0
+## Where the robot aims the camera for a picture; INF leaves it to the game.
+var look_fixed: Vector2 = Vector2.INF
 var _zoom_quick: float = 0.0
 ## Counts down while the camera pulls back to show the new wreck.
 var _reveal: float = 0.0
@@ -1078,6 +1080,8 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	if player.overboard or player.hauling:
 		want.x += signf(at.x) * maxf(0.0, absf(at.x) - 480.0) * 0.8
 		want.y += clampf(at.y, 0.0, 600.0) * 0.5
+	if look_fixed != Vector2.INF:
+		want = look_fixed
 	_look = _look.lerp(want, 1.0 - exp(-T.ZOOM_SPEED * dt))
 	var view: Vector2 = _look
 	if not steady:

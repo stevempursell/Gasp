@@ -34,7 +34,8 @@ any bay, and its edges are always hidden under the posts, the beam and the sill.
 ## What's left to make it the way all ship art is made
 
 - The other room pictures (sonar, map, storm, tank, forge, and classes a to c, and the damaged ones) are still the
-  old pasted-in paintings. Each new one: put that room's model in a bay, render, and have Gemini paint it with the
+  old paintings, but framed in with the hull (Steve, 2026-12-10): their own painted posts, beam and floor band are
+  trimmed off and the inside enlarged to fill the bay, so the hull's frame is the only one you see. Each new one: put that room's model in a bay, render, and have Gemini paint it with the
   painted hold as the reference; cut the bay rectangle out.
 - The ladder and the stores board are still drawn by the game's code.
 - A new ship (Mk3, the Pneuma Horizon's rooms) would be modelled whole first, then painted, then cut into layers.
