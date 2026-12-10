@@ -58,6 +58,7 @@ var grappled: bool = false
 var _picture: Texture2D
 var _skyline: Texture2D
 var _upper: Texture2D
+var _shaft: Texture2D
 var _people: Array[Texture2D] = []
 var _folk: Array[Dictionary] = []
 var _body: StaticBody2D
@@ -83,6 +84,8 @@ func _ready() -> void:
 		_picture = load("res://pictures/city/city.png")
 	if ResourceLoader.exists("res://pictures/city/skyline.png"):
 		_skyline = load("res://pictures/city/skyline.png")
+	if ResourceLoader.exists("res://pictures/city/shaft.png"):
+		_shaft = load("res://pictures/city/shaft.png")
 	if ResourceLoader.exists("res://pictures/city/upper.png"):
 		_upper = load("res://pictures/city/upper.png")
 	for i: int in 14:
@@ -180,17 +183,11 @@ func _draw() -> void:
 			draw_texture_rect(_upper, at, false, u["shade"])
 			draw_set_transform(Vector2.ZERO)
 	if _picture != null:
-		# The Flue carries on down out of sight: an iron shaft with a lit slit, darkening as it goes.
-		var top: float = 250.0
-		for n: int in 24:
-			var shade: float = pow(0.9, float(n))
-			var y: float = top + float(n) * 120.0
-			draw_rect(Rect2(FLUE_AT.x - 86.0, y, 172.0, 121.0), Color(0.2 * shade, 0.12 * shade, 0.11 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 86.0, y, 12.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
-			draw_rect(Rect2(FLUE_AT.x + 74.0, y, 12.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 13.0, y, 26.0, 121.0), Color(0.85 * shade, 0.2 * shade, 0.1 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 4.0, y, 8.0, 121.0), Color(1.0 * shade, 0.45 * shade, 0.2 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 95.0, y + 96.0, 190.0, 18.0), Color(0.14 * shade, 0.09 * shade, 0.08 * shade))
+		# The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
+		if _shaft != null:
+			for n: int in 6:
+				var shade: float = pow(0.8, float(n))
+				draw_texture_rect(_shaft, Rect2(FLUE_AT.x - 98.5, 250.0 + float(n) * 633.0, 197.0, 634.0), false, Color(shade, shade, shade))
 		draw_texture_rect(_picture, PICTURE, false)
 	_draw_signs()
 	_draw_people()
