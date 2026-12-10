@@ -6876,3 +6876,69 @@ func _plansback_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## The Pneuma Horizon in the open sky: her plans job comes up once you've done enough, she's built from them on the
+## city's slip, and her bays take the class B room you bring from the Second Wind, while the class D ones are scrap.
+func _demo_horizon() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("horizon_plans"), "her plans aren't on the board at the start")
+	f.standing = 8
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("horizon_plans"), "after eight jobs, the shipwright wants the Pneuma Horizon's plans")
+	Jobs.take(f, "horizon_plans")
+	game._job_taken("horizon_plans")
+	var p: Dictionary = World.place_for_job("horizon_plans")
+	say(not p.is_empty() and (p["at"] as Vector2).y < T.STORM_TOP, "her plans lie deep in the weather")
+	# Home with the plans and the scrap, and a class B cargo hold and a class D sonar room in her bays.
+	f.rooms.assign([{"room": "boiler", "class": "d"}, {"room": "cargo", "class": "b"}, {"room": "sonar", "class": "d"}])
+	var plans: Crate = game._add_crate(Crate.Kind.SHIP_PLANS, Vector2(-60.0, -20.0))
+	plans.tag = "ship:3"
+	f.stores.add("scrap", 36)
+	await wait(0.5)
+	say(game._plans_aboard() == 3, "the plans are aboard")
+	say(game._can_build(3), "she can be built with thirty-six scrap")
+	say(game.build_ship(3), "the shipwright builds her")
+	await wait(1.0)
+	# She's a new ship, with her own flight.
+	f = game.flight
+	say(World.mark == 3, "she's the Pneuma Horizon (mark %d)" % World.mark)
+	say(Ship.ROOM_SLOTS.size() == 4 and Ship.BEST_CLASS == "a", "she has four bays and takes class A")
+	var has_cargo: bool = false
+	for r: Dictionary in f.rooms:
+		if String(r.get("room", "")) == "cargo" and String(r.get("class", "")) == "b":
+			has_cargo = true
+	say(has_cargo, "the class B cargo hold came across into one of her bays")
+	say(not Jobs.has_room(f, "sonar"), "the class D sonar room was broken up with the old hull")
+	say(Jobs.has_room(f, "boiler"), "she has her own boiler room")
+	say(Jobs.state(f, "horizon_plans") == Jobs.DONE, "building her finished the job")
+	say(is_equal_approx(game.hold_space(), 8.0 + float(preload("res://modules.gd").ROOMS["cargo"]["space"][2])), "her hold and the cargo room's space add up (%.0f)" % game.hold_space())
+	# Down below, to see her bays.
+	await wait(5.0)
+	game.player.position = Vector2(-150.0, Ship.HOLD_FLOOR - game.player.HALF)
+	game.player.reset_physics_interpolation()
+	game.zoom_fixed = 0.75
+	game.look_fixed = Vector2(-60.0, 60.0)
+	await wait(1.0)
+	await shot("bays")
+	game.zoom_fixed = 0.0
+	game.look_fixed = Vector2.INF
+	game.start_mark = 3
+
+
+func _horizon_check() -> void:
+	await _demo_horizon()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

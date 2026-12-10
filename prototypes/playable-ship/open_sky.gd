@@ -58,6 +58,13 @@ const STORY: Array[Dictionary] = [
 			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
 		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
 		"thanks": "She's got a hold now, so anything you carry down there stays put in a storm."},
+	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
+	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",
+		"ask": "When I was an apprentice I helped build a ship called the Pneuma Horizon, and her plans went down with the Gallant Reach, far out to the west and deep in the weather. Bring them home with thirty-six scrap for her frame, and I'll build her for you. She takes the best rooms there are.",
+		"pay": 60, "wreck": {"name": "the Gallant Reach", "at": [-800.0, 26.0], "found": "She's a big yard ship, sitting deep in the weather, and her plans are in a long crate amidships.",
+			"log": "Yard ship Gallant Reach. We've the Horizon's plans aboard, and the storm's got us. If Ember Reach's yard still stands, take them there."},
+		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 3,
+		"thanks": "The shipwright unrolled the plans on her bench and didn't say anything for a long while. Bring them ashore with the scrap, and she'll build the Pneuma Horizon for you."},
 ]
 
 

@@ -679,7 +679,7 @@ func _draw() -> void:
 		_draw_solid_wood()
 	if not ROOM_SLOTS.is_empty():
 		_draw_room_hatch()
-	elif HAS_HOLD:
+	if HAS_HOLD and (ROOM_SLOTS.is_empty() or HOLD_HATCH_RIGHT > HOLD_HATCH_LEFT + 1.0):
 		_draw_hold_hatch()
 	if HAS_UPPER:
 		_draw_name_plate()
@@ -1027,7 +1027,16 @@ func _draw_rooms() -> void:
 		var m: Dictionary = flight.rooms[i] if flight != null and i < flight.rooms.size() else {}
 		var pic: Texture2D = _room_picture(Modules.EMPTY_PICTURE if m.is_empty() else Modules.picture(String(m["room"]), String(m["class"])))
 		if pic != null:
-			draw_texture_rect(pic, r, false)
+			# A bay a different shape from the picture shows the middle of it, so it's never stretched.
+			var size: Vector2 = pic.get_size()
+			var want: float = r.size.x / r.size.y
+			var src: Rect2 = Rect2(Vector2.ZERO, size)
+			if size.x / size.y > want + 0.01:
+				src = Rect2((size.x - size.y * want) * 0.5, 0.0, size.y * want, size.y)
+			elif size.x / size.y < want - 0.01:
+				# Wider than the picture: keep its floor, and lose a little of its ceiling.
+				src = Rect2(0.0, size.y - size.x / want, size.x, size.x / want)
+			draw_texture_rect_region(pic, r, src)
 		else:
 			draw_rect(r, Color("3a2c26"))
 	_draw_rungs(LADDERS[HOLD_LADDER])

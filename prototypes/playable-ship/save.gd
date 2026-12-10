@@ -12,6 +12,7 @@ const Flight := preload("res://flight.gd")
 const Pipes := preload("res://pipes.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
+const Marks := preload("res://marks.gd")
 
 ## Goes up when the file's layout changes. _migrate() brings older files up to date.
 const VERSION := 1
@@ -180,6 +181,10 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	if World.mark != mark:
 		game.refit(mark)
 	World.from_save(d["world"])
+	if Marks.fitted_open != World.open:
+		# Saved on the old route, or in the open sky, and her layout differs between them: fit her the right way.
+		Marks.fit(World.mark)
+		game.ship.rebuild()
 	var f: Flight = game.flight
 	var flight: Dictionary = d["flight"]
 	for k: String in FLIGHT_PLAIN:

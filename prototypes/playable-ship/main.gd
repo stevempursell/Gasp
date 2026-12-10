@@ -371,7 +371,7 @@ func restart() -> void:
 	World.reset()
 	World.open = open_sky
 	World.mark = start_mark
-	if Marks.fitted != World.mark:
+	if Marks.fitted != World.mark or Marks.fitted_open != World.open:
 		# A different ship from the one that's built: fit her and build her solid parts again.
 		Marks.fit(World.mark)
 		ship.rebuild()
@@ -1572,7 +1572,7 @@ func _rebuild_as(to: int, why: String) -> void:
 	flight.air_tank = minf(flight.air_tank, Flight.AIR_HOLDS)
 	flight.tank_kind = 1 if flight.fitted.has("tank") else Flight.FIRST_TANK
 	flight.tank = minf(flight.tank, flight.tank_holds())
-	if to == 3 and not flight.boiler_built and flight.stores.count["boiler"] == 0:
+	if to == 3 and not World.open and not flight.boiler_built and flight.stores.count["boiler"] == 0:
 		flight.stores.add("boiler", 1)
 	player.position = Ship.PLAYER_START - Vector2(0, player.HALF)
 	player.linear_velocity = Vector2.ZERO
@@ -1598,7 +1598,7 @@ func _rebuild_as(to: int, why: String) -> void:
 				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
 	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), why)
 	# What she is comes after her name has had its moment.
-	var words: String = (GREW[to] + " " + rooms_words).strip_edges()
+	var words: String = (String(GREW_SKY.get(to, GREW[to]) if World.open else GREW[to]) + " " + rooms_words).strip_edges()
 	if to == 2 and flight.cut_rank >= 1:
 		words += " The shipwright's shown you how to cut a class D room free from a wreck, too."
 	if checking and not filming:
@@ -1612,6 +1612,9 @@ func _rebuild_as(to: int, why: String) -> void:
 const GREW: Dictionary[int, String] = {
 	2: "Your new ship has a real tank, a forge to make repair parts, and a scoop you can lower on a reel from the bow.",
 	3: "Your new ship has two balloons, a bridge, a cabin and a hold, and room for a boiler, which is waiting in the stores.",
+}
+const GREW_SKY: Dictionary[int, String] = {
+	3: "Your new ship has two balloons, a bridge and an engine, a boiler room below and three more bays for rooms, and she'll take them up to class A.",
 }
 
 
@@ -2845,7 +2848,7 @@ func _needs_for(to: int) -> Array:
 	var out: Array = []
 	if not Marks.GROW.has(to):
 		return out
-	var needs: Dictionary = Marks.GROW[to]["needs"]
+	var needs: Dictionary = Marks.needs(to)
 	for k: String in needs:
 		out.append([Marks.NEED_WORDS[k], int(flight.tank) if k == "heat" else flight.stores.count[k], int(needs[k])])
 	return out
@@ -2953,7 +2956,7 @@ func build_ship(to: int) -> bool:
 	if not (at_city and docked) or not _can_build(to):
 		return false
 	hands.let_go()
-	var needs: Dictionary = Marks.GROW[to]["needs"]
+	var needs: Dictionary = Marks.needs(to)
 	for k: String in needs:
 		if k == "heat":
 			flight.tank = maxf(0.0, flight.tank - float(needs[k]))
