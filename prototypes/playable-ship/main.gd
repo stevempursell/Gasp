@@ -1431,12 +1431,12 @@ func grow_line() -> String:
 	var bits: PackedStringArray = PackedStringArray()
 	for row: Array in grow_needs():
 		bits.append("%s %d of %d" % [row[0], mini(int(row[1]), int(row[2])), int(row[2])])
-	var hull: String = "a wreck's hull"
+	var hull: String = "a big enough wreck"
 	if grow_here():
-		hull = "this hull"
-	elif World.index <= int(Marks.GROW[to]["from"]) and not World.consumed.has(int(Marks.GROW[to]["from"])):
-		hull = "the hull of %s" % World.PLACES[int(Marks.GROW[to]["from"])]["name"]
-	return "The %s needs %s, %s" % [Marks.name_of(to), hull, ", ".join(bits)]
+		hull = "this wreck"
+	elif World.index == int(Marks.GROW[to]["from"]) and not World.consumed.has(World.index):
+		hull = "the wreck ahead"
+	return "A bigger ship needs %s, %s" % [hull, ", ".join(bits)]
 
 
 func _on_refit() -> void:
@@ -1444,7 +1444,7 @@ func _on_refit() -> void:
 		return
 	var miss: String = grow_missing()
 	if miss != "":
-		hud.say("These are plans for the %s, built round this hull. You still need %s." % [Marks.name_of(grow_to()), miss], 6.0)
+		hud.say("These are plans for a bigger ship, built from this wreck. You still need %s." % miss, 6.0)
 		_sounds.play("knock", 0.4, 0.7)
 		return
 	# Once your hands have finished with the board, so nothing's half-held when the ship changes under you.
@@ -1458,8 +1458,6 @@ func grow() -> bool:
 	if not grow_here() or grow_missing() != "":
 		return false
 	var needs: Dictionary = Marks.GROW[to]["needs"]
-	var was: String = Marks.name_of(World.mark)
-	var hull: String = World.place()["name"]
 	hands.let_go()
 	for c: Crate in _wreck_crates.keys():
 		if is_instance_valid(c) and not c.gone() and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -1524,10 +1522,10 @@ func grow() -> bool:
 		for k: int in 6:
 			get_tree().create_timer(0.25 + 0.22 * float(k) + 0.05 * float(k * k)).timeout.connect(
 				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
-	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), "built round the hull of %s" % hull)
+	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), "You salvaged enough of that wreck to turn your ship into something new.")
 	_show_next()
 	# What she is comes after her name has had its moment.
-	var words: String = GREW[to] % [hull, was]
+	var words: String = GREW[to]
 	if checking:
 		hud.say(words, 12.0)
 	else:
@@ -1536,10 +1534,10 @@ func grow() -> bool:
 	return true
 
 
-## What the logbook says when she's grown. The wreck's name, then the ship she was.
+## What the logbook says about the new ship once her name has had its moment.
 const GREW: Dictionary[int, String] = {
-	2: "You've built the Second Wind round %s's hull, with the %s's deck let into hers. She has a real tank, a forge to make repair parts, and a scoop you can lower on a reel from the bow.",
-	3: "You've built the Pneuma Horizon round %s's hull, and the %s is somewhere inside her. She has two balloons, a bridge, a cabin and a hold, a crane for salvage, and room for a boiler, which is waiting in the stores.",
+	2: "Your new ship has a real tank, a forge to make repair parts, and a scoop you can lower on a reel from the bow.",
+	3: "Your new ship has two balloons, a bridge, a cabin and a hold, a crane for salvage, and room for a boiler, which is waiting in the stores.",
 }
 
 
@@ -1671,11 +1669,10 @@ func objective() -> String:
 		return "Follow the beacon down to %s, at the bottom of the storm." % p["name"]
 	var gives: String = p["gives"]
 	if grow_here():
-		var to_name: String = Marks.name_of(grow_to())
 		var miss: String = grow_missing()
 		if miss == "":
-			return "You've everything the %s needs. Go to the shipwright's board on the gangway and press %s to build her round this hull." % [to_name, hud.word_for("grab")]
-		return "%s's hull could carry a bigger ship, the %s, and you still need %s for her. The crates on her deck are scrap once you've carried them across and opened them, and her strongbox will have papers in it." % [p["name"], to_name, miss]
+			return "You've salvaged enough to build a bigger ship out of this wreck. Go to the shipwright's board on the gangway and press %s." % hud.word_for("grab")
+		return "This wreck is big enough to build a bigger ship from, and you still need %s. The crates on its deck are scrap once you've carried them across and opened them, and its strongbox will have papers in it." % miss
 	if World.detour < 0 and World.consumed.has(World.index):
 		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
 	if boiler_on_wreck():

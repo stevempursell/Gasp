@@ -5056,7 +5056,7 @@ func _grow_check() -> void:
 	await wait(0.5)
 	var f: Flight = game.flight
 	say(Marks.next(1) == 2 and Marks.next(2) == 3 and Marks.next(3) == 0, "the ships grow one into the next, and the third is the last")
-	say(game.grow_to() == 2 and game.hud.goal_line.contains("Second Wind") and game.hud.goal_line.contains("The Marrow"), "the corner of the screen says what the Second Wind needs (%s)" % game.hud.goal_line)
+	say(game.grow_to() == 2 and game.hud.goal_line.contains("bigger ship") and game.hud.goal_line.contains("the wreck ahead"), "the corner of the screen says what the Second Wind needs (%s)" % game.hud.goal_line)
 	say(not game.grow_here() and not game.grow(), "she can't be built with no wreck alongside")
 	game.hands.boarding = true
 	await _beside_wreck()
@@ -5130,7 +5130,7 @@ func _grow_check() -> void:
 	await put_down()
 	say(await take_wheel(), "took the wheel in the wheelhouse")
 	await put_down()
-	say(game.grow_to() == 3 and game.hud.goal_line.contains("Pneuma Horizon") and game.hud.goal_line.contains("Sparrowhawk"), "now the corner says what the Pneuma Horizon needs (%s)" % game.hud.goal_line)
+	say(game.grow_to() == 3 and game.hud.goal_line.contains("bigger ship") and game.hud.goal_line.contains("ship drawings"), "now the corner says what the Pneuma Horizon needs (%s)" % game.hud.goal_line)
 	# The save keeps her.
 	var Save: GDScript = load("res://save.gd")
 	var file: String = "user://grow-check.json"
