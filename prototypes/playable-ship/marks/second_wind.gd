@@ -32,6 +32,8 @@ static func fit() -> void:
 	Ship.ROOM_SLOTS = [Rect2(-102, 22, 110, 100), Rect2(8, 22, 110, 100), Rect2(118, 22, 110, 100)]
 	Ship.ROOM_START = [{"room": "boiler", "class": "d"}, {}, {}]
 	Ship.BEST_CLASS = "b"
+	# Without a cargo hold room, six crates' worth lashed amidships, room for a loose room to come home. The first hold she's given adds to it.
+	Ship.HOLD_SPACE = 6.0
 	Ship.HOLD = Rect2(-102, 22, 330, 95)
 	Ship.HOLD_FLOOR = 117.0
 	Ship.DOWN_LEFT = 158.0

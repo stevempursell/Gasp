@@ -6580,6 +6580,14 @@ func _demo_trade() -> void:
 	await wait(1.0)
 	say(game._raft == 0 and game.hands.raft_trade != "", "stopping beside the Holloway raft lets you trade from the bow")
 	say(game.hud.rafts.size() == OpenSky.RAFTS.size(), "the rafts are on the scope")
+	# Make room for three crates: the scrap and parts she started with, and her crate of apples, go over the side.
+	f.stores.count["scrap"] = 0
+	f.stores.count["part"] = 0
+	for c: Crate in game.crates.duplicate():
+		if c.kind == Crate.Kind.APPLES:
+			game.crates.erase(c)
+			c.queue_free()
+	await wait(0.3)
 	await run_to(Ship.LINE_AT.x - 64.0, 10.0)
 	await wait(0.3)
 	await tap("grab")
@@ -6713,6 +6721,156 @@ func _not_islands() -> Array[Dictionary]:
 
 func _opensky_check() -> void:
 	await _demo_opensky()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## One hold for everything: the First Gasp carries four crates' worth, the stores take up room too, she won't cast off
+## from a wreck with more aboard than that, and throwing a crate's worth over the side lets her go. A cargo hold room
+## on the Second Wind adds its own space.
+func _demo_holdspace() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 1
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	say(is_equal_approx(game.hold_space(), 5.0), "the First Gasp's hold takes five crates' worth (%.1f)" % game.hold_space())
+	var start: float = game.hold_used()
+	f.stores.add("scrap", 6)
+	await wait(0.2)
+	say(is_equal_approx(game.hold_used(), start + 1.0), "six scrap take up a crate's worth (%.2f to %.2f)" % [start, game.hold_used()])
+	say(game.hud.hold.size() == 2 and is_equal_approx(float(game.hud.hold[0]), game.hold_used()), "the hold's shown beside the money")
+	# Out to Anvil Rock, and over-full when it's time to go.
+	var p: Dictionary = {}
+	for q: Dictionary in World.live:
+		if q.get("island", false):
+			p = q
+			break
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	f.x = (p["at"] as Vector2).x - 30.0
+	f.height = (p["at"] as Vector2).y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	await _beside_wreck()
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.0)
+	say(await _dock_wreck(), "tied up to the island")
+	f.stores.add("scrap", int(ceil((game.hold_space() - game.hold_used()) * 6.0)) + 6)
+	await wait(0.2)
+	await shot("over-full")
+	say(game.hold_used() > game.hold_space(), "she's over-full (%.1f of %.1f)" % [game.hold_used(), game.hold_space()])
+	game._cast_off()
+	await wait(0.2)
+	say(game.grappled and game.docked, "she won't cast off over-full")
+	say(game.hud._message.contains("too full"), "and says why")
+	# Throw scrap over the side from the inventory until she fits.
+	await tap("inventory")
+	await wait(0.3)
+	game.hands._on_chosen("inventory", "throwing")
+	await wait(0.2)
+	await shot("throw-out")
+	var throws: int = 0
+	while game.hold_used() > game.hold_space() + 0.01 and throws < 10:
+		game.hands._on_chosen("inventory", "throw:scrap")
+		throws += 1
+		await wait(0.1)
+	say(game.hold_used() <= game.hold_space() + 0.01 and throws <= 2, "throwing scrap over the side made room (%d throws)" % throws)
+	game.hands._on_chosen("inventory", "back")
+	game.hands.panel.close()
+	game._cast_off()
+	await wait(0.2)
+	say(not game.grappled, "now she casts off")
+	# A full hold won't take a raft's crate either.
+	f.stores.add("scrap", int(ceil((game.hold_space() - game.hold_used()) * 6.0)))
+	f.money = 100
+	game._market = "holloway"
+	game._stock = {}
+	game._step_trade(0.0)
+	var apples: int = f.stores.count["apples"]
+	game._buy("apples")
+	say(f.stores.count["apples"] == apples and f.money == 100, "a full hold can't take a bought crate")
+	# A cargo hold room adds its own space.
+	f.rooms.assign([{"room": "cargo", "class": "c"}])
+	var extra: float = float(preload("res://modules.gd").ROOMS["cargo"]["space"][1])
+	say(is_equal_approx(game.hold_space(), 5.0 + extra), "a class C cargo hold adds %d crates' worth" % int(extra))
+	f.rooms.clear()
+	game.start_mark = 3
+
+
+func _holdspace_check() -> void:
+	await _demo_holdspace()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## Ship plans lost over the side drift back to the wreck they came from, and are on her deck again next time.
+func _demo_plansback() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 1
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	f.standing = 2
+	Jobs.refresh_board(f, game._rng)
+	Jobs.take(f, "yard_plans")
+	game._job_taken("yard_plans")
+	var p: Dictionary = World.place_for_job("yard_plans")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	await _beside_wreck()
+	say(await _dock_wreck(), "the plans' wreck is alongside")
+	var plans: Crate = _wreck_crate(Crate.Kind.SHIP_PLANS)
+	say(plans != null, "the plans are on her deck")
+	if plans == null:
+		return
+	say(await carry_crate(plans, Ship.DECK_RIGHT - 110.0), "carried the plans aboard")
+	await put_down()
+	await run_to(Ship.DECK_RIGHT - 220.0, 40.0)
+	game._cast_off()
+	await wait(0.5)
+	f.x -= 80.0
+	await wait(1.0)
+	# A gust takes the crate over the side.
+	plans.position = Vector2(Ship.DECK_RIGHT + 300.0, T.LOST_DEPTH + 400.0)
+	game._check_overboard(plans, Vector2.DOWN)
+	await wait(0.5)
+	say(not is_instance_valid(plans) or plans.gone(), "the plans went over the side")
+	say(game._plans_aboard() == 0, "they're not aboard any more")
+	say(game.hud._message.contains("drift back"), "the logbook says they'll drift back")
+	say(not World.place_for_job("yard_plans").is_empty(), "the plans' wreck is still in the sky")
+	await shot("plans-lost")
+	# Back to her, and they're on her deck again.
+	game._aim(int(p["id"]))
+	await _beside_wreck()
+	say(await _dock_wreck(), "back alongside the plans' wreck")
+	say(_wreck_crate(Crate.Kind.SHIP_PLANS) != null, "the plans are back on her deck")
+	await shot("plans-back")
+	game.start_mark = 3
+
+
+func _plansback_check() -> void:
+	await _demo_plansback()
 	game.open_sky = false
 	game.city_in_checks = false
 	game.voyage_in_checks = false

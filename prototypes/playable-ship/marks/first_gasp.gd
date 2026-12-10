@@ -82,6 +82,8 @@ static func fit() -> void:
 	Ship.NAME_PLATE = Rect2()
 	# She has no forge, so she carries two repair parts from the start.
 	Ship.START_STORES = {"part": 2}
+	# Her hold is the crates lashed on her deck: five crates' worth, with no room below.
+	Ship.HOLD_SPACE = 5.0
 	Ship.BOILER_BERTHS = []
 	Ship.HELM_PAINTED = true
 	Ship.HELM_SQUASH = 0.55

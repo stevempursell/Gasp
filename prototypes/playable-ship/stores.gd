@@ -15,6 +15,13 @@ const WEIGHT: Dictionary[String, float] = {
 	"tank": 9.0, "propeller": 5.0, "plates": 8.0, "crystal": 0.6,
 }
 
+## How much of the hold one of each takes up, counted in crates: a crate's worth of anything is about one. Papers
+## take none. Everyday goods are worked out from how many come in a crate, below.
+const BULK: Dictionary[String, float] = {
+	"scrap": 1.0 / 6.0, "pipe": 0.2, "part": 0.25, "boiler": 2.0, "plans": 0.0, "drawing": 0.0, "sample": 0.0,
+	"instrument": 0.25, "tank": 2.0, "propeller": 1.0, "plates": 1.0, "crystal": 0.5,
+}
+
 var count: Dictionary[String, int] = {}
 ## Anything else from a crate that isn't counted, such as the wood of the crate. It's only weight.
 var supplies: float = 0.0
@@ -62,6 +69,28 @@ func take(k: String, n: int = 1) -> bool:
 
 func weight() -> float:
 	return weight_of(count) + supplies
+
+
+## How much of the hold one of these takes up, in crates.
+static func bulk_each(k: String) -> float:
+	var i: int = GOODS.find(k)
+	if i >= 0:
+		return 1.0 / float(T.CARGO_COUNTS[i])
+	return float(BULK.get(k, 0.0))
+
+
+## How much of the hold the stores take up, in crates.
+func space() -> float:
+	var s: float = 0.0
+	for k: String in count:
+		s += bulk_each(k) * float(count[k])
+	return s
+
+
+## How many of these make up one crate's worth of space, at least one: what throwing a crate's worth out takes.
+static func crate_of(k: String) -> int:
+	var b: float = bulk_each(k)
+	return 1 if b <= 0.0 else maxi(1, int(round(1.0 / b)))
 
 
 ## Puts everything from a crate in the stores. Whatever isn't counted is supplies, so no weight goes missing.

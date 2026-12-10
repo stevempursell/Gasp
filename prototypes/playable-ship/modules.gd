@@ -14,7 +14,7 @@ const ROOMS: Dictionary[String, Dictionary] = {
 	"boiler": {"name": "Boiler room", "does": "It keeps her warm from the heat tank.", "better": "A better one burns less heat.",
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
 	"cargo": {"name": "Cargo hold", "does": "Your cargo rides down here out of the wind, where nothing goes over the side.", "better": "A better one holds more.",
-		"weight": [4.0, 5.0, 6.0, 7.0], "scrap": [2, 3, 5, 8]},
+		"weight": [4.0, 5.0, 6.0, 7.0], "scrap": [2, 3, 5, 8], "space": [5.0, 7.0, 9.0, 12.0]},
 	"map": {"name": "Map room", "does": "Its chart shows wrecks further out, and marks the modules you've seen.", "better": "A better one sees further.",
 		"weight": [2.0, 2.5, 3.0, 3.5], "scrap": [1, 2, 4, 6]},
 	"sonar": {"name": "Sonar room", "does": "It pings for wrecks and pockets of gas.", "better": "A better one hears further, and finds rarer wrecks.",
@@ -78,6 +78,16 @@ static func weight_all(rooms: Array) -> float:
 		if not d.is_empty():
 			w += weight_of(String(d["room"]), String(d["class"]))
 	return w
+
+
+## The extra hold space a set of rooms gives, in crates: only cargo holds give any.
+static func space_all(rooms: Array) -> float:
+	var s: float = 0.0
+	for r: Variant in rooms:
+		var d: Dictionary = r
+		if not d.is_empty() and ROOMS.has(String(d["room"])) and ROOMS[String(d["room"])].has("space"):
+			s += float(ROOMS[String(d["room"])]["space"][maxi(0, class_index(String(d["class"])))])
+	return s
 
 
 static func scrap_of(room: String, cls: String) -> int:

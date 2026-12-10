@@ -74,6 +74,8 @@ static func fit() -> void:
 	Ship.LEDGER = Rect2(100, 98, 34, 50)
 	Ship.NAME_PLATE = Rect2(280, 16, 138, 75)
 	Ship.START_STORES = {}
+	# Her own hold below, before any cargo hold room is fitted.
+	Ship.HOLD_SPACE = 8.0
 	Ship.BOILER_BERTHS = [Vector2(-106, 167), Vector2(394, 0)]
 	Ship.HELM_PAINTED = false
 	Ship.HELM_SQUASH = 1.0

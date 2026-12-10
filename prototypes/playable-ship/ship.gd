@@ -157,6 +157,9 @@ static var HAS_HOLD := true	  # A hold below, with a hatch and a ladder.
 static var ROOM_SLOTS: Array[Rect2] = []
 static var ROOM_START: Array[Dictionary] = []
 static var BEST_CLASS := ""
+## How many crates' worth she can carry without a cargo hold room: lashed on deck, or in her own small hold.
+## A cargo hold room in one of her bays adds its own space (modules.gd).
+static var HOLD_SPACE := 4.0
 static var HAS_CRANE := true	 # The beam, trolley and hook.
 static var HAS_BENCH := true	 # The forge and its valve.
 static var HAS_ENGINE := true	# An engine and propeller drawn by the game, not painted.

@@ -31,6 +31,8 @@ const INSIDE: Dictionary[Kind, Dictionary] = {
 	# Off the islands: a lump of iron ore the yard takes as scrap, and amber crystals the chandler buys.
 	Kind.ORE: {"scrap": 6}, Kind.CRYSTAL: {"crystal": 2},
 }
+## How much of the hold each takes up while it's still shut, counted in crates. The big ones take two.
+const SPACE: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0]
 ## The things off an island are drawn as themselves, not in a crate.
 const LUMPS: Dictionary[Kind, String] = {Kind.ORE: "res://pictures/things/ore.png", Kind.CRYSTAL: "res://pictures/things/crystal.png"}
 static var _lumps: Dictionary = {}

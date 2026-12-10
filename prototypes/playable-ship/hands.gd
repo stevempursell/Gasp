@@ -950,7 +950,20 @@ const ITEM_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
 	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals"}
+
+
+## How full the hold is, in words ("3 crates of 4 crates"), in the open sky. "" on the fixed route, where the
+## stores have no limit.
+var hold_line: String = ""
+## The inventory's showing what you could throw over the side, instead of what you could use.
+var _throwing: bool = false
+
+
+func _inventory_title() -> String:
+	if _throwing:
+		return "Throw over the side"
+	return "Inventory" if hold_line == "" else "Inventory  ·  Hold %s" % hold_line
 
 
 func inventory_open() -> bool:
@@ -972,13 +985,16 @@ func _toggle_inventory() -> void:
 		let_go()
 	target = null
 	player.still = true
+	_throwing = false
 	_fill_inventory()
-	panel.open("inventory", "Inventory", _inventory_rows())
+	panel.open("inventory", _inventory_title(), _inventory_rows())
 	sounds.play("click", 0.5, 1.1)
 
 
 ## A row for each thing in the stores. The ones you can use can be chosen, and the rest are only shown.
 func _inventory_rows() -> Array[Dictionary]:
+	if _throwing:
+		return _throw_rows()
 	var rows: Array[Dictionary] = []
 	for k: String in Stores.KINDS:
 		var n: int = flight.stores.count[k]
@@ -989,8 +1005,34 @@ func _inventory_rows() -> Array[Dictionary]:
 			"button": USABLE.get(k, ""), "skip": not usable})
 	if rows.is_empty():
 		rows.append({"key": "", "name": "Nothing yet", "skip": true})
+	elif hold_line != "":
+		rows.append({"key": "throwing", "name": "Throw things over the side"})
 	rows.append({"key": "close", "name": "Close"})
 	return rows
+
+
+## A row for each thing in the stores that takes up room, each throwing a crate's worth over the side.
+func _throw_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for k: String in Stores.KINDS:
+		var n: int = flight.stores.count[k]
+		if n <= 0 or Stores.bulk_each(k) <= 0.0:
+			continue
+		rows.append({"key": "throw:" + k, "name": ITEM_NAMES.get(k, k.capitalize()), "picture": k, "count": n,
+			"button": "Throw out %d" % mini(n, Stores.crate_of(k))})
+	if rows.is_empty():
+		rows.append({"key": "", "name": "Nothing in the stores takes up room", "skip": true})
+	rows.append({"key": "back", "name": "Done"})
+	return rows
+
+
+## Throws a crate's worth of something over the side, to make room in the hold.
+func _throw_out(k: String) -> void:
+	var n: int = mini(flight.stores.count[k], Stores.crate_of(k))
+	if n <= 0 or not flight.stores.take(k, n):
+		return
+	sounds.play("whoosh", 0.6, 0.9)
+	hud.say("Over the side it goes: %d %s. There's more room in the hold, and she's a little lighter." % [n, String(ITEM_NAMES.get(k, k)).to_lower()], 3.5)
 
 
 ## What you're carrying, and what's in the hold, for the screen's other two columns.
@@ -998,7 +1040,10 @@ func _fill_inventory() -> void:
 	var c: Crate = carrying()
 	var hold: Array[String] = []
 	for k: Crate in crates:
-		if not k.gone() and not k.carried and not k.hung and Ship.in_hold(k.position):
+		if k.gone() or k.carried or k.hung or k.over_edge or k.tag.begins_with("fixed-"):
+			continue
+		# Everything aboard is in the hold, crates lashed on deck too, but not what's still on a wreck or the quay.
+		if Ship.in_hold(k.position) or (Ship.aboard(k.position) and k.position.x < Ship.DECK_RIGHT + 30.0):
 			hold.append(k.describe())
 	panel.info = {"hands": c.describe() if c != null else "Nothing", "hold": hold}
 
@@ -1006,6 +1051,7 @@ func _fill_inventory() -> void:
 func _step_inventory() -> void:
 	target = null
 	_fill_inventory()
+	panel.title = _inventory_title()
 	panel.refresh(_inventory_rows())
 	if player.overboard or player.hauling:
 		panel.close()
@@ -1062,6 +1108,12 @@ func _on_chosen(kind: String, key: String) -> void:
 	if kind == "inventory":
 		if key.begins_with("use:"):
 			_use_item(key.trim_prefix("use:"))
+		elif key.begins_with("throw:"):
+			_throw_out(key.trim_prefix("throw:"))
+		elif key == "throwing" or key == "back":
+			_throwing = key == "throwing"
+			panel.open("inventory", _inventory_title(), _inventory_rows())
+			panel.pick = 0
 		return
 	if not in_menu():
 		return

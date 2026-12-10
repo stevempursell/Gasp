@@ -57,6 +57,7 @@ static func fit(mark: int) -> void:
 	Ship.ROOM_SLOTS = []
 	Ship.ROOM_START = []
 	Ship.BEST_CLASS = ""
+	Ship.HOLD_SPACE = 4.0
 	SHIPS[which].fit()
 	# She's built to fly with the rooms she comes with. Heavier ones put in later weigh her down.
 	Flight.ROOMS_BASE = preload("res://modules.gd").weight_all(Ship.ROOM_START)

@@ -87,6 +87,8 @@ var mend_item: Dictionary = {}
 var goal_line: String = ""
 ## Money and debt in the open sky, as [have, owed], or [] on the fixed route.
 var purse: Array = []
+## How full the hold is in the open sky, as [used, space] in crates, or [].
+var hold: Array = []
 ## The pipes strip: shown on ships with more than burners on the pipe. Which branches she has, in the flight's order.
 var pipes_shown: bool = false
 var pipes_have: Array[bool] = [true, true, true, true, true]
@@ -199,6 +201,48 @@ func _draw_purse() -> void:
 		draw_circle(c, 6.0, Color("d9a441"))
 		draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color("f5d58a"))
 	draw_string(_font, box.position + Vector2(28.0, 4.0 + _font.get_ascent(14)), _purse_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CREAM)
+
+
+## The hold, with a crate, beside the money: how many crates' worth is aboard, of how many she carries. It turns
+## amber when she's full, and red when she's too full to cast off.
+func _hold_box() -> Rect2:
+	var p: Rect2 = _purse_box()
+	return Rect2(p.end.x + 6.0, p.position.y, _text_width(_hold_words(), 14) + 40.0, 26.0)
+
+
+func _hold_words() -> String:
+	return "Hold %s of %s" % [_halves(float(hold[0])), _halves(float(hold[1]))]
+
+
+## 3, 2½, ½.
+static func _halves(n: float) -> String:
+	var h: int = int(round(n * 2.0))
+	if h == 1:
+		return "½"
+	return str(h / 2) + ("½" if h % 2 == 1 else "")
+
+
+func _draw_hold() -> void:
+	var box: Rect2 = _hold_box()
+	var used: float = float(hold[0])
+	var space: float = float(hold[1])
+	var over: bool = used > space + 0.01
+	var full: bool = used >= space - 0.24
+	_round_box(box, Color(0.24, 0.07, 0.07, 0.72) if over else Color(0.09, 0.085, 0.11, 0.62), 4)
+	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5)
+	if ResourceLoader.exists("res://pictures/props/crate.png"):
+		draw_texture_rect(_crate_icon(), Rect2(c - Vector2(9, 8), Vector2(18, 16)), false)
+	var col: Color = Color("e8a39a") if over else (AMBER if full else CREAM)
+	draw_string(_font, box.position + Vector2(28.0, 4.0 + _font.get_ascent(14)), _hold_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+
+
+var _crate_tex: Texture2D = null
+
+
+func _crate_icon() -> Texture2D:
+	if _crate_tex == null:
+		_crate_tex = load("res://pictures/props/crate.png")
+	return _crate_tex
 
 
 ## The mend key, floating over the break itself. It fills as you hold it. Greyed, with what's missing, if you can't yet.
@@ -883,6 +927,8 @@ func _draw() -> void:
 				_draw_goal()
 			if not purse.is_empty() and not panel.is_open():
 				_draw_purse()
+				if not hold.is_empty():
+					_draw_hold()
 			if air_tank >= 0.0 and not panel.is_open():
 				_draw_air_tank()
 			if pipes_shown and not panel.is_open():
@@ -1108,6 +1154,8 @@ func _draw_height() -> void:
 		boxes.append(_goal_box().grow(3.0))
 	if not purse.is_empty():
 		boxes.append(_purse_box().grow(3.0))
+		if not hold.is_empty():
+			boxes.append(_hold_box().grow(3.0))
 	# The painted tube: its caps keep their shape and the glass between them stretches.
 	var tube: Texture2D = _pic("tube")
 	var tw: float = 20.0

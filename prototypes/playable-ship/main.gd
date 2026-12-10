@@ -766,7 +766,10 @@ func _check_overboard(c: Crate, down: Vector2) -> void:
 		c.collision_mask = 0
 		c.set_deferred("freeze", true)
 		lost.append(Crate.NAMES[c.kind])
-		if choice == "":
+		if c.kind == Crate.Kind.SHIP_PLANS and World.open:
+			# Not now: this runs while the crates are being gone through.
+			_plans_drift_back.call_deferred(c)
+		elif choice == "":
 			hud.say("The %s went overboard, which at least makes the ship a bit lighter." % Crate.NAMES[c.kind], 3.0)
 
 
@@ -1200,6 +1203,8 @@ func _update_hud() -> void:
 			# The logbook already says what you've promised.
 			hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
 		hud.purse = [flight.money, flight.debt]
+		hud.hold = [hold_used(), hold_space()]
+		hands.hold_line = "%s of %s" % [_crates_word(hold_used()), _crates_word(hold_space())]
 		_count_aboard()
 	hud.beacon_gives = String(World.next_place()["gives"])
 	hud.beacon_at = _sky_to_screen(StormView.offset_to(flight, beacon_place()))
@@ -1655,7 +1660,7 @@ func _step_dock(dt: float) -> void:
 		_view.hide_wreck = World.detour < 0 and World.consumed.has(World.index)
 		return
 	if not World.is_wreck():
-		_cast_off()
+		_cast_off(true)
 		return
 	if not docked:
 		_wreck.position = _wreck.position.move_toward(Ship.DOCK, HAUL_IN * dt)
@@ -1712,6 +1717,40 @@ func _dock() -> void:
 					"Hold %s on it to cut it free." % hud.word_for("grab") if can else "You don't know how to cut one that good loose yet."], 7.0)
 				return
 	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
+
+
+# --- The hold: everything aboard takes up space, and she can only carry so much ---
+
+## How many crates' worth she can carry: her own space, and whatever her cargo hold rooms add.
+func hold_space() -> float:
+	return Ship.HOLD_SPACE + Modules.space_all(flight.rooms)
+
+
+## How many crates' worth is aboard: the shut crates on her (not on a wreck's deck or the quay), and the stores.
+func hold_used() -> float:
+	var used: float = flight.stores.space()
+	for c: Crate in crates:
+		if c.gone() or c.over_edge or c.tag.begins_with("fixed-"):
+			continue
+		if docked and c.position.x > Ship.DECK_RIGHT + 150.0 and not c.hung:
+			continue
+		used += Crate.SPACE[c.kind]
+	return used
+
+
+## Whether this much more would still fit.
+func hold_fits(more: float) -> bool:
+	return hold_used() + more <= hold_space() + 0.01
+
+
+## "3 crates", "half a crate", "2½ crates", for what's in the hold.
+static func _crates_word(n: float) -> String:
+	var halves: int = int(round(n * 2.0))
+	if halves == 1:
+		return "half a crate"
+	var whole: String = str(halves / 2)
+	var word: String = whole + ("½" if halves % 2 == 1 else "")
+	return "%s %s" % [word, "crate" if halves == 2 else "crates"]
 
 
 # --- Ember Reach: the city you tie up at ---
@@ -1891,12 +1930,18 @@ func _leave_city() -> void:
 	hud.say("You've cast off from %s." % City.NAME, 3.5)
 
 
-## Lets the wreck go. Anything left on its deck stays with it.
-func _cast_off() -> void:
+## Lets the wreck go. Anything left on its deck stays with it. She won't go with more aboard than her hold takes,
+## unless the wreck's gone from under you.
+func _cast_off(forced: bool = false) -> void:
 	if not grappled:
 		return
 	if at_city:
 		_leave_city()
+		return
+	if not forced and World.open and hold_used() > hold_space() + 0.01:
+		_sounds.play("click", 0.5, 0.8)
+		hud.say("She's too full to cast off: there's %s aboard and her hold takes %s. Leave something on %s's deck, or throw some of the stores over the side from your inventory." % [
+			_crates_word(hold_used()), _crates_word(hold_space()), "the island" if World.place().get("island", false) else "the wreck"], 7.0)
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -2748,6 +2793,45 @@ func _on_sealed(c: Crate) -> void:
 	hud.say("It's sealed with %s's mark, and it isn't yours to open. Carry it home and hand it in at the mission office." % String(job.get("short", job.get("from", "its owner"))), 6.0)
 
 
+## Ship plans lost over the side aren't gone for good: the long crate is sealed and floats, and it drifts back to the
+## wreck it came from, so the job can still be done.
+func _plans_drift_back(c: Crate) -> void:
+	var to: int = int(c.tag.get_slice(":", 1))
+	crates.erase(c)
+	_wreck_crates.erase(c)
+	c.queue_free()
+	var key: String = ""
+	for s: Dictionary in OpenSky.STORY:
+		if int(s.get("plans", 0)) == to:
+			key = String(s["key"])
+	if key == "" or Jobs.state(flight, key) != Jobs.TAKEN:
+		return
+	var p: Dictionary = World.place_for_job(key)
+	if p.is_empty():
+		var was: int = World.target
+		World.add_job_place(Jobs.job(key))
+		World.target = was
+		p = World.place_for_job(key)
+	var i: int = -1
+	for n: int in (p["salvage"] as Array).size():
+		if String(p["salvage"][n][0]) == "ship_plans":
+			i = n
+	if i < 0:
+		return
+	if int(p["id"]) == World.target and docked:
+		# You're still tied up to her: it fetches up on her deck again.
+		var back: Crate = _add_crate(Crate.Kind.SHIP_PLANS, Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
+		back.tag = _tag_for(i)
+		back.reset_physics_interpolation()
+		_wreck_crates[back] = i
+	elif int(p["id"]) == World.target:
+		if not winch.salvage_left.has(i):
+			winch.salvage_left.append(i)
+	elif not (p["left"] as Array).has(i):
+		(p["left"] as Array).append(i)
+	hud.say("The plans went over the side, but the long crate's sealed tight and it floats. It'll drift back to %s, so you can fetch it again." % p["name"], 7.0)
+
+
 ## The ship plans you've brought with you, by the ship they're for, or 0.
 func _plans_aboard() -> int:
 	for tag: String in Jobs.aboard:
@@ -3283,9 +3367,10 @@ func _show_market(where: String, note: String = "") -> void:
 		if not best.is_empty():
 			var more: String = OpenSky.times(int(best[1]), int(sells[good]))
 			word = " Word is %s pays %s as much." % [best[0], more] if more != "" else ""
-		rows.append({"title": "Buy a crate of %s" % OpenSky.goods_word(good), "do": "buy:" + good, "ready": left > 0 and flight.money >= cost,
+		var room: bool = hold_fits(1.0)
+		rows.append({"title": "Buy a crate of %s" % OpenSky.goods_word(good), "do": "buy:" + good, "ready": left > 0 and flight.money >= cost and room,
 			"words": "%s a crate, and %s left.%s" % [OpenSky.money(cost), "%d crates" % left if left != 1 else "one crate", word] if left > 0 else "They've none to spare just now, and more will come in.%s" % word,
-			"why": "They've none left. Come back later." if left <= 0 else "You can't afford it yet."})
+			"why": "They've none left. Come back later." if left <= 0 else ("You can't afford it yet." if flight.money < cost else "Your hold's full. Sell something first, or throw something out.")})
 	var line: String = ""
 	match where:
 		"city":
@@ -3321,7 +3406,7 @@ func _sell(good: String) -> String:
 func _buy(good: String) -> String:
 	var cost: int = int(_market_sells(_market).get(good, 0)) * int(OpenSky.CRATE_OF[good])
 	var left: int = int(_stock.get(_market, {}).get(good, 0))
-	if left <= 0 or flight.money < cost:
+	if left <= 0 or flight.money < cost or not hold_fits(1.0):
 		return ""
 	flight.money -= cost
 	_stock[_market][good] = left - 1
