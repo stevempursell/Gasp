@@ -4,6 +4,42 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## v0.0.5, 2026-12-10: the open sky
+
+A new voyage now starts in the open sky. A voyage saved in 0.0.4 still loads, and carries on along the old route.
+
+- **Start in the city, in debt.** You begin tied up at Ember Reach in the First Gasp, bought on credit from the
+  shipwright. The mission office's board always has a few jobs: fetch a patron's sealed crate from a wreck, or bring
+  the yard its scrap. Jobs pay crowns, and crowns pay off the debt, buy repair parts and have her mended at the yard.
+- **A sky full of places.** Taking a job puts its wreck in the sky, further out and deeper the more jobs you've done,
+  and it stays there until the job's done. The beacon points to it, and home again once you've got what you came for.
+- **Wrecks that sink.** Other wrecks turn up as you fly, with no job attached. Each one is slowly going down into the
+  storm, so you decide there and then whether to turn aside before she's gone with everything aboard.
+- **Grow your ship.** The shipwright wants the plans for the Second Wind, lost on a wreck. Bring them home with enough
+  scrap and she builds her for you.
+- **Rooms below deck.** The Second Wind has three bays down a ladder: a patched boiler room and two empty ones. Cut a
+  room free from a wreck, carry it home in your arms, take it below and fit it. The cargo hold keeps your stores out
+  of the wind, and a sonar room finds sinking wrecks from much further off.
+- **Air you can see.** Out in the open sky the air drifts as soft fog. Good air hangs pale round its pockets, and
+  scooping it thins the patch you're in until it fills again. Foul air seeps green from vents in the deep and spoils
+  your oxygen if you scoop it. Ember gas glows rose on the cloud tops and burns hotter than any current.
+- **Trade.** The chandler and the Kettle in the city buy goods from wrecks. Two rafts float out in the sky, as green
+  triangles on the scope: the Holloways sell apples and pumpkins cheap, and the Long Table, far out and low, pays
+  four times as much for them. Every counter shows the whole sum and who pays better.
+- **Floating islands.** Anvil Rock and the Lantern Rock hang in the sky as pale diamonds on the scope. Tie up and walk
+  out along the top: iron ore breaks up into scrap for the yard, amber crystals sell in the city, and both grow back a
+  few minutes after you've flown off.
+- The townsfolk in Ember Reach walk properly now.
+
+Known problems:
+
+- Nobody but the checks has played any of this. Every price, pay rate and distance is a first guess.
+- "Crowns" is a stand-in name for the money.
+- Goods have no hold space limit yet, only their weight.
+- The islands have no caches yet, only ore and crystals.
+- The townsfolk still don't talk, and the chart room, outfitter and lodgings still do nothing.
+- The Windows build is the one to test. The browser build is exported the same way and no more tested.
+
 ## v0.0.4, 2026-12-10: a city to tie up at
 
 Old saved voyages still load.
