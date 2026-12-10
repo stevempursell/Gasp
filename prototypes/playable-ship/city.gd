@@ -147,6 +147,11 @@ func _process(dt: float) -> void:
 			else:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
 				to = clampf(to, 215.0, QUAY_RIGHT - 30.0)
+				# Strollers stop beside a stall's counter, not on the spot where its customer stands.
+				if int(f["who"]) >= 3:
+					for sv: Dictionary in SERVICES:
+						if absf(to - float(sv["x"])) < 46.0:
+							to = float(sv["x"]) + (84.0 if to >= float(sv["x"]) else -52.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
 				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))

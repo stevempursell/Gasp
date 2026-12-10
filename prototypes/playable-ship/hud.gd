@@ -2181,6 +2181,13 @@ func _build_title() -> void:
 	page.set_corner_radius_all(5)
 	page.set_content_margin_all(16)
 	book.add_theme_stylebox_override("panel", page)
+	if ResourceLoader.exists("res://pictures/hud/page.png"):
+		# A real sheet of parchment, with its edges browned.
+		var sheet: StyleBoxTexture = StyleBoxTexture.new()
+		sheet.texture = load("res://pictures/hud/page.png")
+		sheet.set_texture_margin_all(24.0)
+		sheet.set_content_margin_all(18.0)
+		book.add_theme_stylebox_override("panel", sheet)
 	book.custom_minimum_size = Vector2(300, 190)
 	corner.add_child(book)
 	var book_list: VBoxContainer = VBoxContainer.new()
