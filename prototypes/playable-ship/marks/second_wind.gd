@@ -57,8 +57,8 @@ static func fit() -> void:
 	Ship.ENGINE = Vector2(NOWHERE, 0)
 	Ship.BAGS = [Vector2(30, -342)]
 	Ship.BAG_SIZE = [Vector2(262, 140)]
-	Ship.BAG_BURNER = [-34.0]
-	Ship.BURNER_LIFT = -33.0
+	Ship.BAG_BURNER = [56.0]
+	Ship.BURNER_LIFT = 0.0
 	Ship.BAG_COUNT = 1
 	# The scoop's chain hangs from the tip of the crane arm.
 	Ship.BEAM_Y = -128.0
@@ -70,7 +70,7 @@ static func fit() -> void:
 	Ship.PART_POINT = {
 		Flight.Part.PIPE_LEFT: Vector2(-19, -170), Flight.Part.PIPE_RIGHT: Vector2(-19, -170),
 		Flight.Part.PIPE_SCOOP: Vector2(310, -80), Flight.Part.PIPE_WORKSHOP: Vector2(58, -14),
-		Flight.Part.BURNER_LEFT: Vector2(-4, -175), Flight.Part.BURNER_RIGHT: Vector2(-4, -175),
+		Flight.Part.BURNER_LEFT: Vector2(86, -208), Flight.Part.BURNER_RIGHT: Vector2(86, -208),
 		Flight.Part.PROPELLER: Vector2(-330, 70), Flight.Part.SCOOP: Vector2(362, -60),
 	}
 	Ship.PART_STAND = {
@@ -135,7 +135,7 @@ static func fit() -> void:
 	# Where the weather hits her.
 	Flight.ZONES = [
 		[Vector2(30, -342), [Flight.Part.BURNER_LEFT, Flight.Part.PIPE_LEFT]],
-		[Vector2(-4, -160), [Flight.Part.PIPE_LEFT, Flight.Part.BURNER_LEFT]],
+		[Vector2(34, -165), [Flight.Part.PIPE_LEFT, Flight.Part.BURNER_LEFT]],
 		[Vector2(-343, 89), [Flight.Part.PROPELLER]],
 		[Vector2(100, 40), [Flight.Part.PIPE_WORKSHOP, Flight.Part.PIPE_SCOOP]],
 		[Vector2(340, -80), [Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]],

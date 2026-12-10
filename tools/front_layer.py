@@ -32,6 +32,10 @@ ImageDraw.Draw(bag).rectangle([0, 0, W, m((0, {"first_gasp": 798, "second_wind":
 keep = np.asarray(guide)[..., 3] > 40
 keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
 a = np.asarray(paint).copy()
+# A separate clean balloon can be given, when the painting has things hung behind the balloon's edge.
+clean = np.asarray(Image.open(sys.argv[5]).convert("RGBA")) if len(sys.argv) > 5 else a
+bagm = np.asarray(bag) > 0
+a[bagm] = clean[bagm]
 a[..., 3] = np.where((keep & (np.asarray(region) > 0)) | (np.asarray(bag) > 0), a[..., 3], 0)
 Image.fromarray(a).save(out_path)
 print(out_path, (a[..., 3] > 0).sum(), "pixels kept")
