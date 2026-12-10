@@ -39,3 +39,13 @@ any bay, and its edges are always hidden under the posts, the beam and the sill.
   painted hold as the reference; cut the bay rectangle out.
 - The ladder and the stores board are still drawn by the game's code.
 - A new ship (Mk3, the Pneuma Horizon's rooms) would be modelled whole first, then painted, then cut into layers.
+
+## The 3D version of the rooms (2026-12-10, Steve: "Yeah try it")
+
+Steve liked the raw 3D interior inside the flat painted hull. `second_wind_rooms.py` finishes the rooms as 3D sets
+instead of flattening them: boards with staggered ends and mixed colours, rust on the boiler, burlap, caged lanterns,
+coal, crate braces, barrel hoops, and real lamplight with the sun kept out. Each room is rendered at 4 pixels to the
+game unit. One light Gemini pass (`painted_r2.png`) adds wear, knots, nail heads, stencils and thin outlines, told to
+keep the depth, light and every shape. The painted frame from the 2D version stays in front. The room pictures are
+now 440 by 400, cut from that pass; the 2D painted ones are in commit `ce1b3bb`. Blender's Freestyle outlines came out
+as a pale glaze, so they're off and the outlines come from the paint pass.
