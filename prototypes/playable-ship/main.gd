@@ -462,6 +462,9 @@ func restart() -> void:
 	hands.opened.connect(_on_opened)
 	hands.sealed.connect(_on_sealed)
 	hands.room_used.connect(_on_room)
+	hands.trade_asked.connect(func() -> void:
+		if _raft >= 0:
+			_show_market(String(OpenSky.RAFTS[_raft]["key"])))
 	hands.grapple.connect(_grapple)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
@@ -1829,10 +1832,13 @@ func _on_city(key: String) -> void:
 	var s: Dictionary = City.service(key)
 	if s.is_empty():
 		return
-	if not s["open"]:
+	if not City.is_open(s, World.open):
 		hud.say(String(s["shut"]), 6.0)
 		return
 	match key:
+		"chandler", "kettle":
+			_show_market("city" if key == "chandler" else "kettle")
+			return
 		"jobs":
 			Jobs.where = "city"
 			hud.show_jobs(true, City.NAME)
@@ -2612,6 +2618,7 @@ func _job_done(key: String) -> void:
 
 func _step_sky(dt: float) -> void:
 	_step_random(dt)
+	_step_trade(dt)
 	if flight.storm.grid == null:
 		# The open sky's air is on a grid, and it's had a while to settle before you get there.
 		flight.storm.grid = AirGrid.new()
@@ -2828,6 +2835,14 @@ func _on_yard(what: String) -> void:
 		var slot when slot.begins_with("slot:"):
 			hud.close_yard()
 			_install(int(slot.get_slice(":", 1)))
+			return
+		var buy when buy.begins_with("buy:"):
+			_show_market(_market, _buy(buy.get_slice(":", 1)))
+			save_now()
+			return
+		var sell when sell.begins_with("sell:"):
+			_show_market(_market, _sell(sell.get_slice(":", 1)))
+			save_now()
 			return
 	_show_yard(note)
 	save_now()
@@ -3136,4 +3151,166 @@ func _ping() -> void:
 		hud.say("Ping. Nothing out there yet but weather.", 5.0)
 	else:
 		hud.say("Ping. " + _capital("; ".join(bits)) + ".", 9.0)
+
+
+# --- Trade: selling goods in the city and at the rafts, and buying the rafts' goods cheap ---
+
+## The market that's open ("city", "kettle" or a raft's key), the raft you're stopped beside (its place in
+## OpenSky.RAFTS, or -1), how many crates each raft has left of what it sells, and the wait for more to come in.
+var _market: String = ""
+var _raft: int = -1
+var _stock: Dictionary = {}
+var _restock: float = OpenSky.RAFT_RESTOCK
+
+
+func _step_trade(dt: float) -> void:
+	if _stock.is_empty():
+		for r: Dictionary in OpenSky.RAFTS:
+			var each: Dictionary = {}
+			for good: String in r["sells"]:
+				each[good] = OpenSky.RAFT_STOCK
+			_stock[r["key"]] = each
+	_restock -= dt
+	if _restock <= 0.0:
+		_restock = OpenSky.RAFT_RESTOCK
+		for key: String in _stock:
+			for good: String in _stock[key]:
+				_stock[key][good] = mini(OpenSky.RAFT_STOCK, int(_stock[key][good]) + 1)
+	var marks: Array[Vector2] = []
+	for r: Dictionary in OpenSky.RAFTS:
+		marks.append(Vector2(r["at"][0], r["at"][1]))
+	hud.rafts = marks
+	# Fly off and you're no longer beside her.
+	if _raft >= 0:
+		var was: Vector2 = marks[_raft]
+		if absf(was.x - flight.x) > 30.0 or absf(was.y - flight.height) > 25.0:
+			_raft = -1
+			hands.raft_trade = ""
+	if _raft >= 0 or grappled or absf(flight.speed) > flight.full_speed() * 0.4:
+		return
+	for i: int in marks.size():
+		if absf(marks[i].x - flight.x) < 15.0 and absf(marks[i].y - flight.height) < 15.0:
+			var r: Dictionary = OpenSky.RAFTS[i]
+			_raft = i
+			hands.raft_trade = "Trade with %s" % r["folk"]
+			hud.say("You've stopped beside %s. %s You can trade with them from your bow." % [r["name"], r["found"]], 8.0)
+			break
+
+
+## The goods crates aboard (not still on a wreck's deck), of one kind.
+func _goods_crates(good: String) -> Array[Crate]:
+	var out: Array[Crate] = []
+	var kind: int = Crate.Kind.get(good.to_upper(), -1)
+	for c: Crate in crates:
+		if c.kind == kind and not c.gone() and not c.carried and not _wreck_crates.has(c):
+			out.append(c)
+	return out
+
+
+## How many of a good you have aboard, opened or still in their crates.
+func _goods_aboard(good: String) -> int:
+	return flight.stores.count[good] + _goods_crates(good).size() * int(OpenSky.CRATE_OF[good])
+
+
+func _market_name(where: String) -> String:
+	match where:
+		"city":
+			return "Chandler"
+		"kettle":
+			return "The Kettle"
+	for r: Dictionary in OpenSky.RAFTS:
+		if r["key"] == where:
+			return String(r["name"]).capitalize()
+	return ""
+
+
+## What a market buys and sells, each with its price for one.
+func _market_buys(where: String) -> Dictionary:
+	match where:
+		"city":
+			return OpenSky.CITY_BUYS
+		"kettle":
+			return OpenSky.KETTLE_BUYS
+	for r: Dictionary in OpenSky.RAFTS:
+		if r["key"] == where:
+			return r["buys"]
+	return {}
+
+
+func _market_sells(where: String) -> Dictionary:
+	for r: Dictionary in OpenSky.RAFTS:
+		if r["key"] == where:
+			return r["sells"]
+	return {}
+
+
+## The counter: one row to sell each good they want, and one to buy a crate of each good they sell. Every row says
+## the whole sum, and whether anybody else pays more, so trading never needs any sums.
+func _show_market(where: String, note: String = "") -> void:
+	hands.let_go()
+	_market = where
+	var rows: Array[Dictionary] = []
+	var buys: Dictionary = _market_buys(where)
+	for good: String in buys:
+		var n: int = _goods_aboard(good)
+		var price: int = int(buys[good])
+		var best: Array = OpenSky.best_buyer(good, where)
+		var word: String = "Word is %s pays more." % best[0] if not best.is_empty() and int(best[1]) > price else "Nobody pays better."
+		rows.append({"title": "Sell your %s" % OpenSky.goods_word(good), "do": "sell:" + good, "ready": n > 0,
+			"words": _first_up("%s for %s. %s" % [OpenSky.goods(good, n), OpenSky.money(n * price), word]) if n > 0 else "They'd give you %s a crate. %s" % [OpenSky.money(price * int(OpenSky.CRATE_OF[good])), word],
+			"why": "You've no %s aboard." % OpenSky.goods_word(good)})
+	var sells: Dictionary = _market_sells(where)
+	for good: String in sells:
+		var cost: int = int(sells[good]) * int(OpenSky.CRATE_OF[good])
+		var left: int = int(_stock.get(where, {}).get(good, 0))
+		var best: Array = OpenSky.best_buyer(good, where)
+		var word: String = ""
+		if not best.is_empty():
+			var more: String = OpenSky.times(int(best[1]), int(sells[good]))
+			word = " Word is %s pays %s as much." % [best[0], more] if more != "" else ""
+		rows.append({"title": "Buy a crate of %s" % OpenSky.goods_word(good), "do": "buy:" + good, "ready": left > 0 and flight.money >= cost,
+			"words": "%s a crate, and %s left.%s" % [OpenSky.money(cost), "%d crates" % left if left != 1 else "one crate", word] if left > 0 else "They've none to spare just now, and more will come in.%s" % word,
+			"why": "They've none left. Come back later." if left <= 0 else "You can't afford it yet."})
+	var line: String = ""
+	match where:
+		"city":
+			line = "The chandler leans on the counter. \"I'll take any goods you bring in, at a fair price, and tell you who pays better.\""
+		"kettle":
+			line = "Odile looks up from her stove. \"Fish! I'll pay well for every one you bring me.\""
+		_:
+			line = String(OpenSky.RAFTS[maxi(_raft, 0)]["hello"]) if _raft >= 0 else ""
+	hud.show_yard(line, rows)
+	hud.yard.title = _market_name(where)
+	hud.yard.note = note
+	_tell("trade_first", "Goods are bought and sold by the crate. They weigh her down while you carry them, so a full hold needs more heat to climb.", 7.0)
+
+
+func _first_up(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+func _sell(good: String) -> String:
+	var n: int = _goods_aboard(good)
+	var price: int = int(_market_buys(_market).get(good, 0))
+	if n <= 0 or price <= 0:
+		return ""
+	flight.money += n * price
+	flight.stores.count[good] = 0
+	for c: Crate in _goods_crates(good):
+		crates.erase(c)
+		c.queue_free()
+	_sounds.play("clink", 0.6, 1.1)
+	return "You've sold %s for %s." % [OpenSky.goods(good, n), OpenSky.money(n * price)]
+
+
+func _buy(good: String) -> String:
+	var cost: int = int(_market_sells(_market).get(good, 0)) * int(OpenSky.CRATE_OF[good])
+	var left: int = int(_stock.get(_market, {}).get(good, 0))
+	if left <= 0 or flight.money < cost:
+		return ""
+	flight.money -= cost
+	_stock[_market][good] = left - 1
+	flight.stores.add(good, int(OpenSky.CRATE_OF[good]))
+	_sounds.play("clink", 0.5, 1.3)
+	return "They've passed a crate of %s across, and it's in your hold." % OpenSky.goods_word(good)
 

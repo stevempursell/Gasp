@@ -374,6 +374,19 @@ func _draw_rafts() -> void:
 		_raft_picture = load("res://pictures/raft.png")
 	if _raft_picture == null:
 		return
+	if World.open:
+		# In the open sky each raft floats where it's moored, just off your bow when you stop at it.
+		var n: int = 0
+		for r: Dictionary in preload("res://open_sky.gd").RAFTS:
+			var spot: Vector2 = offset_to(flight, Vector2(r["at"][0], r["at"][1])) + Vector2(maxf(400.0, Ship.DECK_RIGHT + 380.0), 20)
+			n += 1
+			if absf(spot.x) > 4200.0 or absf(spot.y) > 2800.0:
+				continue
+			var flip: float = -1.0 if r.get("flip", false) else 1.0
+			draw_set_transform(spot + Vector2(0, sin(_t * 0.6 + float(n) * 2.0) * 5.0), sin(_t * 0.35 + float(n)) * 0.015, Vector2(flip, 1.0))
+			draw_texture_rect(_raft_picture, Rect2(-330.0, -262.0, 660.0, 412.0), false, FAR)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var rafts: Array[int] = World.stations()
 	for n: int in rafts.size():
 		# A raft floats off your bow when you stop beside it, not behind your own ship.

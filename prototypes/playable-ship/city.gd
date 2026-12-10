@@ -32,13 +32,13 @@ const SERVICES: Array[Dictionary] = [
 	{"key": "jobs", "name": "Mission office", "x": 305.0, "open": true, "do": "Read the mission board", "sign": Vector2(304, -138), "px": 12, "wide": 107.0},
 	{"key": "repair", "name": "Shipwright's yard", "x": 535.0, "open": true, "do": "Have her mended", "sign": Vector2(525, -146), "px": 9, "wide": 86.0},
 	{"key": "fuel", "name": "Flue station", "x": 791.0, "open": true, "do": "Fill her tanks", "sign": Vector2(791, -188), "px": 11, "board": true},
-	{"key": "chandler", "name": "Chandler", "x": 970.0, "open": false, "do": "Read the notice",
+	{"key": "chandler", "name": "Chandler", "x": 970.0, "open": false, "do": "Read the notice", "trade_do": "Sell goods",
 		"shut": "The chandler's shutter is down, and a chalked note says they'll trade stores again once the supply runs start."},
 	{"key": "charts", "name": "Chart room", "x": 1060.0, "open": false, "do": "Read the notice", "sign": Vector2(1060, -120), "px": 7, "wide": 57.0,
 		"shut": "The chart room is shut. A card on the shutter says the cartographer is away sounding the lower bands."},
 	{"key": "outfitter", "name": "Outfitter", "x": 1150.0, "open": false, "do": "Read the notice",
 		"shut": "The outfitter's shutter is down. Somebody has scratched 'back when there's iron' into the paint."},
-	{"key": "kettle", "name": "The Kettle", "x": 1319.0, "open": false, "do": "Look in at the Kettle", "sign": Vector2(1299, -140), "px": 11, "wide": 76.0, "says": "The Kettle",
+	{"key": "kettle", "name": "The Kettle", "x": 1319.0, "open": false, "do": "Look in at the Kettle", "trade_do": "Sell Odile fish", "sign": Vector2(1299, -140), "px": 11, "wide": 76.0, "says": "The Kettle",
 		"shut": "The Kettle's table is out, but Odile says there's nothing on the menu until somebody brings her fish."},
 	{"key": "lodgings", "name": "Lodgings", "x": 1696.0, "open": false, "do": "Knock", "sign": Vector2(1695, -141), "px": 9, "wide": 72.0, "says": "Rooms to let",
 		"shut": "A card in the window says rooms to let, ask within. You knock, and nobody comes yet."},
@@ -66,6 +66,16 @@ var _bubble: Node2D
 var _glow: Node2D
 var _t: float = 0.0
 var _font: Font
+
+
+## Whether a stall does something now. The chandler and the Kettle trade once the sky is open.
+static func is_open(s: Dictionary, sky_open: bool) -> bool:
+	return bool(s["open"]) or (sky_open and s.has("trade_do"))
+
+
+## What using a stall is called, for the prompt.
+static func do_word(s: Dictionary, sky_open: bool) -> String:
+	return String(s["trade_do"]) if sky_open and s.has("trade_do") else String(s["do"])
 
 
 static func service(key: String) -> Dictionary:

@@ -247,6 +247,8 @@ var beacon_gives: String = "tank"
 var goal: Vector2 = World.at()
 ## A side wreck the sonar has picked up, or INF.
 var echo: Vector2 = Vector2.INF
+## The rafts you can trade with, in the open sky: green triangles on the scope.
+var rafts: Array[Vector2] = []
 ## Where the city is, for the scope. Off the scope until the game says.
 var haven: Vector2 = Vector2.INF
 var going: float = 0.0
@@ -1285,6 +1287,13 @@ func _draw_beacon() -> void:
 			var ep: Vector2 = c + (eoff / maxf(ed, 0.01)) * (r - 9.0) * ed / (ed + 30.0)
 			draw_arc(ep, 5.0, 0.0, TAU, 16, Color("9fd8e0", 0.35 + 0.25 * sin(_t * 2.2)), 1.5)
 			draw_circle(ep, 2.4, Color("9fd8e0"))
+		for raft: Vector2 in rafts:
+			# A small green triangle for each raft you can trade with.
+			var roff: Vector2 = Vector2(raft.x - flight.x, flight.height - raft.y)
+			var rd: float = roff.length()
+			var rp: Vector2 = c + (roff / maxf(rd, 0.01)) * (r - 9.0) * rd / (rd + 30.0)
+			draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -6), rp + Vector2(6, 4.5), rp + Vector2(-6, 4.5)]), INK)
+			draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -4), rp + Vector2(4, 3), rp + Vector2(-4, 3)]), Color("a8d98a"))
 		if haven.is_finite():
 			# A steady warm square for the city: always there to come home to.
 			var hoff: Vector2 = Vector2(haven.x - flight.x, flight.height - haven.y)

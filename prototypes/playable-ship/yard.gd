@@ -137,14 +137,17 @@ func _fit(board: Vector2) -> Vector2:
 
 func _draw_rows() -> void:
 	var n: int = rows.size()
-	var board: Vector2 = Vector2(ROW.x + GAP * 2.0, 70.0 + float(n) * (ROW.y + GAP) + 70.0)
+	# A longer opening line pushes the rows down, so it's never cut off.
+	var said: float = _font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, ROW.x, 15).y if line != "" else 0.0
+	var head: float = 70.0 + maxf(0.0, said - 22.0)
+	var board: Vector2 = Vector2(ROW.x + GAP * 2.0, head + float(n) * (ROW.y + GAP) + 70.0)
 	var s: float = minf(1.0, minf(size.x / (board.x + 40.0), size.y / (board.y + 40.0)))
 	var origin: Vector2 = _fit(board)
 	_words(title, Vector2(GAP, 8.0), 26, GOLD)
 	_words(line, Vector2(GAP, 42.0), 15, Color(PAPER, 0.85), board.x - GAP * 2.0)
 	for i: int in n:
 		var r: Dictionary = rows[i]
-		var box: Rect2 = Rect2(Vector2(GAP, 70.0 + float(i) * (ROW.y + GAP)), ROW)
+		var box: Rect2 = Rect2(Vector2(GAP, head + float(i) * (ROW.y + GAP)), ROW)
 		_rects.append(Rect2(origin + box.position * s, box.size * s))
 		if pick == i:
 			draw_rect(box.grow(4.0), GOLD if int(_t * 2.0) % 2 == 0 else BRASS)

@@ -6374,6 +6374,91 @@ func _gasgrid_check() -> void:
 	game.restart()
 
 
+## Trade: the chandler buys goods in the city, the Holloways sell apples cheap at their raft, and the Long Table, far
+## out and low, pays four times as much for them.
+func _demo_trade() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 1
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	f.stores.add("fish", 4)
+	var dock: Vector2 = game._city_dock()
+	await run_to(dock.x + 970.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.6)
+	say(game.hud.yard != null and game.hud.yard.visible and game.hud.yard.title == "Chandler", "the chandler's open in the open sky")
+	await shot("chandler")
+	game._on_yard("sell:fish")
+	await wait(0.3)
+	say(f.money == 4 * OpenSky.CITY_BUYS["fish"] and f.stores.count["fish"] == 0, "sold four fish to the chandler (%d)" % f.money)
+	game.hud.close_yard()
+	f.money = 30
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.3)
+	# Down to the Holloways' raft.
+	var at: Array = OpenSky.RAFTS[0]["at"]
+	f.x = float(at[0])
+	f.height = float(at[1])
+	f.speed = 0.0
+	f.set_speed = 0.0
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, maxf(0.0, each))
+	await wait(1.0)
+	say(game._raft == 0 and game.hands.raft_trade != "", "stopping beside the Holloway raft lets you trade from the bow")
+	say(game.hud.rafts.size() == OpenSky.RAFTS.size(), "the rafts are on the scope")
+	await run_to(Ship.LINE_AT.x - 64.0, 10.0)
+	await wait(0.3)
+	await tap("grab")
+	await wait(0.6)
+	say(game.hud.yard.visible and game.hud.yard.title == "The Holloway Raft", "the raft's counter opened (%s)" % game.hud.yard.title)
+	await shot("raft-counter")
+	var weight: float = f.extra_weight()
+	game._on_yard("buy:apples")
+	game._on_yard("buy:apples")
+	game._on_yard("buy:apples")
+	game._on_yard("buy:apples")
+	say(f.stores.count["apples"] == 18 and f.money == 30 - 18, "bought three crates of apples, and no more than they had (%d apples, %d left)" % [f.stores.count["apples"], f.money])
+	game.hud.close_yard()
+	await wait(0.2)
+	say(f.extra_weight() > weight + 0.5, "the apples weigh her down (%.1f to %.1f)" % [weight, f.extra_weight()])
+	await shot("raft")
+	# Out to the Long Table, far off and low, which pays four times as much.
+	at = OpenSky.RAFTS[1]["at"]
+	f.x = float(at[0])
+	f.height = float(at[1])
+	each = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, maxf(0.0, each))
+	await wait(1.0)
+	say(game._raft == 1, "stopped beside the Long Table")
+	game._show_market("long_table")
+	await wait(0.3)
+	await shot("long-table")
+	var apples: int = game._goods_aboard("apples")
+	game._on_yard("sell:apples")
+	say(apples >= 18 and f.money == 12 + apples * 4, "sold %d apples there for four times what they cost (%d)" % [apples, f.money])
+	game.hud.close_yard()
+	game.start_mark = 3
+
+
+func _trade_check() -> void:
+	await _demo_trade()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
 func _opensky_check() -> void:
 	await _demo_opensky()
 	game.open_sky = false

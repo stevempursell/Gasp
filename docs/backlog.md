@@ -67,7 +67,7 @@ limit are all replaced by this plan.
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P5.1 | Buy cheap at one station, sell dear at another | open | Prices read without sums |
+| P5.1 | Buy cheap at one station, sell dear at another | done 2026-12-10 (chandler and Kettle open in the open sky; two rafts in OpenSky.RAFTS; check "trade") | Prices read without sums |
 
 **Step 6. Floating islands** (once the art pipeline is proven)
 

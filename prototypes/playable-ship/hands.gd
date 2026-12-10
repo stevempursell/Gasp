@@ -151,6 +151,10 @@ signal opened(crate: Crate)
 signal sealed(crate: Crate)
 ## Used a room below deck: its slot.
 signal room_used(slot: int)
+## Trading from the bow with a raft you've stopped beside.
+signal trade_asked
+## What trading with the raft you're beside is called, or "" when you're beside none.
+var raft_trade: String = ""
 signal built(what: String)
 ## You fitted something a wreck gave you.
 signal fitted(what: String)
@@ -216,6 +220,9 @@ func things(everything: bool = false) -> Array[Thing]:
 		for s: Dictionary in City.SERVICES:
 			var stand: Vector2 = city_at + Vector2(float(s["x"]), 0.0)
 			out.append(_thing("city_" + String(s["key"]), stand, stand + Vector2(0, -45), Vector2(70, 100)))
+	if raft_trade != "":
+		var bow: Vector2 = Vector2(Ship.LINE_AT.x - 64.0, 0.0)
+		out.append(_thing("trade", bow, bow + Vector2(0, -40), Vector2(60, 80)))
 	if refit_ready:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
@@ -334,7 +341,9 @@ func action_words(t: Thing) -> String:
 		"room":
 			return "Look round the room"
 		var k when k.begins_with("city_"):
-			return String(City.service(k.substr(5))["do"])
+			return City.do_word(City.service(k.substr(5)), World.open)
+		"trade":
+			return raft_trade
 		"refit":
 			return "Build the %s" % refit_name
 		"scoop_valve":
@@ -564,6 +573,8 @@ func _begin(t: Thing, down: bool) -> void:
 		"room":
 			room_used.emit(int(t.menu))
 			_reach_for(t)
+		"trade":
+			trade_asked.emit()
 		"bench", "stores":
 			_open_menu(t)
 		"scoop":

@@ -107,6 +107,13 @@ cloud sea, the deepest you can go, and with the scoop on heat it burns hotter th
 out of the patch you're in, so you can see a pocket thin as you drink from it, and it fills back up slowly from its
 source. The old fixed route still uses the old pockets for now; the grid only runs in the open sky.
 
+Goods from wrecks are worth money now. The chandler in the city buys anything at a fair price, Odile at the Kettle
+pays well for fish, and two rafts float in the open sky as green marks on the scope. The Holloway raft, high and safe
+on the far side of the city, grows apples and pumpkins and sells them cheap; the Long Table, far out and low, can't grow
+anything and pays four times as much for them, and sells its own fish and bottles cheap. Every counter shows the whole
+sum, and says who pays better, so you never work anything out. Trading is by the crate, a raft only has a few to spare
+at once, and every crate weighs her down, so a profitable run is a long, heavy, deep one.
+
 What the player feels: you can always see something worth flying to, and you always carry something you'd rather not
 lose.
 

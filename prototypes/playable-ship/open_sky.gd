@@ -61,6 +61,66 @@ const STORY: Array[Dictionary] = [
 ]
 
 
+# --- Trade: goods from wrecks sell in the city and at the rafts, and each raft sells its own goods cheap ---
+
+## Prices are for one of a thing (one apple, one pumpkin); the game always shows the whole sum, so nobody has to work
+## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
+const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10}
+const KETTLE_BUYS: Dictionary[String, int] = {"fish": 5}
+const RAFT_STOCK := 3
+## Seconds for a raft to get another crate in, of each thing it sells.
+const RAFT_RESTOCK := 90.0
+## The rafts: families of the old convoy who stayed up here, moored together. Each floats where it is, and you trade
+## with them from your own deck once you've stopped beside them. "at" is where your ship stops; the raft floats just
+## off your bow.
+const RAFTS: Array[Dictionary] = [
+	{"key": "holloway", "name": "the Holloway raft", "folk": "the Holloways", "at": [-300.0, 80.0],
+		"found": "Three small ships are lashed together here with washing strung between them, and somebody is waving.",
+		"hello": "The Holloways grow apples and pumpkins in tubs on their decks, more than they can eat, and they're short of fish and glass.",
+		"sells": {"apples": 1, "pumpkin": 5}, "buys": {"fish": 5, "bottles": 5}},
+	{"key": "long_table", "name": "the Long Table", "folk": "the Long Table", "at": [820.0, 44.0], "flip": true,
+		"found": "A raft of old barges is moored low here, with one long table set out on the biggest deck.",
+		"hello": "The Long Table feeds everybody who passes, and they net more fish than they can cook, but nothing grows down here.",
+		"sells": {"fish": 1, "bottles": 1}, "buys": {"apples": 4, "pumpkin": 22}},
+]
+## Each crate's worth, by good, as it comes out of a crate.
+const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1}
+## What one and many of each good are called.
+const GOOD_WORDS: Dictionary[String, Array] = {"apples": ["apple", "apples"], "bottles": ["bottle", "bottles"],
+	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"]}
+
+
+## "6 apples", "a pumpkin".
+static func goods(good: String, n: int) -> String:
+	var w: Array = GOOD_WORDS.get(good, [good, good])
+	return ("a %s" % w[0]) if n == 1 else "%d %s" % [n, w[1]]
+
+
+## "apples", "pumpkins".
+static func goods_word(good: String) -> String:
+	return String(GOOD_WORDS.get(good, [good, good])[1])
+
+
+## Who pays the most for a good, other than "but" (a raft's key, "city" or "kettle"): [their name, the price], or [].
+static func best_buyer(good: String, but: String) -> Array:
+	var best: Array = []
+	var all: Array = [["city", "the chandler in Ember Reach", CITY_BUYS], ["kettle", "Odile at the Kettle", KETTLE_BUYS]]
+	for r: Dictionary in RAFTS:
+		all.append([r["key"], r["name"], r["buys"]])
+	for row: Array in all:
+		if row[0] != but and (row[2] as Dictionary).has(good) and (best.is_empty() or int(row[2][good]) > int(best[1])):
+			best = [row[1], int(row[2][good])]
+	return best
+
+
+## How many times one price goes into another, in words: "twice", "three times", or "" if it's not much more.
+static func times(more: int, less: int) -> String:
+	var k: int = int(round(float(more) / maxf(1.0, float(less))))
+	if k >= 10:
+		return "ten times and more"
+	return ["", "", "twice", "three times", "four times", "five times", "six times", "seven times", "eight times", "nine times"][k]
+
+
 ## A job from the board, made up fresh. "n" numbers it, and the ring is how far out it is.
 static func make_job(n: int, ring: int, rng: RandomNumberGenerator) -> Dictionary:
 	var r: Dictionary = RINGS[clampi(ring, 0, RINGS.size() - 1)]
