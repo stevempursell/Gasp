@@ -98,6 +98,10 @@ const STRIKE_FADES := 9.0       # Seconds for a full charge to leak away in clea
 const STRIKE_HEAT := 7.0        # Heat a strike knocks out of the tank.
 const STRIKE_BEATING := 0.55    # How much of the way to breaking something one strike takes you.
 const STRIKE_GAIN := 9.0
+const EMBER_FILL := 4.0          # Ember gas into its tank a second, with the scoop in the richest of it.
+const EMBER_BURN := 2.0          # Ember gas the burner gets through a second, cranked all the way up.
+const EMBER_LIFT := 0.35         # How much more the balloon lifts with ember gas burning in it.
+const EMBER_RAMP := 1.2          # Seconds for the ember flame to come up, or die down.
 const WIDE_SCOOP := 1.5         # A wide-mouth scoop gathers this much more heat and air from the same pass.        # Heat a battery stores from a strike.
 # The storm's three bands, by height: below each of these you're in the next one down.
 const BANDS: Array[float] = [22.0, -8.0, -40.0]

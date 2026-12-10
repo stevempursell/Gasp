@@ -74,6 +74,8 @@ const STORY: Array[Dictionary] = [
 ## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
 const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9}
 const KETTLE_BUYS: Dictionary[String, int] = {"fish": 5}
+## What the chandler pays for ember gas, for each of the measures her ember tank holds (a full Second Wind's is 40).
+const EMBER_PRICE := 1
 const RAFT_STOCK := 3
 ## Seconds for a raft to get another crate in, of each thing it sells.
 const RAFT_RESTOCK := 90.0

@@ -95,6 +95,11 @@ var pipes_have: Array[bool] = [true, true, true, true, true]
 ## The oxygen tank, from 0 to 1, or -1 on a ship with none; and where the scoop's valve points (0 heat, 1 oxygen).
 var air_tank: float = -1.0
 var air_tank_filling: bool = false
+## The ember gas tank, from 0 to 1, or -1 if she has none: a rose bar with stripes under the hull. Filling, it
+## glints; burning, it flickers.
+var ember: float = -1.0
+var ember_filling: bool = false
+var ember_burning: bool = false
 var air_stale: bool = false
 var scoop_to: int = -1
 ## The nearest oxygen pocket from the ship (across, up), or INF.
@@ -164,7 +169,32 @@ func _draw_hull_bar() -> void:
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
 func _goal_box() -> Rect2:
 	var ws: Vector2 = _text_size(goal_line, 13)
-	return Rect2(16.0, 70.0 if air_tank >= 0.0 else 58.0, ws.x + 34.0, ws.y + 8.0)
+	return Rect2(16.0, _bars_end(), ws.x + 34.0, ws.y + 8.0)
+
+
+## Where the bars at the top left end, so what goes under them clears them.
+func _bars_end() -> float:
+	return (70.0 if air_tank >= 0.0 else 58.0) + (12.0 if ember >= 0.0 else 0.0)
+
+
+func _draw_ember() -> void:
+	var y: float = (54.0 if air_tank >= 0.0 else 42.0) + 12.0
+	var bar: Rect2 = Rect2(46.0, y, 186.0, 6.0)
+	draw_rect(bar.grow(2.0), Color(INK, 0.85))
+	draw_rect(bar, Color("2e2230"))
+	var col: Color = Color("f08a9a")
+	if ember_burning:
+		col = col.lerp(Color("ffd2a0"), 0.5 + 0.5 * sin(_t * 14.0))
+	var fill: Rect2 = Rect2(bar.position, Vector2(bar.size.x * clampf(ember, 0.0, 1.0), bar.size.y))
+	draw_rect(fill, col)
+	# Stripes, so it doesn't read by colour alone.
+	var x: float = fill.position.x + 3.0
+	while x < fill.end.x - 1.0:
+		draw_line(Vector2(x, fill.end.y), Vector2(minf(x + 4.0, fill.end.x), fill.position.y), Color(INK, 0.35), 1.0)
+		x += 7.0
+	if ember_filling:
+		draw_rect(bar.grow(2.0), Color(col, 0.5 + 0.4 * sin(_t * 8.0)), false, 1.5)
+	draw_string(_font, Vector2(10.0, y + 8.0), "Ember", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(CREAM, 0.9))
 
 
 func _draw_goal() -> void:
@@ -181,7 +211,7 @@ func _draw_goal() -> void:
 
 ## Your money, with a coin, beside the bars at the top: what you have, and what you still owe on the ship.
 func _purse_box() -> Rect2:
-	var y: float = (_goal_box().end.y + 6.0) if goal_line != "" else (70.0 if air_tank >= 0.0 else 58.0)
+	var y: float = (_goal_box().end.y + 6.0) if goal_line != "" else _bars_end()
 	return Rect2(16.0, y, _text_width(_purse_words(), 14) + 40.0, 26.0)
 
 
@@ -931,6 +961,8 @@ func _draw() -> void:
 					_draw_hold()
 			if air_tank >= 0.0 and not panel.is_open():
 				_draw_air_tank()
+			if ember >= 0.0 and not panel.is_open():
+				_draw_ember()
 			if pipes_shown and not panel.is_open():
 				_draw_pipes_strip()
 			if grab_at != Vector2.INF and not panel.is_open():

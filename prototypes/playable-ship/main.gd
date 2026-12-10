@@ -2145,6 +2145,14 @@ func _step_air(dt: float) -> void:
 	_step_bubble(dt)
 	hud.air_tank = flight.air_tank / Flight.AIR_HOLDS if Flight.AIR_HOLDS > 0.0 else -1.0
 	hud.air_tank_filling = flight.flow_air > 0.05
+	hud.ember = flight.ember / Flight.EMBER_HOLDS if Flight.EMBER_HOLDS > 0.0 and World.open else -1.0
+	hud.ember_filling = flight.flow_ember > 0.05
+	hud.ember_burning = flight.boost > 0.05
+	if flight.flow_ember > 0.05:
+		_tell("ember_tank", "Ember gas is filling her ember tank, the striped rose gauge at the top. Crank the burner all the way up and it burns for a hard climb, or sell what you don't use to the chandler.", 9.0)
+	if flight.boost > 0.5:
+		_tell("ember_boost", "The burner's roaring rose with ember gas, and she's climbing hard while it lasts.", 6.0)
+	_ember_glow(dt)
 	hud.air_stale = flight.stale > T.STALE_FREE
 	hud.scoop_to = flight.scoop_to if Flight.AIR_HOLDS > 0.0 else -1
 	if checking and not air_in_checks:
@@ -2688,7 +2696,7 @@ func _step_sky(dt: float) -> void:
 	if flight.storm.foul_at(mouth.x, mouth.y) > 0.2:
 		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, so keep the scoop out of it or swing its lever over to heat.", 9.0)
 	if flight.storm.grid.rich("ember", mouth.x, mouth.y) > 0.2:
-		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and you'll have to come back later once you've drawn it all.", 9.0)
+		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and what's left over fills an ember tank, if she has one. Once you've drawn it all you'll have to come back later.", 9.0)
 	# Stopping beside a wreck in the sky makes her the one you're working.
 	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
 		for p: Dictionary in World.live:
@@ -2797,6 +2805,26 @@ func _on_sealed(c: Crate) -> void:
 		return
 	var job: Dictionary = Jobs.job(c.tag.get_slice(":", 1))
 	hud.say("It's sealed with %s's mark, and it isn't yours to open. Carry it home and hand it in at the mission office." % String(job.get("short", job.get("from", "its owner"))), 6.0)
+
+
+var _ember_wait: float = 0.0
+var _boost_was: bool = false
+
+
+## While the burner's burning ember gas, rose sparks blow off it, and it roars as it catches.
+func _ember_glow(dt: float) -> void:
+	var on: bool = flight.boost > 0.05
+	if on and not _boost_was:
+		_sounds.play("whoosh", 0.7, 0.6)
+		_sounds.play("boom", 0.3, 1.4)
+	_boost_was = on
+	if not on:
+		return
+	_ember_wait -= dt
+	if _ember_wait <= 0.0:
+		_ember_wait = 0.12
+		var at: Vector2 = Ship.PART_POINT.get(Flight.Part.BURNER_LEFT, Vector2(0, -200))
+		_fx.sparkle(at + Vector2(randf_range(-10.0, 10.0), -10.0), 3)
 
 
 ## Ship plans lost over the side aren't gone for good: the long crate is sealed and floats, and it drifts back to the
@@ -3441,6 +3469,11 @@ func _show_market(where: String, note: String = "") -> void:
 		rows.append({"title": "Sell your %s" % OpenSky.goods_word(good), "do": "sell:" + good, "ready": n > 0,
 			"words": _first_up("%s for %s. %s" % [OpenSky.goods(good, n), OpenSky.money(n * price), word]) if n > 0 else "They'd give you %s a crate. %s" % [OpenSky.money(price * int(OpenSky.CRATE_OF[good])), word],
 			"why": "You've no %s aboard." % OpenSky.goods_word(good)})
+	if where == "city" and Flight.EMBER_HOLDS > 0.0:
+		var gas: int = int(flight.ember)
+		rows.append({"title": "Sell your ember gas", "do": "sell:ember", "ready": gas > 0,
+			"words": "Her ember tank's %d%% full, and he'll give you %s for it." % [int(round(100.0 * flight.ember / Flight.EMBER_HOLDS)), OpenSky.money(gas * OpenSky.EMBER_PRICE)],
+			"why": "Her ember tank's empty. Scoop ember gas off the cloud tops, with the lever on heat."})
 	var sells: Dictionary = _market_sells(where)
 	for good: String in sells:
 		var cost: int = int(sells[good]) * int(OpenSky.CRATE_OF[good])
@@ -3473,6 +3506,14 @@ func _first_up(text: String) -> String:
 
 
 func _sell(good: String) -> String:
+	if good == "ember":
+		var gas: int = int(flight.ember)
+		if gas <= 0:
+			return ""
+		flight.ember -= float(gas)
+		flight.money += gas * OpenSky.EMBER_PRICE
+		_sounds.play("clink", 0.6, 1.1)
+		return "The chandler's emptied her ember tank into his bottles and paid you %s." % OpenSky.money(gas * OpenSky.EMBER_PRICE)
 	var n: int = _goods_aboard(good)
 	var price: int = int(_market_buys(_market).get(good, 0))
 	if n <= 0 or price <= 0:

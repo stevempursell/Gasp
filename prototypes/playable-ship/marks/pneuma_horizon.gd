@@ -166,6 +166,7 @@ static func fit() -> void:
 	# Her boiler room keeps her warm in the open sky. On the old route you fit her a boiler yourself.
 	Flight.HULL_WARMTH = 0.0 if Ship.ROOM_SLOTS.is_empty() else 0.6
 	Flight.AIR_HOLDS = 0.0
+	Flight.EMBER_HOLDS = 60.0
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.

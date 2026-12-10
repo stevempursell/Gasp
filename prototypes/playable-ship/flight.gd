@@ -37,6 +37,9 @@ static var SCOOP_FIXED := false
 static var LIGHTNING := true
 ## How much breathing time her oxygen tank holds, in seconds. 0 means she has none, and the old cabin air rules apply.
 static var AIR_HOLDS := 0.0
+## Her ember gas tank (docs/progression-proposal.md, deep gas harvesting), or 0 if she has none. Ember gas scooped
+## with the lever on heat goes in it, and the burner, cranked all the way up, burns it for a hard climb.
+static var EMBER_HOLDS := 0.0
 ## A boiler built into the hull keeps the ship this warm whenever there's heat in the tank, with nothing to lay or
 ## light. The Second Wind has one. From 0 to 1, on the same scale as a boiler you build yourself.
 static var HULL_WARMTH := 0.0
@@ -145,6 +148,10 @@ var debt: int = 0
 var rooms: Array[Dictionary] = []
 ## Her fittings on deck (modules.gd), by kind, with each one's class: {"balloon": "d", ...}. A ship with none has {}.
 var fittings: Dictionary = {}
+## The ember gas in her tank, how hard it's burning (0 to 1), and how fast it's coming in a second.
+var ember: float = 0.0
+var boost: float = 0.0
+var flow_ember: float = 0.0
 ## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
 var cut_rank: int = 0
 
@@ -229,7 +236,12 @@ func total_out() -> float:
 
 
 func lift_per_heat() -> float:
-	return (1.0 + T.WARM_LIFT * warmth) * fitting("balloon")
+	return (1.0 + T.WARM_LIFT * warmth) * fitting("balloon") * (1.0 + T.EMBER_LIFT * boost)
+
+
+## The burner's cranked all the way up and there's ember gas to burn.
+func boosting() -> bool:
+	return EMBER_HOLDS > 0.0 and ember > 0.01 and maxf(set_left, set_right) >= T.BALLOON_FULL * 0.97
 
 
 func extra_weight() -> float:
@@ -456,6 +468,9 @@ func step(dt: float) -> void:
 	if tank > 0.5:
 		want = maxf(want, HULL_WARMTH)
 	warmth = move_toward(warmth, want, dt / (T.WARM_UP if want > warmth else T.BOILER_COOLS))
+	boost = move_toward(boost, 1.0 if boosting() else 0.0, dt / T.EMBER_RAMP)
+	if boost > 0.0:
+		ember = maxf(0.0, ember - T.EMBER_BURN * boost * dt)
 	_fly(dt)
 	_step_lean(dt)
 
@@ -507,6 +522,7 @@ func _fill_tank(amount: float) -> void:
 
 func _move_heat(dt: float) -> void:
 	flow_vent = 0.0
+	flow_ember = 0.0
 	leaks.fill(0.0)
 	# A broken scoop gathers very little. A broken pipe sprays out most of what's left.
 	var could: float = scoop_could_gather()
@@ -527,7 +543,12 @@ func _move_heat(dt: float) -> void:
 			grid.drain("foul", mouth.x, mouth.y, storm.foul_at(mouth.x, mouth.y) * dt * grid.DRAIN)
 		could = 0.0
 	elif grid != null and could > 0.0:
-		grid.drain("ember", mouth.x, mouth.y, storm.grid.rich("ember", mouth.x, mouth.y) * dt * grid.DRAIN)
+		var rich: float = storm.grid.rich("ember", mouth.x, mouth.y)
+		grid.drain("ember", mouth.x, mouth.y, rich * dt * grid.DRAIN)
+		# Ember gas fills its own tank as well as burning hot on the way in.
+		if EMBER_HOLDS > 0.0 and rich > 0.02:
+			flow_ember = rich * T.EMBER_FILL * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
+			ember = minf(EMBER_HOLDS, ember + flow_ember * dt)
 	flow_scoop = could * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
 	flow_scoop_pipe = could * gets_through(Part.PIPE_SCOOP, Part.SCOOP, T.BROKEN_SCOOP)
 	total_in += flow_scoop * dt

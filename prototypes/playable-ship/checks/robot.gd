@@ -7040,3 +7040,78 @@ func _fittings_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## The ember gas tank: scooping ember gas on heat fills it, cranking the burner all the way up burns it for a hard
+## climb, and the chandler in the city buys what's left.
+func _demo_embertank() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 3
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	say(Flight.EMBER_HOLDS > 0.0 and f.ember == 0.0, "the Second Wind has an empty ember tank")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	var grid: RefCounted = f.storm.grid
+	if grid == null:
+		say(false, "the open sky's air is on a grid")
+		return
+	var vent: Dictionary = grid.vents[2]
+	f.x = float(vent["x"]) - 4.0
+	f.height = -50.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, maxf(0.0, each))
+	f.scoop_to = 0
+	f.scoop_shut = false
+	f.scoop_out = 1.0
+	game.zoom_fixed = 0.45
+	await wait(4.0)
+	say(f.ember > 3.0, "scooping ember gas on heat fills her ember tank (%.1f)" % f.ember)
+	say(game.hud.ember > 0.0, "the ember gauge shows it")
+	say(game._told.has("ember_tank"), "the first time, you're told what it's for")
+	await shot("filling")
+	f.ember = Flight.EMBER_HOLDS
+	f.scoop_shut = true
+	# Cranked all the way up, the burner burns it.
+	var lift: float = f.lift_per_heat()
+	f.set_left = T.BALLOON_FULL
+	f.set_right = T.BALLOON_FULL
+	await wait(2.0)
+	say(f.boosting() and f.boost > 0.9, "with the burner all the way up she burns ember gas")
+	say(f.lift_per_heat() > lift * 1.25, "and the balloon lifts more (%.2f to %.2f)" % [lift, f.lift_per_heat()])
+	say(f.ember < Flight.EMBER_HOLDS - 2.0, "it uses up the tank (%.1f)" % f.ember)
+	say(game.hud.ember_burning, "the gauge flickers while it burns")
+	await shot("burning")
+	# Turned down, it stops.
+	f.set_left = each
+	f.set_right = each
+	await wait(2.0)
+	say(f.boost < 0.05, "turned down, the burner stops burning it")
+	var left: float = f.ember
+	await wait(1.0)
+	say(is_equal_approx(f.ember, left), "and the tank keeps what's left")
+	game.zoom_fixed = 0.0
+	# The chandler buys what's left.
+	var money: int = f.money
+	var gas: int = int(f.ember)
+	var said: String = game._sell("ember")
+	say(f.money == money + gas * OpenSky.EMBER_PRICE and f.ember < 1.0, "the chandler buys the ember gas (%s)" % said)
+
+
+func _embertank_check() -> void:
+	await _demo_embertank()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

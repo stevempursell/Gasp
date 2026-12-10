@@ -167,6 +167,8 @@ static func fit() -> void:
 	Flight.ONE_BAG = true
 	Flight.HULL_WARMTH = 0.6
 	Flight.AIR_HOLDS = 360.0
+	# A small ember gas tank beside the big one, for a hard climb when she needs it.
+	Flight.EMBER_HOLDS = 40.0
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 3
 	# What has to stay clear, and her one floor.
