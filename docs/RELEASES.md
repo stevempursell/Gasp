@@ -13,7 +13,7 @@ Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.
 - The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
 - `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
 - `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
-- The current version is **0.0.3**, the build where the ship grows.
+- The current version is **0.0.4**, the build with a city to tie up at.
 
 ## Where builds go
 

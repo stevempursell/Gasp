@@ -4,6 +4,38 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## v0.0.4, 2026-12-10: a city to tie up at
+
+Old saved voyages still load.
+
+- **Ember Reach.** There's a floating city now, held up by engines over a shaft that goes down into the storm. Fly
+  to the orange square on the scope, throw the line and walk ashore along the boardwalk. The mission office, the
+  shipwright's yard and the Flue station are open, the other stalls say "Opening soon", and fourteen townsfolk are
+  out on the street. The air's good under its bubble. The town is solid, and fenders ease you off if you fly into it.
+  Save while you're tied up and you come back tied up.
+- **No winch, no hook.** Every ship ties up to a wreck by throwing a line from the bow, and you carry what you want
+  home by hand. The big crate opens where it stands on the wreck.
+- **One look for the menus.** Pause, settings, controls, the mission board, the blueprint wall and the title screen
+  all sit on the same brass-framed plate with wooden plank buttons. The logbook's map is a painted chart.
+- **What to do next** tucks away behind a "!" card in the top corner once you've read it, and O brings it back.
+- **The small ships** are repainted sharp, with rails and rigging in front of you, firelight under the balloon,
+  hoses that light up at their controls, and crates sized to the ship. Building a bigger ship shows her name across
+  the sky.
+- **The Pneuma Horizon**'s pipes are slack hoses that sag and sway, and the crane is gone from her bow.
+- **The Deep Light.** The flagship lies beside where you stop, with the light on her masthead, and the rafts moor
+  clear of your bow.
+- The lightning rod, storm battery, signal lamp, lever stand, bed plate and shipwright's board are painted.
+- Hull, heat and oxygen are together at the top left. The breath dial only shows when your breath is in question.
+
+Known problems:
+
+- Nobody but the checks has played the city, the line docking or carrying by hand. Every number is a first guess.
+- The townsfolk glide with a bob instead of walking, and none of them talks.
+- The city is a smooth painting and the ships are pixel art, so they don't quite match up close.
+- The two small ships show a little of their deck tops, which the big ship and the city don't.
+- Five of the city's stalls do nothing yet.
+- The Windows build is the one to test. The browser build is exported the same way and no more tested.
+
 ## v0.0.3, 2026-12-09: the ship grows
 
 A new voyage is a different game from v0.0.2. Old saved voyages still load, into the big ship they were made in.
