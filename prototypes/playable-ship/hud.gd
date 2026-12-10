@@ -1279,17 +1279,12 @@ func _draw_beacon() -> void:
 		var card: Rect2 = Rect2(size.x - 16.0 - 96.0, line_y, 96.0, 44.0)
 		boxes.append(card)
 		if ResourceLoader.exists("res://pictures/hud/note.png"):
-			# The painted wooden card has its "!" on the left, and the key that opens it goes on the right.
+			# The painted wooden card, with its "!" in the middle.
 			draw_texture_rect(_pic("note"), card, false)
 		else:
 			_round_box(card, Color(0.09, 0.085, 0.11, 0.72), 6)
-			draw_circle(card.position + Vector2(24, 22), 14.0, AMBER)
-			draw_string(_font, card.position + Vector2(19.0, 31.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
-		# The key or button that opens it, as it is on whatever the player is holding.
-		var iw: float = _icon_width("objective")
-		draw_set_transform(card.position + Vector2(62.0, 22.0), 0.0, Vector2.ONE * minf(0.85, 44.0 / maxf(iw, 1.0)))
-		_draw_icon("objective", Vector2(-iw * 0.5, 0.0))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_circle(card.position + Vector2(48, 22), 14.0, AMBER)
+			draw_string(_font, card.position + Vector2(43.0, 31.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 		if not scope_unlocked and show_beacon:
 			# With no scope, the way to the wreck's light stays up in a few words.
 			var off2: Vector2 = Vector2(goal.x - flight.x, goal.y - flight.height)
