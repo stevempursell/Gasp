@@ -48,7 +48,7 @@ static func fit() -> void:
 	Ship.WINCH = Vector2(NOWHERE, 0)
 	Ship.LINE_AT = Vector2(196, 0)
 	Ship.BUBBLE_MACHINE = Vector2(150, 0)
-	Ship.SONAR = Vector2(-92, 0)
+	Ship.SONAR = Vector2(-104, 0)
 	Ship.SIGNAL = Vector2(178, 0)
 	Ship.SCOOP_HANDLE = Vector2(NOWHERE, 0)
 	Ship.TANK_AT = Vector2(16, -13)
@@ -82,6 +82,10 @@ static func fit() -> void:
 	# She has no forge, so she carries two repair parts from the start.
 	Ship.START_STORES = {"part": 2}
 	Ship.BOILER_BERTHS = []
+	Ship.HELM_PAINTED = true
+	Ship.HELM_SQUASH = 0.55
+	Ship.BENCH_PAINTED = false
+	Ship.PROP_SCALE = 0.78
 	Ship.SCOOP_VALVE = Vector2(-60, 0)
 	Ship.WHEEL_WHERE = "under the awning"
 	Ship.WHEEL_GO = "Go to the wheel under the awning"

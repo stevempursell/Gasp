@@ -234,3 +234,18 @@ The robot's older checks run with lightning off.
   and the first time into the second and third bands is announced. Currents and pockets were already richer deeper.
 - **Wide-mouth scoop** blueprint (Air): half as much again from every current and pocket.
 - Effects: the strike bolt, static and pocket bubbles now use the Sprite Fusion ports in effects/pixelfx.gd.
+
+## Art audit of the small ships (2026-12-09, from Steve)
+
+Steve: drawn-on items sit on top of the painted ships with the wrong size, scale, shadow and depth, and one ship had
+a steering wheel on top of a painted steering wheel.
+- Both small ships' paintings already have a wheel. The game no longer draws its own over it: only the glow when you
+  can use it and a brass marker that travels the painted rim as you steer (Ship.HELM_PAINTED).
+- The Second Wind's painting already has a bench and anvil. The game no longer draws its bench over them; the
+  forge's glow and sparks sit on the painted anvil (Ship.BENCH_PAINTED).
+- Fittings drawn onto a painting (gauge, burner wheel, forge valve, lever, gramophone, signal lamp) are drawn at
+  the painting's scale (Ship.PROP_SCALE, 0.78 on the small ships) with a contact shadow on the planks.
+- The gramophone moved off the rail on both.
+Still wrong: crates are one size on every ship and look big on the small ones; fittings are lit flat, not by the
+painting's light; the painted wheel doesn't turn; the Pneuma Horizon hasn't had the same pass; bed plates, the
+shipwright's board and the lever are code-drawn.

@@ -44,12 +44,12 @@ static func fit() -> void:
 	Ship.WORKBENCH = Vector2(112, 0)
 	Ship.VALVE_WORKSHOP = Vector2(56, 0)
 	Ship.HELM = Vector2(-208, 0)
-	Ship.HELM_RISE = 55.0
-	Ship.HELM_R = 30.0
+	Ship.HELM_RISE = 67.0
+	Ship.HELM_R = 29.0
 	Ship.WINCH = Vector2(NOWHERE, 0)
 	Ship.LINE_AT = Vector2(302, 0)
 	Ship.BUBBLE_MACHINE = Vector2(-130, 0)
-	Ship.SONAR = Vector2(-270, 0)
+	Ship.SONAR = Vector2(-128, 0)
 	Ship.SIGNAL = Vector2(-164, 0)
 	Ship.SCOOP_HANDLE = Vector2(250, 0)
 	Ship.TANK_AT = Vector2(-4, 0)
@@ -83,6 +83,11 @@ static func fit() -> void:
 	Ship.NAME_PLATE = Rect2()
 	Ship.START_STORES = {}
 	Ship.BOILER_BERTHS = []
+	Ship.HELM_PAINTED = true
+	Ship.HELM_SQUASH = 0.5
+	Ship.BENCH_PAINTED = true
+	Ship.ANVIL_AT = Vector2(124, -53)
+	Ship.PROP_SCALE = 0.78
 	Ship.SCOOP_VALVE = Vector2(196, 0)
 	Ship.WHEEL_WHERE = "in the wheelhouse"
 	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"

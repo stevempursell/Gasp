@@ -152,6 +152,17 @@ static var BAG_COUNT := 2
 ## Where the wheel's hub is above the deck, and how big the wheel is.
 static var HELM_RISE := 44.0
 static var HELM_R := 32.0
+## True when the ship's painting already has her wheel in it, so the game draws no wheel of its own on top: only the
+## glow when you can use it and a brass marker that travels round its rim as you steer. HELM_SQUASH is how side-on
+## the painted wheel is (1 is face-on).
+static var HELM_PAINTED := false
+static var HELM_SQUASH := 1.0
+## True when the painting already has her workbench and anvil. ANVIL_AT is where the painted anvil stands.
+static var BENCH_PAINTED := false
+static var ANVIL_AT := Vector2.ZERO
+## How big the fittings drawn onto the painting are (gauges, valves, the lever, the gramophone), so their pixels
+## match the painting's. 1 is the size they are on the Pneuma Horizon.
+static var PROP_SCALE := 1.0
 ## A painted glass tank the game fills with light, if she has one. Empty means the game draws the tank.
 static var TANK_GLASS := Rect2()
 ## The grappling line you throw by hand when there's no crane.
@@ -567,19 +578,29 @@ func _draw() -> void:
 	else:
 		_draw_line_coil()
 	_draw_refit()
+	_fitting(SCOOP_VALVE, 20.0)
 	_draw_scoop_valve()
+	_fitting_done()
 	_draw_berths()
 	_draw_bubble_machine()
+	_fitting(SONAR, 16.0)
 	_draw_sonar()
+	_fitting_done()
+	_fitting(SIGNAL, 12.0)
 	_draw_signal()
+	_fitting_done()
 	if HAS_HOLD and _painted != null and flight != null and not flight.room_built:
 		# The stores ledger hangs on the hold's wall, by the hammock.
 		_draw_ledger(LEDGER)
+	_fitting(CRANK_LEFT, 20.0)
 	_draw_crank(CRANK_LEFT, flight.set_left, flight.left)
+	_fitting_done()
 	if BAG_COUNT > 1:
 		_draw_crank(CRANK_RIGHT, flight.set_right, flight.right)
 	if HAS_BENCH:
+		_fitting(VALVE_WORKSHOP, 16.0)
 		_draw_valve(VALVE_WORKSHOP, flight.workshop_amount)
+		_fitting_done()
 	if HAS_REEL:
 		_draw_scoop_handle()
 	_draw_damage()
@@ -1531,10 +1552,16 @@ func _draw_bench() -> void:
 	var nest: Vector2 = BENCH.position + Vector2(52, -4)
 	if painted != null:
 		var r: Rect2 = Rect2(BENCH.position.x - 4.0, -52.0, 93.5, 52.0)
-		draw_texture_rect(painted, r, false)
 		fire = r.position + Vector2(22.5, 32.0)
 		anvil = r.position + Vector2(74.0, 12.0)
 		nest = r.position + Vector2(38.0, 3.0)
+		if BENCH_PAINTED:
+			# Her painting has the bench and anvil in it already: the work glows on the painted anvil.
+			fire = ANVIL_AT
+			anvil = ANVIL_AT
+			nest = Vector2(BENCH.position.x + 14.0, ANVIL_AT.y + 6.0)
+		else:
+			draw_texture_rect(painted, r, false)
 		if using == "bench":
 			draw_arc(fire, 10.5, 0.0, TAU, 24, USE, 3.0)
 		if working:
@@ -1647,8 +1674,42 @@ func _draw_bubble_machine() -> void:
 		draw_circle(window, 11.0, Color(0.8, 0.95, 1.0, 0.12 + 0.05 * sin(_t * 2.0)))
 
 
+## Starts a fitting that stands on the deck at "at": a soft shadow where it meets the planks, so it sits on the
+## painting and not over it, and the ship's own scale for everything drawn until _fitting_done().
+var _fit_off: Vector2 = Vector2.ZERO
+var _fit_scale: float = 1.0
+
+
+func _fitting(at: Vector2, wide: float) -> void:
+	if _painted == null or at.x > 80000.0 or absf(at.x) > 5000.0:
+		return
+	var w: float = wide * PROP_SCALE
+	draw_texture_rect(soft_puff(), Rect2(at.x - w * 1.3, at.y - 5.0, w * 2.6, 11.0), false, Color(0.05, 0.03, 0.02, 0.5))
+	draw_texture_rect(soft_puff(), Rect2(at.x - w * 0.7, at.y - 3.0, w * 1.4, 6.0), false, Color(0.03, 0.02, 0.01, 0.75))
+	_fit_off = at * (1.0 - PROP_SCALE)
+	_fit_scale = PROP_SCALE
+	draw_set_transform(_fit_off, 0.0, Vector2.ONE * _fit_scale)
+
+
+func _fitting_done() -> void:
+	_fit_off = Vector2.ZERO
+	_fit_scale = 1.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_helm() -> void:
 	# The wheel turns with the speed you've set: left for left, right for right, and straight up when stopped.
+	if HELM_PAINTED:
+		var c: Vector2 = HELM + Vector2(0, -HELM_RISE)
+		var squash: Vector2 = Vector2(HELM_SQUASH, 1.0)
+		if _trim("wheel", DARK) != DARK:
+			draw_set_transform(c, 0.0, squash)
+			draw_arc(Vector2.ZERO, HELM_R + 3.0, 0.0, TAU, 28, USE, 3.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var spot: Vector2 = c + Vector2.from_angle(_wheel_turn - PI * 0.5) * HELM_R * 0.92 * squash
+		draw_circle(spot, 3.2, DARK)
+		draw_circle(spot, 2.0, Color("f2c230"))
+		return
 	if _prop("wheel") != null:
 		var mid: Vector2 = HELM + Vector2(0, -HELM_RISE)
 		if not TANK_GLASS.has_area():
@@ -2080,9 +2141,9 @@ func _prop(what: String) -> Texture2D:
 
 ## A round painted prop, turned about its middle.
 func _spin_prop(tex: Texture2D, c: Vector2, r: float, turn: float, tint: Color = Color.WHITE) -> void:
-	draw_set_transform(c, turn, Vector2.ONE)
+	draw_set_transform(_fit_off + c * _fit_scale, turn, Vector2.ONE * _fit_scale)
 	draw_texture_rect(tex, Rect2(-r, -r, r * 2.0, r * 2.0), false, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform(_fit_off, 0.0, Vector2.ONE * _fit_scale)
 
 
 func _draw_painted_part(r: Rect2) -> void:
