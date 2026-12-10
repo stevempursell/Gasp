@@ -1658,6 +1658,7 @@ func _step_city(dt: float) -> void:
 		hands.city_docked = false
 		return
 	hands.city_at = _city.position
+	hud.haven = City.AT
 	hands.city_docked = at_city and docked
 	if not at_city:
 		var off: Vector2 = StormView.offset_to(flight, City.AT).rotated(-flight.lean)
@@ -1696,11 +1697,20 @@ func _grapple_city() -> void:
 	hud.say("The line's on the pier, and you're hauling in to %s." % City.NAME, 4.0)
 
 
-func _dock_city() -> void:
+## Makes the ship and the pier one floor. Tying up does this, and so does opening a voyage saved at the pier.
+func _moor() -> void:
+	grappled = true
+	at_city = true
 	docked = true
+	_city.grappled = true
 	_city.position = _city_dock()
 	_city.set_docked(true)
+	_city.reset_physics_interpolation()
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + City.QUAY_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+
+
+func _dock_city() -> void:
+	_moor()
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
 	_bump(0.2)
@@ -2275,7 +2285,8 @@ var save_file: String = Save.FILE
 ## What's kept about the trip itself, besides the ship: what you've been told, and what the ship's balanced for.
 func trip_to_save() -> Dictionary:
 	return {"next_seen": next_seen, "gathered": gathered, "breaks": breaks, "told": _told.keys(), "carried_on": _carried_on,
-		"start_weight": _start_weight, "level_moment": _level_moment, "replaced": hands.replaced, "steady": steady}
+		"start_weight": _start_weight, "level_moment": _level_moment, "replaced": hands.replaced, "steady": steady,
+		"at_city": at_city and docked}
 
 
 func trip_from_save(d: Dictionary) -> void:
@@ -2286,6 +2297,8 @@ func trip_from_save(d: Dictionary) -> void:
 	_start_weight = float(d.get("start_weight", _start_weight))
 	_level_moment = float(d.get("level_moment", _level_moment))
 	hands.replaced = int(d.get("replaced", 0))
+	if bool(d.get("at_city", false)):
+		_moor()
 	_told = {}
 	for k: Variant in d.get("told", []):
 		_told[String(k)] = true

@@ -219,6 +219,8 @@ var beacon_gives: String = "tank"
 var goal: Vector2 = World.at()
 ## A side wreck the sonar has picked up, or INF.
 var echo: Vector2 = Vector2.INF
+## Where the city is, for the scope. Off the scope until the game says.
+var haven: Vector2 = Vector2.INF
 var going: float = 0.0
 var diving: float = 0.0
 ## The stores, shown for a moment when they change.
@@ -1225,6 +1227,14 @@ func _draw_beacon() -> void:
 			var ep: Vector2 = c + (eoff / maxf(ed, 0.01)) * (r - 9.0) * ed / (ed + 30.0)
 			draw_arc(ep, 5.0, 0.0, TAU, 16, Color("9fd8e0", 0.35 + 0.25 * sin(_t * 2.2)), 1.5)
 			draw_circle(ep, 2.4, Color("9fd8e0"))
+		if haven.is_finite():
+			# A steady warm square for the city: always there to come home to.
+			var hoff: Vector2 = Vector2(haven.x - flight.x, flight.height - haven.y)
+			var hd: float = hoff.length()
+			var hp: Vector2 = c + (hoff / maxf(hd, 0.01)) * (r - 9.0) * hd / (hd + 30.0)
+			draw_rect(Rect2(hp - Vector2(4.5, 4.5), Vector2(9, 9)), INK)
+			draw_rect(Rect2(hp - Vector2(3, 3), Vector2(6, 6)), Color("ff9a5a"))
+			draw_rect(Rect2(hp - Vector2(1, 1), Vector2(2, 2)), Color("fff2cf"))
 		if show_beacon:
 			var off: Vector2 = Vector2(goal.x - flight.x, flight.height - goal.y)
 			var d: float = off.length()
