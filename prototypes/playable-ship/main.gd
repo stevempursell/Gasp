@@ -35,7 +35,7 @@ const FRONT := preload("res://sky/front.gdshader")
 ## What broke, what that's doing to the ship, and where to fit a new one. In the same order as Flight.Part.
 const BROKE: Array[Array] = [
 	["The left balloon's pipe burst", "Most of its heat sprays out on the way.", "inside the cabin"],
-	["The right balloon's pipe burst", "Most of its heat sprays out on the way.", "beside the winch"],
+	["The right balloon's pipe burst", "Most of its heat sprays out on the way.", "up by the bow"],
 	["The scoop's pipe burst", "Most of the scoop's heat sprays out on the way.", "on deck, near the gap"],
 	["The workshop's pipe burst", "Most of its heat sprays out on the way.", "beside the workbench"],
 	["The boiler's pipe burst", "The boiler can't help much, and heat sprays out.", "along the boiler's pipe"],
@@ -806,7 +806,7 @@ func _step_story(dt: float) -> void:
 	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(World.at().x) > World.at().y + 2.0:
 		_tell("enough", "There's enough heat to reach the wreck now.", 5.5)
 	if boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0:
-		_tell("wreck", "You've found the wreck. Stop with it between the corner marks, then use the winch.", 6.0)
+		_tell("wreck", "You've found the wreck. Stop beside it and throw the line from the bow.", 6.0)
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
 		_tell("no_power", "The tank's empty, so the propeller has stopped and the ship is coasting.", 4.5)
 	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
@@ -1541,7 +1541,7 @@ func grow() -> bool:
 ## What the logbook says about the new ship once her name has had its moment.
 const GREW: Dictionary[int, String] = {
 	2: "Your new ship has a real tank, a forge to make repair parts, and a scoop you can lower on a reel from the bow.",
-	3: "Your new ship has two balloons, a bridge, a cabin and a hold, a crane for salvage, and room for a boiler, which is waiting in the stores.",
+	3: "Your new ship has two balloons, a bridge, a cabin and a hold, and room for a boiler, which is waiting in the stores.",
 }
 
 
@@ -1681,7 +1681,7 @@ func objective() -> String:
 		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
 	if boiler_on_wreck():
 		if docked:
-			return "Cross to %s and bring its big crate back to your deck, keeping an eye on your air." % p["name"]
+			return "Cross to %s and open its big crate where it stands by holding %s, keeping an eye on your air." % [p["name"], hud.word_for("grab")]
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
 		var short: bool = flight.reach(World.at().x) < World.at().y
@@ -1692,7 +1692,7 @@ func objective() -> String:
 			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
 		if not Ship.HAS_CRANE:
 			return "Follow the beacon to %s, then stop beside it and throw the line from the bow." % p["name"]
-		return "Follow the beacon to %s, then stop beside it and use the winch." % p["name"]
+		return "Follow the beacon to %s, then stop beside it and throw the line from the bow." % p["name"]
 	if next_seen:
 		return "Head for %s. %s" % [World.next_place()["name"], World.next_place()["found"]]
 	if gives == "boiler":
