@@ -202,6 +202,11 @@ Each gas needs a colour **and** a pattern or symbol, so nothing depends on colou
 
 ## Making it: the art
 
+**Update, 2026-12-10 (Steve):** rooms and new ships are now modelled in Blender in game units, then painted over by
+Gemini as pixel art and cut into pieces (method in `art/blender/README.md`). All 28 room pictures were made this way,
+one room at a time inside the painted hold, with classes C to A painted from class D. Ships that already have a
+painting keep it. The template-sheet method below is how it was first planned, kept for reference.
+
 Fixed slots keep the art bounded. Each ship is painted once, and rooms are separate pieces that drop into slots. No hull is ever generated or redrawn.
 
 | Art | What's needed | Notes |
