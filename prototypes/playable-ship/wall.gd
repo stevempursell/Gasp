@@ -123,7 +123,7 @@ func _draw() -> void:
 	for b: int in cols:
 		most = maxi(most, column(b).size())
 	var board: Vector2 = Vector2(float(cols) * CARD.x + float(cols + 1) * GAP, 96.0 + float(most) * (CARD.y + GAP) + 70.0)
-	var s: float = minf(1.0, minf(size.x / (board.x + 20.0), size.y / (board.y + 20.0)))
+	var s: float = minf(1.0, minf(size.x / (board.x + 20.0), size.y / (board.y + 44.0)))
 	var origin: Vector2 = (size - board * s) * 0.5
 	draw_set_transform(origin, 0.0, Vector2.ONE * s)
 	draw_style_box(preload("res://hud.gd").plate(), Rect2(Vector2.ZERO, board).grow(14.0))

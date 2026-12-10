@@ -2192,12 +2192,7 @@ func _build_title() -> void:
 	column.add_theme_constant_override("separation", 26)
 	corner.add_child(column)
 	var panel_box: PanelContainer = PanelContainer.new()
-	var navy: StyleBoxFlat = StyleBoxFlat.new()
-	navy.bg_color = Color(0.11, 0.14, 0.2, 0.94)
-	navy.border_color = Color("9c8a6a")
-	navy.set_border_width_all(2)
-	navy.set_corner_radius_all(5)
-	navy.set_content_margin_all(12)
+	var navy: StyleBox = plate(20.0)
 	panel_box.add_theme_stylebox_override("panel", navy)
 	column.add_child(panel_box)
 	_title_panel = panel_box
@@ -2323,11 +2318,17 @@ func _title_button(list: VBoxContainer, text: String, action: Callable) -> Butto
 	plain.bg_color = Color(0, 0, 0, 0)
 	plain.border_color = Color(0.61, 0.54, 0.42, 0.35)
 	plain.border_width_bottom = 1
-	var lit: StyleBoxFlat = StyleBoxFlat.new()
-	lit.bg_color = Color(0.56, 0.54, 0.47, 0.9)
-	lit.border_color = Color("cdbb93")
-	lit.set_border_width_all(1)
-	lit.set_corner_radius_all(4)
+	var lit: StyleBox
+	if ResourceLoader.exists("res://pictures/hud/button.png"):
+		var plank: StyleBoxTexture = StyleBoxTexture.new()
+		plank.texture = load("res://pictures/hud/button.png")
+		plank.set_texture_margin_all(16.0)
+		plank.modulate_color = Color(1.1, 1.05, 0.96)
+		lit = plank
+	else:
+		var flat: StyleBoxFlat = StyleBoxFlat.new()
+		flat.bg_color = Color(0.56, 0.54, 0.47, 0.9)
+		lit = flat
 	for which: String in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(which, plain)
 	b.add_theme_stylebox_override("focus", lit)

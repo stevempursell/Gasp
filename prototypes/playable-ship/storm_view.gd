@@ -287,19 +287,23 @@ static var _raft_picture: Texture2D = null
 static var _flagship_picture: Texture2D = null
 
 
+## Where the flagship's masthead lamp hangs from the place you stop at, so your ship lies beside her and not across her.
+const FLAGSHIP_OFF := Vector2(900.0, -70.0)
+
+
 ## The flagship Ardent Lamp, moored at the bottom of the storm. The Deep Light is the lamp at her masthead.
 func _draw_flagship(light: Vector2) -> void:
 	if _flagship_picture == null and ResourceLoader.exists("res://pictures/flagship.png"):
 		_flagship_picture = load("res://pictures/flagship.png")
 	if _flagship_picture == null or absf(light.x) > 4200.0 or absf(light.y) > 2800.0:
 		return
-	draw_set_transform(light + Vector2(0, sin(_t * 0.5) * 4.0), sin(_t * 0.3) * 0.01, Vector2.ONE)
-	draw_texture_rect(_flagship_picture, Rect2(-454.0, -58.0, 900.0, 611.0), false, FAR.darkened(0.08))
+	draw_set_transform(light + FLAGSHIP_OFF + Vector2(0, sin(_t * 0.5) * 4.0), sin(_t * 0.3) * 0.01, Vector2.ONE)
+	draw_texture_rect(_flagship_picture, Rect2(-454.0, -58.0, 900.0, 611.0), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 ## Things moored behind your ship are a little paler and bluer than she is, so she stands in front of them.
 const FAR := Color(0.84, 0.87, 0.95)
 ## Where the rafts moor beside the Deep Light once they've come down, from the light, in pixels.
-const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(720, -110)]
+const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(-1380, -30)]
 
 
 ## The rafts: families moored together in the calm air. Each floats where it is until you've told it to come down.
@@ -428,6 +432,15 @@ func _draw_light(w: Vector2) -> void:
 	if absf(w.x) > 5200.0 or absf(w.y) > 3600.0:
 		return
 	var glow: float = 0.8 + 0.2 * sin(_t * 1.1)
+	if _flagship_picture != null:
+		# The painted flagship carries the lamp, so only its light is added, where her masthead is.
+		var lamp: Vector2 = w + FLAGSHIP_OFF + Vector2(0, sin(_t * 0.5) * 4.0)
+		for k: int in 7:
+			draw_circle(lamp, 760.0 - 100.0 * float(k), Color(1.0, 0.74, 0.4, 0.07 * glow))
+		draw_circle(lamp, 64.0 + 8.0 * sin(_t * 2.0), Color(1.0, 0.8, 0.45, 0.3))
+		draw_circle(lamp, 34.0 + 5.0 * sin(_t * 2.0), Color(1.0, 0.86, 0.55, 0.5))
+		draw_circle(lamp, 15.0, Color(1.0, 0.97, 0.85, 0.95))
+		return
 	for k: int in 7:
 		draw_circle(w, 760.0 - 100.0 * float(k), Color(1.0, 0.74, 0.4, 0.07 * glow))
 	draw_set_transform(w + Vector2(0, sin(_t * 0.5) * 6.0), 0.0, Vector2(1.5, 1.5))
