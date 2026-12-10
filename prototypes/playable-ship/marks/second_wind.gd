@@ -120,6 +120,14 @@ static func fit() -> void:
 	Ship.HAS_REEL = true
 	# Her pipes are painted on, so the game draws none of its own.
 	Ship.PIPE_ROUTES = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	var at: Vector2 = Ship.PAINTED_AT.position
+	var k: Vector2 = Ship.PAINTED_AT.size / Vector2(1471, 1389)
+	Ship.TRACE_ROUTES = [
+		PackedVector2Array([at + Vector2(702, 681) * k, at + Vector2(710, 641) * k, at + Vector2(746, 623) * k, at + Vector2(812, 663) * k, at + Vector2(871, 659) * k, at + Vector2(889, 630) * k, at + Vector2(889, 600) * k]),
+		PackedVector2Array([at + Vector2(702, 681) * k, at + Vector2(710, 641) * k, at + Vector2(746, 623) * k, at + Vector2(812, 663) * k, at + Vector2(871, 659) * k, at + Vector2(889, 630) * k, at + Vector2(889, 600) * k]),
+		PackedVector2Array(),
+		PackedVector2Array(),
+		PackedVector2Array()]
 	# Where pipe can run.
 	Pipes.LEFT = -16
 	Pipes.RIGHT = 16

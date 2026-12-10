@@ -109,6 +109,9 @@ const USE_PALE := Color("fff0c8")
 ## The stores' ledger, on the wall of the hold until the store room's built.
 static var LEDGER := Rect2(100, 98, 34, 50)
 ## Which of PIPE_ROUTES each control works, so the pipe can light up when you're at it.
+## Where a painted pipe or hose runs, for ships whose pipes are part of the painting, so it can still light up
+## when you stand at its control. Same order as PIPE_ROUTES, and empty where there is nothing to light.
+static var TRACE_ROUTES: Array[PackedVector2Array] = []
 static var TRACES: Dictionary[String, int] = {"crank_left": 0, "crank_right": 1, "valve": 2, "wheel": 3, "scoop": 4}
 ## What's at the far end of each of PIPE_ROUTES, for the tag that shows there.
 const FEEDS: Array[String] = ["Left balloon", "Right balloon", "Forge", "Propeller", "Tank"]
@@ -1396,18 +1399,26 @@ func _hose(pts: PackedVector2Array, from: int, seed: int) -> PackedVector2Array:
 
 
 ## Lights a pipe from the tank to what it feeds, with a tag at the far end that names it.
-func _draw_trace(pts: PackedVector2Array, k: int) -> void:
+func _draw_trace(pts: PackedVector2Array, k: int, on: CanvasItem = null) -> void:
+	if on == null:
+		on = self
 	var pulse: float = 0.55 + 0.25 * sin(_t * 4.0)
-	draw_polyline(pts, Color(1.0, 0.92, 0.6, pulse * 0.5), 15.0)
-	draw_polyline(pts, Color(1.0, 0.97, 0.8, pulse), 2.0)
+	if on != self:
+		# Over a painted hose the light has to be stronger to read.
+		pulse = 0.8 + 0.2 * sin(_t * 4.0)
+		on.draw_polyline(pts, Color(1.0, 0.8, 0.4, 0.35), 9.0)
+	on.draw_polyline(pts, Color(1.0, 0.92, 0.6, pulse * 0.5), 15.0)
+	on.draw_polyline(pts, Color(1.0, 0.97, 0.8, pulse), 2.0)
 	var end: Vector2 = pts[pts.size() - 1]
-	draw_arc(end, 13.0 + 2.0 * sin(_t * 4.0), 0.0, TAU, 24, Color(1.0, 0.95, 0.7, 0.9), 2.5)
+	on.draw_arc(end, 13.0 + 2.0 * sin(_t * 4.0), 0.0, TAU, 24, Color(1.0, 0.95, 0.7, 0.9), 2.5)
 	var font: Font = ThemeDB.fallback_font
 	var words: String = FEEDS[k] if k < FEEDS.size() else ""
+	if BAG_COUNT == 1 and k < 2:
+		words = "Balloon"
 	var w: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var at: Vector2 = end + Vector2(-w * 0.5, -22.0)
-	draw_rect(Rect2(at + Vector2(-5, -13), Vector2(w + 10.0, 18.0)), Color(0.09, 0.085, 0.11, 0.85))
-	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff4dc"))
+	on.draw_rect(Rect2(at + Vector2(-5, -13), Vector2(w + 10.0, 18.0)), Color(0.09, 0.085, 0.11, 0.85))
+	on.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff4dc"))
 
 
 ## A crank with a dial. The needle is where it's set, and the filled part is how hot the balloon is now.
@@ -2052,6 +2063,9 @@ func _draw_marks() -> void:
 		if outline.has("tip"):
 			_draw_tip(Vector2(r.get_center().x, r.position.y - 22.0), outline["tip"])
 	_draw_pipe_aim()
+	# A painted hose lights from this layer, over the painting it is part of.
+	if trace >= 0 and trace < TRACE_ROUTES.size() and TRACE_ROUTES[trace].size() >= 2 and PIPE_ROUTES[trace].size() < 2:
+		_draw_trace(TRACE_ROUTES[trace], trace, _marks)
 	# Only what you're using is marked. What's in reach just has its key above it.
 	if not lit.is_empty() and is_held and frames:
 		_draw_held(lit)

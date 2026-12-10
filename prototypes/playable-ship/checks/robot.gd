@@ -4948,6 +4948,9 @@ func _demo_gasp() -> void:
 	await shot("gasp")
 	await take_wheel()
 	await wait(1.0)
+	game.player.position.x = Ship.CRANK_LEFT.x
+	await wait(0.8)
+	await shot("gasp-crank")
 	await shot("gasp-wheel")
 	game.start_mark = 3
 
@@ -5684,6 +5687,10 @@ func _demo_wind() -> void:
 	game.restart()
 	await wait(1.5)
 	await shot("wind-01-deck")
+	# At the burner's crank, where the hose up to the burner should light.
+	game.player.position.x = Ship.CRANK_LEFT.x
+	await wait(0.8)
+	await shot("wind-01b-crank")
 	await take_wheel()
 	await wait(1.0)
 	await shot("wind-02-wheel")

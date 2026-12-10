@@ -114,6 +114,7 @@ static func fit() -> void:
 	Ship.TANK_GLASS = Rect2()
 	Ship.LINE_AT = Vector2.ZERO
 	Ship.AIR_NAME = "Cabin air"
+	Ship.TRACE_ROUTES = []
 	Ship.PIPE_ROUTES = [
 		PackedVector2Array([Vector2(-170, 34), Vector2(-420, 34), Vector2(-420, -215), Vector2(-464, -240)]),
 		PackedVector2Array([Vector2(-170, 34), Vector2(118, 34), Vector2(118, -178), Vector2(286, -178), Vector2(286, -204)]),
