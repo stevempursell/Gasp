@@ -142,10 +142,25 @@ func _draw_air_tank() -> void:
 		draw_circle(dot, 3.0, Color("9fe6ff") if scoop_to == 1 else AMBER)
 
 
+## The hull: a third bar with the ship's own supplies, top left. It drops as parts break.
+func _draw_hull_bar() -> void:
+	var y: float = 54.0 if air_tank >= 0.0 else 42.0
+	var bar: Rect2 = Rect2(46.0, y, 186.0, 6.0)
+	draw_rect(bar.grow(2.0), Color(INK, 0.85))
+	draw_rect(bar, Color("2e2a26"))
+	var col: Color = Color("dba54e") if integrity > 0.5 else Color("d2603f").lerp(CREAM, 0.25 + 0.25 * sin(_t * 6.0))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(integrity, 0.0, 1.0), bar.size.y)), col)
+	draw_string(_font, Vector2(16.0, y + 8.0), "Hull", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
+
+
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
-func _draw_goal() -> void:
+func _goal_box() -> Rect2:
 	var ws: Vector2 = _text_size(goal_line, 13)
-	var box: Rect2 = Rect2(16.0, 58.0 if air_tank >= 0.0 else 52.0, ws.x + 34.0, ws.y + 8.0)
+	return Rect2(16.0, 70.0 if air_tank >= 0.0 else 58.0, ws.x + 34.0, ws.y + 8.0)
+
+
+func _draw_goal() -> void:
+	var box: Rect2 = _goal_box()
 	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
 	var col: Color = AMBER if goal_ready else Color(CREAM, 0.86)
 	# A little hull with an arrow over it: she grows.
@@ -971,23 +986,24 @@ func _sky_text(text: String, p: Vector2, font_size: int, color: Color, box: Rect
 func _draw_vitals() -> void:
 	var low: bool = air_shown and air < 0.3
 	var air_col: Color = Color("8fcbbd") if not low else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
-	var hull_col: Color = Color("dba54e") if integrity > 0.5 else Color("d2603f")
+	_draw_hull_bar()
+	# Your own breath only comes up when it's in question: on the mask or helmet, or once it's dropping.
+	if not air_shown:
+		return
 	var y: float = size.y - 86.0
-	boxes.append(Rect2(12, y - 44.0, 190, 124))
-	_dial(Vector2(56, y), air, air_col, "O2", air_from)
-	_dial(Vector2(146, y), integrity, hull_col, "%d%%" % int(round(integrity * 100.0)), "")
-	_piece("hull", Vector2(146, y + 53.0), 14.0)
+	boxes.append(Rect2(12, y - 44.0, 100, 124))
+	_dial(Vector2(56, y), air, air_col, "Breath", air_from, 13)
 
 
-func _dial(c: Vector2, full: float, col: Color, inside: String, under: String) -> void:
+func _dial(c: Vector2, full: float, col: Color, inside: String, under: String, font_size: int = 17) -> void:
 	var box: Rect2 = Rect2(c - Vector2(40, 40), Vector2(80, 104))
 	_piece("dial", c, 82.0)
 	var k: float = clampf(full, 0.0, 1.0)
 	if k > 0.005:
 		draw_arc(c, 27.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, col, 7.5)
 		draw_arc(c, 30.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, Color(1, 1, 1, 0.22), 1.5)
-	var ts: Vector2 = _text_size(inside, 17)
-	_text(inside, c - ts * 0.5, 17, INK, _own_room(inside, c - ts * 0.5, 17))
+	var ts: Vector2 = _text_size(inside, font_size)
+	_text(inside, c - ts * 0.5, font_size, INK, _own_room(inside, c - ts * 0.5, font_size))
 	if under != "":
 		var us: Vector2 = _text_size(under, 14)
 		_sky_text(under, Vector2(maxf(17.0, c.x - us.x * 0.5), c.y + 43.0), 14, CREAM, box)
@@ -1016,6 +1032,10 @@ func _depth_colour(height: float) -> Color:
 
 func _draw_height() -> void:
 	boxes.append(Rect2(CHART.position - Vector2(8, 10), Vector2(52, CHART.size.y + 20.0)))
+	# The bars and the goal line are drawn later, and the labels beside the tube must keep clear of them.
+	boxes.append(Rect2(12, 10, 380, 56))
+	if goal_line != "":
+		boxes.append(_goal_box().grow(3.0))
 	# The painted tube: its caps keep their shape and the glass between them stretches.
 	var tube: Texture2D = _pic("tube")
 	var tw: float = 20.0

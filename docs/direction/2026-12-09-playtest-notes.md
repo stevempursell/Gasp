@@ -281,3 +281,14 @@ Seen while doing it, not fixed: you can walk straight off the Second Wind's ster
   into something new" and "a bigger ship", with no wreck names.
 - `--demo=film` with `--write-movie` records the robot's whole voyage. `clips/voyage-after-0.0.3.mp4`.
 - Seen in the video: the "new beacon" message comes up under the new ship's name; it should wait like the others.
+
+## HUD: the ship's bars up top, your breath below (2026-12-09, Steve: "All three")
+
+Steve asked what the two bottom-left dials were for and how a player would tell them from the top bars. They couldn't:
+two things were labelled "O2". Now:
+- Top left is the ship: heat, oxygen tank (small ships), and a new Hull bar that drops as parts break.
+- Bottom left is you: one dial labelled "Breath", shown only on the mask or helmet or once it's dropping. Hidden
+  while you're breathing tank or cabin air and it's full.
+- The hull dial is gone. Labels beside the depth tube keep clear of the bars and the goal line.
+Also this evening: no crane hook drawn beside ships with no crane; the sonar set's horn swings; the video robot
+starts without the sonar set, as a player does.
