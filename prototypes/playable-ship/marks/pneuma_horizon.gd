@@ -100,6 +100,7 @@ static func fit() -> void:
 	Ship.WINCH_START_X = 230.0
 	Ship.VIEW_REST = Vector2(50, -110)
 	Ship.PAINTED_FILE = "res://pictures/ship.png"
+	Ship.FRONT_FILE = ""
 	Ship.PAINTED_AT = Rect2(-734, -459, 1376, 768)
 	Ship.HAS_UPPER = true
 	Ship.HAS_HOLD = true

@@ -241,6 +241,11 @@ var _wheel_turn: float = 0.0
 var _glow: GradientTexture2D
 var _lights: Node2D
 var _bag_glow: Node2D
+## The parts of the painting nearest the viewer (near rail, hull, near ropes), drawn again over whoever is on deck.
+static var FRONT_FILE: String = ""
+var _front: Node2D
+var _front_pic: Texture2D = null
+var _front_from: String = ""
 var _bag_glow_mat: ShaderMaterial
 const BAG_GLOW_CODE := """
 shader_type canvas_item;
@@ -283,6 +288,10 @@ func _ready() -> void:
 	_lights.material = mat
 	_lights.draw.connect(_draw_lights)
 	add_child(_lights)
+	_front = Node2D.new()
+	_front.z_index = 7
+	_front.draw.connect(_draw_front)
+	add_child(_front)
 	# The burner's firelight on the underside of the balloon: the painting drawn again, lit only near the flame.
 	_bag_glow = Node2D.new()
 	_bag_glow.z_index = 7
@@ -449,6 +458,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	_lights.queue_redraw()
 	_bag_glow.queue_redraw()
+	_front.queue_redraw()
 	_marks.queue_redraw()
 
 
@@ -472,6 +482,14 @@ func _lamp_end(i: int) -> Vector2:
 
 func _light(at: Vector2, r: float, color: Color) -> void:
 	_lights.draw_texture_rect(_glow, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, color)
+
+
+func _draw_front() -> void:
+	if _front_from != FRONT_FILE:
+		_front_from = FRONT_FILE
+		_front_pic = load(FRONT_FILE) if FRONT_FILE != "" and ResourceLoader.exists(FRONT_FILE) else null
+	if _front_pic != null and _painted != null:
+		_front.draw_texture_rect(_front_pic, PAINTED_AT, false)
 
 
 func _burner_at(s: float) -> Vector2:

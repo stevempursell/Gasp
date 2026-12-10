@@ -95,6 +95,7 @@ static func fit() -> void:
 	Ship.WHEEL_GO = "Go to the wheel under the awning"
 	Ship.NAME = "The First Gasp"
 	Ship.PAINTED_FILE = "res://pictures/first_gasp.png"
+	Ship.FRONT_FILE = "res://pictures/first_gasp_front.png"
 	Ship.PAINTED_AT = Rect2(-259.2, -358.6, 522.0, 483.1)
 	Ship.CARGO_START = [
 		[Crate.Kind.APPLES, Vector2(-200, 0)],
