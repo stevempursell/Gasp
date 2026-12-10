@@ -1902,7 +1902,8 @@ func _draw_refit() -> void:
 
 
 func _draw_hook() -> void:
-	if not HAS_CRANE and not Flight.SCOOP_FIXED:
+	# A ship with no crane has no trolley and no hook to draw.
+	if not HAS_CRANE:
 		return
 	var trolley: Vector2 = hook_from
 	if _painted != null:
