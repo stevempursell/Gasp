@@ -211,7 +211,7 @@ func things(everything: bool = false) -> Array[Thing]:
 	if city_docked:
 		for s: Dictionary in City.SERVICES:
 			var stand: Vector2 = city_at + Vector2(float(s["x"]), 0.0)
-			out.append(_thing("city_" + String(s["key"]), stand, stand + Vector2(0, -45), Vector2(90, 100)))
+			out.append(_thing("city_" + String(s["key"]), stand, stand + Vector2(0, -45), Vector2(70, 100)))
 	if refit_ready:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:

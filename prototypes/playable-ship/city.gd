@@ -14,36 +14,38 @@ const FLUE := "the Deep Flue"
 ## Where it floats on the voyage (the left end of its pier).
 const AT := Vector2(62.0, 52.0)
 ## How the painting sits round the pier's end, and how far along you can walk.
-const PICTURE := Rect2(-15.6, -784.2, 2129.9, 1188.7)
-const QUAY_RIGHT := 2097.0
+const PICTURE := Rect2(-12.9, -648.4, 1761.3, 983.0)
+const QUAY_RIGHT := 1734.0
 ## The skyline behind: its foot is hidden by the waterfront, and it thins into haze at its edges.
 const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
 const REACH := Vector2(1100.0, 420.0)
-const BUBBLE := Rect2(-900.0, -2800.0, 4900.0, 3500.0)
+const BUBBLE := Rect2(-480.0, -1050.0, 2700.0, 1700.0)
+## The pale far city behind is put away for now (Steve, 2026-12-09); the painting is kept.
+const SHOW_SKYLINE := false
 
 ## Every stall along the promenade, left to right. "open" ones do something. The shut ones are room for services
 ## to come: each only needs its "open" set and something to do in main.gd's _on_city().
 const SERVICES: Array[Dictionary] = [
-	{"key": "jobs", "name": "Mission office", "x": 369.0, "open": true, "do": "Read the mission board", "sign": Vector2(368, -167), "px": 15, "wide": 130.0},
-	{"key": "repair", "name": "Shipwright's yard", "x": 647.0, "open": true, "do": "Have her mended", "sign": Vector2(635, -176), "px": 11, "wide": 104.0},
-	{"key": "fuel", "name": "Flue station", "x": 957.0, "open": true, "do": "Fill her tanks", "sign": Vector2(957, -227), "px": 13, "board": true},
-	{"key": "chandler", "name": "Chandler", "x": 1173.0, "open": false, "do": "Read the notice",
+	{"key": "jobs", "name": "Mission office", "x": 305.0, "open": true, "do": "Read the mission board", "sign": Vector2(304, -138), "px": 12, "wide": 107.0},
+	{"key": "repair", "name": "Shipwright's yard", "x": 535.0, "open": true, "do": "Have her mended", "sign": Vector2(525, -146), "px": 9, "wide": 86.0},
+	{"key": "fuel", "name": "Flue station", "x": 791.0, "open": true, "do": "Fill her tanks", "sign": Vector2(791, -188), "px": 11, "board": true},
+	{"key": "chandler", "name": "Chandler", "x": 970.0, "open": false, "do": "Read the notice",
 		"shut": "The chandler's shutter is down, and a chalked note says they'll trade stores again once the supply runs start."},
-	{"key": "charts", "name": "Chart room", "x": 1282.0, "open": false, "do": "Read the notice", "sign": Vector2(1282, -145), "px": 9, "wide": 69.0,
+	{"key": "charts", "name": "Chart room", "x": 1060.0, "open": false, "do": "Read the notice", "sign": Vector2(1060, -120), "px": 7, "wide": 57.0,
 		"shut": "The chart room is shut. A card on the shutter says the cartographer is away sounding the lower bands."},
-	{"key": "outfitter", "name": "Outfitter", "x": 1391.0, "open": false, "do": "Read the notice",
+	{"key": "outfitter", "name": "Outfitter", "x": 1150.0, "open": false, "do": "Read the notice",
 		"shut": "The outfitter's shutter is down. Somebody has scratched 'back when there's iron' into the paint."},
-	{"key": "kettle", "name": "The Kettle", "x": 1595.0, "open": false, "do": "Look in at the Kettle", "sign": Vector2(1571, -169), "px": 14, "wide": 92.0, "says": "The Kettle",
+	{"key": "kettle", "name": "The Kettle", "x": 1319.0, "open": false, "do": "Look in at the Kettle", "sign": Vector2(1299, -140), "px": 11, "wide": 76.0, "says": "The Kettle",
 		"shut": "The Kettle's table is out, but Odile says there's nothing on the menu until somebody brings her fish."},
-	{"key": "lodgings", "name": "Lodgings", "x": 2051.0, "open": false, "do": "Knock", "sign": Vector2(2050, -171), "px": 11, "wide": 87.0, "says": "Rooms to let",
+	{"key": "lodgings", "name": "Lodgings", "x": 1696.0, "open": false, "do": "Knock", "sign": Vector2(1695, -141), "px": 9, "wide": 72.0, "says": "Rooms to let",
 		"shut": "A card in the window says rooms to let, ask within. You knock, and nobody comes yet."},
 ]
 
 ## The lift engines under the keel and the top of the Deep Flue, for their glow.
-const ENGINES: Array[Vector2] = [Vector2(400.0, 126.0), Vector2(562.0, 141.0), Vector2(718.0, 152.0),
-	Vector2(1446.0, 152.0), Vector2(1602.0, 141.0), Vector2(1742.0, 126.0)]
-const FLUE_AT := Vector2(1076.0, 193.0)
+const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), Vector2(594.0, 126.0),
+	Vector2(1196.0, 126.0), Vector2(1325.0, 117.0), Vector2(1440.0, 104.0)]
+const FLUE_AT := Vector2(890.0, 160.0)
 
 var docked: bool = false
 ## How close the ship's bow is, for the line drawn to it while you haul in.
@@ -117,9 +119,9 @@ func _people_out() -> void:
 	rng.seed = 7
 	# The harbourmaster, the shipwright and the engineer keep to their own stalls.
 	for i: int in 3:
-		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 46.0, "home": float(SERVICES[i]["x"]) + 46.0, "roam": 18.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
+		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 38.0, "home": float(SERVICES[i]["x"]) + 38.0, "roam": 14.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
 	for i: int in range(3, _people.size()):
-		var x: float = rng.randf_range(286.0, QUAY_RIGHT - 80.0)
+		var x: float = rng.randf_range(236.0, QUAY_RIGHT - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 	# A few more of the same faces further along, so the place feels lived in.
 	for i: int in [4, 7, 3, 6]:
@@ -141,7 +143,7 @@ func _process(dt: float) -> void:
 				f["wait"] = 1.5 + fmod(absf(float(f["x"])) * 0.37 + _t, 4.0)
 			else:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
-				to = clampf(to, 260.0, QUAY_RIGHT - 40.0)
+				to = clampf(to, 215.0, QUAY_RIGHT - 30.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
 				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))
@@ -165,19 +167,20 @@ func set_docked(on: bool) -> void:
 func _draw() -> void:
 	# The rest of the city climbs away behind the waterfront, far taller and wider than it, pale with distance.
 	if _skyline != null:
-		draw_texture_rect(_skyline, SKYLINE, false)
+		if SHOW_SKYLINE:
+			draw_texture_rect(_skyline, SKYLINE, false)
 	if _picture != null:
 		# The Flue carries on down out of sight: an iron shaft with a lit slit, darkening as it goes.
-		var top: float = 300.0
+		var top: float = 250.0
 		for n: int in 24:
 			var shade: float = pow(0.9, float(n))
 			var y: float = top + float(n) * 120.0
-			draw_rect(Rect2(FLUE_AT.x - 104.0, y, 208.0, 121.0), Color(0.2 * shade, 0.12 * shade, 0.11 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 104.0, y, 14.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
-			draw_rect(Rect2(FLUE_AT.x + 90.0, y, 14.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 16.0, y, 32.0, 121.0), Color(0.85 * shade, 0.2 * shade, 0.1 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 5.0, y, 10.0, 121.0), Color(1.0 * shade, 0.45 * shade, 0.2 * shade))
-			draw_rect(Rect2(FLUE_AT.x - 114.0, y + 96.0, 228.0, 18.0), Color(0.14 * shade, 0.09 * shade, 0.08 * shade))
+			draw_rect(Rect2(FLUE_AT.x - 86.0, y, 172.0, 121.0), Color(0.2 * shade, 0.12 * shade, 0.11 * shade))
+			draw_rect(Rect2(FLUE_AT.x - 86.0, y, 12.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
+			draw_rect(Rect2(FLUE_AT.x + 74.0, y, 12.0, 121.0), Color(0.11 * shade, 0.07 * shade, 0.07 * shade))
+			draw_rect(Rect2(FLUE_AT.x - 13.0, y, 26.0, 121.0), Color(0.85 * shade, 0.2 * shade, 0.1 * shade))
+			draw_rect(Rect2(FLUE_AT.x - 4.0, y, 8.0, 121.0), Color(1.0 * shade, 0.45 * shade, 0.2 * shade))
+			draw_rect(Rect2(FLUE_AT.x - 95.0, y + 96.0, 190.0, 18.0), Color(0.14 * shade, 0.09 * shade, 0.08 * shade))
 		draw_texture_rect(_picture, PICTURE, false)
 	_draw_signs()
 	_draw_people()
