@@ -10,6 +10,14 @@ outline style or tool that gets closest to it.
 Steve's current direction is in [the art restart](../direction/2026-12-08-art-restart.md), including the
 "illustrated pixel art" direction being tried now. Steve's words there win over anything else.
 
+## How ship art is made (Steve, 2026-12-10)
+
+Ships, their rooms and their parts are modelled in Blender in the game's own measurements, rendered, and painted
+over by Gemini as pixel art in the ship's own style, then cut into layers and pieces. The Second Wind's hold is the
+goal: the "right side" Steve picked, painted from the render, not the render with a light paint pass. Anything
+framing a room must look part of the hull: her own top plank runs over the hold and the posts tuck under it. The
+method, scripts and renders are in `art/blender/` (see its README).
+
 ## What the new plan needs painted (from 2026-12-10)
 Steve approved the open-sky progression plan, and [its art section](../progression-proposal.md) says what's wanted. Each
 ship is painted once, and rooms are separate pieces that drop into fixed slots, so no hull is ever generated or redrawn.

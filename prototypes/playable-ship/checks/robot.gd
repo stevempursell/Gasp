@@ -6153,6 +6153,30 @@ func _demo_loopfilm() -> void:
 	await wait(4.0)
 
 
+## Pictures of the Second Wind's hold with different rooms fitted, to see each one in the hull's frame.
+func _demo_roomset() -> void:
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game.new_voyage()
+	await wait(2.0)
+	var f: Flight = game.flight
+	game.hud.visible = false
+	game.zoom_fixed = 1.6
+	game.look_fixed = Vector2(63.0, 20.0)
+	var sets: Array = [
+		[{"room": "boiler", "class": "d"}, {"room": "sonar", "class": "d"}, {"room": "storm", "class": "b"}],
+		[{"room": "tank", "class": "c"}, {"room": "map", "class": "a"}, {"room": "forge", "class": "d"}],
+		[{"room": "boiler", "class": "b"}, {"room": "cargo", "class": "d"}, {}]]
+	for i: int in sets.size():
+		f.rooms.assign(sets[i])
+		game.ship.queue_redraw()
+		await wait(1.5)
+		await shot("set-%d" % (i + 1))
+	game.zoom_fixed = 0.0
+	game.look_fixed = Vector2.INF
+
+
 ## Walks to the mission office and takes one job from its board, slowly enough to read.
 func _take_from_board(dock: Vector2, key: String) -> void:
 	await run_to(dock.x + 305.0, 20.0)

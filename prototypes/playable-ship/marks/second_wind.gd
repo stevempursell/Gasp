@@ -106,6 +106,7 @@ static func fit() -> void:
 	Ship.HOSES = 1
 	Ship.DAVITS = []
 	Ship.FRONT_FILE = "res://pictures/second_wind_front.png"
+	Ship.FRONT_OPEN = true
 	Ship.PAINTED_AT = Rect2(-358.4, -492.1, 735.7, 694.4)
 	Ship.CARGO_START = [
 		[Crate.Kind.APPLES, Vector2(-150, 0)],
