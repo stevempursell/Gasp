@@ -428,12 +428,7 @@ func _build_menu() -> void:
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.94)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(26)
-	style.border_color = Color("c08a55")
-	style.set_border_width_all(3)
+	var style: StyleBox = plate(30.0)
 	_menu.add_theme_stylebox_override("panel", style)
 	add_child(_menu)
 	var list: VBoxContainer = VBoxContainer.new()
@@ -487,12 +482,7 @@ func _menu_box() -> PanelContainer:
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.97)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(24)
-	style.border_color = Color("c08a55")
-	style.set_border_width_all(3)
+	var style: StyleBox = plate(28.0)
 	box.add_theme_stylebox_override("panel", style)
 	add_child(box)
 	return box
@@ -857,17 +847,27 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.45))
 
 
-## Every menu sits on the same quiet plate: dark, slightly see-through, with one thin pale line round it.
+## Every menu sits on the same painted plate: dark navy board in a riveted brass frame, like the rest of the HUD.
+## "inside" is how far the contents keep clear of the frame.
+static func plate(inside: float = 26.0) -> StyleBox:
+	if not ResourceLoader.exists("res://pictures/hud/panel.png"):
+		var flat: StyleBoxFlat = StyleBoxFlat.new()
+		flat.bg_color = Color(0.09, 0.085, 0.11, 0.94)
+		flat.border_color = Color("c08a55")
+		flat.set_border_width_all(3)
+		flat.set_content_margin_all(inside)
+		return flat
+	var s: StyleBoxTexture = StyleBoxTexture.new()
+	s.texture = load("res://pictures/hud/panel.png")
+	s.set_texture_margin_all(48.0)
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	s.set_content_margin_all(inside)
+	return s
+
+
 func _panel_frame(r: Rect2) -> void:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = Color(0.09, 0.085, 0.11, 0.84)
-	s.set_corner_radius_all(8)
-	s.border_color = Color(PAPER, 0.28)
-	s.set_border_width_all(1)
-	s.shadow_color = Color(0, 0, 0, 0.3)
-	s.shadow_size = 10
-	s.anti_aliasing = true
-	draw_style_box(s, r)
+	draw_style_box(plate(), r.grow(6.0))
 
 
 ## Every menu is at least this wide, so they all read as the same thing.
@@ -2103,12 +2103,7 @@ func _box() -> PanelContainer:
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.94)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(26)
-	style.border_color = Color("c08a55")
-	style.set_border_width_all(3)
+	var style: StyleBox = plate(30.0)
 	box.add_theme_stylebox_override("panel", style)
 	add_child(box)
 	return box

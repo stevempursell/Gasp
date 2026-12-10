@@ -98,8 +98,7 @@ func _draw() -> void:
 	var s: float = minf(1.0, minf(size.x / (board.x + 20.0), size.y / (board.y + 20.0)))
 	var origin: Vector2 = (size - board * s) * 0.5
 	draw_set_transform(origin, 0.0, Vector2.ONE * s)
-	draw_rect(Rect2(Vector2.ZERO, board).grow(4.0), BRASS)
-	draw_rect(Rect2(Vector2.ZERO, board), Color("2a2230"))
+	draw_style_box(preload("res://hud.gd").plate(), Rect2(Vector2.ZERO, board).grow(14.0))
 	_words("Jobs for the rafts" if raft == "" else "Jobs at %s" % raft, Vector2(GAP, 8.0), 26, GOLD)
 	var known: String = "Nobody up here knows you yet." if flight.standing == 0 else ("You've done one job so far." if flight.standing == 1 else "You've done %d jobs, and people talk about you." % flight.standing)
 	_words(known, Vector2(GAP, 40.0), 15, Color(PAPER, 0.8))
