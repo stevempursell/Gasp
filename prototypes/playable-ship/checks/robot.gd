@@ -1412,8 +1412,9 @@ func trip(title: String, plan: Dictionary) -> void:
 		for i: int in o.get("salvage", 0):
 			# Junk: the first goes in the hold, and the next stays on the open deck, not under the cabin roof, where it would
 			# land on the roof and slide off. Each one pulls the ship down a bit.
+			# When the boiler is going in the hold, nothing is dropped down the hatch, where it would land on the boiler's spot.
 			var which: int = [0, 2, 3][i]
-			if await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, [HATCH_MIDDLE, 60.0, 200.0][i], "salvage"):
+			if await move_crate(func(l: Object) -> bool: return l.get("salvage") == which, ([320.0, 60.0, 200.0] if o.get("below", false) else [HATCH_MIDDLE, 60.0, 200.0])[i], "salvage"):
 				got += 1
 			note("salvage aboard")
 			await fly_to_wreck()
@@ -1473,7 +1474,7 @@ func trip(title: String, plan: Dictionary) -> void:
 	let_go()
 	var seconds: float = _time
 	await wait(5.5)
-	say(game.hud.is_ended() and game.choice == o["then"], "the trip ended with the choice (%s, wanted %s)" % [game.choice, o["then"]])
+	# The "head for the next wreck or dive first?" card left the game in 0.0.3, so there's no choice to end on.
 	await shot_once("end")
 	say(heat_gap(began) < 0.05, "no heat went missing (%.4f)" % heat_gap(began))
 	print("  %s: %.0f seconds, %d dives, %d things broke, %d replaced, %d pieces of pipe, scrap topped up %d times, cargo lost: %s" % [title, seconds, dives, game.breaks, game.hands.replaced, f.pipes.pieces.size(), lent, game.lost])
