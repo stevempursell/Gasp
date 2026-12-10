@@ -1809,7 +1809,7 @@ func _pipe_words() -> String:
 ## What the logbook says to do now.
 func objective() -> String:
 	if at_city and docked:
-		return "You're tied up at %s. The mission office, the shipwright and the Flue station are along the promenade, and you can cast off from the wheel when you're ready." % City.NAME
+		return "You're tied up at %s. The mission office, the shipwright and the Flue station are along the boardwalk, and you can cast off from the wheel when you're ready." % City.NAME
 	if World.ended:
 		return _after_voyage()
 	var p: Dictionary = World.place()

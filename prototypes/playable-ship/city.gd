@@ -14,8 +14,8 @@ const FLUE := "the Deep Flue"
 ## Where it floats on the voyage (the left end of its pier).
 const AT := Vector2(62.0, 52.0)
 ## How the painting sits round the pier's end, and how far along you can walk.
-const PICTURE := Rect2(-16.8, -786.0, 2300.0, 1283.6)
-const QUAY_RIGHT := 2150.0
+const PICTURE := Rect2(-21.9, -805.2, 2240.0, 1250.2)
+const QUAY_RIGHT := 2190.0
 ## The skyline behind: its foot is hidden by the waterfront, and it thins into haze at its edges.
 const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
@@ -25,20 +25,23 @@ const BUBBLE := Rect2(-900.0, -2800.0, 4900.0, 3500.0)
 ## Every stall along the promenade, left to right. "open" ones do something. The shut ones are room for services
 ## to come: each only needs its "open" set and something to do in main.gd's _on_city().
 const SERVICES: Array[Dictionary] = [
-	{"key": "jobs", "name": "Mission office", "x": 547.0, "open": true, "do": "Read the mission board"},
-	{"key": "repair", "name": "Shipwright's yard", "x": 870.0, "open": true, "do": "Have her mended"},
-	{"key": "fuel", "name": "Flue station", "x": 1207.0, "open": true, "do": "Fill her tanks"},
-	{"key": "chandler", "name": "Chandler", "x": 1503.0, "open": false, "do": "Read the notice",
+	{"key": "jobs", "name": "Mission office", "x": 380.0, "open": true, "do": "Read the mission board", "sign": Vector2(453, -139), "px": 10},
+	{"key": "repair", "name": "Shipwright's yard", "x": 695.0, "open": true, "do": "Have her mended", "sign": Vector2(702, -165), "px": 13},
+	{"key": "fuel", "name": "Flue station", "x": 1031.0, "open": true, "do": "Fill her tanks", "sign": Vector2(1031, -182), "px": 13},
+	{"key": "chandler", "name": "Chandler", "x": 1280.0, "open": false, "do": "Read the notice", "sign": Vector2(1280, -187), "px": 12,
 		"shut": "The chandler's shutter is down, and a chalked note says they'll trade stores again once the supply runs start."},
-	{"key": "charts", "name": "Chart room", "x": 1750.0, "open": false, "do": "Read the notice",
-		"shut": "The chart room is shut. A card in the window says the cartographer is away sounding the lower bands."},
-	{"key": "outfitter", "name": "Outfitter", "x": 1991.0, "open": false, "do": "Read the notice",
-		"shut": "The outfitter's is boarded up for now, with a sign saying they're waiting on a new cutter."},
+	{"key": "charts", "name": "Chart room", "x": 1469.0, "open": false, "do": "Read the notice", "sign": Vector2(1469, -187), "px": 12,
+		"shut": "The chart room is shut. A card on the shutter says the cartographer is away sounding the lower bands."},
+	{"key": "kettle", "name": "The Kettle", "x": 1718.0, "open": false, "do": "Look in at the Kettle", "sign": Vector2(1718, -173), "px": 22, "wide": 250.0, "says": "The Kettle",
+		"shut": "The Kettle's tables are out, but Odile says there's nothing on the menu until somebody brings her fish."},
+	{"key": "lodgings", "name": "Lodgings", "x": 2111.0, "open": false, "do": "Knock", "sign": Vector2(2111, -168), "px": 11, "says": "Rooms to let",
+		"shut": "A card in the window says rooms to let, ask within. You knock, and nobody comes yet."},
 ]
 
 ## The lift engines under the keel and the top of the Deep Flue, for their glow.
-const ENGINES: Array[Vector2] = [Vector2(615.0, 250.0), Vector2(922.0, 250.0), Vector2(1708.0, 250.0), Vector2(2012.0, 250.0)]
-const FLUE_AT := Vector2(1322.0, 330.0)
+const ENGINES: Array[Vector2] = [Vector2(440.0, 105.0), Vector2(552.0, 105.0), Vector2(678.0, 105.0), Vector2(797.0, 105.0),
+	Vector2(1476.0, 105.0), Vector2(1596.0, 105.0), Vector2(1721.0, 105.0), Vector2(1840.0, 105.0)]
+const FLUE_AT := Vector2(1140.0, 170.0)
 
 var docked: bool = false
 ## How close the ship's bow is, for the line drawn to it while you haul in.
@@ -94,7 +97,9 @@ func _ready() -> void:
 	add_child(_glow)
 	_bubble = Shield.new()
 	_bubble.size = BUBBLE.size
-	_bubble.pixel = 4.0
+	# Fine and faint, so up close it is a shimmer over the street and not a pattern across it.
+	_bubble.pixel = 2.0
+	_bubble.modulate = Color(1, 1, 1, 0.4)
 	_bubble.position = BUBBLE.get_center()
 	add_child(_bubble)
 	_people_out()
@@ -110,9 +115,9 @@ func _people_out() -> void:
 	rng.seed = 7
 	# The harbourmaster, the shipwright and the engineer keep to their own stalls.
 	for i: int in 3:
-		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 70.0, "home": float(SERVICES[i]["x"]) + 70.0, "roam": 26.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
+		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 46.0, "home": float(SERVICES[i]["x"]) + 46.0, "roam": 18.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
 	for i: int in range(3, _people.size()):
-		var x: float = rng.randf_range(420.0, QUAY_RIGHT - 80.0)
+		var x: float = rng.randf_range(300.0, QUAY_RIGHT - 80.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 	# A few more of the same faces further along, so the place feels lived in.
 	for i: int in [4, 7, 3, 6]:
@@ -134,7 +139,7 @@ func _process(dt: float) -> void:
 				f["wait"] = 1.5 + fmod(absf(float(f["x"])) * 0.37 + _t, 4.0)
 			else:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
-				to = clampf(to, 380.0, QUAY_RIGHT - 40.0)
+				to = clampf(to, 240.0, QUAY_RIGHT - 40.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
 				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))
@@ -166,7 +171,7 @@ func _draw() -> void:
 		var tall: float = strip.size.y * k
 		for n: int in 60:
 			var shade: float = clampf(1.0 - float(n) / 60.0, 0.0, 1.0)
-			var from: Rect2 = Rect2(strip.position.x + 2050.0, strip.position.y, 760.0, strip.size.y)
+			var from: Rect2 = Rect2(strip.position.x + 1832.0, strip.position.y, 586.0, strip.size.y)
 			draw_texture_rect_region(_picture, Rect2(PICTURE.position.x + from.position.x * k, PICTURE.end.y + float(n) * tall - 1.0, from.size.x * k, tall + 1.0), from, Color(shade, shade * 0.9, shade * 0.9, 1.0))
 		draw_texture_rect(_picture, PICTURE, false)
 	_draw_signs()
@@ -175,18 +180,20 @@ func _draw() -> void:
 		_draw_gangway()
 
 
-## Each stall's name on a board over it. The shut ones say so.
+## Each stall's name on a board over it. The shuttered ones say they're opening soon.
 func _draw_signs() -> void:
 	for s: Dictionary in SERVICES:
-		var name: String = String(s["name"]) if s["open"] else "Opening soon"
-		var px: int = 15
-		var w: float = _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		var at: Vector2 = Vector2(float(s["x"]), -232.0)
-		var box: Rect2 = Rect2(at.x - w * 0.5 - 10.0, at.y - 13.0, w + 20.0, 26.0)
+		var name: String = String(s.get("says", s["name"] if s["open"] else "Opening soon"))
+		var px: int = int(s["px"])
+		var w: float = maxf(_font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 14.0, float(s.get("wide", 0.0)))
+		var tall: float = float(px) * 1.75
+		var at: Vector2 = s["sign"]
+		var box: Rect2 = Rect2(at.x - w * 0.5, at.y - tall * 0.5, w, tall)
+		var lit: bool = s["open"] or s.has("says")
 		draw_rect(box.grow(2.0), Color("2a1d22"))
-		draw_rect(box, Color("6b4a32") if s["open"] else Color("4a4650"))
-		draw_rect(Rect2(box.position, Vector2(box.size.x, 3.0)), Color("8a6a4a") if s["open"] else Color("5c5864"))
-		draw_string(_font, Vector2(box.position.x + 10.0, at.y + 5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("ffe2a8") if s["open"] else Color("b8b2c0"))
+		draw_rect(box, Color("e8d9b0") if lit else Color("8d8a92"))
+		draw_rect(Rect2(box.position, Vector2(box.size.x, 2.0)), Color("fff2cf") if lit else Color("a9a6ae"))
+		draw_string(_font, Vector2(box.position.x, at.y + float(px) * 0.36), name, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color("4a2c22") if lit else Color("3a3840"))
 
 
 func _draw_people() -> void:
