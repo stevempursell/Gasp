@@ -6047,6 +6047,147 @@ func _demo_opensky() -> void:
 	game.start_mark = 3
 
 
+## A video of the open sky's growth loop, to record with --write-movie: take the shipwright's job, fly out, carry
+## the plans home, build the Second Wind, then take the job for a hold, cut the room free from a barge, carry it home
+## down the ladder and fit it in a bay.
+func _demo_loopfilm() -> void:
+	const CityScript := preload("res://city.gd")
+	game.filming = true
+	game.scope_at_start = false
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 1
+	game._rng.seed = 7
+	game.new_voyage()
+	await wait(3.0)
+	var f: Flight = game.flight
+	f.standing = 2
+	Jobs.refresh_board(f, game._rng)
+	var dock: Vector2 = game._city_dock()
+	# The mission board: the shipwright wants the plans for a bigger ship.
+	await _take_from_board(dock, "yard_plans")
+	await run_to(100.0, 40.0)
+	await wait(0.6)
+	game._leave_city()
+	await _fly_for(6.0)
+	await _beside_wreck()
+	_trim_level()
+	await wait(2.0)
+	await _dock_wreck()
+	await wait(2.0)
+	var plans: Crate = _wreck_crate(Crate.Kind.SHIP_PLANS)
+	if plans != null:
+		await carry_crate(plans, Ship.DECK_RIGHT - 110.0)
+		await put_down()
+	await wait(0.8)
+	var junk: Crate = _wreck_crate(Crate.Kind.JUNK)
+	if junk != null:
+		await carry_crate(junk, Ship.DECK_RIGHT - 200.0)
+		await put_down()
+		await wait(0.5)
+		await use_crate(junk, "open")
+		await wait(1.5)
+	await run_to(Ship.DECK_RIGHT - 240.0, 40.0)
+	game._cast_off()
+	await wait(1.0)
+	await _fly_for(5.0, -1.0)
+	await _home_to_city(CityScript.AT)
+	await wait(1.5)
+	f.stores.add("scrap", 30)
+	if plans != null:
+		await use_crate(plans, "open")
+		await wait(3.0)
+		game.hud.yard.pick = 0
+		await tap("jump")
+	await wait(11.0)
+	# The Second Wind, with two empty bays below deck, and a job for a hold to fill one.
+	f = game.flight
+	f.cut_rank = maxi(f.cut_rank, 1)
+	Jobs.refresh_board(f, game._rng)
+	dock = game._city_dock()
+	await _take_from_board(dock, "first_room")
+	await run_to(100.0, 40.0)
+	await wait(0.6)
+	game._leave_city()
+	await _fly_for(6.0)
+	await _beside_wreck()
+	_trim_level()
+	await wait(2.0)
+	await _dock_wreck()
+	await wait(2.0)
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	if room == null:
+		return
+	game.zoom_fixed = 0.75
+	await run_to(room.position.x - 50.0, 10.0)
+	await wait(0.8)
+	await use_crate(room, "open")
+	await wait(2.0)
+	await carry_crate(room, Ship.DECK_RIGHT - 60.0)
+	var l: Vector3 = Ship.LADDERS[Ship.HOLD_LADDER]
+	await pick_up(room)
+	await run_to(l.x, 4.0)
+	press("down", true)
+	await until(func() -> bool: return game.player.in_hold and game.player.grounded and game.player.ladder < 0, 5.0)
+	press("down", false)
+	game.zoom_fixed = 1.2
+	await wait(0.4)
+	hold("left", true)
+	await until(func() -> bool: return float(game.player.position.x) < 120.0, 3.0)
+	hold("left", false)
+	await put_down()
+	await wait(1.0)
+	await use_crate(room, "open")
+	await wait(3.0)
+	game.hud.yard.pick = 1
+	await tap("jump")
+	await wait(3.0)
+	await run_to(Ship.ROOM_SLOTS[1].get_center().x, 6.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(3.0)
+	await put_down()
+	game.zoom_fixed = 0.0
+	await wait(4.0)
+
+
+## Walks to the mission office and takes one job from its board, slowly enough to read.
+func _take_from_board(dock: Vector2, key: String) -> void:
+	await run_to(dock.x + 305.0, 20.0)
+	await wait(0.5)
+	await tap("grab")
+	await wait(1.5)
+	var listed: Array[Dictionary] = Jobs.listed(game.flight)
+	for i: int in listed.size():
+		if listed[i]["key"] == key:
+			game.hud.board.pick = i
+	await wait(2.5)
+	await tap("jump")
+	await wait(1.5)
+	await tap("grab")
+	await wait(0.6)
+
+
+## Flies at full speed for a while (out towards the beacon, or back), level, so the sky goes by; then stops.
+func _fly_for(seconds: float, way: float = 1.0) -> void:
+	var f: Flight = game.flight
+	_trim_level()
+	f.set_speed = way
+	await wait(seconds)
+	f.set_speed = 0.0
+	f.speed = 0.0
+
+
+## Sets both balloons to hold her at the height she's at, for what she weighs now.
+func _trim_level() -> void:
+	var f: Flight = game.flight
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, maxf(0.0, each))
+
+
 ## Puts the ship just short of the city's pier, throws the line, and waits until she's tied up.
 func _home_to_city(at: Vector2) -> void:
 	var f: Flight = game.flight
