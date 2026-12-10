@@ -49,3 +49,10 @@ game unit. One light Gemini pass (`painted_r2.png`) adds wear, knots, nail heads
 keep the depth, light and every shape. The painted frame from the 2D version stays in front. The room pictures are
 now 440 by 400, cut from that pass; the 2D painted ones are in commit `ce1b3bb`. Blender's Freestyle outlines came out
 as a pale glaze, so they're off and the outlines come from the paint pass.
+
+## The top of the hold is her own plank (2026-12-10, Steve)
+
+The painted beam across the top was a straight box laid over her deck edge, so it didn't look part of her. Now her
+original top plank (the wale, from the painting in `main`) runs on over the hold, following her deck edge up toward
+the bow, and the posts and the openings start under its foot (`renders/openings_v4.png`). The foot is a smooth line
+fitted through her painting: about game y 38 amidships, rising to 25 at the bow.
