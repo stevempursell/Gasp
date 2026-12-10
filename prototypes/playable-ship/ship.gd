@@ -240,6 +240,24 @@ var _prop_turn: float = 0.0
 var _wheel_turn: float = 0.0
 var _glow: GradientTexture2D
 var _lights: Node2D
+var _bag_glow: Node2D
+var _bag_glow_mat: ShaderMaterial
+const BAG_GLOW_CODE := """
+shader_type canvas_item;
+render_mode blend_add;
+uniform vec2 at_a; uniform vec2 at_b; uniform float power_a; uniform float power_b;
+uniform vec2 size; uniform float reach;
+float lit(vec2 uv, vec2 at, float power) {
+	vec2 d = (uv - at) * size;
+	float above = smoothstep(6.0, -14.0, d.y);
+	return power * above * exp(-dot(d * vec2(1.0, 0.8), d * vec2(1.0, 0.8)) / (reach * reach));
+}
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	float g = lit(UV, at_a, power_a) + lit(UV, at_b, power_b);
+	COLOR = vec4(vec3(1.0, 0.6, 0.26) * (0.35 + t.rgb), clamp(g, 0.0, 1.0) * t.a);
+}
+"""
 var _marks: Node2D
 var _boiler_shape: CollisionShape2D
 var _room_walls: Array[CollisionShape2D] = []
@@ -265,6 +283,16 @@ func _ready() -> void:
 	_lights.material = mat
 	_lights.draw.connect(_draw_lights)
 	add_child(_lights)
+	# The burner's firelight on the underside of the balloon: the painting drawn again, lit only near the flame.
+	_bag_glow = Node2D.new()
+	_bag_glow.z_index = 7
+	var glow_shader: Shader = Shader.new()
+	glow_shader.code = BAG_GLOW_CODE
+	_bag_glow_mat = ShaderMaterial.new()
+	_bag_glow_mat.shader = glow_shader
+	_bag_glow.material = _bag_glow_mat
+	_bag_glow.draw.connect(_draw_bag_glow)
+	add_child(_bag_glow)
 	# In front of everything on the ship, so it's never hidden.
 	_marks = Node2D.new()
 	_marks.z_index = 9
@@ -420,6 +448,7 @@ func _process(dt: float) -> void:
 	_wheel_turn = lerpf(_wheel_turn, flight.set_speed * 2.6, 1.0 - exp(-12.0 * dt))
 	queue_redraw()
 	_lights.queue_redraw()
+	_bag_glow.queue_redraw()
 	_marks.queue_redraw()
 
 
@@ -445,6 +474,28 @@ func _light(at: Vector2, r: float, color: Color) -> void:
 	_lights.draw_texture_rect(_glow, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, color)
 
 
+func _burner_at(s: float) -> Vector2:
+	var i: int = 0 if s < 0.0 else 1
+	return BAGS[i] + Vector2(BAG_BURNER[i], BAG_SIZE[i].y * 0.9 - BURNER_LIFT)
+
+
+func _draw_bag_glow() -> void:
+	if _painted == null or flight == null:
+		return
+	var dark: float = 1.0 + flight.in_storm() * 0.6
+	for s: float in ([-1.0] if BAG_COUNT == 1 else [-1.0, 1.0]) as Array[float]:
+		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
+		var flicker: float = 1.0 + 0.07 * sin(_t * 11.0 + s) + 0.05 * sin(_t * 23.0 + s * 2.0)
+		var key: String = "a" if s < 0.0 else "b"
+		_bag_glow_mat.set_shader_parameter("at_" + key, (_burner_at(s) - PAINTED_AT.position) / PAINTED_AT.size)
+		_bag_glow_mat.set_shader_parameter("power_" + key, (0.28 + 0.6 * flame) * flicker * dark)
+	if BAG_COUNT == 1:
+		_bag_glow_mat.set_shader_parameter("power_b", 0.0)
+	_bag_glow_mat.set_shader_parameter("size", PAINTED_AT.size)
+	_bag_glow_mat.set_shader_parameter("reach", 105.0)
+	_bag_glow.draw_texture_rect(_painted, PAINTED_AT, false)
+
+
 func _draw_lights() -> void:
 	var dark_boost: float = 1.0 + flight.in_storm() * 0.9
 	for i: int in LAMPS.size():
@@ -459,7 +510,7 @@ func _draw_lights() -> void:
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
 		var burner: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 24.0)
 		if _painted != null:
-			burner = BAGS[0 if s < 0.0 else 1] + Vector2(BAG_BURNER[0 if s < 0.0 else 1], BAG_SIZE[0 if s < 0.0 else 1].y * 0.9 - BURNER_LIFT)
+			burner = _burner_at(s)
 		_light(burner, 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
 	if flight.flow_scoop > 0.05:
 		_light(scoop_point(), 130.0 + 14.0 * flight.flow_scoop, Color(1, 0.8, 0.5, 0.75 + 0.1 * sin(_t * 13.0)))
