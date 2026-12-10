@@ -96,6 +96,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["money"] = f.money
 	flight["debt"] = f.debt
 	flight["rooms"] = f.rooms.duplicate(true)
+	flight["fittings"] = f.fittings.duplicate()
 	flight["cut_rank"] = f.cut_rank
 	flight["stores"] = {"count": f.stores.count.duplicate(), "supplies": f.stores.supplies}
 	var pieces: Array = []
@@ -237,6 +238,12 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 			f.rooms.append((r as Dictionary).duplicate())
 	else:
 		f.rooms.assign(Ship.ROOM_START.duplicate(true))
+	# Her fittings: what was saved for the ones she has, and class D for any that wasn't.
+	f.fittings = Ship.start_fittings()
+	var fits: Dictionary = flight.get("fittings", {})
+	for k: String in f.fittings:
+		if fits.has(k):
+			f.fittings[k] = String(fits[k])
 	var stores: Dictionary = flight["stores"]
 	for k: String in f.stores.count:
 		f.stores.count[k] = int((stores["count"] as Dictionary).get(k, 0))

@@ -395,6 +395,7 @@ func restart() -> void:
 	# The robot's checks were written with the scope there from the start.
 	flight.sonar_built = checking and scope_at_start
 	flight.rooms.assign(Ship.ROOM_START.duplicate(true))
+	flight.fittings = Ship.start_fittings()
 	ship.flight = flight
 	ship.home_glow = 0.0
 	ship.refresh_built()
@@ -1561,9 +1562,11 @@ func _rebuild_as(to: int, why: String) -> void:
 	d["flight"]["speed"] = 0.0
 	var old_rooms: Array = d["flight"].get("rooms", []).duplicate(true)
 	d["flight"]["rooms"] = []
+	var old_fittings: Dictionary = (d["flight"].get("fittings", {}) as Dictionary).duplicate()
+	d["flight"]["fittings"] = {}
 	var kept: Array = d["crates"]
 	Save.unpack(self, d)
-	var rooms_words: String = _move_rooms(old_rooms)
+	var rooms_words: String = _move_rooms(old_rooms, old_fittings)
 	var spread: float = (Ship.DECK_RIGHT - Ship.DECK_LEFT - 160.0) / float(maxi(1, kept.size()))
 	for i: int in mini(kept.size(), crates.size()):
 		crates[i].position = Vector2(Ship.DECK_LEFT + 80.0 + spread * (float(i) + 0.5), -20.0)
@@ -2938,6 +2941,10 @@ func _on_yard(what: String) -> void:
 			hud.close_yard()
 			_install(int(slot.get_slice(":", 1)))
 			return
+		"fitting":
+			hud.close_yard()
+			_install_fitting()
+			return
 		var buy when buy.begins_with("buy:"):
 			_show_market(_market, _buy(buy.get_slice(":", 1)))
 			save_now()
@@ -3014,8 +3021,12 @@ func _module_step() -> String:
 			if is_instance_valid(w) and not w.gone() and w.tag.begins_with("fixed-"):
 				return "Hold %s on the bolted room on her deck to cut it free, then carry it across." % hud.word_for("grab")
 		return "Cross over to her and cut the room free."
+	var fit: Array = Modules.from_tag(c.tag)
+	var what: String = "fitting" if not fit.is_empty() and Modules.is_fitting(fit[0]) else "room"
 	if c.position.x > Ship.DECK_RIGHT + 30.0 and docked and not at_city:
-		return "Carry the room across to your ship, keeping an eye on your air."
+		return "Carry the %s across to your ship, keeping an eye on your air." % what
+	if what == "fitting":
+		return "Hold %s on the %s to fit it in place of her own." % [hud.word_for("grab"), String(Modules.info(fit[0])["name"]).to_lower()]
 	if not player.in_hold and not Ship.in_hold(c.position):
 		return "Carry the room down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
 	return "Hold %s on the room to fit it in one of her bays." % hud.word_for("grab")
@@ -3046,13 +3057,19 @@ func _cut_free(c: Crate) -> void:
 	_sounds.play("scrape", 0.5, 1.1)
 	_fx.splinters(c.position, 10, Color("e0a060"))
 	_bump(0.25)
-	hud.say("The %s is free. Carry it home and fit it in one of your bays below deck." % Modules.named(m[0], m[1]), 6.0)
+	if Modules.is_fitting(m[0]):
+		hud.say("The %s is free. Carry it aboard and hold %s on it to fit it in place of her own." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
+	else:
+		hud.say("The %s is free. Carry it home and fit it in one of your bays below deck." % Modules.named(m[0], m[1]), 6.0)
 
 
 ## The fitting menu: which bay the room goes in.
 func _show_install(c: Crate) -> void:
 	var m: Array = Modules.from_tag(c.tag)
 	if m.is_empty():
+		return
+	if Modules.is_fitting(m[0]):
+		_show_fitting(c, m)
 		return
 	if Ship.ROOM_SLOTS.is_empty():
 		hud.say("The %s has no bays below deck to fit a room in." % Marks.name_of(World.mark), 5.0)
@@ -3107,10 +3124,64 @@ func _install(slot: int) -> void:
 	_bump(0.35)
 	_fx.dust(Ship.ROOM_SLOTS[slot].get_center() + Vector2(0, 40), 14, 1.0)
 	ship.queue_redraw()
-	var said: String = "The %s is fitted. %s" % [Modules.named(m[0], m[1]), Modules.ROOMS[m[0]]["does"]]
+	var said: String = "The %s is fitted. %s" % [Modules.named(m[0], m[1]), Modules.info(m[0])["does"]]
 	if scrap > 0:
 		said += " The old room came out as %d scrap." % scrap
 	hud.say(said, 7.0)
+	save_now()
+
+
+## The menu for a fitting you've brought aboard: swap it for her own, which is broken up for scrap.
+func _show_fitting(c: Crate, m: Array) -> void:
+	var kind: String = m[0]
+	var cls: String = m[1]
+	if not flight.fittings.has(kind):
+		hud.say("The %s has nowhere to fit a %s." % [Marks.name_of(World.mark), String(Modules.info(kind)["name"]).to_lower()], 5.0)
+		return
+	if not Ship.aboard(c.position) or c.position.x > Ship.DECK_RIGHT + 30.0:
+		hud.say("Carry it aboard first.", 4.0)
+		return
+	if Modules.class_index(cls) > Modules.class_index(Ship.BEST_CLASS):
+		hud.say("That's a class %s fitting, and the %s can only take up to class %s." % [Modules.class_word(cls), Marks.name_of(World.mark), Modules.class_word(Ship.BEST_CLASS)], 6.0)
+		return
+	_fitting_room = c
+	var old: String = String(flight.fittings[kind])
+	var info: Dictionary = Modules.info(kind)
+	var gain: String = String(info["better"]) if Modules.class_index(cls) > Modules.class_index(old) else "It's no better than hers, but it'll do."
+	if not Modules.FITTINGS_THAT_COUNT.has(kind):
+		gain = "It's only her looks that change."
+	var rows: Array[Dictionary] = [{"title": "Fit it in place of her class %s %s" % [Modules.class_word(old), String(info["name"]).to_lower()], "do": "fitting", "ready": true,
+		"words": "%s Her old one's broken up for %d scrap." % [gain, Modules.scrap_of(kind, old)]}]
+	hud.show_yard("A %s." % Modules.named(kind, cls), rows)
+	hud.yard.title = "Fit on deck"
+
+
+## Swaps the fitting you've brought aboard for her own, which is broken up for scrap.
+func _install_fitting() -> void:
+	var c: Crate = _fitting_room
+	_fitting_room = null
+	if c == null or not is_instance_valid(c) or c.gone():
+		return
+	var m: Array = Modules.from_tag(c.tag)
+	if m.is_empty() or not flight.fittings.has(m[0]):
+		return
+	var old: String = String(flight.fittings[m[0]])
+	var scrap: int = Modules.scrap_of(m[0], old)
+	flight.stores.add("scrap", scrap)
+	flight.fittings[m[0]] = m[1]
+	if player.held == c:
+		hands.let_go()
+	crates.erase(c)
+	_wreck_crates.erase(c)
+	c.queue_free()
+	_sounds.play("clang", 0.8, 0.9)
+	_sounds.play("knock", 0.5, 1.0)
+	_bump(0.3)
+	_fx.sparkle(c.position + Vector2(0, -30), 12)
+	ship.queue_redraw()
+	var info: Dictionary = Modules.info(m[0])
+	hud.say("The %s is on, and her old one came off as %d scrap. %s" % [Modules.named(m[0], m[1]), scrap,
+		info["better"] if Modules.FITTINGS_THAT_COUNT.has(m[0]) else "She looks the finer for it."], 7.0)
 	save_now()
 
 
@@ -3129,9 +3200,18 @@ func _on_room(slot: int) -> void:
 
 ## Changing ship: class B and A rooms are unbolted and come across into her free bays, loose ones too, and the rest
 ## are broken up for scrap with the old hull. Says what happened to them.
-func _move_rooms(old_rooms: Array) -> String:
+func _move_rooms(old_rooms: Array, old_fittings: Dictionary = {}) -> String:
 	var scrap: int = 0
 	var moved: PackedStringArray = PackedStringArray()
+	# Her fittings: a class B or A one replaces the new ship's own if she can take it. The rest are scrap.
+	for k: String in old_fittings:
+		var cls: String = String(old_fittings[k])
+		var good: bool = Modules.class_index(cls) >= 2 and Modules.class_index(cls) <= Modules.class_index(Ship.BEST_CLASS)
+		if good and flight.fittings.has(k) and Modules.class_index(cls) > Modules.class_index(String(flight.fittings[k])):
+			flight.fittings[k] = cls
+			moved.append(Modules.named(k, cls))
+		else:
+			scrap += Modules.scrap_of(k, cls)
 	var going: Array = []
 	for r: Variant in old_rooms:
 		if not (r as Dictionary).is_empty():
@@ -3158,9 +3238,9 @@ func _move_rooms(old_rooms: Array) -> String:
 		flight.stores.add("scrap", scrap)
 	var said: String = ""
 	if not moved.is_empty():
-		said = "The %s came across into her bays. " % " and the ".join(moved)
+		said = "The %s came across. " % " and the ".join(moved)
 	if scrap > 0:
-		said += "The old rooms came out as %d scrap." % scrap
+		said += "What couldn't come across was broken up for %d scrap." % scrap
 	return said.strip_edges()
 
 

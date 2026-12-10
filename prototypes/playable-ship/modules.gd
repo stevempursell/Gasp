@@ -27,6 +27,44 @@ const ROOMS: Dictionary[String, Dictionary] = {
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8]},
 }
 
+## The fittings on deck, which every ship from the Second Wind on has one of each of: better ones are cut from wrecks
+## like rooms, and swapped in place. "effect" is what each class does to her, as a multiple of a class D one: the
+## balloon's lift, how fast the burner heats the balloon, and how much of a beating the plating takes.
+const FITTINGS: Dictionary[String, Dictionary] = {
+	"balloon": {"name": "Balloon", "does": "It holds her up.", "better": "A better one lifts more, so she carries more.",
+		"weight": [0.0, 0.0, 0.0, 0.0], "scrap": [2, 3, 5, 8], "effect": [1.0, 1.06, 1.12, 1.2]},
+	"burner": {"name": "Burner", "does": "It heats her balloon.", "better": "A better one heats it faster, so she climbs sooner.",
+		"weight": [0.0, 0.5, 0.5, 1.0], "scrap": [1, 2, 4, 6], "effect": [1.0, 1.2, 1.45, 1.75]},
+	"plating": {"name": "Hull plating", "does": "It keeps the weather off her.", "better": "Better plating takes more of a beating before anything breaks.",
+		"weight": [0.0, 1.0, 2.0, 3.0], "scrap": [2, 4, 6, 9], "effect": [1.0, 1.25, 1.55, 1.9]},
+	"scoop": {"name": "Scoop", "does": "It gathers heat and air.", "better": "A better one is finer made.",
+		"weight": [0.0, 0.0, 0.0, 0.0], "scrap": [1, 2, 4, 6], "effect": [1.0, 1.0, 1.0, 1.0]},
+	"propeller": {"name": "Propeller", "does": "It drives her along.", "better": "A better one is finer made.",
+		"weight": [0.0, 0.0, 0.0, 0.0], "scrap": [1, 2, 4, 6], "effect": [1.0, 1.0, 1.0, 1.0]},
+}
+## Which fittings change how she flies; the rest only change her look. Steve left this to development
+## (docs/progression-proposal.md, "are fittings mostly cosmetic?"): the balloon, burner and plating keep the weight
+## trade-off alive, so they count. Empty this list to make every fitting look only.
+const FITTINGS_THAT_COUNT: Array[String] = ["balloon", "burner", "plating"]
+## The order they're listed in.
+const FITTING_ORDER: Array[String] = ["balloon", "burner", "scoop", "propeller", "plating"]
+
+
+static func is_fitting(kind: String) -> bool:
+	return FITTINGS.has(kind)
+
+
+## A room's or a fitting's row.
+static func info(kind: String) -> Dictionary:
+	return ROOMS[kind] if ROOMS.has(kind) else FITTINGS.get(kind, {"name": kind, "weight": [0.0, 0.0, 0.0, 0.0], "scrap": [0, 0, 0, 0]})
+
+
+## What a fitting of this class does to her, as a multiple of a class D one. 1 for one that's only looks.
+static func effect(kind: String, cls: String) -> float:
+	if not FITTINGS_THAT_COUNT.has(kind) or not FITTINGS.has(kind) or class_index(cls) < 0:
+		return 1.0
+	return float(FITTINGS[kind]["effect"][class_index(cls)])
+
 
 static func class_index(cls: String) -> int:
 	return CLASSES.find(cls)
@@ -38,15 +76,18 @@ static func class_word(cls: String) -> String:
 
 ## "Cargo hold, class D".
 static func words(room: String, cls: String) -> String:
-	return "%s, class %s" % [ROOMS[room]["name"], class_word(cls)]
+	return "%s, class %s" % [info(room)["name"], class_word(cls)]
 
 
 ## "class D cargo hold", to go in the middle of a sentence.
 static func named(room: String, cls: String) -> String:
-	return "class %s %s" % [class_word(cls), String(ROOMS[room]["name"]).to_lower()]
+	return "class %s %s" % [class_word(cls), String(info(room)["name"]).to_lower()]
 
 
 static func picture(room: String, cls: String, damaged: bool = false) -> String:
+	if is_fitting(room):
+		# A fitting comes off a wreck packed on a pallet. Every class shows the same; its tag says which.
+		return "res://pictures/fittings/%s.png" % room
 	return "res://pictures/rooms/%s_%s%s.png" % [room, cls, "_damaged" if damaged else ""]
 
 
@@ -67,7 +108,7 @@ static func from_tag(t: String) -> Array:
 
 
 static func weight_of(room: String, cls: String) -> float:
-	return float(ROOMS[room]["weight"][maxi(0, class_index(cls))])
+	return float(info(room)["weight"][maxi(0, class_index(cls))])
 
 
 ## What a set of rooms weighs, on the cargo's scale.
@@ -91,4 +132,12 @@ static func space_all(rooms: Array) -> float:
 
 
 static func scrap_of(room: String, cls: String) -> int:
-	return int(ROOMS[room]["scrap"][maxi(0, class_index(cls))])
+	return int(info(room)["scrap"][maxi(0, class_index(cls))])
+
+
+## What her fittings weigh beyond class D ones, on the cargo's scale.
+static func fittings_weight(fittings: Dictionary) -> float:
+	var w: float = 0.0
+	for k: String in fittings:
+		w += weight_of(k, String(fittings[k]))
+	return w

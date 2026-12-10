@@ -143,6 +143,8 @@ var money: int = 0
 var debt: int = 0
 ## What's in each of the ship's room slots below deck (modules.gd): {"room", "class"}, or {} for an empty one.
 var rooms: Array[Dictionary] = []
+## Her fittings on deck (modules.gd), by kind, with each one's class: {"balloon": "d", ...}. A ship with none has {}.
+var fittings: Dictionary = {}
 ## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
 var cut_rank: int = 0
 
@@ -200,7 +202,12 @@ func propeller_use() -> float:
 
 ## How much of a beating it takes to break something. Iron plates take much more.
 func breaks_at() -> float:
-	return T.BREAKS_AT * (T.PLATES_HOLD if fitted.has("plates") else 1.0)
+	return T.BREAKS_AT * (T.PLATES_HOLD if fitted.has("plates") else 1.0) * fitting("plating")
+
+
+## What one of her fittings does for her, as a multiple of a class D one (modules.gd). 1 if she hasn't got it.
+func fitting(kind: String) -> float:
+	return preload("res://modules.gd").effect(kind, String(fittings.get(kind, "")))
 
 
 ## Fits something from a wreck. It can't be taken off again.
@@ -222,12 +229,13 @@ func total_out() -> float:
 
 
 func lift_per_heat() -> float:
-	return 1.0 + T.WARM_LIFT * warmth
+	return (1.0 + T.WARM_LIFT * warmth) * fitting("balloon")
 
 
 func extra_weight() -> float:
 	var usual: float = T.TANKS[T.START_TANK_KIND]["weight"] + T.TANKS[T.START_TANK_KIND]["gas_weight"] * T.START_TANK
 	var rooms_extra: float = preload("res://modules.gd").weight_all(rooms) - ROOMS_BASE if not rooms.is_empty() else 0.0
+	rooms_extra += preload("res://modules.gd").fittings_weight(fittings)
 	return boiler_share * T.BOILER_WEIGHT - cargo_lost * T.CARGO_WEIGHT + tank_weight() - usual + rooms_extra * T.CARGO_WEIGHT
 
 
@@ -545,9 +553,11 @@ func _move_heat(dt: float) -> void:
 	var propeller: float = propeller_use() * (T.PROPELLER_WASTE if broken(Part.PROPELLER) else 1.0)
 	var feeding: bool = boiler_open()
 	var throttle: float = boiler_throttle()
+	# A better burner heats the balloon faster.
+	var hot: float = most * fitting("burner")
 	var need: Array[float] = [
-		clampf((set_left - left) / burner_gets(0), 0.0, most),
-		clampf((set_right - right) / burner_gets(1), 0.0, most),
+		clampf((set_left - left) / burner_gets(0), 0.0, hot),
+		clampf((set_right - right) / burner_gets(1), 0.0, hot),
 		propeller * absf(set_speed) * dt,
 		minf(T.WORKSHOP_SPEED * workshop_amount * dt, (cost_of(queue[0]) - made) / shop_gets) if working else 0.0,
 		T.BOILER_USE * throttle * dt if feeding else 0.0]

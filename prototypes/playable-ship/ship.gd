@@ -160,6 +160,16 @@ static var BEST_CLASS := ""
 ## How many crates' worth she can carry without a cargo hold room: lashed on deck, or in her own small hold.
 ## A cargo hold room in one of her bays adds its own space (modules.gd).
 static var HOLD_SPACE := 4.0
+## The fittings on her deck that can be swapped for better ones (modules.gd). The First Gasp has none.
+static var FITTINGS: Array[String] = []
+
+
+## Her fittings as she comes from the yard: class D, every one.
+static func start_fittings() -> Dictionary:
+	var out: Dictionary = {}
+	for k: String in FITTINGS:
+		out[k] = "d"
+	return out
 static var HAS_CRANE := true	 # The beam, trolley and hook.
 static var HAS_BENCH := true	 # The forge and its valve.
 static var HAS_ENGINE := true	# An engine and propeller drawn by the game, not painted.

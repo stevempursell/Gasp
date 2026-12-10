@@ -603,6 +603,9 @@ static func _draw_module(ci: CanvasItem, h: Vector2, tag: String) -> void:
 	if not _module_pictures.has(path):
 		_module_pictures[path] = load(path) if ResourceLoader.exists(path) else null
 	var pic: Texture2D = _module_pictures[path]
+	if not m.is_empty() and Modules.is_fitting(m[0]):
+		_draw_fitting(ci, h, pic, String(m[1]), tag.begins_with("fixed-"))
+		return
 	var dark: Color = Color("2a1d22")
 	ci.draw_rect(Rect2(-h - Vector2(3, 3), h * 2.0 + Vector2(6, 6)), dark)
 	if pic != null:
@@ -615,6 +618,31 @@ static func _draw_module(ci: CanvasItem, h: Vector2, tag: String) -> void:
 			ci.draw_rect(Rect2(Vector2(x - 4.0, -h.y), Vector2(8.0, h.y * 2.0)), Color("4a4a52"))
 			ci.draw_circle(Vector2(x, -h.y + 6.0), 2.5, Color("9a9aa2"))
 			ci.draw_circle(Vector2(x, h.y - 6.0), 2.5, Color("9a9aa2"))
+
+
+## A fitting off a wreck's deck: packed on its pallet, standing on the floor, with a brass tag saying its class. Still
+## bolted to the wreck, it has iron straps over it.
+static func _draw_fitting(ci: CanvasItem, h: Vector2, pic: Texture2D, cls: String, fixed: bool) -> void:
+	if pic != null:
+		var size: Vector2 = pic.get_size()
+		var k: float = minf(h.x * 2.0 / size.x, h.y * 2.0 / size.y)
+		var drawn: Vector2 = size * k
+		ci.draw_texture_rect(pic, Rect2(Vector2(-drawn.x * 0.5, h.y - drawn.y), drawn), false)
+	else:
+		ci.draw_rect(Rect2(-h, h * 2.0), Color("5a4638"))
+	if fixed:
+		for x: float in [-h.x * 0.45, h.x * 0.45]:
+			ci.draw_rect(Rect2(Vector2(x - 3.0, -h.y * 0.6), Vector2(6.0, h.y * 1.6)), Color("4a4a52"))
+			ci.draw_circle(Vector2(x, h.y - 5.0), 2.5, Color("9a9aa2"))
+	# The class tag, hung at its top corner.
+	var at: Vector2 = Vector2(h.x - 12.0, -h.y + 10.0)
+	ci.draw_circle(at, 9.0, Color("2a1d22"))
+	ci.draw_circle(at, 7.5, Color("c9973e"))
+	ci.draw_circle(at + Vector2(-1.5, -1.5), 3.5, Color("e6c27a", 0.5))
+	var font: Font = ThemeDB.fallback_font
+	var letter: String = cls.to_upper()
+	var w: float = font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	ci.draw_string(font, at + Vector2(-w * 0.5, 4.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("2a1d22"))
 
 
 ## A patron's wax seal over twine, on a sealed crate.

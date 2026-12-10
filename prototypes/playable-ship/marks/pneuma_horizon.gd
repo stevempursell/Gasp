@@ -82,6 +82,7 @@ static func fit() -> void:
 		Ship.ROOM_SLOTS = [Rect2(-352, 32, 117, 140), Rect2(-235, 32, 117, 140), Rect2(-102, 32, 182, 140), Rect2(98, 32, 150, 140)]
 		Ship.ROOM_START = [{}, {}, {}, {"room": "boiler", "class": "d"}]
 		Ship.BEST_CLASS = "a"
+		Ship.FITTINGS = ["balloon", "burner", "scoop", "propeller", "plating"]
 	Ship.BOILER_BERTHS = [Vector2(-106, 167), Vector2(394, 0)]
 	Ship.HELM_PAINTED = false
 	Ship.HELM_SQUASH = 1.0

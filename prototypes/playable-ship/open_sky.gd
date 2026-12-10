@@ -189,6 +189,9 @@ const SEEN_BY_EYE := 70.0
 const SEEN_BY_SONAR := 170.0
 const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
 const ROOMS_FOUND: Array[String] = ["cargo", "map", "sonar", "tank", "forge", "storm", "boiler"]
+## The fittings a wreck can give, and how often a whole module on one is a fitting rather than a room.
+const FITTINGS_FOUND: Array[String] = ["balloon", "burner", "plating", "scoop", "propeller"]
+const FITTING_CHANCE := 0.4
 const FOUND: Array[String] = [
 	"She's settling slowly, and there's no one aboard.",
 	"Her balloon's in rags and she's going down by the stern.",
@@ -227,7 +230,9 @@ static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> 
 				cls = "b"
 			elif ring >= 2 and roll < 0.5:
 				cls = "c"
-			salvage.append(["module", spots[i], ROOMS_FOUND[rng.randi() % ROOMS_FOUND.size()], cls])
+			# Now and then it's a fitting off her deck instead of a room from below.
+			var what: String = FITTINGS_FOUND[rng.randi() % FITTINGS_FOUND.size()] if rng.randf() < FITTING_CHANCE else ROOMS_FOUND[rng.randi() % ROOMS_FOUND.size()]
+			salvage.append(["module", spots[i], what, cls])
 		elif i > 0 and rng.randf() < 0.35:
 			salvage.append([GOODS[rng.randi() % GOODS.size()], spots[i]])
 		elif i > 0 or rng.randf() < 0.7:

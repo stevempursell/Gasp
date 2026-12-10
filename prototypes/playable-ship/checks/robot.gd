@@ -6942,3 +6942,101 @@ func _horizon_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## Fittings on deck: a class C balloon cut from a wreck goes on in place of her class D one, lifts more, and her old
+## one is scrap. A class B burner comes across to the Pneuma Horizon; her class D ones don't.
+func _demo_fittings() -> void:
+	const Modules := preload("res://modules.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	say(f.fittings.size() == 5 and String(f.fittings["balloon"]) == "d", "the Second Wind comes with five class D fittings (%s)" % [f.fittings])
+	f.cut_rank = 2
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	f.x = 260.0
+	f.height = 75.0
+	game._random_wait = 0.0
+	await wait(0.5)
+	var p: Dictionary = World.live_place(game.last_random)
+	if p.is_empty():
+		say(false, "a wreck turned up")
+		return
+	p["salvage"][0] = ["module", -150.0, "balloon", "c"]
+	f.x = (p["at"] as Vector2).x - 30.0
+	f.height = (p["at"] as Vector2).y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	await _beside_wreck()
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.0)
+	say(await _dock_wreck(), "she's alongside")
+	game.zoom_fixed = 0.6
+	await wait(0.8)
+	await shot("fitting-on-wreck")
+	var balloon: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(balloon != null and balloon.tag == "fixed-room:balloon:c", "a class C balloon is bolted to her deck")
+	if balloon == null:
+		return
+	await use_crate(balloon, "open")
+	await wait(0.4)
+	say(balloon.tag == "room:balloon:c", "cut the balloon free")
+	say(await carry_crate(balloon, Ship.DECK_RIGHT - 120.0), "carried it aboard")
+	await put_down()
+	await wait(0.3)
+	await shot("fitting-aboard")
+	var lift: float = f.lift_per_heat()
+	var scrap: int = f.stores.count["scrap"]
+	await use_crate(balloon, "open")
+	await wait(0.4)
+	say(game.hud.yard != null and game.hud.yard.visible and game.hud.yard.title == "Fit on deck", "holding the use key on it offers to fit it")
+	await shot("fit-menu")
+	game._on_yard("fitting")
+	await wait(0.3)
+	say(String(f.fittings["balloon"]) == "c", "she has a class C balloon now")
+	say(f.lift_per_heat() > lift * 1.05, "and it lifts more (%.3f to %.3f)" % [lift, f.lift_per_heat()])
+	say(f.stores.count["scrap"] == scrap + Modules.scrap_of("balloon", "d"), "her old balloon came off as scrap")
+	# Plating that counts, and a scoop that's only looks.
+	var holds: float = f.breaks_at()
+	f.fittings["plating"] = "b"
+	say(f.breaks_at() > holds * 1.4, "class B plating takes more of a beating (%.0f to %.0f)" % [holds, f.breaks_at()])
+	f.fittings["scoop"] = "a"
+	say(is_equal_approx(f.fitting("scoop"), 1.0), "a better scoop only changes her look")
+	# A good burner comes across to the next ship; class D ones don't.
+	f.fittings["burner"] = "b"
+	game.zoom_fixed = 0.0
+	await run_to(Ship.DECK_RIGHT - 220.0, 40.0)
+	game._cast_off()
+	await wait(0.5)
+	var plans: Crate = game._add_crate(Crate.Kind.SHIP_PLANS, Vector2(-60.0, -20.0))
+	plans.tag = "ship:3"
+	f.stores.add("scrap", 40)
+	game.at_city = true
+	game.docked = true
+	say(game.build_ship(3), "built the Pneuma Horizon")
+	await wait(0.5)
+	f = game.flight
+	say(String(f.fittings.get("burner", "")) == "b", "the class B burner came across")
+	say(String(f.fittings.get("plating", "")) == "b", "so did the class B plating")
+	say(String(f.fittings.get("balloon", "")) == "d", "the class C balloon was scrapped with the old hull")
+	game.start_mark = 3
+
+
+func _fittings_check() -> void:
+	await _demo_fittings()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
