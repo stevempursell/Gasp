@@ -56,3 +56,16 @@ The painted beam across the top was a straight box laid over her deck edge, so i
 original top plank (the wale, from the painting in `main`) runs on over the hold, following her deck edge up toward
 the bow, and the posts and the openings start under its foot (`renders/openings_v4.png`). The foot is a smooth line
 fitted through her painting: about game y 38 amidships, rising to 25 at the bow.
+
+## Every room, every class (2026-12-10, Steve: "Use the Right side as our art goal")
+
+- `room_kit.py` models the sonar room, chart room, tank room, forge and storm battery in the middle bay and renders
+  each as a guide (`renders/kit_<room>_k1.png`).
+- `paint_room.py new <room> <guide>` sets the guide into the middle bay of the painted hold, between the finished
+  boiler room and empty bay, and has Gemini paint it as class D to match them. `paint_room.py up <room> <class>
+  <picture>` paints classes C, B and A from the class D picture: the same room and things, better made each step.
+- The strip sent to Gemini is kept tight round the hold, or it zooms in. The alignment tries every zoom anyway, by
+  normalised correlation (OpenCV).
+- All 28 room pictures (7 rooms by 4 classes) and the empty bay are done this way. Gemini's originals and what was
+  sent are in `renders/kit/`; the class D pictures the upgrades started from are in `renders/kit/src/`.
+- The `_damaged` pictures are still the old ones; the game doesn't draw them yet.

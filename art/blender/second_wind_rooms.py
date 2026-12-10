@@ -341,5 +341,5 @@ def render_rooms(tag="r1"):
     return out
 
 
-finish()
+MATS_ROOMS = finish()
 result = {"objects": len(bpy.data.objects)}
