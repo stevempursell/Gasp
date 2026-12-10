@@ -1515,10 +1515,23 @@ func grow() -> bool:
 	_sounds.play("boom", 0.8)
 	_sounds.play("bell", 0.9, 0.8)
 	_bump(0.5)
-	_fx.sparkle(Ship.PLAYER_START + Vector2(0, -60), 40)
-	_fx.splinters(Ship.PLAYER_START + Vector2(0, -40), 24, Color("ffe9a0"))
+	# Sparks and shavings the whole length of her new deck, and a run of hammer knocks dying away.
+	for k: int in 9:
+		var along: float = lerpf(Ship.DECK_LEFT + 30.0, Ship.DECK_RIGHT - 30.0, float(k) / 8.0)
+		_fx.sparkle(Vector2(along, -50.0 - 30.0 * float(k % 3)), 14)
+		_fx.splinters(Vector2(along, -20.0), 7, Color("ffe9a0"))
+	if not checking:
+		for k: int in 6:
+			get_tree().create_timer(0.25 + 0.22 * float(k) + 0.05 * float(k * k)).timeout.connect(
+				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
+	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), "built round the hull of %s" % hull)
 	_show_next()
-	hud.say(GREW[to] % [hull, was], 12.0)
+	# What she is comes after her name has had its moment.
+	var words: String = GREW[to] % [hull, was]
+	if checking:
+		hud.say(words, 12.0)
+	else:
+		get_tree().create_timer(5.2).timeout.connect(func() -> void: hud.say(words, 12.0))
 	save_now()
 	return true
 

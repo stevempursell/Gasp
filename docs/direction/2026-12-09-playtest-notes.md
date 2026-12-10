@@ -261,3 +261,12 @@ lightning rod and the storm battery.
   control.
 - `--demo=kit` takes close pictures of these on all three ships.
 Seen while doing it, not fixed: you can walk straight off the Second Wind's stern past the wheelhouse.
+
+## After 0.0.3: crates, first-dive oxygen, the rebuild moment (2026-12-09)
+
+- Crates are drawn and collide at each ship's scale (Crate.SCALE, 0.82 on the small ships).
+- The first dive teaches oxygen: a line when you first sink into the storm on tank air, and a step to top up from a
+  pale pocket before climbing if the tank is under 70%. Every tip now says "pull the lever by the tank".
+- Building a ship shows her name across the sky for six seconds with a line naming the hull she's built round,
+  sparks along her whole deck and a run of hammer knocks. The stores list and the long description wait until
+  the name has gone.

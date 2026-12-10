@@ -219,6 +219,11 @@ var air_shown: bool = false
 var blackout: float = 0.0
 ## A lightning strike whites the screen for a moment; and how charged the ship is, from 0 to 1.
 var flash: float = 0.0
+## The new ship's name across the sky when she's just been built, with a line under it.
+var _christen: String = ""
+var _christen_under: String = ""
+var _christen_age: float = 99.0
+const CHRISTEN_TIME := 6.5
 var charge: float = 0.0
 var air_outside: bool = false
 ## Where your air is coming from, under the dial.
@@ -738,6 +743,7 @@ func _process(dt: float) -> void:
 	_scroll_credits(dt)
 	flash = maxf(0.0, flash - dt * 3.5)
 	var real: float = dt / maxf(0.01, Engine.time_scale)
+	_christen_age += real
 	_t += real
 	if not get_tree().paused:
 		_message_left = maxf(0.0, _message_left - real)
@@ -769,6 +775,8 @@ func _draw() -> void:
 	if air_shown and air < 0.3:
 		# Short of air, the world closes in.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.45 * (1.0 - air / 0.3) * (0.8 + 0.2 * sin(_t * 9.0))))
+	if _christen_age < CHRISTEN_TIME:
+		_draw_christen()
 	if _end_title != "":
 		_draw_end()
 	else:
@@ -785,7 +793,7 @@ func _draw() -> void:
 				if not tidy or not labels.is_empty():
 					_draw_bar()
 				_draw_message()
-				if _stores_left > 0.0 and stores != null:
+				if _stores_left > 0.0 and stores != null and _christen_age >= CHRISTEN_TIME:
 					draw_stores(stores, Vector2(232, size.y - 170.0))
 			_draw_choice()
 			_draw_beacon()
@@ -2383,6 +2391,34 @@ func toggle_logbook() -> void:
 
 func is_logbook_open() -> bool:
 	return _logbook.visible
+
+
+## Shows a new ship's name, big, for a few seconds: the moment she's built.
+func christen(ship_name: String, under: String) -> void:
+	_christen = ship_name
+	_christen_under = under
+	_christen_age = 0.0
+	_flash = 1.0
+	# Nothing else over her for these few seconds: the stores list and the last message step aside.
+	_stores_left = 0.0
+	_message_left = 0.0
+
+
+func _draw_christen() -> void:
+	var a: float = clampf(_christen_age / 0.9, 0.0, 1.0) * clampf((CHRISTEN_TIME - _christen_age) / 1.2, 0.0, 1.0)
+	var mid: Vector2 = Vector2(size.x * 0.5, size.y * 0.3)
+	var big: int = 54
+	var w: float = _font.get_string_size(_christen, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var uw: float = _font.get_string_size(_christen_under, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var half: float = maxf(w, uw) * 0.5 + 46.0
+	# A soft dark band so the name reads over any sky, widening as it comes in.
+	var open: float = clampf(_christen_age / 0.7, 0.0, 1.0)
+	draw_rect(Rect2(mid.x - half * open, mid.y - 58.0, half * 2.0 * open, 112.0), Color(0.06, 0.05, 0.09, 0.62 * a))
+	draw_rect(Rect2(mid.x - half * open, mid.y - 58.0, half * 2.0 * open, 2.0), Color(0.95, 0.76, 0.35, 0.9 * a))
+	draw_rect(Rect2(mid.x - half * open, mid.y + 52.0, half * 2.0 * open, 2.0), Color(0.95, 0.76, 0.35, 0.9 * a))
+	draw_string(_font, Vector2(mid.x - w * 0.5 + 2.0, mid.y + 12.0), _christen, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(0.1, 0.06, 0.05, 0.8 * a))
+	draw_string(_font, Vector2(mid.x - w * 0.5, mid.y + 10.0), _christen, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(1.0, 0.93, 0.78, a))
+	draw_string(_font, Vector2(mid.x - uw * 0.5, mid.y + 40.0), _christen_under, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.95, 0.8, 0.5, a))
 
 
 func _process_logbook(dt: float) -> void:
