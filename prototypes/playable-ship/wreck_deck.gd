@@ -53,16 +53,18 @@ func set_docked(on: bool) -> void:
 
 
 func _draw() -> void:
-	# The line from the crane to the wreck.
-	var crane: Vector2 = Vector2(Ship.BEAM_END, Ship.BEAM_Y) - position
+	# The line to the wreck: from the crane's beam on a ship that has one, and otherwise from the coil at the bow.
+	var crane: Vector2 = (Vector2(Ship.BEAM_END, Ship.BEAM_Y) if Ship.HAS_CRANE else Ship.LINE_AT + Vector2(6.0, -10.0)) - position
 	var cleat: Vector2 = Vector2(DECK_LEFT + 20.0, -20.0)
 	var sag: Vector2 = (crane + cleat) * 0.5 + Vector2(0, 30.0 if docked else 8.0)
 	var rope: PackedVector2Array = PackedVector2Array()
 	for k: int in 13:
 		var q: float = float(k) / 12.0
 		rope.append(crane.lerp(sag, q).lerp(sag.lerp(cleat, q), q))
-	for k: int in rope.size() - 1:
-		preload("res://art.gd").rope(self, rope[k], rope[k + 1], 5.0)
+	# Once the plank is down its rope rail does the job, so a ship without a crane coils the line again.
+	if Ship.HAS_CRANE or not docked:
+		for k: int in rope.size() - 1:
+			preload("res://art.gd").rope(self, rope[k], rope[k + 1], 5.0)
 	if _picture != null:
 		draw_texture_rect(_picture, PICTURE, false)
 	if not docked:

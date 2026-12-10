@@ -4614,14 +4614,7 @@ func _demo_mission() -> void:
 	await _beside_wreck()
 	await wait(3.0)
 	game.zoom_fixed = 0.0
-	say(await take("winch"), "took the winch")
-	await wait(0.8)
-	tap("jump")
-	for i: int in 60:
-		if game.docked:
-			break
-		await wait(0.5)
-	say(game.docked, "the wreck is alongside")
+	say(await _dock_wreck(), "the wreck is alongside")
 	await wait(1.2)
 	await put_down()
 	var junk: Crate = _wreck_crate(Crate.Kind.JUNK)
@@ -4629,9 +4622,7 @@ func _demo_mission() -> void:
 	await put_down()
 	await wait(0.6)
 	var box: Crate = _wreck_crate(Crate.Kind.FINDS)
-	say(await move_crate(func(l: Object) -> bool: return l.get("crate") == box, 250.0, "strongbox"), "winched the strongbox home")
-	await wait(0.6)
-	say(await open_crate(box), "opened the strongbox")
+	say(await open_crate(box), "opened the strongbox where it stood on the wreck")
 	await wait(3.5)
 	say(await take("wheel"), "took the wheel")
 	await wait(0.3)

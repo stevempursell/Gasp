@@ -20,12 +20,9 @@ const QUAY_RIGHT := 1734.0
 const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
 const REACH := Vector2(1100.0, 420.0)
-const BUBBLE := Rect2(-560.0, -1850.0, 2860.0, 2560.0)
-## The upper districts, behind the street: where each copy of the painting stands, whether it is turned round, and how far back it looks.
-const UPPER: Array[Dictionary] = [
-	{"at": Rect2(330.0, -1560.0, 1300.0, 726.0), "flip": true, "shade": Color(0.6, 0.64, 0.74)},
-	{"at": Rect2(175.0, -1150.0, 1585.0, 885.0), "flip": false, "shade": Color(0.8, 0.82, 0.88)},
-]
+const BUBBLE := Rect2(-480.0, -1050.0, 2700.0, 1700.0)
+## The upper districts, behind the street, put away for now (Steve, 2026-12-09): where each copy of the painting stands, whether it is turned round, and how far back it looks.
+const UPPER: Array[Dictionary] = []
 ## The pale far city behind is put away for now (Steve, 2026-12-09); the painting is kept.
 const SHOW_SKYLINE := false
 

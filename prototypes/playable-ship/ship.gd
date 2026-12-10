@@ -1725,6 +1725,22 @@ func _draw_signal() -> void:
 	if flight == null or not flight.fitted.has("signal"):
 		return
 	var at: Vector2 = SIGNAL
+	var painted: Texture2D = _prop("signal")
+	if painted != null:
+		# The painted lamp, with its pane lit in long and short flashes while it's talking.
+		var tall: float = 56.0
+		var wide: float = tall * float(painted.get_width()) / float(painted.get_height())
+		var lamp: Rect2 = Rect2(at.x - wide * 0.42, at.y - tall, wide, tall)
+		draw_texture_rect(painted, lamp, false)
+		var on: float = 0.18
+		if signalling > 0.0:
+			var b2: float = fmod(signalling * 2.6, 4.0)
+			on = 1.0 if (b2 < 1.4 or (b2 > 2.0 and b2 < 2.5) or (b2 > 3.0 and b2 < 3.5)) else 0.1
+		var pane: Rect2 = Rect2(lamp.position + lamp.size * Vector2(0.1, 0.235), lamp.size * Vector2(0.52, 0.225))
+		draw_rect(pane, Color(1.0, 0.92, 0.66, 0.15 + 0.8 * on))
+		var rr: float = 10.0 + 54.0 * on
+		draw_texture_rect(soft_puff(), Rect2(pane.get_center() - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(1.0, 0.86, 0.5, 0.15 + 0.5 * on))
+		return
 	var dark: Color = Color("2a2420")
 	var brass: Color = Color("c9a25a")
 	draw_rect(Rect2(at.x - 2.0, at.y - 22.0, 4.0, 22.0), dark)
