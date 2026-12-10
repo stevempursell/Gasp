@@ -10,12 +10,13 @@ signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
-enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS }
+## PARCEL is a patron's sealed crate and SHIP_PLANS the plans for a bigger ship: both are kept whole, never unpacked.
+enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans"]
 const SIZES: Array[Vector2] = [
 	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
-	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52),
+	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52), Vector2(56, 48), Vector2(80, 46),
 ]
 ## What's in each crate from the wreck.
 const INSIDE: Dictionary[Kind, Dictionary] = {
@@ -23,17 +24,21 @@ const INSIDE: Dictionary[Kind, Dictionary] = {
 	Kind.TANK: {"tank": 1}, Kind.PROPELLER: {"propeller": 1}, Kind.PLATES: {"plates": 1},
 	# A strongbox. What it holds depends on the wreck, so the game adds it when the box is opened.
 	Kind.FINDS: {},
+	# Kept whole: what's inside isn't yours to open.
+	Kind.PARCEL: {}, Kind.SHIP_PLANS: {},
 }
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0, 14.0, 14.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
-	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"),
+	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"), Color("8a5a3a"), Color("6a7f9a"),
 ]
 
 var kind: Kind = Kind.APPLES
+## What a kept-whole crate is for: "job:<key>" for a patron's crate, "ship:<mark>" for ship plans, else "".
+var tag: String = ""
 var size: Vector2 = Vector2(50, 50)
 var loose: bool = false
 var tied: bool = false
@@ -185,6 +190,10 @@ func describe() -> String:
 		return "Boiler crate"
 	if kind == Kind.FINDS:
 		return "Strongbox"
+	if kind == Kind.PARCEL:
+		return "Sealed crate"
+	if kind == Kind.SHIP_PLANS:
+		return "Ship plans"
 	if kind > Kind.BOILER:
 		return "%s crate" % World.UPGRADES[NAMES[kind]]["name"]
 	if not is_salvage():
@@ -448,8 +457,10 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		match what:
 			Kind.JUNK:
 				Art.draw_scrap(ci, Vector2.ZERO, 0.8)
-			Kind.PLANS, Kind.FINDS:
+			Kind.PLANS, Kind.FINDS, Kind.SHIP_PLANS:
 				Art.draw_plans(ci, Vector2.ZERO, 0.7)
+			Kind.PARCEL:
+				_draw_seal(ci, Vector2.ZERO, 1.0)
 			Kind.BOILER, Kind.TANK, Kind.PROPELLER, Kind.PLATES:
 				Art.draw_thing(ci, NAMES[what], Vector2.ZERO, minf(h.x, h.y) * 0.5 / 17.0)
 			_:
@@ -463,8 +474,10 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 		Kind.JUNK:
 			for k: int in mini(count, 4):
 				Art.draw_scrap(ci, Vector2(-11.0 + 22.0 * float(k % 2), 8.0 - 14.0 * float(k >> 1)), 0.8)
-		Kind.PLANS, Kind.FINDS:
+		Kind.PLANS, Kind.FINDS, Kind.SHIP_PLANS:
 			Art.draw_plans(ci, Vector2.ZERO, 0.95)
+		Kind.PARCEL:
+			_draw_seal(ci, Vector2.ZERO, 1.2)
 		Kind.BOILER:
 			Art.draw_boiler(ci, at + Vector2(0, h.y - 4.0).rotated(turn), turn, false, 0.0, 0.0, 0.92)
 			ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
@@ -540,6 +553,15 @@ static func draw_hen_head(ci: CanvasItem, p: Vector2, s: float, scared: bool) ->
 
 
 ## A simple picture of what is in each crate.
+## A patron's wax seal over twine, on a sealed crate.
+static func _draw_seal(ci: CanvasItem, p: Vector2, s: float) -> void:
+	ci.draw_line(p + Vector2(-26, -2) * s, p + Vector2(26, 2) * s, Color("2a1d22"), 4.0 * s)
+	ci.draw_line(p + Vector2(-26, -2) * s, p + Vector2(26, 2) * s, Color("d9c08a"), 2.0 * s)
+	ci.draw_circle(p, 9.0 * s, Color("2a1d22"))
+	ci.draw_circle(p, 7.5 * s, Color("b0302a"))
+	ci.draw_circle(p + Vector2(-2, -2) * s, 3.0 * s, Color("d9534a"))
+
+
 static func draw_symbol(ci: CanvasItem, k: int, p: Vector2, s: float) -> void:
 	match k:
 		Kind.APPLES:

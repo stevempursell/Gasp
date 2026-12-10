@@ -48,6 +48,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), INK, false, 3.0)
 	draw_string(_font, Vector2(20.0, size.y - 14.0), "the storm", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)
 	_words("clear sky", Vector2(20.0, 24.0), 13, Color(INK, 0.6))
+	if World.open:
+		_draw_open()
+		return
 	# The way from place to place, as far as you know it.
 	var known: int = mini(World.index, World.PLACES.size() - 1)
 	var last: Vector2 = spot(Vector2(0.0, 50.0))
@@ -84,6 +87,47 @@ func _draw() -> void:
 		_words("?", last + Vector2(60.0, 6.0), 18, Color(INK, 0.5))
 	# You.
 	var me: Vector2 = spot(ship)
+	draw_colored_polygon(PackedVector2Array([me + Vector2(-9, -2), me + Vector2(9, -2), me + Vector2(5, 4), me + Vector2(-6, 4)]), INK)
+	draw_circle(me + Vector2(-1, -8), 5.5, INK)
+	draw_circle(me + Vector2(-1, -8), 3.5, Color("c94a3a"))
+
+
+## The open sky: the city in the middle, the wrecks your jobs have put out there, and you. The paper is centred on
+## the city, and as wide as the furthest wreck needs.
+var _mid: float = 0.0
+var _half: float = 700.0
+
+
+func _sky_spot(at: Vector2) -> Vector2:
+	var x: float = remap(at.x, _mid - _half, _mid + _half, 14.0, size.x - 14.0)
+	var y: float = remap(at.y, HIGH.x, HIGH.y, size.y - 12.0, 12.0)
+	return Vector2(x, y)
+
+
+func _draw_open() -> void:
+	_mid = World.HOME["at"].x
+	_half = 600.0
+	for p: Dictionary in World.live:
+		_half = maxf(_half, absf(float(p["at"].x) - _mid) + 120.0)
+	_half = maxf(_half, absf(ship.x - _mid) + 80.0)
+	var home: Vector2 = _sky_spot(World.HOME["at"])
+	draw_rect(Rect2(home + Vector2(-10, -6), Vector2(20, 10)), INK)
+	draw_rect(Rect2(home + Vector2(-6, -16), Vector2(4, 10)), INK)
+	draw_rect(Rect2(home + Vector2(2, -20), Vector2(4, 14)), INK)
+	_words(String(World.HOME["name"]), home + Vector2(-34.0, 22.0), 14, AMBER.darkened(0.25) if World.target == 0 else INK)
+	for p: Dictionary in World.live:
+		var sp: Vector2 = _sky_spot(p["at"])
+		var here: bool = int(p["id"]) == World.target
+		draw_dashed_line(home, sp, Color(INK, 0.35), 1.2, 5.0)
+		if here:
+			draw_arc(sp, 9.0, 0.0, TAU, 20, AMBER, 2.0)
+			draw_circle(sp, 4.0, AMBER)
+		else:
+			draw_circle(sp, 4.5, INK)
+		var name: String = String(p["name"])
+		var w: float = _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		_words(name, Vector2(clampf(sp.x - w * 0.5, 8.0, size.x - w - 8.0), sp.y - 14.0), 14, AMBER.darkened(0.25) if here else INK)
+	var me: Vector2 = _sky_spot(ship)
 	draw_colored_polygon(PackedVector2Array([me + Vector2(-9, -2), me + Vector2(9, -2), me + Vector2(5, 4), me + Vector2(-6, 4)]), INK)
 	draw_circle(me + Vector2(-1, -8), 5.5, INK)
 	draw_circle(me + Vector2(-1, -8), 3.5, Color("c94a3a"))

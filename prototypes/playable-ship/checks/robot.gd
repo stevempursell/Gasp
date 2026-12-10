@@ -5908,3 +5908,167 @@ func _demo_raft() -> void:
 		await _park(World.PLACES[World.PLACES.size() - 1]["at"] + Vector2(-4, 3))
 	await shot("home")
 	World.reset()
+
+
+## The open sky (docs/progression-proposal.md, step 1): a new voyage starts tied up at the city in the First Gasp,
+## owing the shipwright. Take a job from the board, bring the sealed crate home from the wreck it puts in the sky,
+## hand it in for money, pay some of the debt, then fetch the Second Wind's plans and build her on the slip.
+func _demo_opensky() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	const CityScript := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 1
+	game._rng.seed = 7
+	game.new_voyage()
+	await wait(2.0)
+	var f: Flight = game.flight
+	say(World.open and game.at_city and game.docked, "a new voyage starts tied up at the city")
+	say(f.debt == OpenSky.DEBT and f.money == 0, "owing the shipwright for the ship (%d)" % f.debt)
+	say(World.board.size() == OpenSky.BOARD_SIZE, "the board has %d jobs (%s)" % [World.board.size(), World.board])
+	await shot("start")
+	var dock: Vector2 = game._city_dock()
+	await run_to(dock.x + 305.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.6)
+	say(game.hud.board != null and game.hud.board.visible, "the mission board opened")
+	await shot("board")
+	var key: String = World.board[0]
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.TAKEN, "took the first job (%s)" % Jobs.job(key).get("title", "?"))
+	await tap("grab")
+	await wait(0.4)
+	say(World.live.size() == 1 and World.target == int(World.live[0]["id"]), "the job put its wreck in the sky (%s)" % World.place()["name"])
+	await shot("taken")
+	# The open sky goes through the save file whole: the board, the wreck in the sky, the money and the debt.
+	const SaveScript := preload("res://save.gd")
+	var board_was: Array[String] = World.board.duplicate()
+	var packed: Variant = JSON.parse_string(JSON.stringify(SaveScript.pack(game)))
+	SaveScript.unpack(game, packed)
+	f = game.flight
+	await wait(0.5)
+	say(World.open and World.live.size() == 1 and World.board == board_was and f.debt == OpenSky.DEBT and Jobs.state(f, key) == Jobs.TAKEN
+		and World.place()["at"] is Vector2 and game.at_city, "the open sky came back whole from the save file")
+	# Cast off and go there.
+	await run_to(100.0, 40.0)
+	game._cast_off()
+	await wait(1.0)
+	say(not game.at_city, "cast off from the city")
+	await _beside_wreck()
+	game.zoom_fixed = 0.4
+	await wait(1.5)
+	await shot("beside-wreck")
+	game.zoom_fixed = 0.0
+	say(await _dock_wreck(), "the job's wreck is alongside")
+	var box: Crate = _wreck_crate(Crate.Kind.PARCEL)
+	say(box != null and box.tag == "job:" + key, "the patron's sealed crate is on her deck")
+	await shot("alongside")
+	if box != null:
+		say(await use_crate(box, "open") and not box.unpacked, "the sealed crate won't open")
+		await wait(0.3)
+		say(await carry_crate(box, Ship.DECK_RIGHT - 90.0), "carried the sealed crate aboard")
+		await put_down()
+	await wait(0.5)
+	say(Jobs.missing(f, key) == "", "the job has what it asked for (%s)" % Jobs.missing(f, key))
+	await shot("crate-aboard")
+	await run_to(Ship.DECK_RIGHT - 200.0, 40.0)
+	game._cast_off()
+	await wait(1.5)
+	say(World.target == 0, "the beacon turned for home")
+	# Home again: come up beside the pier and tie up.
+	await _home_to_city(CityScript.AT)
+	say(game.docked and game.at_city, "tied up at the city again")
+	await run_to(dock.x + 305.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.6)
+	var listed: Array[Dictionary] = Jobs.listed(f)
+	for i: int in listed.size():
+		if listed[i]["key"] == key:
+			game.hud.board.pick = i
+	var pay: int = int(Jobs.job(key).get("pay", 0))
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == pay, "handed it in and was paid %d (%d)" % [pay, f.money])
+	say(World.live.is_empty(), "the job's wreck has left the sky")
+	await shot("paid")
+	await tap("grab")
+	await wait(0.4)
+	await run_to(dock.x + 535.0, 20.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.6)
+	say(game.hud.yard != null and game.hud.yard.visible, "the shipwright's counter opened")
+	await shot("yard")
+	await tap("jump")
+	await wait(0.3)
+	say(f.debt == OpenSky.DEBT - pay and f.money == 0, "paid what there was off the debt (%d owed)" % f.debt)
+	await shot("paid-debt")
+	await tap("grab")
+	await wait(0.4)
+	# Two jobs on, the shipwright's own job comes up: the Second Wind's plans.
+	f.standing = 2
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("yard_plans"), "the shipwright's job for the plans is on the board (%s)" % [World.board])
+	Jobs.take(f, "yard_plans")
+	game._job_taken("yard_plans")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	await _beside_wreck()
+	say(await _dock_wreck(), "the plans' wreck is alongside")
+	var plans: Crate = _wreck_crate(Crate.Kind.SHIP_PLANS)
+	say(plans != null and plans.tag == "ship:2", "the ship plans are on her deck")
+	await shot("plans-wreck")
+	if plans != null:
+		say(await carry_crate(plans, Ship.DECK_RIGHT - 110.0), "carried the plans aboard")
+		await put_down()
+	await run_to(Ship.DECK_RIGHT - 220.0, 40.0)
+	game._cast_off()
+	await wait(1.0)
+	await _home_to_city(CityScript.AT)
+	f.stores.add("scrap", 10)
+	await wait(0.5)
+	if plans != null:
+		await use_crate(plans, "open")
+		await wait(0.6)
+	say(game.hud.yard != null and game.hud.yard.visible and game.hud.yard.plans == 2, "the plans opened the build menu")
+	await shot("build-menu")
+	game.hud.yard.pick = 0
+	await tap("jump")
+	await wait(3.0)
+	say(World.mark == 2 and game.at_city and game.docked, "the Second Wind is built at the city (mark %d)" % World.mark)
+	await wait(3.0)
+	await shot("second-wind")
+	game.start_mark = 3
+
+
+## Puts the ship just short of the city's pier, throws the line, and waits until she's tied up.
+func _home_to_city(at: Vector2) -> void:
+	var f: Flight = game.flight
+	f.x = at.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT
+	f.height = at.y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, (f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
+	await wait(1.5)
+	if await take("line"):
+		for i: int in 60:
+			if game.docked:
+				break
+			await wait(0.5)
+	await put_down()
+
+
+func _opensky_check() -> void:
+	await _demo_opensky()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

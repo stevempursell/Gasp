@@ -36,6 +36,8 @@ static func summary(file: String = FILE) -> String:
 	if d.is_empty():
 		return ""
 	var where: String = World.PLACES[clampi(int(d["world"].get("index", 0)), 0, World.PLACES.size() - 1)]["name"]
+	if bool(d["world"].get("open", false)):
+		where = "Ember Reach" if bool(d["trip"].get("at_city", false)) else "Out in the open sky"
 	return "%s  ·  %s" % [where if not bool(d["world"].get("ended", false)) else "Voyage complete", String(d.get("when", ""))]
 
 
@@ -59,6 +61,9 @@ static func write(game: Node, file: String = FILE) -> bool:
 
 static func pack(game: Node) -> Dictionary:
 	var f: Flight = game.flight
+	# The wreck you're working keeps its own count of what's left aboard her, for when you go back to her.
+	if World.open and not World.live_place(World.target).is_empty():
+		World.live_place(World.target)["left"] = game.winch.salvage_left.duplicate()
 	var flight: Dictionary = {}
 	for k: String in FLIGHT_PLAIN:
 		flight[k] = f.get(k)
@@ -79,6 +84,8 @@ static func pack(game: Node) -> Dictionary:
 	flight["pinned"] = f.pinned
 	flight["jobs"] = f.jobs.duplicate()
 	flight["standing"] = f.standing
+	flight["money"] = f.money
+	flight["debt"] = f.debt
 	flight["stores"] = {"count": f.stores.count.duplicate(), "supplies": f.stores.supplies}
 	var pieces: Array = []
 	for p: Pipes.Piece in f.pipes.pieces:
@@ -96,7 +103,7 @@ static func pack(game: Node) -> Dictionary:
 		if c.gone():
 			continue
 		crates.append({"kind": Crate.NAMES[c.kind], "at": _v(c.position), "turn": c.rotation, "tied": c.tied,
-			"trim_x": c.trim_x, "contents": c.contents.duplicate()})
+			"trim_x": c.trim_x, "contents": c.contents.duplicate(), "tag": c.tag})
 	return {
 		"version": VERSION,
 		"when": Time.get_datetime_string_from_system(false, true).left(16),
@@ -204,6 +211,8 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	for k: Variant in jobs:
 		f.jobs[String(k)] = int(jobs[k])
 	f.standing = int(flight.get("standing", 0))
+	f.money = int(flight.get("money", 0))
+	f.debt = int(flight.get("debt", 0))
 	var stores: Dictionary = flight["stores"]
 	for k: String in f.stores.count:
 		f.stores.count[k] = int((stores["count"] as Dictionary).get(k, 0))

@@ -58,3 +58,6 @@ check-logs/
 
 # Third-party skill clones (pxl, cloned by Steve 2026-12-07); never commit them
 .claude/skills/pxl-pixel-art/
+
+# Room art takes that were turned down (kept locally only)
+art/rooms/**/rejected/

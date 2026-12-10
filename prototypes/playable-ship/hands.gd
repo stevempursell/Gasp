@@ -147,6 +147,8 @@ signal city_use(key: String)
 signal refit
 signal cast_off
 signal opened(crate: Crate)
+## Held on a crate that's kept whole: a patron's sealed crate, or ship plans.
+signal sealed(crate: Crate)
 signal built(what: String)
 ## You fitted something a wreck gave you.
 signal fitted(what: String)
@@ -336,7 +338,7 @@ func action_words(t: Thing) -> String:
 			return "Close boiler door" if is_open(t) else "Open boiler door"
 		"crate":
 			if pressing != null and pressing.same(t) and press_time > 0.08:
-				return "Unpacking"
+				return "Reading" if t.crate != null and t.crate.tag != "" else "Unpacking"
 			return "Pick up"
 	return "Use"
 
@@ -347,6 +349,10 @@ func hold_words(t: Thing) -> String:
 		"valve", "pipe_valve":
 			return "Hold: turn bit by bit"
 		"crate":
+			if t.crate != null and t.crate.kind == Crate.Kind.SHIP_PLANS:
+				return "Hold: read the plans"
+			if t.crate != null and t.crate.tag != "":
+				return "Hold: read the label"
 			return "Hold: unpack"
 	return ""
 
@@ -596,7 +602,10 @@ func _step_press(dt: float, down: bool) -> void:
 		# Holding on a crate unpacks it once the bar's full. Let go sooner, and it's picked up instead.
 		if press_time >= T.UNPACK_TIME:
 			_end_press()
-			_open(t.crate)
+			if t.crate.tag != "":
+				sealed.emit(t.crate)
+			else:
+				_open(t.crate)
 		return
 	if press_time < T.HOLD_TIME:
 		return

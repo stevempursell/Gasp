@@ -135,6 +135,10 @@ var pinned: String = ""
 ## Jobs from the rafts (jobs.gd): 1 for taken, 2 for done. And how many you've finished.
 var jobs: Dictionary[String, int] = {}
 var standing: int = 0
+## Money, from job wages and selling goods (sky.gd names it), and what's still owed on the ship. Money isn't carried,
+## so it weighs nothing.
+var money: int = 0
+var debt: int = 0
 
 # The cargo and the player. The game updates these.
 var cargo_lost: float = 0.0

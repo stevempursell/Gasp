@@ -29,6 +29,7 @@ const Pipes := preload("res://pipes.gd")
 const Save := preload("res://save.gd")
 const Tech := preload("res://tech.gd")
 const Jobs := preload("res://jobs.gd")
+const OpenSky := preload("res://open_sky.gd")
 const Settings := preload("res://settings.gd")
 const PaintedSky := preload("res://sky/sky.gd")
 const FRONT := preload("res://sky/front.gdshader")
@@ -177,7 +178,8 @@ func _ready() -> void:
 	music.is_title = hud.is_title
 	layer.add_child(hud)
 	set_steady(settings.steady)
-	hud.restart_chosen.connect(restart)
+	hud.restart_chosen.connect(new_voyage)
+	hud.yard_chosen.connect(_on_yard)
 	hud.continue_chosen.connect(_on_continue)
 	hud.new_voyage_chosen.connect(_on_new_voyage)
 	hud.title_chosen.connect(_on_title)
@@ -185,11 +187,13 @@ func _ready() -> void:
 		var tied_up: bool = at_city and docked
 		Jobs.where = "city" if tied_up else "raft"
 		hud.show_jobs(tied_up or World.at_station(), City.NAME if tied_up else (String(World.place()["name"]) if World.at_station() else "")))
-	hud.job_taken.connect(func(_key: String) -> void:
+	hud.job_taken.connect(func(key: String) -> void:
 		_sounds.play("click", 0.5, 1.0)
+		_job_taken(key)
 		save_now())
-	hud.job_handed_in.connect(func(_key: String) -> void:
+	hud.job_handed_in.connect(func(key: String) -> void:
 		_sounds.play("bell", 0.6, 1.3)
+		_job_done(key)
 		save_now())
 	hud.blueprint_worked.connect(func(key: String) -> void:
 		ship.refresh_built()
@@ -210,6 +214,7 @@ func _ready() -> void:
 			checking = true
 	if not checking:
 		start_mark = Marks.NEW_VOYAGE
+		open_sky = true
 	restart()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
@@ -346,6 +351,9 @@ func _bind(action: String, keys: Array, buttons: Array, axis: int = -1, way: flo
 
 ## The ship a new voyage starts in.
 var start_mark: int = Marks.FIRST
+## A new voyage starts in the open sky, at the city (open_sky.gd). The robot's older checks fly the fixed route.
+var open_sky: bool = false
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 ## Starts again in a particular ship. The save uses this when it holds a different one from the one that's fitted.
@@ -358,6 +366,7 @@ func restart() -> void:
 	if hands != null:
 		hands.unhook()
 	World.reset()
+	World.open = open_sky
 	World.mark = start_mark
 	if Marks.fitted != World.mark:
 		# A different ship from the one that's built: fit her and build her solid parts again.
@@ -386,6 +395,9 @@ func restart() -> void:
 	ship.home_glow = 0.0
 	ship.refresh_built()
 	flight.stores.add("scrap", T.START_SCRAP)
+	if World.open:
+		flight.debt = OpenSky.DEBT
+		Jobs.refresh_board(flight, _rng)
 	for k: String in Ship.START_STORES:
 		flight.stores.add(k, Ship.START_STORES[k])
 	_view.flight = flight
@@ -446,6 +458,7 @@ func restart() -> void:
 	hands.tip.connect(_tell)
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
+	hands.sealed.connect(_on_sealed)
 	hands.grapple.connect(_grapple)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
@@ -478,7 +491,8 @@ func restart() -> void:
 	hands.gained.connect(hud.pop)
 	hands.fitted.connect(_on_fitted)
 	hud.new_run()
-	hud.say("There's a wreck out there, but you don't have the heat to reach it yet. Dive into the storm for more.", 8.0)
+	if not World.open:
+		hud.say("There's a wreck out there, but you don't have the heat to reach it yet. Dive into the storm for more.", 8.0)
 
 
 func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
@@ -495,6 +509,7 @@ func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
 func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
 	var kind: Crate.Kind = Winch.salvage_kind(i)
 	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.size_of(kind).y))
+	c.tag = _tag_for(i)
 	c.rotation = turn
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
 	c.reset_physics_interpolation()
@@ -1156,6 +1171,9 @@ func _update_hud() -> void:
 			hud.cards.append(BROKE[p])
 	hud.scope_unlocked = flight.sonar_built
 	hud.show_beacon = choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck())
+	if World.open:
+		# The beacon's on the wreck you're working, and when there isn't one it points you home.
+		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck())
 	hud.choosing = next_seen and not _carried_on and World.index == 0
 	hud.objective = objective()
 	hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
@@ -1164,6 +1182,13 @@ func _update_hud() -> void:
 		hud.pin = promised if hud.pin == "" else hud.pin + " " + promised
 	var target: Dictionary = World.next_place() if next_seen else World.place()
 	hud.beacon_words = "Wreck detected" if checking or World.index == 0 else String(target["name"])
+	if World.open:
+		hud.beacon_words = _capital(String(target["name"]))
+		if promised != "":
+			# The logbook already says what you've promised.
+			hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
+		hud.purse = [flight.money, flight.debt]
+		_count_aboard()
 	hud.beacon_gives = String(World.next_place()["gives"])
 	hud.beacon_at = _sky_to_screen(StormView.offset_to(flight, beacon_place()))
 	hud.beacon_strength = beacon_strength()
@@ -1414,8 +1439,10 @@ func grow_to() -> int:
 	return Marks.next(World.mark)
 
 
-## Whether the wreck alongside could carry the next ship.
+## Whether the wreck alongside could carry the next ship. In the open sky ships are built at the shipyard instead.
 func grow_here() -> bool:
+	if World.open:
+		return false
 	var to: int = grow_to()
 	return to > 0 and docked and not at_city and World.detour < 0 and World.is_wreck() and not World.consumed.has(World.index) \
 		and World.index >= int(Marks.GROW[to]["from"])
@@ -1447,6 +1474,8 @@ func grow_line() -> String:
 	var to: int = grow_to()
 	if to == 0 or World.ended:
 		return ""
+	if World.open:
+		return _plans_line()
 	var bits: PackedStringArray = PackedStringArray()
 	for row: Array in grow_needs():
 		bits.append("%s %d of %d" % [row[0], mini(int(row[1]), int(row[2])), int(row[2])])
@@ -1498,8 +1527,14 @@ func grow() -> bool:
 	_wreck.set_docked(false)
 	_wreck.visible = false
 	winch.salvage_left.clear()
-	# The voyage as it stands, moved into the new ship: she's whole, her own pipes are her own, and the cargo is
-	# set down along her deck.
+	_rebuild_as(to, "You salvaged enough of that wreck to turn your ship into something new.")
+	_show_next()
+	return true
+
+
+## Moves the voyage as it stands into a new ship: she's whole, her own pipes are her own, and the cargo is set down
+## along her deck. Her name comes up with "why" under it, then what she is.
+func _rebuild_as(to: int, why: String) -> void:
 	var d: Dictionary = Save.pack(self)
 	d["world"]["mark"] = to
 	d["flight"]["parts"] = Flight.new().parts.duplicate()
@@ -1541,8 +1576,7 @@ func grow() -> bool:
 		for k: int in 6:
 			get_tree().create_timer(0.25 + 0.22 * float(k) + 0.05 * float(k * k)).timeout.connect(
 				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
-	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), "You salvaged enough of that wreck to turn your ship into something new.")
-	_show_next()
+	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), why)
 	# What she is comes after her name has had its moment.
 	var words: String = GREW[to]
 	if checking and not filming:
@@ -1550,7 +1584,6 @@ func grow() -> bool:
 	else:
 		get_tree().create_timer(5.2).timeout.connect(func() -> void: hud.say(words, 12.0))
 	save_now()
-	return true
 
 
 ## What the logbook says about the new ship once her name has had its moment.
@@ -1629,11 +1662,22 @@ func _dock() -> void:
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + WreckDeck.DECK_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
 	for i: int in winch.salvage_left.duplicate():
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
+		c.tag = _tag_for(i)
 		c.reset_physics_interpolation()
 		_wreck_crates[c] = i
 	winch.salvage_left.clear()
 	_sounds.play("thump", 0.5, 0.7)
 	_bump(0.3)
+	if World.open:
+		# Her logbook's in the wheelhouse: it goes in yours as soon as you're alongside.
+		_add_page(World.page_id())
+		var job: Dictionary = Jobs.job(String(World.place()["job"]))
+		if job.get("fetch", false):
+			hud.say("She's alongside. The sealed crate with %s's mark is on her deck, so carry it across, and keep an eye on your air while you're out there." % String(job.get("short", job["from"])), 7.0)
+			return
+		if job.get("type", "") == "plans":
+			hud.say("She's alongside, and the plans are in the long crate amidships. Carry them across, and the scrap if you can.", 7.0)
+			return
 	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
 
 
@@ -1744,6 +1788,16 @@ func _dock_city() -> void:
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
 	_bump(0.2)
+	if World.open:
+		Jobs.refresh_board(flight, _rng)
+		var home: PackedStringArray = PackedStringArray()
+		for key: String in flight.jobs:
+			if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
+				home.append(String(Jobs.job(key)["from"]))
+		if not home.is_empty():
+			hud.say("You're tied up at %s, with what %s asked for. Hand it in at the mission office." % [City.NAME, " and ".join(home)], 7.0)
+			save_now()
+			return
 	hud.say("You're tied up at %s. The air's good under its bubble, so take your mask off and go ashore." % City.NAME, 7.0)
 	save_now()
 
@@ -1760,6 +1814,9 @@ func _on_city(key: String) -> void:
 		"jobs":
 			Jobs.where = "city"
 			hud.show_jobs(true, City.NAME)
+		"repair" when World.open:
+			_show_yard()
+			return
 		"repair":
 			var mended: int = 0
 			for part: int in flight.parts.size():
@@ -1848,6 +1905,8 @@ func _pipe_words() -> String:
 
 ## What the logbook says to do now.
 func objective() -> String:
+	if World.open:
+		return _sky_objective()
 	if at_city and docked:
 		return "You're tied up at %s. The mission office, the shipwright and the Flue station are along the boardwalk, and you can cast off from the wheel when you're ready." % City.NAME
 	if World.ended:
@@ -2105,6 +2164,9 @@ func _step_bubble(dt: float) -> void:
 func _step_voyage(dt: float) -> void:
 	if checking and not voyage_in_checks:
 		return
+	if World.open:
+		_step_sky(dt)
+		return
 	# The first new beacon ends with a card. After you carry on, getting near the next place makes it the one you're at.
 	# A side wreck on the way: stop beside it and it's the wreck you're at. Fly on and it's left behind.
 	var side: int = World.side_here()
@@ -2354,6 +2416,7 @@ func load_crates(rows: Array) -> void:
 		var c: Crate = _add_crate(kind, at + Vector2(0, Crate.size_of(kind).y * 0.5))
 		c.rotation = float(row["turn"])
 		c.trim_x = float(row["trim_x"])
+		c.tag = String(row.get("tag", ""))
 		if bool(row["tied"]):
 			c.tie()
 		c.reset_physics_interpolation()
@@ -2372,8 +2435,17 @@ func _on_continue() -> void:
 
 func _on_new_voyage() -> void:
 	Save.erase(save_file)
-	restart()
+	new_voyage()
 	get_tree().paused = false
+
+
+## A fresh voyage. In the open sky it starts tied up at the city, in the ship you've just bought on credit.
+func new_voyage() -> void:
+	restart()
+	if not World.open:
+		return
+	_moor()
+	hud.say("The shipwright has sold you the %s on credit, and you owe her %s. The mission office along the boardwalk has work that pays." % [Marks.name_of(World.mark), OpenSky.money(flight.debt)], 9.0)
 
 
 ## Saves, then goes back to the title screen.
@@ -2419,3 +2491,311 @@ func _title_view() -> void:
 	if not get_tree().process_frame.is_connected(_title_tick):
 		get_tree().process_frame.connect(_title_tick)
 	_camera.force_update_scroll()
+
+
+# --- The open sky: jobs from the city's board, wrecks they put in the sky, money, and the shipyard ---
+
+## A crate from the wreck you're working that's kept whole: the patron's crate, or the ship plans.
+func _tag_for(i: int) -> String:
+	if not World.open or i >= World.salvage().size():
+		return ""
+	match String(World.salvage()[i][0]):
+		"parcel":
+			return "job:" + String(World.place()["job"])
+		"ship_plans":
+			return "ship:%d" % int(World.place().get("plans", 0))
+	return ""
+
+
+## Which kept-whole crates you have with you: aboard, in your hands, or set down on the city's quay. Ones still
+## standing on a wreck's deck don't count yet.
+func _count_aboard() -> void:
+	Jobs.aboard.clear()
+	for c: Crate in crates:
+		if c.gone() or c.tag == "":
+			continue
+		if _wreck_crates.has(c) and c.position.x > Ship.DECK_RIGHT + 30.0 and not c.carried:
+			continue
+		Jobs.aboard.append(c.tag)
+
+
+## Points the beacon at another place in the sky (0 is home), keeping count of what's left on the one you leave.
+func _aim(id: int) -> void:
+	if id == World.target:
+		return
+	var was: Dictionary = World.live_place(World.target)
+	if not was.is_empty():
+		was["left"] = winch.salvage_left.duplicate()
+	World.target = id
+	winch.salvage_left.clear()
+	var p: Dictionary = World.live_place(id)
+	if not p.is_empty():
+		for i: Variant in p["left"]:
+			winch.salvage_left.append(int(i))
+	_told.erase("wreck")
+	_told.erase("enough")
+
+
+## The place the beacon should be on next: the first job still waiting on something from its wreck, or home.
+func _next_target() -> int:
+	for p: Dictionary in World.live:
+		var key: String = String(p["job"])
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) != "":
+			return int(p["id"])
+	return 0
+
+
+## Which way a place lies from the city, in a few words.
+func _bearing(at: Vector2) -> String:
+	var side: String = "east" if at.x > City.AT.x else "west"
+	var depth: String = "above the city" if at.y > City.AT.y + 15.0 else ("well down in the weather" if at.y < T.STORM_TOP else "a little below the city")
+	return "out to the %s, %s" % [side, depth]
+
+
+func _job_taken(key: String) -> void:
+	if not World.open:
+		return
+	var j: Dictionary = Jobs.job(key)
+	if not j.has("wreck"):
+		return
+	var before: int = World.target
+	var id: int = World.add_job_place(j)
+	World.target = before
+	_aim(id)
+	hud.say("%s's beacon is on the dial now, %s." % [_capital(String(World.place()["name"])), _bearing(World.at())], 8.0)
+
+
+func _job_done(key: String) -> void:
+	if not World.open:
+		return
+	for c: Crate in crates:
+		if c.tag == "job:" + key and not c.gone():
+			crates.erase(c)
+			if player.held == c:
+				hands.let_go()
+			c.queue_free()
+			break
+	var p: Dictionary = World.place_for_job(key)
+	if not p.is_empty():
+		if World.target == int(p["id"]):
+			_aim(0)
+		World.remove_place(int(p["id"]))
+	_aim(_next_target())
+
+
+func _step_sky(dt: float) -> void:
+	# Stopping beside a wreck in the sky makes her the one you're working.
+	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
+		for p: Dictionary in World.live:
+			var at: Vector2 = p["at"]
+			if int(p["id"]) != World.target and absf(at.x - flight.x) < World.SIDE_NEAR and absf(at.y - flight.height) < 25.0:
+				_aim(int(p["id"]))
+				hud.say("You've come up beside %s. %s" % [p["name"], p["found"]], 7.0)
+				break
+	var here: Dictionary = World.live_place(World.target)
+	if not here.is_empty():
+		var off: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)
+		if absf(off.x) < T.ARRIVE and absf(off.y) < 40.0:
+			_tell("reached_%d" % int(here["id"]), "You've reached %s. %s" % [here["name"], here["found"]], 7.0)
+		# Once you've what you came for and you're clear of her, the beacon turns for home or the next job.
+		var key: String = String(here["job"])
+		if not grappled and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
+			var next: int = _next_target()
+			if next != World.target:
+				_aim(next)
+				hud.say("That's what you came for. The beacon's on %s now." % (City.NAME if next == 0 else String(World.place()["name"])), 6.0)
+	_save_wait -= dt
+	if _save_wait <= 0.0 and can_save():
+		save_now()
+
+
+## What the logbook says to do now, in the open sky.
+func _sky_objective() -> String:
+	var ready: PackedStringArray = PackedStringArray()
+	var waiting: PackedStringArray = PackedStringArray()
+	for key: String in flight.jobs:
+		if Jobs.state(flight, key) != Jobs.TAKEN or Jobs.job(key).is_empty():
+			continue
+		if Jobs.missing(flight, key) == "":
+			ready.append(String(Jobs.job(key)["from"]))
+		else:
+			waiting.append(String(Jobs.job(key)["title"]).to_lower())
+	var plans: int = _plans_aboard()
+	if at_city and docked:
+		if not ready.is_empty():
+			return "You've brought home what %s asked for. Hand it in at the mission office along the boardwalk." % " and ".join(ready)
+		if plans > 0:
+			return "You've brought the %s's plans home. Show them to the shipwright at her yard, or hold %s on the crate, to see what she needs." % [Marks.name_of(plans), hud.word_for("grab")]
+		if waiting.is_empty():
+			return "Take a job from the mission office's board along the boardwalk, then cast off from the wheel."
+		return "You've promised %s. Cast off from the wheel when you're ready, and follow the beacon." % ", ".join(waiting)
+	if World.target == 0:
+		if not ready.is_empty() or plans > 0:
+			return "Head home to %s with what you've got. The beacon's pointing the way." % City.NAME
+		return "Head home to %s, where the mission office has work. The beacon's pointing the way." % City.NAME
+	var p: Dictionary = World.place()
+	var job: Dictionary = Jobs.job(String(p["job"]))
+	if docked:
+		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
+			return "Cross to %s and carry the sealed crate back aboard your ship, keeping an eye on your air." % p["name"]
+		if job.get("type", "") == "plans" and plans == 0:
+			return "Cross over and carry the long crate of ship plans back aboard, keeping an eye on your air."
+		if job.get("type", "") == "bulk" and Jobs.missing(flight, String(p["job"])) != "":
+			return "Carry her junk crates aboard and hold %s on them to open them for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
+		return "You've what you came for. Cast off at the bow and head home to %s." % City.NAME
+	if grappled:
+		return "Hauling %s alongside." % p["name"]
+	var short: bool = flight.reach(World.at().x) < World.at().y
+	if flight.standing == 0:
+		var step: String = _first_dive(short)
+		if step != "":
+			return step
+	if short:
+		return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
+	return "Follow the beacon to %s, then stop beside her and throw the line from the bow." % p["name"]
+
+
+## Held on a crate that's kept whole.
+func _on_sealed(c: Crate) -> void:
+	if c.kind == Crate.Kind.SHIP_PLANS:
+		var to: int = int(c.tag.get_slice(":", 1))
+		if at_city and docked:
+			_show_plans(to)
+			return
+		hud.say("They're the plans for the %s. She can only be built on the shipwright's slip, so bring them home to %s." % [Marks.name_of(to), City.NAME], 6.0)
+		return
+	var job: Dictionary = Jobs.job(c.tag.get_slice(":", 1))
+	hud.say("It's sealed with %s's mark, and it isn't yours to open. Carry it home and hand it in at the mission office." % String(job.get("short", job.get("from", "its owner"))), 6.0)
+
+
+## The ship plans you've brought with you, by the ship they're for, or 0.
+func _plans_aboard() -> int:
+	for tag: String in Jobs.aboard:
+		if tag.begins_with("ship:"):
+			return int(tag.get_slice(":", 1))
+	return 0
+
+
+## What a ship needs, against what you have: [name, have, need] for each.
+func _needs_for(to: int) -> Array:
+	var out: Array = []
+	if not Marks.GROW.has(to):
+		return out
+	var needs: Dictionary = Marks.GROW[to]["needs"]
+	for k: String in needs:
+		out.append([Marks.NEED_WORDS[k], int(flight.tank) if k == "heat" else flight.stores.count[k], int(needs[k])])
+	return out
+
+
+## The corner line about the plans you're carrying, or "".
+func _plans_line() -> String:
+	var to: int = _plans_aboard()
+	if to == 0:
+		return ""
+	var bits: PackedStringArray = PackedStringArray()
+	for row: Array in _needs_for(to):
+		bits.append("%s %d of %d" % [row[0], mini(int(row[1]), int(row[2])), int(row[2])])
+	return "The %s needs %s" % [Marks.name_of(to), ", ".join(bits)]
+
+
+func _can_build(to: int) -> bool:
+	for row: Array in _needs_for(to):
+		if int(row[1]) < int(row[2]):
+			return false
+	return Marks.GROW.has(to)
+
+
+func _show_plans(to: int) -> void:
+	hands.let_go()
+	hud.show_yard("", [], to, _needs_for(to))
+
+
+## The shipwright's counter: pay what you owe, buy repair parts, have her mended, and build from plans.
+func _show_yard(note: String = "") -> void:
+	var broken: int = 0
+	for part: int in flight.parts.size():
+		if flight.parts[part] == Flight.State.BROKEN:
+			broken += 1
+	var rows: Array[Dictionary] = []
+	rows.append({"title": "Pay off what you owe", "do": "pay", "ready": flight.debt > 0 and flight.money > 0,
+		"words": "You owe her %s, and you have %s." % [OpenSky.money(flight.debt), OpenSky.money(flight.money)] if flight.debt > 0 else "The %s is yours outright." % Marks.name_of(World.mark),
+		"why": "You don't owe her anything." if flight.debt <= 0 else "You've nothing to pay her with yet. The mission office has work."})
+	rows.append({"title": "Buy a repair part", "do": "part", "ready": flight.money >= OpenSky.PART_PRICE,
+		"words": "%s each, and you have %d. Hold %s on a break to mend it with one." % [OpenSky.money(OpenSky.PART_PRICE), flight.stores.count["part"], hud.word_for("mend")],
+		"why": "You can't afford one yet."})
+	rows.append({"title": "Have her mended", "do": "mend", "ready": broken > 0 and flight.money >= OpenSky.MEND_PRICE,
+		"words": ("Nothing's broken." if broken == 0 else "%d %s, at %s each." % [broken, "break" if broken == 1 else "breaks", OpenSky.money(OpenSky.MEND_PRICE)]),
+		"why": "She's sound." if broken == 0 else "That's more than you have."})
+	var to: int = _plans_aboard()
+	if to > 0:
+		rows.append({"title": "Build the %s" % Marks.name_of(to), "do": "plans", "ready": true,
+			"words": "Show her the plans you brought home, and she'll tell you what the %s needs." % Marks.name_of(to)})
+	var line: String = "The shipwright wipes her hands. \"What can I do for you?\""
+	hud.show_yard(line, rows)
+	hud.yard.note = note
+
+
+func _on_yard(what: String) -> void:
+	var note: String = ""
+	match what:
+		"pay":
+			var n: int = mini(flight.money, flight.debt)
+			flight.money -= n
+			flight.debt -= n
+			_sounds.play("clink", 0.6, 1.1)
+			note = "You've paid her %s. %s" % [OpenSky.money(n), "The %s is yours outright now." % Marks.name_of(World.mark) if flight.debt == 0 else "You still owe %s." % OpenSky.money(flight.debt)]
+		"part":
+			flight.money -= OpenSky.PART_PRICE
+			flight.stores.add("part", 1)
+			_sounds.play("clink", 0.5, 1.3)
+			note = "That's a repair part in your stores."
+		"mend":
+			var mended: int = 0
+			for part: int in flight.parts.size():
+				if flight.parts[part] == Flight.State.BROKEN and flight.money >= OpenSky.MEND_PRICE:
+					flight.fit_new(part)
+					flight.money -= OpenSky.MEND_PRICE
+					mended += 1
+			_sounds.play("clang", 0.6, 1.2)
+			note = "The yard's arms were over her before you'd finished asking. %s mended." % ("One break is" if mended == 1 else "%d breaks are" % mended)
+		"plans":
+			_show_plans(_plans_aboard())
+			return
+		"build":
+			var to: int = hud.yard.plans
+			hud.close_yard()
+			build_ship.call_deferred(to)
+			return
+	_show_yard(note)
+	save_now()
+
+
+## Builds a new ship on the city's slip from the plans you brought home. Your ship now is broken up for scrap, and
+## everything aboard her comes across.
+func build_ship(to: int) -> bool:
+	if not (at_city and docked) or not _can_build(to):
+		return false
+	hands.let_go()
+	var needs: Dictionary = Marks.GROW[to]["needs"]
+	for k: String in needs:
+		if k == "heat":
+			flight.tank = maxf(0.0, flight.tank - float(needs[k]))
+		else:
+			flight.stores.take(k, int(needs[k]))
+	flight.stores.add("scrap", int(Marks.ABOUT.get(World.mark, {}).get("scrap_back", 0)))
+	for c: Crate in crates:
+		if c.tag == "ship:%d" % to and not c.gone():
+			crates.erase(c)
+			c.queue_free()
+			break
+	# Building her finishes the job that sent you for her plans, if you hadn't handed it in already.
+	for s: Dictionary in OpenSky.STORY:
+		if int(s.get("plans", 0)) == to and Jobs.state(flight, s["key"]) == Jobs.TAKEN:
+			flight.jobs[s["key"]] = Jobs.DONE
+			flight.standing += 1
+			flight.money += int(s.get("pay", 0))
+			var p: Dictionary = World.place_for_job(s["key"])
+			if not p.is_empty():
+				World.remove_place(int(p["id"]))
+	_rebuild_as(to, "The shipwright's crew built her on the slip from your plans, and broke your old ship up for scrap.")
+	return true

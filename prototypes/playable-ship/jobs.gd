@@ -5,6 +5,7 @@ extends RefCounted
 
 const Flight := preload("res://flight.gd")
 const World := preload("res://world.gd")
+const OpenSky := preload("res://open_sky.gd")
 
 ## Each job: who asks, what they say, what you hand over ("heat" comes out of the tank, "air" out of the oxygen tank,
 ## the rest out of the stores), a logbook page you must have found if it needs one, and what they give you.
@@ -62,12 +63,23 @@ const JOBS: Array[Dictionary] = [
 
 ## Whose board is up: "raft" for the rafts, "city" for Ember Reach's mission office.
 static var where: String = "raft"
+## The tags of the kept-whole crates you have with you ("job:<key>", "ship:<mark>"). The game keeps this up to date,
+## so a job can tell whether its crate's come home.
+static var aboard: Array[String] = []
 
 
 ## The jobs on the board now: the ones asked for here, and any you've taken elsewhere and could hand in. Those
 ## still waiting for an earlier one to be done are left off.
 static func listed(f: Flight) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if World.open:
+		# In the open sky the city's board is made up fresh each time you come home, and only it has work.
+		for key: String in World.board:
+			out.append(job(key))
+		for key: String in f.jobs:
+			if state(f, key) == TAKEN and not World.board.has(key) and not job(key).is_empty():
+				out.append(job(key))
+		return out
 	for j: Dictionary in JOBS:
 		if String(j.get("at", "raft")) != where and state(f, j["key"]) != TAKEN:
 			continue
@@ -86,7 +98,7 @@ static func job(key: String) -> Dictionary:
 	for j: Dictionary in JOBS:
 		if j["key"] == key:
 			return j
-	return {}
+	return World.made.get(key, {})
 
 
 static func state(f: Flight, key: String) -> int:
@@ -114,6 +126,10 @@ static func missing(f: Flight, key: String) -> String:
 		bits.append("%d more lightning strikes caught in a storm battery" % (int(proof["caught"]) - f.caught))
 	if j.has("page") and not World.pages.has(int(j["page"])):
 		bits.append("the page from the Tin Canary's logbook")
+	if j.get("fetch", false) and not aboard.has("job:" + key):
+		bits.append("the sealed crate from %s" % String(j["wreck"]["name"]))
+	if j.get("type", "") == "plans" and not aboard.has("ship:%d" % int(j.get("plans", 0))):
+		bits.append("the plans from %s" % String(j["wreck"]["name"]))
 	return " and ".join(bits)
 
 
@@ -136,9 +152,10 @@ static func hand_in(f: Flight, key: String) -> bool:
 			f.tank -= float(give[k])
 		else:
 			f.stores.take(k, int(give[k]))
-	var reward: Dictionary = j["reward"]
+	var reward: Dictionary = j.get("reward", {})
 	for k: String in reward:
 		f.stores.add(k, int(reward[k]))
+	f.money += int(j.get("pay", 0))
 	f.jobs[key] = DONE
 	f.standing += 1
 	return true
@@ -146,7 +163,9 @@ static func hand_in(f: Flight, key: String) -> bool:
 
 static func reward_words(j: Dictionary) -> String:
 	var bits: PackedStringArray = PackedStringArray()
-	for k: String in j["reward"]:
+	if int(j.get("pay", 0)) > 0:
+		bits.append(OpenSky.money(int(j["pay"])))
+	for k: String in j.get("reward", {}):
 		var n: int = int(j["reward"][k])
 		bits.append("%s %s" % ["a" if n == 1 and k != "instrument" else ("an" if n == 1 else str(n)), ONE[k] if n == 1 else WORDS[k]])
 	return " and ".join(bits)
@@ -155,9 +174,41 @@ static func reward_words(j: Dictionary) -> String:
 ## One line for the screen about the jobs you've taken, or "".
 static func line(f: Flight) -> String:
 	var open: PackedStringArray = PackedStringArray()
-	for j: Dictionary in JOBS:
-		if state(f, j["key"]) == TAKEN:
-			open.append(String(j["title"]))
+	for key: String in f.jobs:
+		if state(f, key) == TAKEN and not job(key).is_empty():
+			open.append(String(job(key)["title"]))
 	if open.is_empty():
 		return ""
 	return "You've promised: %s." % ", ".join(open).to_lower()
+
+
+## Makes the city's board up fresh: what's done comes off, along with any job nobody took, and new ones go up in
+## their place. The jobs the game's growth hangs on go up once you've done enough to be trusted with them.
+static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
+	var kept: Array[String] = []
+	for key: String in World.board:
+		if state(f, key) == TAKEN or (state(f, key) == NEW and OpenSky.story(key).size() > 0):
+			kept.append(key)
+	for s: Dictionary in OpenSky.STORY:
+		var key: String = s["key"]
+		if state(f, key) == NEW and f.standing >= int(s["after"]) and not kept.has(key):
+			World.made[key] = s.duplicate(true)
+			kept.push_front(key)
+	var fresh: int = 0
+	for key: String in kept:
+		if state(f, key) == NEW:
+			fresh += 1
+	var i: int = 0
+	while fresh < OpenSky.BOARD_SIZE:
+		World.made_count += 1
+		var ring: int = clampi(f.standing - i, 0, OpenSky.RINGS.size() - 1)
+		var j: Dictionary = OpenSky.make_job(World.made_count, ring, rng)
+		World.made[j["key"]] = j
+		kept.append(j["key"])
+		fresh += 1
+		i += 1
+	# What's done or let go is forgotten, so the save doesn't grow without end.
+	for key: Variant in World.made.keys():
+		if not kept.has(String(key)) and state(f, String(key)) != TAKEN:
+			World.made.erase(key)
+	World.board = kept

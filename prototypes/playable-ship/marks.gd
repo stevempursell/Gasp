@@ -19,6 +19,17 @@ const GROW: Dictionary[int, Dictionary] = {
 	2: {"needs": {"scrap": 10}, "from": 0},
 	3: {"needs": {"scrap": 20, "drawing": 3}, "from": 2},
 }
+## How each ship compares, in words, for the shipyard's build menu, with her picture and the scrap she gives back
+## when she's broken up for a bigger one. Slots and class are the rooms below deck (docs/progression-proposal.md).
+const ABOUT: Dictionary[int, Dictionary] = {
+	1: {"picture": "res://pictures/first_gasp.png", "lift": "Light, with room on deck for a few crates",
+		"speed": "Quick", "tough": "Thin planking", "rooms": "None", "class": "None", "scrap_back": 4},
+	2: {"picture": "res://pictures/second_wind.png", "lift": "Carries a good deal more, with a crane at the bow",
+		"speed": "A little slower to start", "tough": "Sturdier", "rooms": "A boiler room and two empty slots below deck",
+		"class": "Up to class B", "scrap_back": 8},
+	3: {"picture": "res://pictures/ship.png", "lift": "Carries a whole hold", "speed": "Steady",
+		"tough": "Iron-plated", "rooms": "A boiler room and about four empty slots", "class": "Up to class A", "scrap_back": 14},
+}
 ## What each of those is called on screen.
 const NEED_WORDS: Dictionary[String, String] = {"scrap": "scrap", "heat": "heat", "drawing": "ship drawings"}
 static var fitted: int = 0

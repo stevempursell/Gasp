@@ -99,7 +99,10 @@ func _draw() -> void:
 	var w: Vector2 = offset_to(flight, World.at())
 	_draw_pockets()
 	_draw_rafts()
-	if not World.is_wreck():
+	_draw_other_wrecks()
+	if World.open and not World.is_wreck():
+		pass
+	elif not World.is_wreck():
 		_draw_flagship(w)
 		_draw_light(w)
 	elif not World.at_station() and not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
@@ -366,6 +369,25 @@ func _draw_rafts() -> void:
 		draw_texture_rect(_raft_picture, Rect2(-330.0, -262.0, 660.0, 412.0), false, FAR)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+
+
+## The open sky's other wrecks, the ones the beacon isn't on: each where she lies, with her crates still on deck.
+func _draw_other_wrecks() -> void:
+	if not World.open:
+		return
+	for p: Dictionary in World.live:
+		if int(p["id"]) == World.target:
+			continue
+		var at: Vector2 = offset_to(flight, p["at"])
+		if absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
+			continue
+		draw_set_transform(at + Vector2(0, sin(_t * 0.7 + float(p["id"])) * 4.0), sin(_t * 0.4 + float(p["id"])) * 0.02, Vector2.ONE)
+		_draw_wreck()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for i: Variant in p["left"]:
+			var kind: int = Crate.Kind.get(String(p["salvage"][int(i)][0]).to_upper())
+			var size: Vector2 = Crate.size_of(kind)
+			Crate.draw_box(self, kind, int(Crate.INSIDE[kind].get("scrap", 0)), at + Vector2(float(p["salvage"][int(i)][1]), -14.0 - size.y * 0.5), 0.0)
 
 
 func _draw_wreck() -> void:

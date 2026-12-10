@@ -7,6 +7,8 @@ const T := preload("res://tuning.gd")
 const Settings := preload("res://settings.gd")
 const Board := preload("res://board.gd")
 const Wall := preload("res://wall.gd")
+const Yard := preload("res://yard.gd")
+const OpenSky := preload("res://open_sky.gd")
 const Chart := preload("res://chart.gd")
 const World := preload("res://world.gd")
 const Stores := preload("res://stores.gd")
@@ -83,6 +85,8 @@ var grab_items: Array[Dictionary] = []
 var mend_item: Dictionary = {}
 ## What the next ship still needs, in one short line under the stores, or "". It glows once you have it all.
 var goal_line: String = ""
+## Money and debt in the open sky, as [have, owed], or [] on the fixed route.
+var purse: Array = []
 ## The pipes strip: shown on ships with more than burners on the pipe. Which branches she has, in the flight's order.
 var pipes_shown: bool = false
 var pipes_have: Array[bool] = [true, true, true, true, true]
@@ -171,6 +175,30 @@ func _draw_goal() -> void:
 	var lift: float = (sin(_t * 4.0) * 1.2) if goal_ready else 0.0
 	draw_polyline(PackedVector2Array([c + Vector2(-4, -4 + lift), c + Vector2(0, -9 + lift), c + Vector2(4, -4 + lift)]), col, 1.8)
 	draw_string(_font, box.position + Vector2(27.0, 4.0 + _font.get_ascent(13)), goal_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+
+
+## Your money, with a coin, beside the bars at the top: what you have, and what you still owe on the ship.
+func _purse_box() -> Rect2:
+	var y: float = (_goal_box().end.y + 6.0) if goal_line != "" else (70.0 if air_tank >= 0.0 else 58.0)
+	return Rect2(16.0, y, _text_width(_purse_words(), 14) + 40.0, 26.0)
+
+
+func _purse_words() -> String:
+	var have: String = "%d %s" % [int(purse[0]), OpenSky.MONEY]
+	return have if int(purse[1]) <= 0 else "%s  ·  %d owed" % [have, int(purse[1])]
+
+
+func _draw_purse() -> void:
+	var box: Rect2 = _purse_box()
+	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
+	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5)
+	if ResourceLoader.exists("res://pictures/hud/coin.png"):
+		draw_texture_rect(_pic("coin"), Rect2(c - Vector2(9, 9), Vector2(18, 18)), false)
+	else:
+		draw_circle(c, 7.5, INK)
+		draw_circle(c, 6.0, Color("d9a441"))
+		draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color("f5d58a"))
+	draw_string(_font, box.position + Vector2(28.0, 4.0 + _font.get_ascent(14)), _purse_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CREAM)
 
 
 ## The mend key, floating over the break itself. It fills as you hold it. Greyed, with what's missing, if you can't yet.
@@ -357,6 +385,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if board != null and board.visible:
 		board.take(event)
+		return
+	if yard != null and yard.visible:
+		yard.take(event)
 		return
 	if _rebinding != "":
 		# The next key pressed is the new one. Esc, or B on a controller, leaves it as it was.
@@ -846,6 +877,8 @@ func _draw() -> void:
 				_draw_mend()
 			if goal_line != "" and not panel.is_open():
 				_draw_goal()
+			if not purse.is_empty() and not panel.is_open():
+				_draw_purse()
 			if air_tank >= 0.0 and not panel.is_open():
 				_draw_air_tank()
 			if pipes_shown and not panel.is_open():
@@ -857,7 +890,7 @@ func _draw() -> void:
 					_draw_grab()
 			_draw_pops()
 			boxes.erase(grab_avoid)
-	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible):
+	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible):
 		# Stopped with P, or the pause button at the end of the trip.
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
 		var ps: Vector2 = _text_size(words, 22)
@@ -1069,6 +1102,8 @@ func _draw_height() -> void:
 	boxes.append(Rect2(12, 10, 380, 56))
 	if goal_line != "":
 		boxes.append(_goal_box().grow(3.0))
+	if not purse.is_empty():
+		boxes.append(_purse_box().grow(3.0))
 	# The painted tube: its caps keep their shape and the glass between them stretches.
 	var tube: Texture2D = _pic("tube")
 	var tw: float = 20.0
@@ -2442,6 +2477,39 @@ func show_jobs(at_raft: bool, raft: String = "") -> void:
 func close_jobs() -> void:
 	if board != null:
 		board.visible = false
+	get_tree().paused = false
+
+
+## The shipwright's counter and her build menu. The game stops behind it.
+var yard: Yard = null
+signal yard_chosen(what: String)
+
+
+## The counter's list: rows of {"title", "words", "ready", "do", "why"}. With "plans" set, the build menu for that ship.
+func show_yard(line: String, rows: Array[Dictionary], plans: int = 0, needs: Array = []) -> void:
+	if yard == null:
+		yard = Yard.new()
+		add_child(yard)
+		yard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		yard.chosen.connect(func(what: String) -> void: yard_chosen.emit(what))
+		yard.closed.connect(close_yard)
+	yard.flight = flight
+	yard.line = line
+	yard.rows = rows
+	yard.plans = 0
+	yard.note = ""
+	yard.pick = 0
+	if plans > 0:
+		yard.show_plans(plans, needs)
+	yard.ok_word = word_for("jump")
+	yard.back_word = word_for("grab")
+	yard.visible = true
+	get_tree().paused = true
+
+
+func close_yard() -> void:
+	if yard != null:
+		yard.visible = false
 	get_tree().paused = false
 
 

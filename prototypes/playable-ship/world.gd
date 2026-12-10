@@ -4,6 +4,11 @@ extends RefCounted
 ## Everything about a place lives in PLACES, so adding one means adding a row here. The game only ever deals with
 ## two of them at a time: the place you're heading for now (its beacon points there, and you can winch from it),
 ## and the next one, which shows far away once you've earned it.
+##
+## A new voyage is in the open sky instead (sky.gd): it starts at the city, and the places in the sky are the ones
+## the jobs you take have put there, held in "live". "target" says which of them the beacon's on, and place() and
+## the rest answer for that one, so the code that flies you to a wreck and salvages it works the same for both.
+## Old saves keep the fixed route.
 
 ## What kind of place it is. You winch salvage from a wreck. You only have to reach a light.
 const WRECK := "wreck"
@@ -132,6 +137,25 @@ const UPGRADES: Dictionary[String, Dictionary] = {
 		"fitted": "The iron plates are on, and rough weather will have a much harder time breaking things."},
 }
 
+## Where the city is in the open sky, and what the beacon says when it's pointing you home. It matches city.gd.
+const HOME: Dictionary = {"name": "Ember Reach", "at": Vector2(62.0, 52.0), "kind": "home", "salvage": [], "key": -1,
+	"gives": "", "finds": {}, "found": "", "log": ""}
+
+## A voyage in the open sky (see the top of this file).
+static var open: bool = false
+## The places in the open sky now: rows like PLACES', with "id", "job" (the job that put it there) and "left" (which
+## of its crates are still aboard her).
+static var live: Array[Dictionary] = []
+## The id of the live place the beacon's on, or 0 for the city.
+static var target: int = 0
+static var next_id: int = 1
+## The jobs on the city's board now, by key, and every job made up so far, so a taken one can be looked up again.
+static var board: Array[String] = []
+static var made: Dictionary = {}
+static var made_count: int = 0
+## The logbook pages of places that have gone from the sky, by page number, so the logbook can still show them.
+static var gone: Dictionary = {}
+
 ## Which place you're heading for now. The save file keeps it.
 static var index: int = 0
 ## The voyage is over: you've reached the last place.
@@ -162,15 +186,78 @@ static func reset() -> void:
 	home = false
 	mark = 3
 	consumed = []
+	open = false
+	live = []
+	target = 0
+	next_id = 1
+	board = []
+	made = {}
+	made_count = 0
+	gone = {}
 
 
 static func place() -> Dictionary:
+	if open:
+		var p: Dictionary = live_place(target)
+		return p if not p.is_empty() else HOME
 	return SIDES[detour] if detour >= 0 else PLACES[index]
+
+
+# --- The open sky ---
+
+static func live_place(id: int) -> Dictionary:
+	for p: Dictionary in live:
+		if int(p["id"]) == id:
+			return p
+	return {}
+
+
+## The live place a job put in the sky, or {}.
+static func place_for_job(key: String) -> Dictionary:
+	for p: Dictionary in live:
+		if String(p["job"]) == key:
+			return p
+	return {}
+
+
+## Puts a job's wreck in the sky, and points the beacon at it. Returns its id.
+static func add_job_place(job: Dictionary) -> int:
+	var had: Dictionary = place_for_job(String(job["key"]))
+	if not had.is_empty():
+		target = int(had["id"])
+		return target
+	var w: Dictionary = job["wreck"]
+	var salvage: Array = job["salvage"].duplicate(true)
+	var key: int = -1
+	var gives: String = ""
+	for i: int in salvage.size():
+		if String(salvage[i][0]) in ["parcel", "ship_plans"]:
+			key = i
+			gives = String(salvage[i][0])
+	var p: Dictionary = {"id": next_id, "job": String(job["key"]), "name": String(w["name"]),
+		"at": Vector2(float(w["at"][0]), float(w["at"][1])), "kind": WRECK, "salvage": salvage, "key": key, "gives": gives,
+		"finds": {}, "found": String(w["found"]), "log": String(w["log"]), "plans": int(job.get("plans", 0)),
+		"left": range(salvage.size())}
+	next_id += 1
+	live.append(p)
+	target = int(p["id"])
+	return target
+
+
+## A place leaves the sky: its job's done. Its logbook page is kept.
+static func remove_place(id: int) -> void:
+	var p: Dictionary = live_place(id)
+	if p.is_empty():
+		return
+	gone[1000 + id] = {"name": p["name"], "log": p["log"], "finds": {}}
+	live.erase(p)
+	if target == id:
+		target = 0
 
 
 ## The side wreck on this leg of the voyage that you haven't been to, or -1.
 static func side_here() -> int:
-	if detour >= 0:
+	if detour >= 0 or open:
 		return -1
 	for i: int in SIDES.size():
 		if int(SIDES[i]["after"]) == index and not sides_done.has(i):
@@ -180,18 +267,26 @@ static func side_here() -> int:
 
 ## The number a place's logbook page goes by. Side wrecks count from 100.
 static func page_id() -> int:
+	if open:
+		return 1000 + target
 	return 100 + detour if detour >= 0 else index
 
 
+## Side wrecks' pages count from 100, and the open sky's from 1000.
 static func page_place(id: int) -> Dictionary:
+	if id >= 1000:
+		var p: Dictionary = live_place(id - 1000)
+		return p if not p.is_empty() else gone.get(id, {"name": "", "log": "", "finds": {}})
 	return SIDES[id - 100] if id >= 100 else PLACES[id]
 
 
 static func has_next() -> bool:
-	return index + 1 < PLACES.size()
+	return not open and index + 1 < PLACES.size()
 
 
 static func next_place() -> Dictionary:
+	if open:
+		return place()
 	return PLACES[mini(index + 1, PLACES.size() - 1)]
 
 
@@ -207,6 +302,8 @@ static func next_at() -> Vector2:
 ## The rafts, by their places in SIDES.
 static func stations() -> Array[int]:
 	var out: Array[int] = []
+	if open:
+		return out
 	for i: int in SIDES.size():
 		if SIDES[i].get("station", false):
 			out.append(i)
@@ -241,6 +338,8 @@ static func key_crate() -> int:
 
 ## Moves on to the next place. It's now the one the beacon points to and the winch can reach.
 static func advance() -> void:
+	if open:
+		return
 	detour = -1
 	if has_next():
 		index += 1
@@ -255,7 +354,18 @@ static func add_page(i: int) -> bool:
 
 static func to_save() -> Dictionary:
 	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate(),
-		"told": told.duplicate(), "home": home, "mark": mark, "consumed": consumed.duplicate()}
+		"told": told.duplicate(), "home": home, "mark": mark, "consumed": consumed.duplicate(), "open": open,
+		"live": _live_to_save(), "target": target, "next_id": next_id, "board": board.duplicate(), "made": made.duplicate(true),
+		"made_count": made_count, "gone": gone.duplicate(true)}
+
+
+static func _live_to_save() -> Array:
+	var out: Array = []
+	for p: Dictionary in live:
+		var row: Dictionary = p.duplicate(true)
+		row["at"] = [p["at"].x, p["at"].y]
+		out.append(row)
+	return out
 
 
 static func from_save(d: Dictionary) -> void:
@@ -276,3 +386,28 @@ static func from_save(d: Dictionary) -> void:
 	sides_done = []
 	for p: Variant in d.get("sides_done", []):
 		sides_done.append(int(p))
+	# Saves from before the open sky are on the fixed route.
+	open = bool(d.get("open", false))
+	live = []
+	for row: Variant in d.get("live", []):
+		var p: Dictionary = (row as Dictionary).duplicate(true)
+		p["at"] = Vector2(float(row["at"][0]), float(row["at"][1]))
+		p["id"] = int(p["id"])
+		p["key"] = int(p["key"])
+		p["plans"] = int(p.get("plans", 0))
+		var left: Array = []
+		for i: Variant in p.get("left", []):
+			left.append(int(i))
+		p["left"] = left
+		live.append(p)
+	target = int(d.get("target", 0))
+	next_id = int(d.get("next_id", 1))
+	board = []
+	for k: Variant in d.get("board", []):
+		board.append(String(k))
+	made = (d.get("made", {}) as Dictionary).duplicate(true)
+	made_count = int(d.get("made_count", 0))
+	gone = {}
+	var g: Dictionary = d.get("gone", {})
+	for k: Variant in g:
+		gone[int(k)] = g[k]
