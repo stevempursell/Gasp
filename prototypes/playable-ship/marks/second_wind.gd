@@ -27,14 +27,20 @@ static func fit() -> void:
 	Ship.HATCH_LEFT = -NOWHERE
 	Ship.HATCH_RIGHT = -NOWHERE
 	Ship.LADDER_X = -NOWHERE
-	Ship.HOLD = Rect2(NOWHERE, 24, 0, 143)
-	Ship.HOLD_FLOOR = 167.0
-	Ship.HOLD_HATCH_LEFT = NOWHERE
-	Ship.HOLD_HATCH_RIGHT = NOWHERE
-	Ship.DOWN_LEFT = NOWHERE
-	Ship.DOWN_RIGHT = NOWHERE
-	Ship.LADDERS = []
-	Ship.HOLD_LADDER = -1
+	# Below deck: a row of three room slots, the standard size, and a ladder down at the bow end of the row.
+	# The row sits inside her hull's curve, and the ladder comes down through the bow bay's own ceiling hatch.
+	Ship.ROOM_SLOTS = [Rect2(-102, 22, 110, 100), Rect2(8, 22, 110, 100), Rect2(118, 22, 110, 100)]
+	Ship.ROOM_START = [{"room": "boiler", "class": "d"}, {}, {}]
+	Ship.BEST_CLASS = "b"
+	Ship.HOLD = Rect2(-102, 22, 330, 95)
+	Ship.HOLD_FLOOR = 117.0
+	Ship.DOWN_LEFT = 158.0
+	Ship.DOWN_RIGHT = 192.0
+	# No hatch for dropping crates through: they go down the ladder in your arms.
+	Ship.HOLD_HATCH_LEFT = 192.0
+	Ship.HOLD_HATCH_RIGHT = 192.0
+	Ship.LADDERS = [Vector3(175, 0, 117)]
+	Ship.HOLD_LADDER = 0
 	Ship.RAIL_H = 34.0
 	Ship.BENCH = Rect2(69, -52, 90, 52)
 	Ship.DECK_AREA = Rect2(-340, -900, 680, 930)
@@ -80,7 +86,7 @@ static func fit() -> void:
 		Flight.Part.PROPELLER: Vector2(-300, 0), Flight.Part.SCOOP: Ship.SCOOP_HANDLE,
 	}
 	Ship.BALLOON_Y = -342.0
-	Ship.LEDGER = Rect2()
+	Ship.LEDGER = Rect2(-92, 50, 24, 34)
 	Ship.NAME_PLATE = Rect2()
 	Ship.START_STORES = {}
 	Ship.BOILER_BERTHS = []
@@ -92,7 +98,7 @@ static func fit() -> void:
 	Ship.ROD_AT = Vector2(-300, -138)
 	Ship.BATTERY_AT = Vector2(-300, 0)
 	Crate.SCALE = 0.82
-	Ship.SCOOP_VALVE = Vector2(174, 0)
+	Ship.SCOOP_VALVE = Vector2(206, 0)
 	Ship.WHEEL_WHERE = "in the wheelhouse"
 	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"
 	Ship.NAME = "The Second Wind"
@@ -103,11 +109,11 @@ static func fit() -> void:
 	Ship.PAINTED_AT = Rect2(-358.4, -492.1, 735.7, 694.4)
 	Ship.CARGO_START = [
 		[Crate.Kind.APPLES, Vector2(-150, 0)],
-		[Crate.Kind.BOTTLES, Vector2(210, 0)],
+		[Crate.Kind.BOTTLES, Vector2(-265, 0)],
 	]
 	Ship.DOCK = Vector2(884, 14)
 	# The oxygen tank feeds the wheelhouse, so that's where you can breathe.
-	Ship.INDOORS = [Rect2(-330, -150, 160, 152)]
+	Ship.INDOORS = [Rect2(-330, -150, 160, 152), Rect2(-102, 22, 330, 95)]
 	Ship.AIR_NAME = "Oxygen tank"
 	Ship.WAKE_AT = Vector2(-250, 0)
 	Ship.PLAYER_START = Vector2(-150, 0)
@@ -115,7 +121,7 @@ static func fit() -> void:
 	Ship.WINCH_START_X = NOWHERE + 200.0
 	Ship.VIEW_REST = Vector2(10, -140)
 	Ship.HAS_UPPER = false
-	Ship.HAS_HOLD = false
+	Ship.HAS_HOLD = true
 	Ship.HAS_CRANE = false
 	Ship.HAS_BENCH = true
 	Ship.HAS_ENGINE = false
@@ -169,6 +175,8 @@ static func fit() -> void:
 		Rect2(284, -40, 40, 40),		 # The grappling line
 	]
 	Place.FLOORS = [
-		Vector3(0.0, Ship.DECK_LEFT, Ship.DECK_RIGHT),
+		Vector3(0.0, Ship.DECK_LEFT, Ship.DOWN_LEFT),
+		Vector3(0.0, Ship.DOWN_RIGHT, Ship.DECK_RIGHT),
+		Vector3(Ship.HOLD_FLOOR, Ship.HOLD.position.x, Ship.HOLD.end.x),
 	]
 	Place.CABIN_CEILING = -9000.0

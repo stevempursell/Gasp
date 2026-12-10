@@ -29,6 +29,8 @@ const SCOOP_ZONE := 5
 static var SCOOP_ANCHOR := Vector2(470, 110)
 ## One gas bag: both halves fill and empty together, and one crank does it.
 static var ONE_BAG := false
+## What the rooms she was built with weigh (modules.gd). Rooms heavier than those weigh her down.
+static var ROOMS_BASE := 0.0
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
 static var SCOOP_FIXED := false
 ## Whether rough patches throw lightning at the ship. The robot's older checks were written before they did.
@@ -139,6 +141,10 @@ var standing: int = 0
 ## so it weighs nothing.
 var money: int = 0
 var debt: int = 0
+## What's in each of the ship's room slots below deck (modules.gd): {"room", "class"}, or {} for an empty one.
+var rooms: Array[Dictionary] = []
+## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
+var cut_rank: int = 0
 
 # The cargo and the player. The game updates these.
 var cargo_lost: float = 0.0
@@ -221,7 +227,8 @@ func lift_per_heat() -> float:
 
 func extra_weight() -> float:
 	var usual: float = T.TANKS[T.START_TANK_KIND]["weight"] + T.TANKS[T.START_TANK_KIND]["gas_weight"] * T.START_TANK
-	return boiler_share * T.BOILER_WEIGHT - cargo_lost * T.CARGO_WEIGHT + tank_weight() - usual
+	var rooms_extra: float = preload("res://modules.gd").weight_all(rooms) - ROOMS_BASE if not rooms.is_empty() else 0.0
+	return boiler_share * T.BOILER_WEIGHT - cargo_lost * T.CARGO_WEIGHT + tank_weight() - usual + rooms_extra * T.CARGO_WEIGHT
 
 
 func height_with(balloon_heat: float) -> float:

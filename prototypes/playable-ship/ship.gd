@@ -152,6 +152,11 @@ static var VIEW_REST := Vector2(50, -110)
 ## What this ship has. A small one does without some of it.
 static var HAS_UPPER := true	 # A bridge deck above the main one.
 static var HAS_HOLD := true	  # A hold below, with a hatch and a ladder.
+## Room slots below deck (modules.gd), each the standard size, and what's in them when she's new: {"room", "class"}
+## each, or {} for an empty slot. A ship with none takes no rooms. BEST_CLASS is the best she can take.
+static var ROOM_SLOTS: Array[Rect2] = []
+static var ROOM_START: Array[Dictionary] = []
+static var BEST_CLASS := ""
 static var HAS_CRANE := true	 # The beam, trolley and hook.
 static var HAS_BENCH := true	 # The forge and its valve.
 static var HAS_ENGINE := true	# An engine and propeller drawn by the game, not painted.
@@ -324,14 +329,16 @@ func rebuild() -> void:
 	_painted = null
 	if HAS_HOLD:
 		_solid(Rect2(DECK_LEFT - 14, 0, DOWN_LEFT - DECK_LEFT + 14, DECK_THICK), L_WALL)
-		_solid(Rect2(DOWN_RIGHT, 0, HOLD_HATCH_LEFT - DOWN_RIGHT, DECK_THICK), L_WALL)
+		if HOLD_HATCH_LEFT > DOWN_RIGHT:
+			_solid(Rect2(DOWN_RIGHT, 0, HOLD_HATCH_LEFT - DOWN_RIGHT, DECK_THICK), L_WALL)
 		# Cargo rests on the ladder well's cover. The fore hatch is the one you drop things through.
 		_solid(Rect2(DOWN_LEFT - 2, 0, DOWN_RIGHT - DOWN_LEFT + 4, 8), L_PLANK | L_GRATING)
 		_solid(Rect2(HOLD_HATCH_RIGHT, 0, DECK_RIGHT - HOLD_HATCH_RIGHT, DECK_THICK), L_WALL)
 		_solid(Rect2(HOLD.position.x - 12, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
 		_solid(Rect2(HOLD.end.x, DECK_THICK - 4, 12, HOLD.size.y + 18), L_WALL)
 		_solid(Rect2(HOLD.position.x - 12, HOLD_FLOOR, HOLD.size.x + 24, 14), L_WALL)
-		_solid(Rect2(HOLD_HATCH_LEFT - 2, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT + 4, 8), L_PLANK)
+		if HOLD_HATCH_RIGHT > HOLD_HATCH_LEFT:
+			_solid(Rect2(HOLD_HATCH_LEFT - 2, 0, HOLD_HATCH_RIGHT - HOLD_HATCH_LEFT + 4, 8), L_PLANK)
 	else:
 		_solid(Rect2(DECK_LEFT - 14, 0, DECK_RIGHT - DECK_LEFT + 14, DECK_THICK), L_WALL)
 	if HAS_UPPER:
@@ -426,6 +433,10 @@ static func stand_for(at: Vector2) -> Vector2:
 func stores_spot() -> Rect2:
 	if flight.room_built:
 		return Rect2(flight.room_at + Vector2(-20, -50), Vector2(40, 50))
+	# With a cargo hold below deck, the stores board hangs in it.
+	for i: int in mini(ROOM_SLOTS.size(), flight.rooms.size()):
+		if String(flight.rooms[i].get("room", "")) == "cargo":
+			return Rect2(ROOM_SLOTS[i].position + Vector2(16, LEDGER.position.y - ROOM_SLOTS[i].position.y), LEDGER.size)
 	return LEDGER
 
 
@@ -494,7 +505,16 @@ func _draw_front() -> void:
 	if _front_from != FRONT_FILE:
 		_front_from = FRONT_FILE
 		_front_pic = load(FRONT_FILE) if FRONT_FILE != "" and ResourceLoader.exists(FRONT_FILE) else null
-	if _front_pic != null and _painted != null:
+	if _front_pic != null and _painted != null and not ROOM_SLOTS.is_empty():
+		# The rooms below deck show through a window cut in her side, so you can see yourself walk through them.
+		var hole: Rect2 = Rect2(ROOM_SLOTS[0].position, Vector2(ROOM_SLOTS[-1].end.x - ROOM_SLOTS[0].position.x, ROOM_SLOTS[0].size.y))
+		var k: Vector2 = _front_pic.get_size() / PAINTED_AT.size
+		for r: Rect2 in [Rect2(PAINTED_AT.position, Vector2(PAINTED_AT.size.x, hole.position.y - PAINTED_AT.position.y)),
+				Rect2(PAINTED_AT.position.x, hole.end.y, PAINTED_AT.size.x, PAINTED_AT.end.y - hole.end.y),
+				Rect2(PAINTED_AT.position.x, hole.position.y, hole.position.x - PAINTED_AT.position.x, hole.size.y),
+				Rect2(hole.end.x, hole.position.y, PAINTED_AT.end.x - hole.end.x, hole.size.y)]:
+			_front.draw_texture_rect_region(_front_pic, r, Rect2((r.position - PAINTED_AT.position) * k, r.size * k))
+	elif _front_pic != null and _painted != null:
 		_front.draw_texture_rect(_front_pic, PAINTED_AT, false)
 	elif _painted != null:
 		# No front layer painted for this ship, so at least each balloon goes over its burner's flame and pipe end.
@@ -609,7 +629,9 @@ func _draw() -> void:
 		_painted = load(PAINTED_FILE)
 	if _painted != null:
 		draw_texture_rect(_painted, PAINTED_AT, false)
-		if HAS_HOLD:
+		if not ROOM_SLOTS.is_empty():
+			_draw_rooms()
+		elif HAS_HOLD:
 			_draw_hold_light()
 	else:
 		_draw_hull()
@@ -650,7 +672,9 @@ func _draw() -> void:
 				_draw_painted_part(r)
 	else:
 		_draw_solid_wood()
-	if HAS_HOLD:
+	if not ROOM_SLOTS.is_empty():
+		_draw_room_hatch()
+	elif HAS_HOLD:
 		_draw_hold_hatch()
 	if HAS_UPPER:
 		_draw_name_plate()
@@ -683,7 +707,7 @@ func _draw() -> void:
 	_fitting_done()
 	if HAS_HOLD and _painted != null and flight != null and not flight.room_built:
 		# The stores ledger hangs on the hold's wall, by the hammock.
-		_draw_ledger(LEDGER)
+		_draw_ledger(stores_spot())
 	_fitting(CRANK_LEFT, 20.0)
 	_draw_crank(CRANK_LEFT, flight.set_left, flight.left)
 	_fitting_done()
@@ -981,6 +1005,40 @@ func _draw_ledger(r: Rect2) -> void:
 
 
 ## The hatch, with an open grating over it. You can walk on it, and see and drop things through it.
+## The rooms below deck, each in its slot with its own picture, and the ladder down into them.
+var _room_pictures: Dictionary = {}
+
+
+func _room_picture(path: String) -> Texture2D:
+	if not _room_pictures.has(path):
+		_room_pictures[path] = load(path) if ResourceLoader.exists(path) else null
+	return _room_pictures[path]
+
+
+func _draw_rooms() -> void:
+	const Modules := preload("res://modules.gd")
+	for i: int in ROOM_SLOTS.size():
+		var r: Rect2 = ROOM_SLOTS[i]
+		var m: Dictionary = flight.rooms[i] if flight != null and i < flight.rooms.size() else {}
+		var pic: Texture2D = _room_picture(Modules.EMPTY_PICTURE if m.is_empty() else Modules.picture(String(m["room"]), String(m["class"])))
+		if pic != null:
+			draw_texture_rect(pic, r, false)
+		else:
+			draw_rect(r, Color("3a2c26"))
+	_draw_rungs(LADDERS[HOLD_LADDER])
+
+
+## The opening in the deck where the ladder goes down.
+func _draw_room_hatch() -> void:
+	var wide: float = DOWN_RIGHT - DOWN_LEFT
+	draw_rect(Rect2(DOWN_LEFT - 3, -2, wide + 6, 9), DARK)
+	draw_rect(Rect2(DOWN_LEFT, 0, wide, 6), Color("2a201e"))
+	draw_rect(Rect2(DOWN_LEFT, 1, wide, 4), Color(1.0, 0.75, 0.4, 0.18 + 0.15 * home_glow))
+	for x: float in [DOWN_LEFT - 2.0, DOWN_RIGHT + 2.0]:
+		_beam(Vector2(x, 4), Vector2(x, -22), WOOD_HI, 3.0)
+	_beam(Vector2(DOWN_LEFT - 2, -18), Vector2(DOWN_RIGHT + 2, -18), WOOD_HI.lightened(0.15), 2.5)
+
+
 func _draw_hold_hatch() -> void:
 	if _painted != null:
 		# An iron grating let into the fore deck, with the hold's light coming up through it.

@@ -149,6 +149,8 @@ signal cast_off
 signal opened(crate: Crate)
 ## Held on a crate that's kept whole: a patron's sealed crate, or ship plans.
 signal sealed(crate: Crate)
+## Used a room below deck: its slot.
+signal room_used(slot: int)
 signal built(what: String)
 ## You fitted something a wreck gave you.
 signal fitted(what: String)
@@ -218,6 +220,15 @@ func things(everything: bool = false) -> Array[Thing]:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
 		out.append(_thing("boiler", flight.boiler_at, ship.boiler_door(), Vector2(44, 44)))
+	# The rooms below deck, from inside them.
+	if player.in_hold:
+		for i: int in mini(Ship.ROOM_SLOTS.size(), flight.rooms.size()):
+			# The cargo hold is where the stores board hangs, so using it is checking the stores.
+			if not flight.rooms[i].is_empty() and String(flight.rooms[i]["room"]) != "cargo":
+				var r: Rect2 = Ship.ROOM_SLOTS[i]
+				var room: Thing = _thing("room", Vector2(r.get_center().x, Ship.HOLD_FLOOR), r.get_center() + Vector2(0, 6), Vector2(64, 64))
+				room.menu = str(i)
+				out.append(room)
 	if Ship.HAS_HOLD or flight.room_built:
 		var ledger: Rect2 = ship.stores_spot()
 		var stand_y: float = ledger.end.y if flight.room_built else Ship.HOLD_FLOOR
@@ -320,6 +331,8 @@ func action_words(t: Thing) -> String:
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
 		"line":
 			return "Throw the line"
+		"room":
+			return "Look round the room"
 		var k when k.begins_with("city_"):
 			return String(City.service(k.substr(5))["do"])
 		"refit":
@@ -338,7 +351,11 @@ func action_words(t: Thing) -> String:
 			return "Close boiler door" if is_open(t) else "Open boiler door"
 		"crate":
 			if pressing != null and pressing.same(t) and press_time > 0.08:
+				if t.crate != null and t.crate.tag.begins_with("fixed-"):
+					return "Cutting"
 				return "Reading" if t.crate != null and t.crate.tag != "" else "Unpacking"
+			if t.crate != null and t.crate.tag.begins_with("fixed-"):
+				return "Bolted down"
 			return "Pick up"
 	return "Use"
 
@@ -351,6 +368,10 @@ func hold_words(t: Thing) -> String:
 		"crate":
 			if t.crate != null and t.crate.kind == Crate.Kind.SHIP_PLANS:
 				return "Hold: read the plans"
+			if t.crate != null and t.crate.tag.begins_with("fixed-"):
+				return "Hold: cut it free"
+			if t.crate != null and t.crate.tag.begins_with("room:"):
+				return "Hold: install it"
 			if t.crate != null and t.crate.tag != "":
 				return "Hold: read the label"
 			return "Hold: unpack"
@@ -540,6 +561,9 @@ func _begin(t: Thing, down: bool) -> void:
 		city_use.emit(t.key.substr(5))
 		return
 	match t.key:
+		"room":
+			room_used.emit(int(t.menu))
+			_reach_for(t)
 		"bench", "stores":
 			_open_menu(t)
 		"scoop":
@@ -633,6 +657,11 @@ func _end_press() -> void:
 ## A quick press: a valve swings all the way open or shut, and a crate's picked up.
 func _tap(t: Thing) -> void:
 	if t.crate != null:
+		if t.crate.tag.begins_with("fixed-"):
+			# Bolted into the wreck: it has to be cut free first.
+			tip.emit("bolted", "It's bolted into the wreck. Hold %s on it to cut it free." % hud.word_for("grab"), 5.0)
+			sounds.play("knock", 0.4, 0.8)
+			return
 		_carry(t.crate)
 		return
 	_swing = t

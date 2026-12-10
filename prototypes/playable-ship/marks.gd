@@ -2,6 +2,9 @@ extends RefCounted
 ## The ships you can fly, smallest first. Each one's shape is in its own file under marks/.
 ## fit() makes the whole game use that ship: her decks, ladders, pipes, and where everything stands.
 
+const Ship := preload("res://ship.gd")
+const Flight := preload("res://flight.gd")
+
 const SHIPS: Dictionary[int, GDScript] = {
 	1: preload("res://marks/first_gasp.gd"),
 	2: preload("res://marks/second_wind.gd"),
@@ -50,5 +53,11 @@ static func next(mark: int) -> int:
 
 static func fit(mark: int) -> void:
 	var which: int = mark if SHIPS.has(mark) else FIRST
+	# Only a ship that has room slots sets them.
+	Ship.ROOM_SLOTS = []
+	Ship.ROOM_START = []
+	Ship.BEST_CLASS = ""
 	SHIPS[which].fit()
+	# She's built to fly with the rooms she comes with. Heavier ones put in later weigh her down.
+	Flight.ROOMS_BASE = preload("res://modules.gd").weight_all(Ship.ROOM_START)
 	fitted = which

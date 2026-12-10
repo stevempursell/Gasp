@@ -52,6 +52,12 @@ const STORY: Array[Dictionary] = [
 			"log": "Yard tender Long Shot. We were taking the Second Wind's plans down to the convoy's yard when the gas went. If you're from Ember Reach, the shipwright will know what to do with them."},
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 2,
 		"thanks": "The shipwright's already got the plans. Bring them ashore when you're tied up, and the scrap for her frame, and she'll build the Second Wind for you."},
+	{"key": "first_room", "after": 0, "mark": 2, "type": "module", "room": ["cargo", "d"], "from": "the shipwright", "title": "A hold of her own",
+		"ask": "The Second Wind has two empty bays below deck, and a ship's no good without a hold. There's a coal barge down past the safe clouds with a patched-up hold still bolted into her. Cut it free, carry it home in your arms, and fit it in one of your bays. I've shown you how to cut a class D room loose.",
+		"pay": 25, "wreck": {"name": "the Coal Pigeon", "at": [400.0, 66.0], "found": "She's a coal barge, and her hold is still bolted to her deck aft of the wheelhouse.",
+			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
+		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
+		"thanks": "She's got a hold now, so anything you carry down there stays put in a storm."},
 ]
 
 
@@ -85,6 +91,67 @@ static func make_job(n: int, ring: int, rng: RandomNumberGenerator) -> Dictionar
 			"log": "Carrier %s. Our cargo was for %s at Ember Reach, and we didn't get it there." % [name.trim_prefix("the "), p["name"]]},
 		"salvage": [["parcel", -150.0], ["junk", -70.0], ["junk", 20.0], ["junk", 96.0]],
 		"thanks": "%s opened the crate on the spot, and counted %s into your hand." % [p["name"], money(pay)]}
+
+
+# --- Wrecks with no job: found by flying, drifting down into the storm, gone if you leave them too long ---
+
+## At most this many in the sky at once, one found every so often (seconds), and how long each lasts before it's
+## sunk out of reach. They go down slowly all the while, but not while you're tied up to one.
+const RANDOM_MAX := 2
+const RANDOM_EVERY: Array[float] = [60.0, 120.0]
+const RANDOM_LIFE: Array[float] = [240.0, 420.0]
+const SINK_SPEED := 0.05
+## How far off you see one on the scope without a sonar room, and with one.
+const SEEN_BY_EYE := 70.0
+const SEEN_BY_SONAR := 170.0
+const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
+const ROOMS_FOUND: Array[String] = ["cargo", "map", "sonar", "tank", "forge", "storm", "boiler"]
+const FOUND: Array[String] = [
+	"She's settling slowly, and there's no one aboard.",
+	"Her balloon's in rags and she's going down by the stern.",
+	"She's listing hard, and her deck's still got cargo lashed to it.",
+	"Her lamps are out and her lines are cut. Someone left her in a hurry.",
+]
+const LOGS: Array[String] = [
+	"Trader %s. The burner went out in the swell and we couldn't light it again. We've taken the boat.",
+	"Packet %s. Lost the bag to lightning. Whoever finds her, take what you can.",
+	"Hauler %s. Too heavy, too low, too late. We cut the cargo loose and it wasn't enough.",
+]
+
+
+## How many rings out from the city a place is.
+static func ring_at(x: float) -> int:
+	var across: float = absf(x - 62.0)
+	for i: int in range(RINGS.size() - 1, -1, -1):
+		if across >= float(RINGS[i]["across"][0]):
+			return i
+	return 0
+
+
+## A wreck with no job: junk and goods, and now and then a room still whole enough to cut free. Further out, the
+## rooms are better.
+static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> Dictionary:
+	var ring: int = ring_at(x)
+	var name: String = "the " + WRECK_NAMES[rng.randi() % WRECK_NAMES.size()]
+	var salvage: Array = []
+	var spots: Array[float] = [-150.0, -70.0, 10.0, 90.0]
+	var room: bool = rng.randf() < 0.3 + 0.1 * float(ring)
+	for i: int in spots.size():
+		if i == 0 and room:
+			var cls: String = "d"
+			var roll: float = rng.randf()
+			if ring >= 3 and roll < 0.2:
+				cls = "b"
+			elif ring >= 2 and roll < 0.5:
+				cls = "c"
+			salvage.append(["module", spots[i], ROOMS_FOUND[rng.randi() % ROOMS_FOUND.size()], cls])
+		elif i > 0 and rng.randf() < 0.35:
+			salvage.append([GOODS[rng.randi() % GOODS.size()], spots[i]])
+		elif i > 0 or rng.randf() < 0.7:
+			salvage.append(["junk", spots[i]])
+	return {"name": name, "at": Vector2(x, height), "found": FOUND[rng.randi() % FOUND.size()],
+		"log": LOGS[rng.randi() % LOGS.size()] % name.trim_prefix("the "), "salvage": salvage,
+		"life": rng.randf_range(RANDOM_LIFE[0], RANDOM_LIFE[1])}
 
 
 static func money(n: int) -> String:

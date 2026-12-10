@@ -1079,7 +1079,7 @@ func use_crate(c: Crate, key: String) -> bool:
 	if not Ship.in_hold(c.position) and (c.position.y < -100.0) != on_roof() or game.player.in_hold and not Ship.in_hold(c.position):
 		await get_to(Vector2(game.player.position.x, Ship.UPPER_Y if c.position.y < -100.0 else 0.0))
 	if Ship.in_hold(c.position) and not game.player.in_hold:
-		await get_to(Vector2(Ship.LADDER_X + 60.0, 0.0))
+		await get_to(Vector2(Ship.LADDERS[Ship.HOLD_LADDER].x + 60.0, 0.0))
 		await climb(Ship.HOLD_LADDER, false)
 	await run_to(c.position.x - signf(c.position.x - float(game.player.position.x)) * (c.size.x * 0.5 + 20.0))
 	if game.hands.target == null or game.hands.target.crate != c:
@@ -3876,7 +3876,7 @@ func _dock_wreck() -> bool:
 	if not game.hands.wreck_close():
 		await _beside_wreck()
 		await wait(2.0)
-	if not await take("winch"):
+	if not await take("winch" if Ship.HAS_CRANE else "line"):
 		return false
 	await wait(0.3)
 	tap("jump")
@@ -6063,6 +6063,234 @@ func _home_to_city(at: Vector2) -> void:
 				break
 			await wait(0.5)
 	await put_down()
+
+
+## The Second Wind's rooms: the shipwright's job for a hold, cutting it free from a wreck, carrying it home down the
+## ladder, and fitting it in an empty bay.
+func _demo_rooms() -> void:
+	const CityScript := preload("res://city.gd")
+	const Modules := preload("res://modules.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 11
+	game.new_voyage()
+	await wait(2.0)
+	var f: Flight = game.flight
+	f.cut_rank = 1
+	say(World.mark == 2 and Ship.ROOM_SLOTS.size() == 3, "she's the Second Wind, with three bays below deck")
+	say(f.rooms.size() == 3 and String(f.rooms[0].get("room", "")) == "boiler" and f.rooms[1].is_empty() and f.rooms[2].is_empty(),
+		"a boiler room and two empty bays (%s)" % [f.rooms])
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
+	game.zoom_fixed = 1.5
+	await wait(1.5)
+	await shot("bays")
+	game.zoom_fixed = 0.55
+	Jobs.take(f, "first_room")
+	game._job_taken("first_room")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	await _beside_wreck()
+	# Trimmed to hang level with her, whatever this ship weighs.
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.5)
+	say(await _dock_wreck(), "the barge is alongside")
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and room.tag == "fixed-room:cargo:d", "her hold is bolted to her deck (%s)" % (room.tag if room != null else "none"))
+	await shot("bolted")
+	if room == null:
+		return
+	say(not await pick_up(room), "a bolted room can't be picked up")
+	await put_down()
+	await use_crate(room, "open")
+	await wait(0.5)
+	say(room.tag == "room:cargo:d" and not room.freeze, "cut the hold free")
+	say(String(World.salvage()[0][4]) == "cut", "the wreck remembers it's been cut")
+	await shot("cut-free")
+	# Across to the ship, and down the ladder with it.
+	say(await carry_crate(room, Ship.DECK_RIGHT - 60.0), "carried the hold aboard")
+	var l: Vector3 = Ship.LADDERS[Ship.HOLD_LADDER]
+	say(await pick_up(room), "picked it up again")
+	await run_to(l.x, 4.0)
+	press("down", true)
+	await until(func() -> bool: return game.player.in_hold and game.player.grounded and game.player.ladder < 0, 5.0)
+	press("down", false)
+	say(game.player.in_hold and game.player.held == room, "climbed down the ladder with it")
+	await wait(0.2)
+	hold("left", true)
+	await until(func() -> bool: return float(game.player.position.x) < 120.0, 3.0)
+	hold("left", false)
+	await put_down()
+	await wait(0.6)
+	say(Ship.in_hold(room.position), "set it down below deck (%s)" % room.position.round())
+	game.zoom_fixed = 1.5
+	await wait(1.0)
+	await shot("below")
+	var weight_was: float = f.extra_weight()
+	await use_crate(room, "open")
+	await wait(0.5)
+	say(game.hud.yard != null and game.hud.yard.visible and game.hud.yard.rows.size() == 3, "the fitting menu opened with the three bays")
+	await shot("fit-menu")
+	game.hud.yard.pick = 1
+	await tap("jump")
+	await wait(1.5)
+	say(String(f.rooms[1].get("room", "")) == "cargo" and String(f.rooms[1].get("class", "")) == "d", "the hold is fitted in the middle bay (%s)" % [f.rooms])
+	say(not is_instance_valid(room) or not game.crates.has(room), "its crate is gone")
+	say(Jobs.missing(f, "first_room") == "", "the job has what it asked for")
+	await shot("fitted")
+	say(f.extra_weight() > weight_was + 1.0, "the hold weighs her down a little (%.1f to %.1f)" % [weight_was, f.extra_weight()])
+	# The stores board hangs in the hold now, so that's where you check them.
+	var board: Rect2 = game.ship.stores_spot()
+	say(Ship.ROOM_SLOTS[1].has_point(board.get_center()), "the stores board hangs in the hold (%s)" % board)
+	await run_to(board.get_center().x, 6.0)
+	await wait(0.3)
+	say(game.hands.target != null and game.hands.target.key == "stores", "the stores light up in the hold")
+	await tap("grab")
+	await wait(0.6)
+	await shot("hold-stores")
+	await put_down()
+	await wait(0.3)
+	# Looking round the boiler room says what it does.
+	await run_to(Ship.ROOM_SLOTS[0].get_center().x + 20.0, 6.0)
+	await wait(0.3)
+	say(game.hands.target != null and game.hands.target.key == "room", "the boiler room lights up from inside it")
+	await tap("grab")
+	await wait(0.5)
+	await shot("look-round")
+	# A save keeps her rooms.
+	const SaveScript := preload("res://save.gd")
+	var packed: Variant = JSON.parse_string(JSON.stringify(SaveScript.pack(game)))
+	SaveScript.unpack(game, packed)
+	f = game.flight
+	await wait(0.5)
+	say(String(f.rooms[1].get("room", "")) == "cargo" and f.cut_rank == 1, "her rooms came back from the save file")
+	# Changing ship: a class B room comes across if there's a bay for it, and the D rooms are scrapped with her.
+	f.rooms[2] = {"room": "map", "class": "b"}
+	var scrap_was: int = f.stores.count["scrap"]
+	var said: String = ""
+	game.flight.rooms.assign([{"room": "boiler", "class": "d"}, {}, {}])
+	said = game._move_rooms([{"room": "boiler", "class": "d"}, {"room": "cargo", "class": "d"}, {"room": "map", "class": "b"}])
+	say(String(f.rooms[1].get("room", "")) == "map" and f.stores.count["scrap"] == scrap_was + 4, "a class B room comes across to a new ship and class D ones are scrapped (%s, %s)" % [f.rooms, said])
+	game.zoom_fixed = 0.0
+	game.start_mark = 3
+
+
+func _rooms_check() -> void:
+	await _demo_rooms()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## Wrecks with no job: one turns up ahead as you fly, sinks slowly, holds still while you're tied up to her, can
+## carry a room to cut free, and is gone into the storm if you leave her too long. A sonar room's ping finds them.
+func _demo_wrecks() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(2.0)
+	var f: Flight = game.flight
+	f.cut_rank = 1
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	say(not game.at_city, "cast off from the city")
+	# Fly out a little way, and the sky turns one up.
+	f.x = 260.0
+	f.height = 75.0
+	game._random_wait = 0.0
+	await wait(0.5)
+	var p: Dictionary = World.live_place(game.last_random)
+	say(not p.is_empty() and p.get("random", false) and String(p["job"]) == "", "a wreck with no job turned up (%s)" % p.get("name", "none"))
+	if p.is_empty():
+		return
+	# Make sure she carries a room, to show cutting one from a wreck you found yourself.
+	p["salvage"][0] = ["module", -150.0, "sonar", "d"]
+	var was: Vector2 = p["at"]
+	await wait(4.0)
+	say((p["at"] as Vector2).y < was.y - 0.1, "she's sinking (%.2f to %.2f)" % [was.y, (p["at"] as Vector2).y])
+	# Close by, she shows on the scope.
+	f.x = (p["at"] as Vector2).x - 50.0
+	f.height = (p["at"] as Vector2).y
+	await wait(0.5)
+	say(game.hud.echo.is_finite(), "she shows on the scope close by")
+	# Stop beside her and she's the one you're working.
+	f.x = (p["at"] as Vector2).x - 30.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	say(World.target == int(p["id"]), "stopping beside her makes her the wreck you're at")
+	say(game.hud.objective.contains("sinking"), "the logbook says she's sinking (%s)" % game.hud.objective)
+	await _beside_wreck()
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.5)
+	say(await _dock_wreck(), "she's alongside")
+	var life: float = float(p["life"])
+	await wait(2.0)
+	say(absf(float(p["life"]) - life) < 0.01, "tied up to your ship, she doesn't sink")
+	game.zoom_fixed = 0.6
+	await wait(1.0)
+	await shot("found-wreck")
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and room.tag == "fixed-room:sonar:d", "a sonar room is bolted to her deck")
+	if room != null:
+		await use_crate(room, "open")
+		await wait(0.4)
+		say(room.tag == "room:sonar:d", "cut the sonar room free")
+		say(await carry_crate(room, Ship.DECK_RIGHT - 60.0), "carried it aboard")
+	await run_to(Ship.DECK_RIGHT - 120.0, 40.0)
+	game._cast_off()
+	await wait(1.0)
+	game.zoom_fixed = 0.0
+	# Fly on and the beacon goes back to what you were doing.
+	f.x += 120.0
+	await wait(1.0)
+	say(World.target == 0, "flying on, the beacon turned back for home")
+	# Left too long, she goes down for good.
+	p["life"] = 0.3
+	await wait(1.0)
+	say(World.live_place(int(p["id"])).is_empty(), "left behind, she went down into the storm")
+	# Fit the sonar room, and its ping finds the next one.
+	f.rooms[2] = {"room": "sonar", "class": "d"}
+	game._random_wait = 0.0
+	await wait(0.5)
+	var next: Dictionary = World.live_place(game.last_random)
+	say(not next.is_empty() and int(next["id"]) != int(p["id"]), "another turned up (%s)" % next.get("name", "none"))
+	game._ping()
+	await wait(0.2)
+	say(game.hud._message.begins_with("Ping.") and game.hud._message.to_lower().contains(String(next.get("name", "?")).to_lower()), "the sonar room's ping names her (%s)" % game.hud._message)
+	# A save keeps the wrecks in the sky, sinking where they were.
+	const SaveScript := preload("res://save.gd")
+	var packed: Variant = JSON.parse_string(JSON.stringify(SaveScript.pack(game)))
+	SaveScript.unpack(game, packed)
+	await wait(0.3)
+	var back: Dictionary = World.live_place(int(next["id"]))
+	say(not back.is_empty() and back.get("random", false) and float(back["life"]) > 0.0, "the wreck came back from the save file, still sinking")
+	game.start_mark = 3
+
+
+func _wrecks_check() -> void:
+	await _demo_wrecks()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
 
 
 func _opensky_check() -> void:

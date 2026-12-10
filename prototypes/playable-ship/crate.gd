@@ -11,12 +11,13 @@ signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
 ## PARCEL is a patron's sealed crate and SHIP_PLANS the plans for a bigger ship: both are kept whole, never unpacked.
-enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS }
+## MODULE is a room cut from a wreck (modules.gd), whole in its frame, to install below deck.
+enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS, MODULE }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans", "module"]
 const SIZES: Array[Vector2] = [
 	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
-	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52), Vector2(56, 48), Vector2(80, 46),
+	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52), Vector2(56, 48), Vector2(80, 46), Vector2(88, 80),
 ]
 ## What's in each crate from the wreck.
 const INSIDE: Dictionary[Kind, Dictionary] = {
@@ -25,15 +26,15 @@ const INSIDE: Dictionary[Kind, Dictionary] = {
 	# A strongbox. What it holds depends on the wreck, so the game adds it when the box is opened.
 	Kind.FINDS: {},
 	# Kept whole: what's inside isn't yours to open.
-	Kind.PARCEL: {}, Kind.SHIP_PLANS: {},
+	Kind.PARCEL: {}, Kind.SHIP_PLANS: {}, Kind.MODULE: {},
 }
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0, 14.0, 14.0]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0, 14.0, 14.0, 15.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
-	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"), Color("8a5a3a"), Color("6a7f9a"),
+	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"), Color("8a5a3a"), Color("6a7f9a"), Color("7a6a5a"),
 ]
 
 var kind: Kind = Kind.APPLES
@@ -194,6 +195,9 @@ func describe() -> String:
 		return "Sealed crate"
 	if kind == Kind.SHIP_PLANS:
 		return "Ship plans"
+	if kind == Kind.MODULE:
+		var m: Array = preload("res://modules.gd").from_tag(tag)
+		return preload("res://modules.gd").words(m[0], m[1]) if not m.is_empty() else "A room"
 	if kind > Kind.BOILER:
 		return "%s crate" % World.UPGRADES[NAMES[kind]]["name"]
 	if not is_salvage():
@@ -411,7 +415,7 @@ func _draw() -> void:
 		var a: float = 0.3 + 0.7 * strain
 		shake = Vector2(sin(art_time * 61.0 + float(kind)), 0.0) * a * 1.8
 		rock = sin(art_time * 47.0 + float(kind) * 2.0) * a * 0.035
-	draw_box(self, kind, contents.get("scrap", 0), shake, rock, false, in_use and frames)
+	draw_box(self, kind, contents.get("scrap", 0), shake, rock, false, in_use and frames, tag)
 	if tied and rings.size() == 2:
 		_draw_ropes()
 
@@ -441,10 +445,14 @@ static func _draw_corners(ci: CanvasItem, h: Vector2, teal: bool) -> void:
 
 ## A crate with its middle at "at". The ones on the wreck use this too. "count" is how many pieces of pipe are
 ## left in a salvage crate.
-static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false, teal: bool = false) -> void:
+static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false, teal: bool = false, tag: String = "") -> void:
 	var full: Vector2 = SIZES[what]
 	var h: Vector2 = full * 0.5
 	ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
+	if what == Kind.MODULE:
+		_draw_module(ci, h, tag)
+		_draw_corners(ci, h, teal)
+		return
 	var wood: Color = WOOD[what]
 	var dark: Color = Color("2a1d22")
 	if open:
@@ -553,6 +561,32 @@ static func draw_hen_head(ci: CanvasItem, p: Vector2, s: float, scared: bool) ->
 
 
 ## A simple picture of what is in each crate.
+## A room cut from a wreck: its own picture in a timber frame, with the cut ends of its beams showing. Bolted into
+## the wreck it has iron straps across it.
+static var _module_pictures: Dictionary = {}
+
+
+static func _draw_module(ci: CanvasItem, h: Vector2, tag: String) -> void:
+	const Modules := preload("res://modules.gd")
+	var m: Array = Modules.from_tag(tag)
+	var path: String = Modules.EMPTY_PICTURE if m.is_empty() else Modules.picture(m[0], m[1])
+	if not _module_pictures.has(path):
+		_module_pictures[path] = load(path) if ResourceLoader.exists(path) else null
+	var pic: Texture2D = _module_pictures[path]
+	var dark: Color = Color("2a1d22")
+	ci.draw_rect(Rect2(-h - Vector2(3, 3), h * 2.0 + Vector2(6, 6)), dark)
+	if pic != null:
+		ci.draw_texture_rect(pic, Rect2(-h, h * 2.0), false)
+	else:
+		ci.draw_rect(Rect2(-h, h * 2.0), Color("5a4638"))
+	ci.draw_rect(Rect2(-h, h * 2.0), Color("8a6a48"), false, 3.0)
+	if tag.begins_with("fixed-"):
+		for x: float in [-h.x * 0.5, h.x * 0.5]:
+			ci.draw_rect(Rect2(Vector2(x - 4.0, -h.y), Vector2(8.0, h.y * 2.0)), Color("4a4a52"))
+			ci.draw_circle(Vector2(x, -h.y + 6.0), 2.5, Color("9a9aa2"))
+			ci.draw_circle(Vector2(x, h.y - 6.0), 2.5, Color("9a9aa2"))
+
+
 ## A patron's wax seal over twine, on a sealed crate.
 static func _draw_seal(ci: CanvasItem, p: Vector2, s: float) -> void:
 	ci.draw_line(p + Vector2(-26, -2) * s, p + Vector2(26, 2) * s, Color("2a1d22"), 4.0 * s)

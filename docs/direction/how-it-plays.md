@@ -85,6 +85,21 @@ the next ship round a wreck's hull any more. The First Gasp has no rooms to fit 
 build, has rooms below deck that you walk to and use, and you cut better rooms and fittings free from wrecks, from the
 weakest class D up to the best class A.
 
+Here's how a room comes aboard. The Second Wind has three bays below deck in a row, reached by a ladder near the bow: a
+patched boiler room, and two bays of bare hull. When she's built, the shipwright shows you how to cut a class D room
+free, and puts up a job for a barge with her hold still bolted to her deck. You hold the use key on the bolted room to
+cut it loose, carry it across in your arms, take it down the ladder, set it down and hold the use key again to choose
+its bay. Swapping out a room breaks the old one up for scrap. Each room is something you walk into and use: the stores
+board hangs in the cargo hold, and looking round any other room tells you what it does and what a better one would do.
+Better rooms are heavier, so she needs a little more heat to climb with them. When you change ship, class B and A rooms
+come with you if there's a bay for them, and the patched ones are scrapped with the old hull.
+
+Wrecks with no job turn up as you fly, somewhere ahead of you. You spot one by eye when you're close, or on the scope,
+and from much further off with a sonar room, whose ping tells you which way she lies and how long she has. She's
+sinking slowly the whole time, and in a few minutes she's gone into the storm with everything aboard her, so you decide
+there and then whether to turn aside. Tied up to your ship she holds still while you work. She has junk and goods, and
+now and then a room still whole enough to cut free; the further from the city, the better the rooms.
+
 What the player feels: you can always see something worth flying to, and you always carry something you'd rather not
 lose.
 

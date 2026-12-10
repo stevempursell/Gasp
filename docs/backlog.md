@@ -29,32 +29,32 @@ limit are all replaced by this plan.
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P1.1 | The city: one screen with the dock, the board and the shipyard, in Ember Reach for now (name still Steve's to confirm) | open | A new game starts docked in the city; the board and the shipyard can be walked to |
-| P1.2 | The First Gasp bought on credit: the shipwright sells her, and the debt shows | open | The debt's size is a placeholder; it's paid off with money, not with scrap |
-| P1.3 | The currency, with a placeholder name: job wages and selling goods pay it; it pays the debt and buys repair parts | open | Money isn't carried in the hold |
-| P1.4 | The city board: three or four jobs, refreshed each time the player comes home, built from a few mission types plus hand-written patron jobs (Bess and Old Tam's jobs become patron jobs) | open | The player picks the job, so two runs needn't match |
-| P1.5 | Hold many places at once, replacing the fixed list and the "next place and the one after" tracking: job wrecks, random wrecks and landmarks | open | A real code change; job wrecks stay until the job is done |
-| P1.6 | One hold for everything: goods, crates, ship plans, a loose module, materials and repair parts all count toward its space and weight. The First Gasp's hold is the few crates tied down on deck; no warehouse | open | Replaces stores with no limit; a full hold forces a choice |
-| P1.7 | Ship plans: a crate found at a wreck, opened docked in the city to a build menu (picture, materials against what you have, stats, a Build button, the "This will scrap your current ship" warning). The crate comes back at its wreck if lost | open | Replaces building the next ship round a wreck's hull |
-| P1.8 | The first 30 minutes as a path: the first job, the repair, two or three more jobs, plans found by about minute 18, the Second Wind built by about minute 24 | open | Playable start to finish with the First Gasp scrapped and the debt still owed |
+| P1.1 | The city: one screen with the dock, the board and the shipyard, in Ember Reach for now (name still Steve's to confirm) | done (2026-12-10) | A new game starts docked in the city; the board and the shipyard can be walked to |
+| P1.2 | The First Gasp bought on credit: the shipwright sells her, and the debt shows | done (2026-12-10) | The debt's size is a placeholder; it's paid off with money, not with scrap |
+| P1.3 | The currency, with a placeholder name: job wages and selling goods pay it; it pays the debt and buys repair parts | done (2026-12-10): wages only, no selling yet | Money isn't carried in the hold |
+| P1.4 | The city board: three or four jobs, refreshed each time the player comes home, built from a few mission types plus hand-written patron jobs (Bess and Old Tam's jobs become patron jobs) | done (2026-12-10) | The player picks the job, so two runs needn't match |
+| P1.5 | Hold many places at once, replacing the fixed list and the "next place and the one after" tracking: job wrecks, random wrecks and landmarks | done (2026-12-10) | A real code change; job wrecks stay until the job is done |
+| P1.6 | One hold for everything: goods, crates, ship plans, a loose module, materials and repair parts all count toward its space and weight. The First Gasp's hold is the few crates tied down on deck; no warehouse | open: weight counts, space limit not yet | Replaces stores with no limit; a full hold forces a choice |
+| P1.7 | Ship plans: a crate found at a wreck, opened docked in the city to a build menu (picture, materials against what you have, stats, a Build button, the "This will scrap your current ship" warning). The crate comes back at its wreck if lost | done (2026-12-10): a lost crate doesn't come back yet | Replaces building the next ship round a wreck's hull |
+| P1.8 | The first 30 minutes as a path: the first job, the repair, two or three more jobs, plans found by about minute 18, the Second Wind built by about minute 24 | in progress: the path plays, timings not tuned | Playable start to finish with the First Gasp scrapped and the debt still owed |
 
 **Step 2. Rooms and modules on the Second Wind**
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P2.1 | The Second Wind with a boiler room below deck and two empty slots, walkable, with a standard doorway and ladder space in every room | open | The ship holds her course while the player is below deck |
-| P2.2 | Modules as rooms and fittings, classed D to A, in fixed slots: a better class fits the same slot with its own art | open | Empty slots show as bare hull; a swapped-out module is scrapped for materials |
-| P2.3 | The cutting skill, rank D to A, taught by the shipwright at rank D; one intact module per wreck now and then, one loose module can ride in the hold | open | The board's guaranteed class D cargo hold room can be cut free and installed |
-| P2.4 | Changing ships: class D and C modules are scrapped with the old hull; B and A come across into free slots or matching fittings | open | The Pneuma Horizon's slot count and plan timing stay open for Steve |
+| P2.1 | The Second Wind with a boiler room below deck and two empty slots, walkable, with a standard doorway and ladder space in every room | done (2026-12-10) | The ship holds her course while the player is below deck |
+| P2.2 | Modules as rooms and fittings, classed D to A, in fixed slots: a better class fits the same slot with its own art | done for rooms (2026-12-10); fittings on deck not yet | Empty slots show as bare hull; a swapped-out module is scrapped for materials |
+| P2.3 | The cutting skill, rank D to A, taught by the shipwright at rank D; one intact module per wreck now and then, one loose module can ride in the hold | done (2026-12-10): the "first_room" story job; random module drops wait for step 3 | The board's guaranteed class D cargo hold room can be cut free and installed |
+| P2.4 | Changing ships: class D and C modules are scrapped with the old hull; B and A come across into free slots or matching fittings | done for rooms (2026-12-10); the Pneuma Horizon has no bays yet, so everything is scrapped going to her | The Pneuma Horizon's slot count and plan timing stay open for Steve |
 | P2.5 | Decide with Steve how much the fittings change stats (balloon, burner and plating, or all cosmetic); left to development | open | Written up in plain words for Steve, not guessed |
 
 **Step 3. Random wrecks**
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P3.1 | Random wrecks across the map that drift and sink, made from the known hull layouts with random rooms, cargo, hazard and damage | open | A find is now or never; how often and how long are Steve's open decisions |
+| P3.1 | Random wrecks across the map that drift and sink, made from the known hull layouts with random rooms, cargo, hazard and damage | done (2026-12-10): one wreck picture for all of them for now; one every 1 to 2 minutes, lasting 4 to 7, are placeholders | A find is now or never; how often and how long are Steve's open decisions |
 | P3.2 | About 10 more random-drop hulls with their own slots and highest class, found as ship plans at random wrecks | open | Hull details are Steve's open decisions |
-| P3.3 | Distance sets danger and reward; the ship's range is the edge, not a wall | open | Heat, oxygen and carrying weight decide how far the player goes |
+| P3.3 | Distance sets danger and reward; the ship's range is the edge, not a wall | in progress: further out, the rooms on random wrecks are better | Heat, oxygen and carrying weight decide how far the player goes |
 
 **Step 4. Air on a coarse grid, with deep gas harvesting** (Steve chose a coarse grid first; one set of rules on every build, browser included)
 

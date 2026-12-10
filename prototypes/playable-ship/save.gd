@@ -61,9 +61,17 @@ static func write(game: Node, file: String = FILE) -> bool:
 
 static func pack(game: Node) -> Dictionary:
 	var f: Flight = game.flight
+	# Crates still standing on a wreck that's alongside belong to her, not to your ship: they're saved as hers.
+	var left: Array[int] = game.winch.salvage_left.duplicate()
+	var on_wreck: Array[Crate] = []
+	if game.docked and not game.at_city:
+		for c: Crate in game._wreck_crates:
+			if is_instance_valid(c) and not c.gone() and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
+				on_wreck.append(c)
+				left.append(game._wreck_crates[c])
 	# The wreck you're working keeps its own count of what's left aboard her, for when you go back to her.
 	if World.open and not World.live_place(World.target).is_empty():
-		World.live_place(World.target)["left"] = game.winch.salvage_left.duplicate()
+		World.live_place(World.target)["left"] = left.duplicate()
 	var flight: Dictionary = {}
 	for k: String in FLIGHT_PLAIN:
 		flight[k] = f.get(k)
@@ -86,6 +94,8 @@ static func pack(game: Node) -> Dictionary:
 	flight["standing"] = f.standing
 	flight["money"] = f.money
 	flight["debt"] = f.debt
+	flight["rooms"] = f.rooms.duplicate(true)
+	flight["cut_rank"] = f.cut_rank
 	flight["stores"] = {"count": f.stores.count.duplicate(), "supplies": f.stores.supplies}
 	var pieces: Array = []
 	for p: Pipes.Piece in f.pipes.pieces:
@@ -100,7 +110,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["storm"] = {"time": f.storm.time, "currents": currents, "patches": patches}
 	var crates: Array = []
 	for c: Crate in game.crates:
-		if c.gone():
+		if c.gone() or on_wreck.has(c):
 			continue
 		crates.append({"kind": Crate.NAMES[c.kind], "at": _v(c.position), "turn": c.rotation, "tied": c.tied,
 			"trim_x": c.trim_x, "contents": c.contents.duplicate(), "tag": c.tag})
@@ -111,7 +121,7 @@ static func pack(game: Node) -> Dictionary:
 		"flight": flight,
 		"crates": crates,
 		"player": {"at": _v(game.player.position), "well_fed": game.player.well_fed},
-		"winch": {"salvage_left": game.winch.salvage_left.duplicate(), "at": _v(game.winch.at)},
+		"winch": {"salvage_left": left, "at": _v(game.winch.at)},
 		"trip": game.trip_to_save(),
 	}
 
@@ -213,6 +223,15 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	f.standing = int(flight.get("standing", 0))
 	f.money = int(flight.get("money", 0))
 	f.debt = int(flight.get("debt", 0))
+	f.cut_rank = int(flight.get("cut_rank", 0))
+	# The rooms she has, slot by slot. A save from a ship with a different layout starts with what she's built with.
+	var rooms: Array = flight.get("rooms", [])
+	f.rooms.clear()
+	if rooms.size() == Ship.ROOM_SLOTS.size():
+		for r: Variant in rooms:
+			f.rooms.append((r as Dictionary).duplicate())
+	else:
+		f.rooms.assign(Ship.ROOM_START.duplicate(true))
 	var stores: Dictionary = flight["stores"]
 	for k: String in f.stores.count:
 		f.stores.count[k] = int((stores["count"] as Dictionary).get(k, 0))

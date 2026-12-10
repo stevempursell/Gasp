@@ -200,10 +200,26 @@ func _draw_plans() -> void:
 	y += 40.0
 	var back: int = int(was.get("scrap_back", 0))
 	var warn: String = "This will scrap your current ship. The %s is broken up for %d scrap, and everything aboard her comes across." % [Marks.name_of(Marks.fitted), back]
-	draw_rect(Rect2(Vector2(GAP + 8.0, y - 4.0), Vector2(board.x - GAP * 2.0 - 16.0, 46.0)), Color(0.45, 0.12, 0.1, 0.35))
+	# Her rooms: the good ones come across, and the patched ones go with the hull.
+	var good: int = 0
+	var poor: int = 0
+	for r: Dictionary in flight.rooms:
+		if not r.is_empty():
+			if String(r["class"]) in ["b", "a"]:
+				good += 1
+			else:
+				poor += 1
+	var tall: float = 46.0
+	if good + poor > 0:
+		tall = 66.0
+		if good == 0:
+			warn += " Her %s scrapped with her." % ("room is" if poor == 1 else "%d rooms are" % poor)
+		else:
+			warn += " Her class B and A rooms come across if there's a bay for them%s." % ("" if poor == 0 else ", and the other %s scrapped" % ("one is" if poor == 1 else "%d are" % poor))
+	draw_rect(Rect2(Vector2(GAP + 8.0, y - 4.0), Vector2(board.x - GAP * 2.0 - 16.0, tall)), Color(0.45, 0.12, 0.1, 0.35))
 	_words(warn, Vector2(GAP + 18.0, y + 2.0), 16, RED, board.x - GAP * 2.0 - 36.0)
 	# Build and Cancel.
-	y += 70.0
+	y += tall + 24.0
 	var ready: bool = can_build()
 	var buttons: Array = [["Build her", ready], ["Cancel", true]]
 	for i: int in 2:

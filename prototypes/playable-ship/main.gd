@@ -391,6 +391,7 @@ func restart() -> void:
 		flight.pipes.prelay(Ship.BOILER_BERTHS, Ship.BOILER_SIZE, Ship.valve_reachable)
 	# The robot's checks were written with the scope there from the start.
 	flight.sonar_built = checking and scope_at_start
+	flight.rooms.assign(Ship.ROOM_START.duplicate(true))
 	ship.flight = flight
 	ship.home_glow = 0.0
 	ship.refresh_built()
@@ -459,6 +460,7 @@ func restart() -> void:
 	hands.bumped.connect(_bump)
 	hands.opened.connect(_on_opened)
 	hands.sealed.connect(_on_sealed)
+	hands.room_used.connect(_on_room)
 	hands.grapple.connect(_grapple)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
@@ -1152,6 +1154,8 @@ func _update_hud() -> void:
 	var echo: int = World.side_here()
 	var raft_ahead: bool = echo >= 0 and World.SIDES[echo].get("station", false)
 	hud.echo = World.SIDES[echo]["at"] if echo >= 0 and next_seen and World.index > 0 and (flight.sonar_built or raft_ahead) else Vector2.INF
+	if World.open:
+		hud.echo = _random_seen()
 	if _jobs_wait > 0.0:
 		_jobs_wait -= get_process_delta_time()
 		if _jobs_wait <= 0.0 and World.at_station():
@@ -1542,8 +1546,11 @@ func _rebuild_as(to: int, why: String) -> void:
 	d["flight"]["lean"] = 0.0
 	d["flight"]["set_speed"] = 0.0
 	d["flight"]["speed"] = 0.0
+	var old_rooms: Array = d["flight"].get("rooms", []).duplicate(true)
+	d["flight"]["rooms"] = []
 	var kept: Array = d["crates"]
 	Save.unpack(self, d)
+	var rooms_words: String = _move_rooms(old_rooms)
 	var spread: float = (Ship.DECK_RIGHT - Ship.DECK_LEFT - 160.0) / float(maxi(1, kept.size()))
 	for i: int in mini(kept.size(), crates.size()):
 		crates[i].position = Vector2(Ship.DECK_LEFT + 80.0 + spread * (float(i) + 0.5), -20.0)
@@ -1578,7 +1585,9 @@ func _rebuild_as(to: int, why: String) -> void:
 				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
 	hud.christen("The " + Marks.name_of(to) if not Marks.name_of(to).begins_with("The ") else Marks.name_of(to), why)
 	# What she is comes after her name has had its moment.
-	var words: String = GREW[to]
+	var words: String = (GREW[to] + " " + rooms_words).strip_edges()
+	if to == 2 and flight.cut_rank >= 1:
+		words += " The shipwright's shown you how to cut a class D room free from a wreck, too."
 	if checking and not filming:
 		hud.say(words, 12.0)
 	else:
@@ -1664,6 +1673,7 @@ func _dock() -> void:
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.tag = _tag_for(i)
 		c.reset_physics_interpolation()
+		_bolt(c)
 		_wreck_crates[c] = i
 	winch.salvage_left.clear()
 	_sounds.play("thump", 0.5, 0.7)
@@ -1678,6 +1688,17 @@ func _dock() -> void:
 		if job.get("type", "") == "plans":
 			hud.say("She's alongside, and the plans are in the long crate amidships. Carry them across, and the scrap if you can.", 7.0)
 			return
+		if job.get("type", "") == "module":
+			hud.say("She's alongside, and her hold's still bolted to her deck. Hold %s on it to cut it free, then carry it across." % hud.word_for("grab"), 7.0)
+			return
+	if World.open:
+		for row: Variant in World.salvage():
+			if String(row[0]) == "module":
+				var m: Array = [String(row[2]), String(row[3])]
+				var can: bool = flight.cut_rank > Modules.class_index(m[1])
+				hud.say("She's alongside, and there's a %s still whole on her deck. %s" % [Modules.named(m[0], m[1]),
+					"Hold %s on it to cut it free." % hud.word_for("grab") if can else "You don't know how to cut one that good loose yet."], 7.0)
+				return
 	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
 
 
@@ -2410,6 +2431,7 @@ func load_crates(rows: Array) -> void:
 	for c: Crate in crates:
 		c.queue_free()
 	crates.clear()
+	_wreck_crates.clear()
 	for row: Variant in rows:
 		var kind: Crate.Kind = Crate.NAMES.find(String(row["kind"])) as Crate.Kind
 		var at: Vector2 = Vector2(float(row["at"][0]), float(row["at"][1]))
@@ -2417,6 +2439,7 @@ func load_crates(rows: Array) -> void:
 		c.rotation = float(row["turn"])
 		c.trim_x = float(row["trim_x"])
 		c.tag = String(row.get("tag", ""))
+		_bolt(c)
 		if bool(row["tied"]):
 			c.tie()
 		c.reset_physics_interpolation()
@@ -2500,6 +2523,8 @@ func _tag_for(i: int) -> String:
 	if not World.open or i >= World.salvage().size():
 		return ""
 	match String(World.salvage()[i][0]):
+		"module":
+			return StormView._module_tag(World.salvage()[i])
 		"parcel":
 			return "job:" + String(World.place()["job"])
 		"ship_plans":
@@ -2571,6 +2596,7 @@ func _job_done(key: String) -> void:
 	for c: Crate in crates:
 		if c.tag == "job:" + key and not c.gone():
 			crates.erase(c)
+			_wreck_crates.erase(c)
 			if player.held == c:
 				hands.let_go()
 			c.queue_free()
@@ -2584,6 +2610,7 @@ func _job_done(key: String) -> void:
 
 
 func _step_sky(dt: float) -> void:
+	_step_random(dt)
 	# Stopping beside a wreck in the sky makes her the one you're working.
 	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
 		for p: Dictionary in World.live:
@@ -2599,7 +2626,10 @@ func _step_sky(dt: float) -> void:
 			_tell("reached_%d" % int(here["id"]), "You've reached %s. %s" % [here["name"], here["found"]], 7.0)
 		# Once you've what you came for and you're clear of her, the beacon turns for home or the next job.
 		var key: String = String(here["job"])
-		if not grappled and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
+		if key == "" and not grappled and absf(off.x) > World.SIDE_NEAR * 2.0:
+			# Flying on from a wreck with no job: the beacon goes back to what you were doing.
+			_aim(_next_target())
+		elif not grappled and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
 			var next: int = _next_target()
 			if next != World.target:
 				_aim(next)
@@ -2621,6 +2651,9 @@ func _sky_objective() -> String:
 		else:
 			waiting.append(String(Jobs.job(key)["title"]).to_lower())
 	var plans: int = _plans_aboard()
+	var loose: Crate = _loose_room()
+	if loose != null and not (docked and not at_city and loose.position.x > Ship.DECK_RIGHT):
+		return _module_step()
 	if at_city and docked:
 		if not ready.is_empty():
 			return "You've brought home what %s asked for. Hand it in at the mission office along the boardwalk." % " and ".join(ready)
@@ -2635,11 +2668,19 @@ func _sky_objective() -> String:
 		return "Head home to %s, where the mission office has work. The beacon's pointing the way." % City.NAME
 	var p: Dictionary = World.place()
 	var job: Dictionary = Jobs.job(String(p["job"]))
+	if p.get("random", false):
+		if docked:
+			return "Take what you can from %s before she sinks, keeping an eye on your air, then cast off at the bow." % p["name"]
+		if grappled:
+			return "Hauling %s alongside." % p["name"]
+		return "%s is sinking. Stop beside her and throw the line from the bow, or fly on." % _capital(String(p["name"]))
 	if docked:
 		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
 			return "Cross to %s and carry the sealed crate back aboard your ship, keeping an eye on your air." % p["name"]
 		if job.get("type", "") == "plans" and plans == 0:
 			return "Cross over and carry the long crate of ship plans back aboard, keeping an eye on your air."
+		if job.get("type", "") == "module" and Jobs.missing(flight, String(p["job"])) != "":
+			return _module_step()
 		if job.get("type", "") == "bulk" and Jobs.missing(flight, String(p["job"])) != "":
 			return "Carry her junk crates aboard and hold %s on them to open them for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
 		return "You've what you came for. Cast off at the bow and head home to %s." % City.NAME
@@ -2657,6 +2698,12 @@ func _sky_objective() -> String:
 
 ## Held on a crate that's kept whole.
 func _on_sealed(c: Crate) -> void:
+	if c.kind == Crate.Kind.MODULE:
+		if c.tag.begins_with("fixed-"):
+			_cut_free(c)
+		else:
+			_show_install(c)
+		return
 	if c.kind == Crate.Kind.SHIP_PLANS:
 		var to: int = int(c.tag.get_slice(":", 1))
 		if at_city and docked:
@@ -2732,6 +2779,7 @@ func _show_yard(note: String = "") -> void:
 			"words": "Show her the plans you brought home, and she'll tell you what the %s needs." % Marks.name_of(to)})
 	var line: String = "The shipwright wipes her hands. \"What can I do for you?\""
 	hud.show_yard(line, rows)
+	hud.yard.title = "Shipwright's yard"
 	hud.yard.note = note
 
 
@@ -2766,6 +2814,10 @@ func _on_yard(what: String) -> void:
 			hud.close_yard()
 			build_ship.call_deferred(to)
 			return
+		var slot when slot.begins_with("slot:"):
+			hud.close_yard()
+			_install(int(slot.get_slice(":", 1)))
+			return
 	_show_yard(note)
 	save_now()
 
@@ -2783,6 +2835,9 @@ func build_ship(to: int) -> bool:
 		else:
 			flight.stores.take(k, int(needs[k]))
 	flight.stores.add("scrap", int(Marks.ABOUT.get(World.mark, {}).get("scrap_back", 0)))
+	# Whoever builds her shows you how her rooms come out of a wreck, and go back in.
+	if String(Marks.ABOUT.get(to, {}).get("class", "None")) != "None":
+		flight.cut_rank = maxi(flight.cut_rank, 1)
 	for c: Crate in crates:
 		if c.tag == "ship:%d" % to and not c.gone():
 			crates.erase(c)
@@ -2799,3 +2854,275 @@ func build_ship(to: int) -> bool:
 				World.remove_place(int(p["id"]))
 	_rebuild_as(to, "The shipwright's crew built her on the slip from your plans, and broke your old ship up for scrap.")
 	return true
+
+
+# --- Rooms below deck: cutting them free from wrecks, carrying them home and fitting them ---
+
+const Modules := preload("res://modules.gd")
+## The room you're fitting, while the menu's open.
+var _fitting_room: Crate = null
+
+
+## A room still bolted into a wreck can't be picked up or pushed about.
+func _bolt(c: Crate) -> void:
+	if c.tag.begins_with("fixed-"):
+		c.freeze_mode = RigidBody2D.FREEZE_MODE_STATIC
+		c.freeze = true
+
+
+## A room you've cut free and brought aboard, not yet fitted.
+func _loose_room() -> Crate:
+	for c: Crate in crates:
+		if not c.gone() and c.tag.begins_with("room:"):
+			return c
+	return null
+
+
+## What to do next with a room: cut it free, carry it home, or fit it below deck.
+func _module_step() -> String:
+	var c: Crate = _loose_room()
+	if c == null:
+		for w: Crate in _wreck_crates:
+			if is_instance_valid(w) and not w.gone() and w.tag.begins_with("fixed-"):
+				return "Hold %s on the bolted room on her deck to cut it free, then carry it across." % hud.word_for("grab")
+		return "Cross over to her and cut the room free."
+	if c.position.x > Ship.DECK_RIGHT + 30.0 and docked and not at_city:
+		return "Carry the room across to your ship, keeping an eye on your air."
+	if not player.in_hold and not Ship.in_hold(c.position):
+		return "Carry the room down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
+	return "Hold %s on the room to fit it in one of her bays." % hud.word_for("grab")
+
+
+## Cuts a room loose from the wreck it's bolted into, if you know how to cut one that good.
+func _cut_free(c: Crate) -> void:
+	var m: Array = Modules.from_tag(c.tag)
+	if m.is_empty():
+		return
+	var need: int = Modules.class_index(m[1]) + 1
+	var loose: Crate = _loose_room()
+	if loose != null and loose != c:
+		hud.say("You've a loose room aboard already, and there's only space for one. Fit that one first.", 6.0)
+		return
+	if flight.cut_rank < need:
+		hud.say("That's a class %s room, and you don't know how to cut one that good loose without wrecking it yet." % Modules.class_word(m[1]), 6.0)
+		return
+	c.tag = Modules.tag(m[0], m[1])
+	c.freeze = false
+	if _wreck_crates.has(c):
+		# The wreck remembers it's been cut, so it comes loose the same if you leave it and come back.
+		var row: Array = World.salvage()[_wreck_crates[c]]
+		while row.size() < 5:
+			row.append("")
+		row[4] = "cut"
+	_sounds.play("clang", 0.7, 0.8)
+	_sounds.play("scrape", 0.5, 1.1)
+	_fx.splinters(c.position, 10, Color("e0a060"))
+	_bump(0.25)
+	hud.say("The %s is free. Carry it home and fit it in one of your bays below deck." % Modules.named(m[0], m[1]), 6.0)
+
+
+## The fitting menu: which bay the room goes in.
+func _show_install(c: Crate) -> void:
+	var m: Array = Modules.from_tag(c.tag)
+	if m.is_empty():
+		return
+	if Ship.ROOM_SLOTS.is_empty():
+		hud.say("The %s has no bays below deck to fit a room in." % Marks.name_of(World.mark), 5.0)
+		return
+	if not Ship.in_hold(c.position):
+		hud.say("Carry it down the ladder below deck first, then set it down by the bay you want it in.", 5.0)
+		return
+	if Modules.class_index(m[1]) > Modules.class_index(Ship.BEST_CLASS):
+		hud.say("That's a class %s room, and the %s can only take up to class %s." % [Modules.class_word(m[1]), Marks.name_of(World.mark), Modules.class_word(Ship.BEST_CLASS)], 6.0)
+		return
+	_fitting_room = c
+	var rows: Array[Dictionary] = []
+	for i: int in Ship.ROOM_SLOTS.size():
+		var r: Dictionary = flight.rooms[i] if i < flight.rooms.size() else {}
+		var where: String = ["The stern bay", "The middle bay", "The bow bay"][mini(i, 2)] if Ship.ROOM_SLOTS.size() == 3 else "Bay %d" % (i + 1)
+		if r.is_empty():
+			rows.append({"title": "%s, empty" % where, "do": "slot:%d" % i, "ready": true, "words": "It's bare hull. The room goes straight in."})
+		else:
+			var old: String = Modules.words(String(r["room"]), String(r["class"]))
+			rows.append({"title": "%s: %s" % [where, old], "do": "slot:%d" % i, "ready": true,
+				"words": "Swap it out. The old room's broken up for %d scrap." % Modules.scrap_of(String(r["room"]), String(r["class"]))})
+	hud.show_yard("Where should the %s go?" % Modules.named(m[0], m[1]), rows)
+	hud.yard.title = "Fit a room"
+	# Start on an empty bay, so a quick press never scraps a room by mistake.
+	hud.yard.pick = maxi(0, flight.rooms.find({}))
+
+
+## Fits the room you're carrying into a bay. Whatever was there is broken up for scrap.
+func _install(slot: int) -> void:
+	var c: Crate = _fitting_room
+	_fitting_room = null
+	if c == null or not is_instance_valid(c) or c.gone() or slot < 0 or slot >= Ship.ROOM_SLOTS.size():
+		return
+	var m: Array = Modules.from_tag(c.tag)
+	if m.is_empty():
+		return
+	while flight.rooms.size() < Ship.ROOM_SLOTS.size():
+		flight.rooms.append({})
+	var old: Dictionary = flight.rooms[slot]
+	var scrap: int = 0
+	if not old.is_empty():
+		scrap = Modules.scrap_of(String(old["room"]), String(old["class"]))
+		flight.stores.add("scrap", scrap)
+	flight.rooms[slot] = {"room": m[0], "class": m[1]}
+	if player.held == c:
+		hands.let_go()
+	crates.erase(c)
+	_wreck_crates.erase(c)
+	c.queue_free()
+	_sounds.play("clang", 0.8, 0.7)
+	_sounds.play("thump", 0.6, 0.8)
+	_bump(0.35)
+	_fx.dust(Ship.ROOM_SLOTS[slot].get_center() + Vector2(0, 40), 14, 1.0)
+	ship.queue_redraw()
+	var said: String = "The %s is fitted. %s" % [Modules.named(m[0], m[1]), Modules.ROOMS[m[0]]["does"]]
+	if scrap > 0:
+		said += " The old room came out as %d scrap." % scrap
+	hud.say(said, 7.0)
+	save_now()
+
+
+## Looking round a room below deck tells you what it does for her.
+func _on_room(slot: int) -> void:
+	if slot < 0 or slot >= flight.rooms.size() or flight.rooms[slot].is_empty():
+		return
+	var r: Dictionary = flight.rooms[slot]
+	var room: Dictionary = Modules.ROOMS[String(r["room"])]
+	if String(r["room"]) == "sonar":
+		_ping()
+		return
+	var best: String = "" if String(r["class"]) == Ship.BEST_CLASS else " " + String(room["better"])
+	hud.say("%s. %s%s" % [Modules.words(String(r["room"]), String(r["class"])), room["does"], best], 7.0)
+
+
+## Changing ship: class B and A rooms are unbolted and come across into her free bays, loose ones too, and the rest
+## are broken up for scrap with the old hull. Says what happened to them.
+func _move_rooms(old_rooms: Array) -> String:
+	var scrap: int = 0
+	var moved: PackedStringArray = PackedStringArray()
+	var going: Array = []
+	for r: Variant in old_rooms:
+		if not (r as Dictionary).is_empty():
+			going.append(r)
+	for c: Crate in crates.duplicate():
+		var m: Array = Modules.from_tag(c.tag)
+		if m.is_empty() or c.tag.begins_with("fixed-"):
+			continue
+		if Modules.class_index(m[1]) >= 2 and Modules.class_index(m[1]) <= Modules.class_index(Ship.BEST_CLASS):
+			continue   # A good loose room rides along in the new ship's hold.
+		scrap += Modules.scrap_of(m[0], m[1])
+		crates.erase(c)
+		c.queue_free()
+	for r: Variant in going:
+		var room: String = String(r["room"])
+		var cls: String = String(r["class"])
+		var slot: int = flight.rooms.find({})
+		if Modules.class_index(cls) >= 2 and Modules.class_index(cls) <= Modules.class_index(Ship.BEST_CLASS) and slot >= 0:
+			flight.rooms[slot] = {"room": room, "class": cls}
+			moved.append(Modules.named(room, cls))
+		else:
+			scrap += Modules.scrap_of(room, cls)
+	if scrap > 0:
+		flight.stores.add("scrap", scrap)
+	var said: String = ""
+	if not moved.is_empty():
+		said = "The %s came across into her bays. " % " and the ".join(moved)
+	if scrap > 0:
+		said += "The old rooms came out as %d scrap." % scrap
+	return said.strip_edges()
+
+
+# --- Wrecks with no job: they turn up as you fly, sink slowly, and are gone if you leave them ---
+
+var _random_wait: float = 40.0
+
+
+func _step_random(dt: float) -> void:
+	for p: Dictionary in World.live.duplicate():
+		if not p.get("random", false):
+			continue
+		# Lashed to your ship, she doesn't go anywhere.
+		if int(p["id"]) == World.target and (grappled or docked):
+			continue
+		p["life"] = float(p["life"]) - dt
+		p["at"] = (p["at"] as Vector2) - Vector2(0.0, OpenSky.SINK_SPEED * dt)
+		if float(p["life"]) > 0.0:
+			continue
+		var near: bool = absf((p["at"] as Vector2).x - flight.x) < OpenSky.SEEN_BY_SONAR
+		if int(p["id"]) == World.target:
+			_aim(0)
+			World.remove_place(int(p["id"]))
+			_aim(_next_target())
+		else:
+			World.remove_place(int(p["id"]))
+		if near:
+			hud.say("%s has gone down into the storm, and whatever was aboard her went with her." % _capital(String(p["name"])), 6.0)
+	if at_city or grappled or docked:
+		return
+	_random_wait -= dt
+	if _random_wait > 0.0:
+		return
+	_random_wait = _rng.randf_range(OpenSky.RANDOM_EVERY[0], OpenSky.RANDOM_EVERY[1])
+	var count: int = 0
+	for p: Dictionary in World.live:
+		if p.get("random", false):
+			count += 1
+	if count >= OpenSky.RANDOM_MAX:
+		return
+	# Somewhere ahead, the way you're going, or further out from the city if you're stopped.
+	var way: float = signf(flight.speed) if absf(flight.speed) > 0.5 else (1.0 if flight.x >= City.AT.x else -1.0)
+	var x: float = flight.x + way * _rng.randf_range(90.0, 170.0)
+	var h: float = clampf(flight.height + _rng.randf_range(-25.0, 10.0), T.STORM_TOP + 6.0, 95.0)
+	last_random = World.add_random_place(OpenSky.make_random(x, h, _rng))
+	if _has_room("sonar"):
+		hud.say("The sonar's picked up a wreck ahead, and she's going down.", 6.0)
+
+
+## The last wreck with no job that turned up, by its id.
+var last_random: int = -1
+
+
+func _has_room(room: String) -> bool:
+	return Jobs.has_room(flight, room)
+
+
+## The nearest wreck with no job you can see on the scope, further with a sonar room, or nowhere.
+func _random_seen() -> Vector2:
+	var reach: float = OpenSky.SEEN_BY_SONAR if _has_room("sonar") else OpenSky.SEEN_BY_EYE
+	var best: Vector2 = Vector2.INF
+	var best_d: float = reach
+	for p: Dictionary in World.live:
+		if not p.get("random", false) or int(p["id"]) == World.target:
+			continue
+		var at: Vector2 = p["at"]
+		var d: float = Vector2(at.x - flight.x, at.y - flight.height).length()
+		if d < best_d:
+			best_d = d
+			best = at
+	return best
+
+
+## The sonar room's ping: every wreck with no job in range, which way she lies and how long she has.
+func _ping() -> void:
+	_sounds.play("bell", 0.4, 1.6)
+	var bits: PackedStringArray = PackedStringArray()
+	for p: Dictionary in World.live:
+		if not p.get("random", false):
+			continue
+		var at: Vector2 = p["at"]
+		var d: float = Vector2(at.x - flight.x, at.y - flight.height).length()
+		if d > OpenSky.SEEN_BY_SONAR * 1.5:
+			continue
+		var side: String = "ahead" if (at.x - flight.x) * (1.0 if flight.x >= City.AT.x else -1.0) > 0.0 else "back towards the city"
+		var below: String = "below you" if at.y < flight.height - 8.0 else ("above you" if at.y > flight.height + 8.0 else "level with you")
+		var mins: int = maxi(1, int(round(float(p["life"]) / 60.0)))
+		bits.append("%s, %s and %s, with about %d %s before she's gone" % [p["name"], side, below, mins, "minute" if mins == 1 else "minutes"])
+	if bits.is_empty():
+		hud.say("Ping. Nothing out there yet but weather.", 5.0)
+	else:
+		hud.say("Ping. " + _capital("; ".join(bits)) + ".", 9.0)
+

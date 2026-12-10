@@ -244,6 +244,16 @@ static func add_job_place(job: Dictionary) -> int:
 	return target
 
 
+## A wreck with no job turns up in the sky (open_sky.gd's make_random). It doesn't change where the beacon points.
+static func add_random_place(w: Dictionary) -> int:
+	var p: Dictionary = {"id": next_id, "job": "", "name": String(w["name"]), "at": w["at"], "kind": WRECK,
+		"salvage": w["salvage"], "key": -1, "gives": "", "finds": {}, "found": String(w["found"]), "log": String(w["log"]),
+		"plans": 0, "left": range(w["salvage"].size()), "random": true, "life": float(w["life"])}
+	next_id += 1
+	live.append(p)
+	return int(p["id"])
+
+
 ## A place leaves the sky: its job's done. Its logbook page is kept.
 static func remove_place(id: int) -> void:
 	var p: Dictionary = live_place(id)

@@ -13,7 +13,7 @@ ALL="growtrip menu credits marks gasp grow oxygen berth lightning share stormjob
 ladder prompt panel valve controls inventory repair zoom
 pad:ladder pad:prompt pad:panel pad:valve pad:controls pad:inventory pad:repair pad:zoom
 broken boiler_pipe level calm line crowded spots hold upgrades voyage save build
-bubble sonar music chart wall side jobs board opensky"
+bubble sonar music chart wall side jobs board opensky rooms wrecks"
 # PARKED 2026-12-09: "salvage" and "noscope" were written round the winch and hook, which are gone. salvage fails and
 # noscope never finishes. They need rewriting for line docking and carrying by hand before they go back in the list.
 # The long ones: sinking to the bottom with nothing and getting back, with and without mending (4 to 7 minutes each).
