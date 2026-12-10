@@ -104,6 +104,7 @@ static func fit() -> void:
 	Ship.HOSES = 2
 	Ship.DAVITS = [Vector3(118, -186, 300), Vector3(316, -203, 472), Vector3(-420, -222, -500)]
 	Ship.FRONT_FILE = ""
+	Ship.FRONT_OPEN = false
 	Ship.PAINTED_AT = Rect2(-734, -459, 1376, 768)
 	Ship.HAS_UPPER = true
 	Ship.HAS_HOLD = true

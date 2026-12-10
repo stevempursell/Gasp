@@ -254,6 +254,8 @@ var _lights: Node2D
 var _bag_glow: Node2D
 ## The parts of the painting nearest the viewer (near rail, hull, near ropes), drawn again over whoever is on deck.
 static var FRONT_FILE: String = ""
+## The front layer has the openings onto the rooms painted into it (see art/blender), so it's drawn whole.
+static var FRONT_OPEN := false
 var _front: Node2D
 var _front_pic: Texture2D = null
 var _front_from: String = ""
@@ -505,7 +507,7 @@ func _draw_front() -> void:
 	if _front_from != FRONT_FILE:
 		_front_from = FRONT_FILE
 		_front_pic = load(FRONT_FILE) if FRONT_FILE != "" and ResourceLoader.exists(FRONT_FILE) else null
-	if _front_pic != null and _painted != null and not ROOM_SLOTS.is_empty():
+	if _front_pic != null and _painted != null and not ROOM_SLOTS.is_empty() and not FRONT_OPEN:
 		# The rooms below deck show through a window cut in her side, so you can see yourself walk through them.
 		var hole: Rect2 = Rect2(ROOM_SLOTS[0].position, Vector2(ROOM_SLOTS[-1].end.x - ROOM_SLOTS[0].position.x, ROOM_SLOTS[0].size.y))
 		var k: Vector2 = _front_pic.get_size() / PAINTED_AT.size
