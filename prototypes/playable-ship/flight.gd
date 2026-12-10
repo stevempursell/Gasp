@@ -506,11 +506,20 @@ func _move_heat(dt: float) -> void:
 	# makes the air a little stale. Turned to heat, good air just blows through and is lost.
 	flow_air = 0.0
 	stale = maxf(0.0, stale - dt / T.STALE_CLEARS)
+	var grid: RefCounted = storm.grid
+	var mouth: Vector2 = scoop_at()
 	if AIR_HOLDS > 0.0 and scoop_to == 1:
 		flow_air = scoop_air_here() * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
 		air_tank = minf(AIR_HOLDS, air_tank + flow_air * dt)
 		stale = minf(1.0, stale + could * dt * T.STALE_PER_HEAT)
+		if grid != null and not scoop_shut and (scoop_out >= 0.3 or SCOOP_FIXED):
+			# Foul air spoils the oxygen tank, and what you scoop up is gone from the sky.
+			stale = minf(1.0, stale + storm.foul_at(mouth.x, mouth.y) * grid.FOUL_STALE * dt)
+			grid.drain("oxygen", mouth.x, mouth.y, flow_air * dt / grid.OXYGEN_FULL * grid.DRAIN)
+			grid.drain("foul", mouth.x, mouth.y, storm.foul_at(mouth.x, mouth.y) * dt * grid.DRAIN)
 		could = 0.0
+	elif grid != null and could > 0.0:
+		grid.drain("ember", mouth.x, mouth.y, storm.grid.rich("ember", mouth.x, mouth.y) * dt * grid.DRAIN)
 	flow_scoop = could * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
 	flow_scoop_pipe = could * gets_through(Part.PIPE_SCOOP, Part.SCOOP, T.BROKEN_SCOOP)
 	total_in += flow_scoop * dt

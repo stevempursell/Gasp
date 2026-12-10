@@ -39,6 +39,10 @@ var _glow: Node2D
 var _vapor: Node2D
 var _heads: Node2D
 var _airs: Node2D
+## The air on its grid (air_grid.gd), as soft fog, and the picture of it the fog is drawn from.
+var _gas: Node2D
+var _gas_picture: ImageTexture = null
+var _gas_wait: float = 0.0
 
 
 func _ready() -> void:
@@ -46,6 +50,9 @@ func _ready() -> void:
 	_vapor = _layer(preload("res://sky/vapor.gdshader"), _draw_currents)
 	_heads = _layer(preload("res://sky/thunderhead.gdshader"), _draw_patches)
 	_airs = _layer(preload("res://sky/pocket.gdshader"), _draw_pocket_clouds)
+	_gas = _layer(preload("res://sky/gas.gdshader"), _draw_gas)
+	_gas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_gas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func _layer(shader: Shader, draws: Callable) -> Node2D:
@@ -70,7 +77,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	_strike_left = maxf(0.0, _strike_left - dt)
 	queue_redraw()
-	for n: Node2D in [_glow, _vapor, _heads, _airs]:
+	for n: Node2D in [_glow, _vapor, _heads, _airs, _gas]:
 		(n.material as ShaderMaterial).set_shader_parameter("t", _t)
 		n.queue_redraw()
 
@@ -321,6 +328,8 @@ const RAFT_HOME: Array[Vector2] = [Vector2(-760, -150), Vector2(-1380, -30)]
 ## After that it has cast off, and it's waiting beside the Deep Light.
 ## The painted part of each pocket, on its own shader layer.
 func _draw_pocket_clouds() -> void:
+	if flight.storm.grid != null:
+		return   # The grid draws the sweet air itself.
 	for k: Storm.Pocket in flight.storm.pockets:
 		var c: Vector2 = Vector2(Storm.gap(flight.x, k.x), flight.height - k.h) * T.UNIT
 		var r: float = k.r * T.UNIT
@@ -491,3 +500,25 @@ func _draw_light(w: Vector2) -> void:
 	draw_circle(Vector2(0, -366), 26.0 + 4.0 * sin(_t * 2.0), Color("ffe9a0", 0.5))
 	draw_circle(Vector2(0, -366), 14.0, Color("fff6d8"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The air on its grid: one picture of the whole storm's width, drawn three times side by side so it wraps.
+func _draw_gas() -> void:
+	var grid: RefCounted = flight.storm.grid
+	if grid == null:
+		return
+	_gas_wait -= get_process_delta_time()
+	if _gas_picture == null or _gas_wait <= 0.0:
+		_gas_wait = 0.2
+		var img: Image = grid.image()
+		if _gas_picture == null:
+			_gas_picture = ImageTexture.create_from_image(img)
+		else:
+			_gas_picture.update(img)
+	var width: float = T.STORM_WIDTH
+	var start: float = flight.x - fposmod(flight.x, width)
+	var top: float = grid.BOTTOM + grid.CELL_H * float(grid.ROWS)
+	for k: float in [-1.0, 0.0, 1.0]:
+		var corner: Vector2 = offset_to(flight, Vector2(start + k * width, top))
+		_gas.draw_texture_rect(_gas_picture, Rect2(corner, Vector2(width, grid.CELL_H * float(grid.ROWS)) * T.UNIT), false)
+

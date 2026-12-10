@@ -100,6 +100,13 @@ sinking slowly the whole time, and in a few minutes she's gone into the storm wi
 there and then whether to turn aside. Tied up to your ship she holds still while you work. She has junk and goods, and
 now and then a room still whole enough to cut free; the further from the city, the better the rooms.
 
+In the open sky the air itself is spread out over the storm in soft patches you can see, and it moves. Good air hangs
+pale round its pockets. Foul air seeps green out of vents in the deep and sinks until it lies in a heavy band low down;
+scoop it on oxygen and it spoils the tank, so you learn to keep the scoop out of it. Ember gas glows rose on top of the
+cloud sea, the deepest you can go, and with the scoop on heat it burns hotter than any current. Scooping takes the air
+out of the patch you're in, so you can see a pocket thin as you drink from it, and it fills back up slowly from its
+source. The old fixed route still uses the old pockets for now; the grid only runs in the open sky.
+
 What the player feels: you can always see something worth flying to, and you always carry something you'd rather not
 lose.
 

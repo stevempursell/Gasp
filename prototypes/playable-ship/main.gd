@@ -12,6 +12,7 @@ const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
 const StormView := preload("res://storm_view.gd")
+const AirGrid := preload("res://air_grid.gd")
 const Weather := preload("res://weather.gd")
 const Crate := preload("res://crate.gd")
 const Player := preload("res://player.gd")
@@ -2611,6 +2612,16 @@ func _job_done(key: String) -> void:
 
 func _step_sky(dt: float) -> void:
 	_step_random(dt)
+	if flight.storm.grid == null:
+		# The open sky's air is on a grid, and it's had a while to settle before you get there.
+		flight.storm.grid = AirGrid.new()
+		flight.storm.grid.settle(flight.storm, 60.0)
+	# The first time the scoop's mouth is in foul air or ember gas, say what it is and what to do with it.
+	var mouth: Vector2 = flight.scoop_at()
+	if flight.storm.foul_at(mouth.x, mouth.y) > 0.2:
+		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, so keep the scoop out of it or swing its lever over to heat.", 9.0)
+	if flight.storm.grid.rich("ember", mouth.x, mouth.y) > 0.2:
+		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and you'll have to come back later once you've drawn it all.", 9.0)
 	# Stopping beside a wreck in the sky makes her the one you're working.
 	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
 		for p: Dictionary in World.live:

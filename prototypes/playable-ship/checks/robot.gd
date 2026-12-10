@@ -2826,7 +2826,7 @@ func _worst_check() -> void:
 	await take_wheel()
 	var rising: float = 0.0
 	while (f.height < -64.0 or f.tank < f.tank_holds() - 2.0) and rising < 500.0:
-		steer_to(-63.0, 0.0)
+		steer_to(-54.0, 0.0)
 		if f.scoop_shut:
 			await lower_scoop()
 			await take_wheel()
@@ -6286,6 +6286,87 @@ func _demo_wrecks() -> void:
 
 func _wrecks_check() -> void:
 	await _demo_wrecks()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## The open sky's air on its coarse grid: sweet air round its pockets, foul air sinking from its vents, ember gas
+## pooled at the bottom. Scooping drains the cell the scoop is in, and the vent fills it again.
+func _demo_gasgrid() -> void:
+	const AirGridScript := preload("res://air_grid.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 3
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	var grid: RefCounted = f.storm.grid
+	say(grid != null, "the open sky's air is on a grid")
+	if grid == null:
+		return
+	var k: Variant = f.storm.pockets[4]
+	say(f.storm.air_at(k.x, k.h) > 8.0, "a pocket's cell is rich in sweet air (%.1f)" % f.storm.air_at(k.x, k.h))
+	# Foul air sinks below its vents, and ember gas lies deepest.
+	var foul_vent: Dictionary = grid.vents[0]
+	var below: float = grid.rich("foul", float(foul_vent["x"]), float(foul_vent["h"]) - 14.0)
+	var above: float = grid.rich("foul", float(foul_vent["x"]), float(foul_vent["h"]) + 14.0)
+	say(below > above + 0.02, "foul air sinks below its vent (%.2f below, %.2f above)" % [below, above])
+	var ember_vent: Dictionary = grid.vents[2]
+	var low: float = grid.rich("ember", float(ember_vent["x"]), -56.0)
+	var high: float = grid.rich("ember", float(ember_vent["x"]), -26.0)
+	say(low > 0.3 and high < low * 0.3, "ember gas pools at the bottom (%.2f low, %.2f higher up)" % [low, high])
+	say(f.storm.heat_at(float(ember_vent["x"]), -54.0) > 6.0, "scooped, ember gas burns hotter than the hottest current (%.1f)" % f.storm.heat_at(float(ember_vent["x"]), -54.0))
+	if not DisplayServer.get_name().contains("headless"):
+		var img: Image = grid.image()
+		img.resize(grid.COLS * 10, grid.ROWS * 10, Image.INTERPOLATE_NEAREST)
+		img.save_png("res://captures/gasgrid-cells.png")
+	# Pictures: down among the pockets, then at the bottom with the ember gas.
+	for row: Array in [[k.x - 6.0, k.h + 4.0, "sweet-air"], [float(foul_vent["x"]) + 4.0, float(foul_vent["h"]) - 6.0, "foul-air"], [float(ember_vent["x"]) - 4.0, -46.0, "ember-gas"]]:
+		f.x = row[0]
+		f.height = row[1]
+		var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+		for side: String in ["left", "right", "set_left", "set_right"]:
+			f.set(side, maxf(0.0, each))
+		game.zoom_fixed = 0.45
+		await wait(1.2)
+		await shot(row[2])
+		if row[2] == "foul-air":
+			say(game._told.has("foul_air"), "the first time the scoop is in foul air, you're told what it does")
+			# On oxygen, the scoop in foul air spoils the tank.
+			f.scoop_to = 1
+			f.scoop_shut = false
+			f.scoop_out = 1.0
+			f.stale = 0.0
+			await wait(3.0)
+			say(f.stale > 0.05, "scooping foul air on oxygen spoils the tank (%.2f)" % f.stale)
+			f.stale = 0.0
+		if row[2] == "ember-gas":
+			say(game._told.has("ember_gas"), "the first time the scoop is in ember gas, you're told what it's for")
+	game.zoom_fixed = 0.0
+	# Draining: scooping in one cell takes the air out of it, and the pocket fills it again.
+	var x: float = k.x
+	var h: float = k.h
+	var full: float = grid.rich("oxygen", x, h)
+	for i: int in 8:
+		grid.drain("oxygen", x, h, 0.2)
+	var drained: float = grid.rich("oxygen", x, h)
+	say(drained < full - 0.2, "scooping drains the cell (%.2f to %.2f)" % [full, drained])
+	await wait(6.0)
+	say(grid.rich("oxygen", k.x, k.h) > drained + 0.1, "the pocket fills it again (%.2f)" % grid.rich("oxygen", k.x, k.h))
+	game.start_mark = 3
+
+
+func _gasgrid_check() -> void:
+	await _demo_gasgrid()
 	game.open_sky = false
 	game.city_in_checks = false
 	game.voyage_in_checks = false

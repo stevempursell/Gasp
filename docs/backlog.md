@@ -60,8 +60,8 @@ limit are all replaced by this plan.
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P4.1 | Coarse air grid with simple rules: sort by weight, drift, drain, refill; shown as soft fields, not sprites | open | Scooping visibly drains a pocket, which refills from its source |
-| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | open | Each gas has a colour and a pattern or symbol |
+| P4.1 | Coarse air grid with simple rules: sort by weight, drift, drain, refill; shown as soft fields, not sprites | done 2026-12-10 (open sky only; air_grid.gd, sky/gas.gdshader, check "gasgrid") | Scooping visibly drains a pocket, which refills from its source |
+| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | first pass 2026-12-10: foul air (spoils oxygen) and ember gas (hot fuel on the cloud tops); no tank of its own yet | Each gas has a colour and a pattern or symbol |
 
 **Step 5. Trade runs** (prices and a menu at the raft stations; only fun with danger or a choice of route)
 

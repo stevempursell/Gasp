@@ -35,6 +35,8 @@ class Pocket:
 	var kind: String = "oxygen"
 
 var pockets: Array[Pocket] = []
+## The air on a coarse grid (air_grid.gd), in the open sky. Without it, the pockets are the only air.
+var grid: RefCounted = null
 var currents: Array[Current] = []
 var patches: Array[Patch] = []
 var time: float = 0.0
@@ -85,6 +87,8 @@ func step(dt: float) -> void:
 	for p: Patch in patches:
 		p.x += p.drift * dt
 		p.h = p.home + sin(time * 0.3 + p.phase) * 2.5
+	if grid != null:
+		grid.step(self, dt)
 
 
 ## How far it is from one place across to another, the short way around.
@@ -104,6 +108,8 @@ func current_thickness(c: Current, along: float) -> float:
 
 ## How much good air a scoop would gather here each second, in seconds of breathing. Thickest in a pocket's middle.
 func air_at(x: float, h: float) -> float:
+	if grid != null:
+		return grid.rich("oxygen", x, h) * grid.OXYGEN_FULL
 	var best: float = 0.0
 	for k: Pocket in pockets:
 		var off: float = Vector2(gap(k.x, x), h - k.h).length() / k.r
@@ -111,9 +117,17 @@ func air_at(x: float, h: float) -> float:
 	return best
 
 
+## How foul the air is here, from 0 to 1.
+func foul_at(x: float, h: float) -> float:
+	return grid.rich("foul", x, h) if grid != null else 0.0
+
+
 ## How much heat a scoop would gather here each second.
 func heat_at(x: float, h: float) -> float:
 	var best: float = T.FLOOR_HEAT * clampf((T.FLOOR_TOP - h) / 5.0, 0.0, 1.0)
+	if grid != null:
+		# Ember gas burns far hotter than any current.
+		best += grid.rich("ember", x, h) * grid.EMBER_FULL
 	for c: Current in currents:
 		var along: float = gap(c.x, x)
 		if absf(along) >= c.half:
