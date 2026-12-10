@@ -27,13 +27,29 @@ Deliver specs with exact numbers and finished frames, on your own worktree and b
 - **Text fits its shape:** measure it, don't eyeball it. Leave at least 16 px at the sides, 10 px at the top and
   bottom, and 12 px between pieces of text.
 
+## New screens from the open-sky plan (2026-12-10)
+Steve approved [the progression proposal](../progression-proposal.md). Specify these when asked, by what the player sees
+and does first:
+- **The city board:** three or four jobs, refreshed when the player comes home, where the player picks what to take.
+- **The shipyard's build menu** for ship plans: a picture of the finished ship, the materials it needs against what the
+  player has, its stats, a Build button greyed out until the materials are there, and the plain warning "This will scrap
+  your current ship" with what scrapping returns and which modules can be kept.
+- **The hold:** one hold for everything, with a short cargo summary always on screen; sorting and dumping in the cargo
+  hold room.
+- **Modules:** installing and swapping rooms and fittings, empty slots shown as bare hull, and what the cutting skill can
+  take.
+- **Money and materials** told apart, so prices read without sums.
+
 ## Owns
 `docs/ux/` specs and frames.
 
 ## Doesn't touch
 Game code, art, site copy, `main`.
 
-## Current state (2026-12-03)
+## Current state (2026-12-10)
+- Direction changed on 2026-12-10, so the screens above are new. The currency's name is a placeholder, and the city's name
+  is still Steve's to confirm.
+- Earlier, as of 2026-12-03:
 - **No UX agent has worked on the Godot game yet.** Devs have designed the prompts and panels in versions 4 to 6.
 - **`docs/ux/controls.md` and `docs/ux/hud-spec.md` describe the old Unreal first-person game.** They're kept as a
   record only.

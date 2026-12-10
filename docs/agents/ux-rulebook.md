@@ -15,6 +15,13 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   own fit claims, including your own: measure.
 - **Source:** Square One lessons, 2026-11.
 
+### Warn before anything that can't be undone, and say what comes back
+- **Why:** building a ship from plans scraps the current one, and a player who doesn't see that has lost a ship by
+  accident (the 2026-12-10 progression plan).
+- **How to apply:** the screen says what will be lost and what is kept or returned, in plain words, before the confirm
+  button, and Cancel leaves everything as it was.
+- **Source:** PM, 2026-12-10.
+
 ### Specs carry exact numbers from the frame
 - **Why:** Dev builds from numbers and doesn't redraw.
 - **How to apply:** every rect, size, font and colour in the spec comes from the frame's script or file.

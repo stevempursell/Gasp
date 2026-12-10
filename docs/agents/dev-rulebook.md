@@ -2,6 +2,24 @@
 
 Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**; **Source**.
 
+> **Direction change, 2026-12-10.** The rules below that mention Unreal, the rig, pipes or the float test are a record.
+> What a Dev builds now comes from [the progression proposal](../progression-proposal.md): many places at once, jobs
+> paid in money, ship plans built at the city shipyard, modules cut from wrecks and one hold for everything.
+
+### Build to the approved plan and leave open decisions open
+- **Why:** the 2026-12-10 plan lists decisions Steve hasn't made (the city's name, the currency, the debt, slot counts,
+  drop rates). Building one in quietly settles it.
+- **How to apply:** check the "Open decisions" list in the proposal before choosing a value. Use a clearly named
+  placeholder in data, say so in the report, and ask the PM written out in full with its choices.
+- **Source:** PM, 2026-12-10.
+
+### Keep ships, rooms, classes, missions and places as swappable data
+- **Why:** the plan adds about 10 more hulls, 7 rooms in four classes, new mission types and random wrecks. Hard-coding
+  the Second Wind or a fixed list of places leads to a rewrite.
+- **How to apply:** describe hulls, slot layouts, modules, classes, mission types and wreck layouts as data that checks
+  can feed with the game's own values. Don't tie the code to one ship or a fixed route.
+- **Source:** PM, 2026-12-10.
+
 ### Build specs exactly
 - **Why:** on Square One, nobody came after Dev to polish; whatever shipped simple stayed simple.
 - **How to apply:** build from UX's and Art's exact numbers and files. Don't redraw or approximate. If a spec is

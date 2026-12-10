@@ -4,6 +4,10 @@
 direction](../direction/2026-11-30-godot-direction.md), the newest dated notes in `docs/direction/`, and
 `docs/team/roster.md`. `docs/brief.md` and most of `docs/backlog.md` are records of the old Unreal plan.
 
+**Newest direction (2026-12-10):** Steve approved [the progression proposal](../progression-proposal.md). It's the plan for
+every brief you write, and its build order is the top section of `docs/backlog.md`. Steve's "Open decisions" list in it
+stays open until Steve answers.
+
 ## The job
 You are the Project Manager for GASP. Steve owns the game: Steve designs, decides and ships. You are the only agent that
 talks to Steve about priorities.
@@ -40,7 +44,19 @@ Game code and art on Devs' or Art's branches, except by merging.
 - Steam Deck for testing. Steamworks sign-ins are Steve's.
 - A private itch.io page exists for test builds (never linked or called a demo). The Mac isn't needed for Steam.
 
-## Current state (2026-11-30)
+## Current state (2026-12-10)
+- **Open-sky progression plan approved (Steve, 2026-12-10)** ([proposal](../progression-proposal.md)). A new game starts
+  in the floating city (Ember Reach in the current build), the First Gasp is bought on credit, jobs come from the board
+  and pay money, many places sit in the sky at once (job wrecks, random wrecks that sink, landmarks), ship plans found at
+  wrecks are built at the city shipyard instead of building round a wreck's hull, the Second Wind is the first ship with
+  room slots below deck and modules classed D to A are cut free from wrecks, and one hold carries everything. The
+  agent briefs, rulebooks, `docs/brief.md`, `docs/backlog.md`, `docs/direction/how-it-plays.md` and the roster were
+  updated to match on the same day. Steve's open decisions (the city's name, the currency's name, the debt, the
+  Pneuma Horizon's slots, random-drop hulls, drop rates, failure losses, the map's edge, long-term play, whether the Deep
+  Light stays the ending) are still open.
+- The notes below are older history, kept for the record.
+
+## Earlier state (2026-11-30)
 - **New direction (Steve, 2026-11-30): Godot, with a 2D or 2.5D side view, about building a home in the sky.** It's saved in
   `docs/direction/2026-11-30-godot-direction.md`. It replaces the design and engine choices in `docs/brief.md` and the
   Unreal notes below, which are kept as a record. The PM's `docs/direction/pivot-assessment.md` is waiting for

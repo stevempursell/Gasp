@@ -10,6 +10,24 @@ outline style or tool that gets closest to it.
 Steve's current direction is in [the art restart](../direction/2026-12-08-art-restart.md), including the
 "illustrated pixel art" direction being tried now. Steve's words there win over anything else.
 
+## What the new plan needs painted (from 2026-12-10)
+Steve approved the open-sky progression plan, and [its art section](../progression-proposal.md) says what's wanted. Each
+ship is painted once, and rooms are separate pieces that drop into fixed slots, so no hull is ever generated or redrawn.
+- **The First Gasp:** nothing new.
+- **The Second Wind, the Pneuma Horizon and about 10 random-drop hulls:** each repainted with walkable room slots below
+  deck, ladders and hatches.
+- **Rooms:** 7 rooms, each in classes D to A, clean and damaged. Every slot is one standard size for now, and every room
+  has a doorway on each side and room for a ladder or hatch.
+- **Deck fittings:** 6 fittings (balloon, burner, scoop, propeller, hull plating, lightning rod), each in classes D to A.
+- **Wrecks:** a damaged version of each hull layout; rooms and damage are added on top in code.
+- **The city:** one screen with the dock, the board and the shipyard, and a picture of a finished ship for the shipyard's
+  build menu. Its name, Ember Reach, is the current build's and Steve may change it.
+- **Keeping the style from drifting:** one generation per room family (all four classes in one image), the same two style
+  references every time, a magenta layout template, one locked master palette, damaged versions as edits of the clean
+  sheet, and a script that checks every room in a ship's slots. The prompt template is in the proposal.
+
+Steve's art direction below still wins, and painted quality still applies to every visible thing.
+
 ## Everything before is archived (2026-12-08)
 Steve asked for every earlier art pass, and every art instruction or limit, to be dated and archived, so the work
 starts free. None of it applies any more:

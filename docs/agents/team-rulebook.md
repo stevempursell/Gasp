@@ -104,6 +104,14 @@ Each entry: the rule; **Why** (what happened); **How to apply**; **Source**.
   which version is where (test build, Steam branches, GitHub, local).
 - **Source:** PM brief, 2026-11-24.
 
+### Open decisions stay open until Steve answers
+- **Why:** the 2026-12-10 plan names choices Steve hasn't made, such as the city's name, the currency's name and the
+  debt. A placeholder that goes into the game or a doc tends to become the answer without anyone deciding.
+- **How to apply:** before settling a name, number or rule, check the "Open decisions" list in
+  [the progression proposal](../progression-proposal.md). If it's there, use a clearly marked placeholder and ask the PM,
+  who asks Steve with the choices written out by how they'd play.
+- **Source:** Steve, 2026-12-10.
+
 ### Make it fun first, and explain it as the player would live it
 - **Why:** Steve said the PM must "communicate and design in terms that are legible and not get so hung up on numbers",
   and that the lift paragraphs "make no sense to a human".

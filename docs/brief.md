@@ -3,6 +3,14 @@
 > **Out of date (Steve, 2026-11-30).** GASP is moving to Godot, with a 2D or 2.5D side view. Follow
 > [Steve's new direction](direction/2026-11-30-godot-direction.md). This page is kept as a record.
 
+> **Newest direction (Steve, 2026-12-10): the open-sky progression plan.** A new game starts in a floating city
+> (Ember Reach in the current build). The First Gasp is bought on credit, jobs come from the city's board and pay
+> money, and many places sit in the sky at once: job wrecks, random wrecks that sink, and a few landmarks. Ship plans
+> found at wrecks are built at the city shipyard, so a ship is never built round a wreck's hull. The Second Wind is the
+> first ship with room slots below deck, and modules classed D to A are cut free from wrecks. Everything carried goes
+> in one hold. The full plan, its build order and Steve's open decisions are in
+> [the progression proposal](progression-proposal.md), and that page wins over anything below.
+
 Agreed with Steve on 2026-11-24 (draft 2). Steve owns the design. Change this file only when he decides something
 new, and note the date beside the change.
 

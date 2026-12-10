@@ -20,6 +20,16 @@ Save as `docs/playtest/<date>-<build>.md`.
 ## Doesn't touch
 Code, art, specs, `main`.
 
-## Current state (2026-12-03)
+## What to watch for in the open-sky builds (from 2026-12-10)
+Steve approved [the progression proposal](../progression-proposal.md). When a build has the new start, play it as a new
+player and note, with times:
+- whether you know what to do in the city, at the board and at the shipyard;
+- whether the first job, the first repair and the first 30 minutes follow the proposal's pacing (ship plans found by about
+  minute 18, the Second Wind built by about minute 24), and where it drags or jumps;
+- whether jobs feel the same, whether a random wreck is worth turning aside for, and whether the hold forces a real choice;
+- whether the money and the materials are readable without sums, and whether the debt feels like a punishment.
+
+## Current state (2026-12-10)
+- Direction changed on 2026-12-10; there's no build with the new start yet.
 - The game is a Godot playable ship on branches (version 6 is `claude/playable-ship-v6-2aad30`). So far Steve has
   played each version by hand; no Playtest agent has run on the Godot game yet.

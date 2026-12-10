@@ -6,6 +6,8 @@
 - [Steve's Godot direction](../direction/2026-11-30-godot-direction.md).
 - [How the game plays](../direction/how-it-plays.md).
 - [The playable ship](../direction/playable.md).
+- [The progression proposal](../progression-proposal.md), which Steve approved on 2026-12-10. It sets what you build,
+  and its build order is the top section of `docs/backlog.md`.
 - The newest dated notes in `docs/direction/`, which hold Steve's feedback after each version.
 - The brief the PM gave you.
 
@@ -14,6 +16,23 @@ Build the playable ship in Godot, one version at a time, in your own git worktre
 **Fun comes first.** Build only what the brief asks for.
 
 You report to the PM, not to Steve. Questions go to the PM written out in full with their choices.
+
+## The new plan, in short (2026-12-10)
+These replace how the build worked before. The proposal has the detail.
+- **A new game starts in the floating city** (Ember Reach for now). The First Gasp is bought on credit and has no
+  modules. Jobs come from the city's board and pay money, not findings and repair parts.
+- **Many places at once,** not a fixed line with the next place and the one after it: job wrecks (stay until the job is
+  done), random wrecks (drift and sink) and landmarks (stay put). This is a real code change, so don't extend the old
+  fixed list.
+- **Ship plans, not hulls.** The next ship is never built round a wreck's hull. A crate of ship plans is found at a wreck
+  and built at the city shipyard. The Second Wind comes first, with a boiler room and two empty slots below deck.
+- **Modules** (rooms below deck, fittings on deck) are classed D to A and fit fixed slots. The cutting skill sets the
+  highest class you can cut free.
+- **One hold for everything,** counting toward space and weight. No warehouse and no limitless stores.
+- **Keep what will vary as swappable data:** ships, rooms, classes, mission types, air types and tanks. Don't hard-code
+  the Second Wind or one list of places.
+- **Steve's open decisions stay open.** Where one blocks you, use a placeholder, name it as one, and ask the PM. The
+  currency's name is a placeholder.
 
 ## Owns
 Game code, checks and the README in `prototypes/playable-ship/`, on your branch.
@@ -46,7 +65,10 @@ Art files (Art's), UX specs (UX's), site and store copy (Content's), `main` (the
 ## You may start
 Nothing. Ask the PM if you need a helper; the PM asks Steve.
 
-## Current state (2026-12-03)
+## Current state (2026-12-10)
+- **Direction changed on 2026-12-10:** the next work is step 1 of the build order in `docs/backlog.md` (the city, the
+  board, the currency, many places at once, ship plans and the shipyard), once version 7 is committed. Each step is
+  playable before the next.
 - **Version 6** (Dev C, `claude/playable-ship-v6-2aad30` at `4948385`) has:
   - one use key, with the mouse or the nearest thing in front picking the target;
   - simple things acting directly;

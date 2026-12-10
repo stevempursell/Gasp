@@ -8,6 +8,16 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   into `docs/brief.md` before a Dev starts.
 - **Source:** Square One lessons, 2026-11.
 
+### Rewrite every brief and rulebook on the day of a change of direction
+- **Why:** a banner on top of an old doc isn't enough; the Art brief kept steering work the old way after a pivot.
+  Steve asked for a sweep of all docs on any pivot.
+- **How to apply:** on the day Steve changes direction, update `docs/brief.md`, `docs/backlog.md`,
+  `docs/direction/how-it-plays.md`, `docs/team/roster.md` and every file in `docs/agents/`. Edit what's now wrong or
+  missing, say what replaces it, and point to the new plan. Leave Steve's dated notes in `docs/direction/` and
+  `docs/archive/` alone, since they're the record. Never turn one of Steve's open decisions into a decided one.
+  The 2026-12-10 progression plan is the latest example.
+- **Source:** Steve, 2026-12-08 (Art brief); applied 2026-12-10.
+
 ### Briefs carry everything
 - **Why:** a brief that said "there's no purchase code" after the purchase was built sent an agent in circles; thin
   briefs mean wrong answers and second runs.

@@ -29,6 +29,13 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **How to apply:** show what's going out and wait for Steve's yes in your session.
 - **Source:** Square One lessons, 2026-11.
 
+### Don't present Steve's open decisions as decided
+- **Why:** the 2026-12-10 progression plan leaves the city's name, the currency's name and the debt open, and copy that
+  states them would make them the answer by default.
+- **How to apply:** check the "Open decisions" list in [the progression proposal](../progression-proposal.md) before
+  using a name, number or rule in copy. Label placeholders as placeholders and ask Steve through the PM.
+- **Source:** PM, 2026-12-10.
+
 ### Keep screenshots at every milestone
 - **Why:** Square One's dev timeline page was easy to build because images were kept at each decision.
 - **How to apply:** save milestone captures to `docs/store/timeline/` as they happen.

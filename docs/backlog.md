@@ -1,8 +1,10 @@
 # Backlog
 
-> **Mostly a record (2026-12-03).** The numbered tasks below are from the old Unreal game. Since the Godot move
-> (2026-11-30), the work is the playable ship, built one version at a time: Steve's feedback and each version's plan are
-> in the dated notes in `docs/direction/`, and who is working on what is in `docs/team/roster.md`.
+> **Mostly a record (2026-12-03, updated 2026-12-10).** The numbered tasks further down are from the old Unreal game.
+> Since the Godot move (2026-11-30), the work is the playable ship, built one version at a time: Steve's feedback and
+> each version's plan are in the dated notes in `docs/direction/`, and who is working on what is in
+> `docs/team/roster.md`. Since 2026-12-10 the live work is the open-sky progression plan, which is the first section
+> below.
 
 The PM owns this file. Steve sets the priorities. Check items against the game before calling them done or open.
 
@@ -11,6 +13,79 @@ Lanes: **Sim** = Dev A (simulation core), **Play** = Dev B (player, building, ca
 other's files and assets.
 
 ---
+
+## Now: the open-sky progression (Steve approved the plan, 2026-12-10)
+
+This section is the live work, and it comes before everything below. The plan is
+[the progression proposal](progression-proposal.md); read it first, because each item here is only a pointer into it.
+Each step has to be playable before the next one starts. Steve's open decisions in the proposal stay open: build what
+doesn't depend on them, use a placeholder where one is needed, and ask the PM before settling one. The currency's name
+is a placeholder until Steve picks it.
+
+Today's fixed line of places, building the next ship round a wreck's hull, jobs only at rafts, and stores with no
+limit are all replaced by this plan.
+
+**Step 1. The first 30 minutes' foundation** (city, board, currency, many places at once, ship plans and shipyard)
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P1.1 | The city: one screen with the dock, the board and the shipyard, in Ember Reach for now (name still Steve's to confirm) | open | A new game starts docked in the city; the board and the shipyard can be walked to |
+| P1.2 | The First Gasp bought on credit: the shipwright sells her, and the debt shows | open | The debt's size is a placeholder; it's paid off with money, not with scrap |
+| P1.3 | The currency, with a placeholder name: job wages and selling goods pay it; it pays the debt and buys repair parts | open | Money isn't carried in the hold |
+| P1.4 | The city board: three or four jobs, refreshed each time the player comes home, built from a few mission types plus hand-written patron jobs (Bess and Old Tam's jobs become patron jobs) | open | The player picks the job, so two runs needn't match |
+| P1.5 | Hold many places at once, replacing the fixed list and the "next place and the one after" tracking: job wrecks, random wrecks and landmarks | open | A real code change; job wrecks stay until the job is done |
+| P1.6 | One hold for everything: goods, crates, ship plans, a loose module, materials and repair parts all count toward its space and weight. The First Gasp's hold is the few crates tied down on deck; no warehouse | open | Replaces stores with no limit; a full hold forces a choice |
+| P1.7 | Ship plans: a crate found at a wreck, opened docked in the city to a build menu (picture, materials against what you have, stats, a Build button, the "This will scrap your current ship" warning). The crate comes back at its wreck if lost | open | Replaces building the next ship round a wreck's hull |
+| P1.8 | The first 30 minutes as a path: the first job, the repair, two or three more jobs, plans found by about minute 18, the Second Wind built by about minute 24 | open | Playable start to finish with the First Gasp scrapped and the debt still owed |
+
+**Step 2. Rooms and modules on the Second Wind**
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P2.1 | The Second Wind with a boiler room below deck and two empty slots, walkable, with a standard doorway and ladder space in every room | open | The ship holds her course while the player is below deck |
+| P2.2 | Modules as rooms and fittings, classed D to A, in fixed slots: a better class fits the same slot with its own art | open | Empty slots show as bare hull; a swapped-out module is scrapped for materials |
+| P2.3 | The cutting skill, rank D to A, taught by the shipwright at rank D; one intact module per wreck now and then, one loose module can ride in the hold | open | The board's guaranteed class D cargo hold room can be cut free and installed |
+| P2.4 | Changing ships: class D and C modules are scrapped with the old hull; B and A come across into free slots or matching fittings | open | The Pneuma Horizon's slot count and plan timing stay open for Steve |
+| P2.5 | Decide with Steve how much the fittings change stats (balloon, burner and plating, or all cosmetic); left to development | open | Written up in plain words for Steve, not guessed |
+
+**Step 3. Random wrecks**
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P3.1 | Random wrecks across the map that drift and sink, made from the known hull layouts with random rooms, cargo, hazard and damage | open | A find is now or never; how often and how long are Steve's open decisions |
+| P3.2 | About 10 more random-drop hulls with their own slots and highest class, found as ship plans at random wrecks | open | Hull details are Steve's open decisions |
+| P3.3 | Distance sets danger and reward; the ship's range is the edge, not a wall | open | Heat, oxygen and carrying weight decide how far the player goes |
+
+**Step 4. Air on a coarse grid, with deep gas harvesting** (Steve chose a coarse grid first; one set of rules on every build, browser included)
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P4.1 | Coarse air grid with simple rules: sort by weight, drift, drain, refill; shown as soft fields, not sprites | open | Scooping visibly drains a pocket, which refills from its source |
+| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | open | Each gas has a colour and a pattern or symbol |
+
+**Step 5. Trade runs** (prices and a menu at the raft stations; only fun with danger or a choice of route)
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P5.1 | Buy cheap at one station, sell dear at another | open | Prices read without sums |
+
+**Step 6. Floating islands** (once the art pipeline is proven)
+
+| # | Task | Status | Done means |
+|---|---|---|---|
+| P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | open | A landmark worth exploring |
+
+**Art that goes with these steps** (see `docs/agents/art.md`): the Second Wind, the Pneuma Horizon and the random-drop hulls
+repainted with room slots below deck; 7 rooms in classes D to A, clean and damaged; 6 deck fittings in classes D to A; a
+damaged version of each hull; the city screen. All slots are one standard size for now.
+
+**Risks to keep watching** (from the proposal): generated jobs feeling the same, pacing of lucky and unlucky finds, a flat
+First Gasp phase, the cost of the city's art, the return trip doubling the flying, money plus materials being two
+economies, and the debt feeling like a punishment.
+
+---
+
+The older sections below are records of the Unreal game and earlier Godot versions.
 
 ## 0. Setup (before any Dev starts)
 

@@ -8,6 +8,13 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   didn't know what to do.
 - **Source:** Square One lessons, 2026-11.
 
+### Time the first 30 minutes
+- **Why:** the 2026-12-10 progression plan has a paced opening (ship plans by about minute 18, the Second Wind built by
+  about minute 24, a module installed by minute 30), and a lucky or unlucky find can break it.
+- **How to apply:** note the clock time of each milestone on a fresh game, and say what you did between them. Report a
+  drag or a jump as a finding, not just a number. See [the progression proposal](../progression-proposal.md).
+- **Source:** PM, 2026-12-10.
+
 ### Use the fixed report format
 - **Why:** Steve's playtest brief on Square One set P0–P3 and one format, so reports could be compared build to build.
 - **How to apply:** follow the format in `playtest.md` exactly.

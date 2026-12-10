@@ -4,6 +4,10 @@
 [Steve has played version 2](2026-12-01-second-play.md), and the loop seems to work. [The playable ship](playable.md) now covers version 3,
 and it comes first where the two pages differ.
 
+**Update, 2026-12-10: where a trip starts and why you go.** Steve approved the open-sky plan in
+[the progression proposal](../progression-proposal.md). A trip still plays as described here: dive for heat, climb out,
+mind the weight. What changes is the reason for the trip and what you carry home. See "Why you go out" below.
+
 **Start here.** This page explains the game the way a player would experience it. Steve has only played rough versions of one trip, so much of this is still just an idea. [The old technical plan](rules-plan.md) is on the shelf.
 
 On 2026-11-30, after approving the technical plan, Steve wrote:
@@ -58,6 +62,31 @@ matters most?** Get it wrong, and you could sink back towards the storm.
 - **The safe clouds:** this is where you want to live. You can repair, build and plan your next trip.
 - **Higher up:** it's calmer and brighter, with more sun, other wrecks and, later, trade. **Reaching it should feel
   like a reward. Staying up there means keeping the ship light and hot enough.**
+
+## Why you go out (from 2026-12-10)
+A new game starts in a floating city. You buy your first ship, the First Gasp, on credit, and you owe for her. The city's
+board always has three or four jobs, and you choose which to take. A job sends you to a wreck somewhere in the sky: bring
+back a named crate, deliver goods, or fetch something heavy enough that you need more dives to get it home. Jobs pay
+money, and money pays the debt and buys repair parts.
+
+The sky has many places in it at once, not one line of stops. Wrecks that belong to a job stay put until the job is done.
+Other wrecks drift and slowly sink, so spotting one off your route means deciding right then whether to turn aside. A few
+places never move, like the story wrecks and the raft stations, so the map has a shape you learn. The further from the
+city, the deeper, richer and more dangerous it gets, and how far you can go is limited by your heat, your air and what
+you can carry home, not by a wall.
+
+Everything you carry lives in one hold: goods to sell, crates for patrons, materials to build with, repair parts, even a
+ship's plans. The hold weighs the ship down, so a full hold means more heat to climb, and you choose what to carry and
+what to leave. There is no warehouse, because the ship is your home.
+
+Ships are earned and then built in the city. A crate of ship plans found at a wreck is carried home and opened at the
+shipyard, where you see the finished ship, what it needs and a warning that it will scrap your old one. You never build
+the next ship round a wreck's hull any more. The First Gasp has no rooms to fit out. The Second Wind, the first ship you
+build, has rooms below deck that you walk to and use, and you cut better rooms and fittings free from wrecks, from the
+weakest class D up to the best class A.
+
+What the player feels: you can always see something worth flying to, and you always carry something you'd rather not
+lose.
 
 ## How players know what's happening
 **Show it on the ship first:** balloons swell and sag, heat moves through the pipes, lamps swing, the deck tilts and
