@@ -53,6 +53,12 @@ var carried: bool = false
 var in_use: bool = false
 ## Metal corners on a crate you're using. Off keeps the screen clear.
 static var frames: bool = false
+## How big crates are on this ship, so they match her painting. 1 is their size on the Pneuma Horizon.
+static var SCALE := 1.0
+
+
+static func size_of(what: int) -> Vector2:
+	return SIZES[what] * SCALE
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -78,7 +84,7 @@ var _mat: PhysicsMaterial = PhysicsMaterial.new()
 func setup(new_kind: Kind, feet: Vector2) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	kind = new_kind
-	size = SIZES[kind]
+	size = size_of(kind)
 	position = feet - Vector2(0, size.y * 0.5)
 	if is_salvage():
 		fill(INSIDE[kind])
@@ -429,7 +435,7 @@ static func _draw_corners(ci: CanvasItem, h: Vector2, teal: bool) -> void:
 static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false, teal: bool = false) -> void:
 	var full: Vector2 = SIZES[what]
 	var h: Vector2 = full * 0.5
-	ci.draw_set_transform(at, turn, Vector2.ONE)
+	ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
 	var wood: Color = WOOD[what]
 	var dark: Color = Color("2a1d22")
 	if open:
@@ -461,7 +467,7 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 			Art.draw_plans(ci, Vector2.ZERO, 0.95)
 		Kind.BOILER:
 			Art.draw_boiler(ci, at + Vector2(0, h.y - 4.0).rotated(turn), turn, false, 0.0, 0.0, 0.92)
-			ci.draw_set_transform(at, turn, Vector2.ONE)
+			ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
 		Kind.TANK, Kind.PROPELLER, Kind.PLATES:
 			Art.draw_thing(ci, NAMES[what], Vector2.ZERO, big / 17.0)
 		_:

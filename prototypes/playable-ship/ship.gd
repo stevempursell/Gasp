@@ -1712,8 +1712,9 @@ func _fitting(at: Vector2, wide: float) -> void:
 	if _painted == null or at.x > 80000.0 or absf(at.x) > 5000.0:
 		return
 	var w: float = wide * PROP_SCALE
-	draw_texture_rect(soft_puff(), Rect2(at.x - w * 1.3, at.y - 5.0, w * 2.6, 11.0), false, Color(0.05, 0.03, 0.02, 0.5))
-	draw_texture_rect(soft_puff(), Rect2(at.x - w * 0.7, at.y - 3.0, w * 1.4, 6.0), false, Color(0.03, 0.02, 0.01, 0.75))
+	draw_texture_rect(soft_puff(), Rect2(at.x - w * 1.5, at.y - 7.0, w * 3.0, 15.0), false, Color(0.05, 0.03, 0.02, 0.6))
+	draw_texture_rect(soft_puff(), Rect2(at.x - w * 0.9, at.y - 4.0, w * 1.8, 8.0), false, Color(0.02, 0.01, 0.01, 0.9))
+	draw_texture_rect(soft_puff(), Rect2(at.x - w * 0.9, at.y - 4.0, w * 1.8, 8.0), false, Color(0.02, 0.01, 0.01, 0.9))
 	_fit_off = at * (1.0 - PROP_SCALE)
 	_fit_scale = PROP_SCALE
 	draw_set_transform(_fit_off, 0.0, Vector2.ONE * _fit_scale)

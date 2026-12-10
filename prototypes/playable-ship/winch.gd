@@ -210,7 +210,7 @@ func loads() -> Array[Load]:
 			out.append(l)
 	for i: int in ([] if board_mode else salvage_left):
 		var s: Load = Load.new()
-		var size: Vector2 = Crate.SIZES[salvage_kind(i)]
+		var size: Vector2 = Crate.size_of(salvage_kind(i))
 		s.at = (StormView.salvage_spot(flight, i) - Vector2(0, size.y)).rotated(-flight.lean)
 		s.turn = -flight.lean
 		s.box = size

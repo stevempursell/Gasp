@@ -274,7 +274,7 @@ func _draw_winch_reach() -> void:
 ## The same crates you bring aboard.
 func _draw_salvage(i: int) -> void:
 	var kind: int = Crate.Kind.get(String(World.salvage()[i][0]).to_upper())
-	var size: Vector2 = Crate.SIZES[kind]
+	var size: Vector2 = Crate.size_of(kind)
 	Crate.draw_box(self, kind, int(Crate.INSIDE[kind].get("scrap", 0)), salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0)
 
 

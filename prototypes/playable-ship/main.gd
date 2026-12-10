@@ -478,7 +478,7 @@ func _add_crate(kind: Crate.Kind, feet: Vector2) -> Crate:
 ## Makes a real crate out of one on the wreck, where the hook caught it.
 func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
 	var kind: Crate.Kind = Winch.salvage_kind(i)
-	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.SIZES[kind].y))
+	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.size_of(kind).y))
 	c.rotation = turn
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
 	c.reset_physics_interpolation()
@@ -1709,6 +1709,12 @@ func _first_dive(short: bool) -> String:
 	if Flight.SCOOP_FIXED:
 		# Her scoop is bolted on, so there's nothing to lower: you fly the boat herself into the heat.
 		if not short:
+			if deep and Flight.AIR_HOLDS > 0.0 and flight.air_tank < Flight.AIR_HOLDS * 0.7 and not _told.has("topped_up"):
+				if flight.scoop_to == 1:
+					if flight.flow_air > 0.05:
+						_told["topped_up"] = true
+					return "The lever's on oxygen. Steer her bow through a pale pocket of cloud to fill the oxygen tank, then pull the lever back to heat."
+				return "That's enough heat to reach %s, but her oxygen's getting down. Before you climb, pull the lever by the tank over to oxygen and steer through a pale pocket of cloud." % World.place()["name"]
 			return ("That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.place()["name"], rise]) if deep else ""
 		if deep:
 			if at_wheel:
@@ -1816,11 +1822,13 @@ func _step_air(dt: float) -> void:
 		tanked = false
 		indoors = false
 		from = "Diving helmet" if helmet else "Storm mask"
-		_tell("oxygen_out", "The oxygen tank is empty. There's good air in the pale pockets down in the storm: turn the scoop's valve to oxygen and fly the scoop through one.", 9.0)
+		_tell("oxygen_out", "The oxygen tank is empty. There's good air in the pale pockets down in the storm: pull the lever by the tank over to oxygen and fly the scoop through one.", 9.0)
 	elif tanked:
 		flight.air_tank = maxf(0.0, flight.air_tank - dt * flight.stale_cost())
+		if flight.in_storm() > 0.02 and World.index == 0:
+			_tell("oxygen_start", "You're breathing from her oxygen tank, the pale bar under the heat. Nothing up top refills it, only the pale pockets of good air down here in the storm.", 8.0)
 		if flight.air_tank < Flight.AIR_HOLDS * T.AIR_TANK_LOW:
-			_tell("oxygen_low", "The oxygen tank is getting low. There's good air in the pale pockets down in the storm: turn the scoop's valve to oxygen and fly the scoop through one.", 9.0)
+			_tell("oxygen_low", "The oxygen tank is getting low. There's good air in the pale pockets down in the storm: pull the lever by the tank over to oxygen and fly the scoop through one.", 9.0)
 		if flight.stale > 0.6:
 			_tell("oxygen_stale", "The air tastes of smoke. Heat has got into the oxygen tank, and it'll clear if you keep the scoop out of the hot currents while its valve is on oxygen.", 8.0)
 	hud.air_from = from
@@ -2138,7 +2146,7 @@ func load_crates(rows: Array) -> void:
 	for row: Variant in rows:
 		var kind: Crate.Kind = Crate.NAMES.find(String(row["kind"])) as Crate.Kind
 		var at: Vector2 = Vector2(float(row["at"][0]), float(row["at"][1]))
-		var c: Crate = _add_crate(kind, at + Vector2(0, Crate.SIZES[kind].y * 0.5))
+		var c: Crate = _add_crate(kind, at + Vector2(0, Crate.size_of(kind).y * 0.5))
 		c.rotation = float(row["turn"])
 		c.trim_x = float(row["trim_x"])
 		if bool(row["tied"]):
