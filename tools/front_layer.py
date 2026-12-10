@@ -26,9 +26,12 @@ else:
     ropes = [((670, 780), (840, 1420)), ((1470, 770), (1225, 1410))]
 for a, b in ropes:
     d.line([m(a), m(b)], fill=255, width=9)
+# The balloon goes in front too, so the burner's flame rises up behind its lower edge and reads as inside it.
+bag = Image.new("L", (W, H), 0)
+ImageDraw.Draw(bag).rectangle([0, 0, W, m((0, {"first_gasp": 798, "second_wind": 832}[ship]))[1]], fill=255)
 keep = np.asarray(guide)[..., 3] > 40
 keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
 a = np.asarray(paint).copy()
-a[..., 3] = np.where(keep & (np.asarray(region) > 0), a[..., 3], 0)
+a[..., 3] = np.where((keep & (np.asarray(region) > 0)) | (np.asarray(bag) > 0), a[..., 3], 0)
 Image.fromarray(a).save(out_path)
 print(out_path, (a[..., 3] > 0).sum(), "pixels kept")
