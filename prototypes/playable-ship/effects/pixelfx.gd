@@ -1,6 +1,6 @@
 extends RefCounted
-## Chunky pixel effects drawn straight onto a canvas: fire and lightning bolts.
-## Ported from Sprite Fusion's MIT-licensed pixel-art VFX (fire, lightning), Copyright (c) 2026 Hugo Duprez.
+## Chunky pixel effects drawn straight onto a canvas: fire, lightning bolts and bubbles.
+## Ported from Sprite Fusion's MIT-licensed pixel-art VFX (fire, lightning, bubbles), Copyright (c) 2026 Hugo Duprez.
 ## The original recipes are kept in third_party/spritefusion-vfx; see docs/licenses.md.
 
 const FIRE: Array[Color] = [Color("ffffff"), Color("fff3a6"), Color("ffe26b"), Color("ffc23d"), Color("ff8a2a"),
@@ -128,3 +128,45 @@ static func draw_bolt(ci: CanvasItem, paths: Array[Dictionary], origin: Vector2,
 				if k > 0.25 and (thick or float(p["w"]) > 0.4):
 					ci.draw_rect(Rect2(q, Vector2(px, px) * 2.0), VOLT[2])
 				ci.draw_rect(Rect2(q, Vector2(px, px)), VOLT[0] if thick and k > 0.3 else VOLT[2])
+
+
+## The bubbles recipe's colours: highlight, lit, rim, shade.
+const BUBBLE: Array[Color] = [Color("ffffff"), Color("c6f3ff"), Color("68bfe6"), Color("2f7fb6")]
+
+
+## One bubble, r pixels across its radius, in whole pixels of size px: a rim, a bright glint up and to the left and a
+## softer one opposite, with a faint glow round it. "a" fades the whole thing.
+static func bubble(ci: CanvasItem, at: Vector2, r: float, px: float, a: float = 1.0) -> void:
+	var c: Vector2 = (at / px).floor()
+	ci.draw_circle(at, (r * 2.4 + 2.0) * px, Color(BUBBLE[2], 0.10 * a))
+	if r < 1.0:
+		ci.draw_rect(Rect2(c * px, Vector2(px, px)), Color(BUBBLE[1], a))
+		return
+	var step: float = 0.5 / r
+	var ang: float = 0.0
+	while ang < TAU:
+		var q: Vector2 = (c + Vector2(cos(ang), sin(ang)) * r).round()
+		ci.draw_rect(Rect2(q * px, Vector2(px, px)), Color(BUBBLE[2] if sin(ang) > -0.3 else BUBBLE[1], a))
+		ang += step
+	var hi: Vector2 = (c - Vector2(r, r) * 0.45).round()
+	ci.draw_rect(Rect2(hi * px, Vector2(px, px)), Color(BUBBLE[0], a))
+	if r >= 2.5:
+		ci.draw_rect(Rect2((hi + Vector2(1, 0)) * px, Vector2(px, px)), Color(BUBBLE[1], a))
+		ci.draw_rect(Rect2((hi + Vector2(0, 1)) * px, Vector2(px, px)), Color(BUBBLE[1], a))
+	if r >= 2.0:
+		ci.draw_rect(Rect2((c + Vector2(r, r) * 0.5).round() * px, Vector2(px, px)), Color(BUBBLE[1], a))
+
+
+## A bubble bursting: a half ring opening outward with two flecks thrown up. k runs from 0 to 1.
+static func pop(ci: CanvasItem, at: Vector2, r: float, px: float, k: float) -> void:
+	var c: Vector2 = at / px
+	var rr: float = r + 1.0 + k * 3.0
+	var ang: float = 0.0
+	while ang < TAU:
+		if sin(ang) < 0.2:
+			var q: Vector2 = (c + Vector2(cos(ang) * rr, sin(ang) * rr * 0.5)).round()
+			ci.draw_rect(Rect2(q * px, Vector2(px, px)), Color(BUBBLE[0] if k < 0.5 else BUBBLE[1], 1.0 - k))
+		ang += 0.5 / rr
+	if r > 1.5:
+		ci.draw_rect(Rect2((c + Vector2(-2, -2.0 - k * 4.0)).round() * px, Vector2(px, px)), Color(BUBBLE[1], 1.0 - k))
+		ci.draw_rect(Rect2((c + Vector2(2, -3.0 - k * 5.0)).round() * px, Vector2(px, px)), Color(BUBBLE[1], 1.0 - k))

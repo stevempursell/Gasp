@@ -22,6 +22,8 @@ var show_winch_reach: float = 0.0
 var wreck_ready: bool = false
 var salvage_left: Array[int] = []
 ## Once there's a line on the wreck, the game draws it beside the ship instead.
+const PixelFx := preload("res://effects/pixelfx.gd")
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var hide_wreck: bool = false
 ## A strike on the ship: where it came from in the sky, and how long it has left on screen.
 var _strike_from: Vector2 = Vector2.ZERO
@@ -201,27 +203,29 @@ func _draw_patch(p: Storm.Patch) -> void:
 	RenderingServer.canvas_item_add_triangle_array(_heads.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([info, info, info, info]), uvs)
 
 
-## The bolt that hits the ship: a thick jagged line from the patch to her masthead, with two forks, flickering out.
+## The bolt that hits the ship, and the static before it. Both are Sprite Fusion's pixel lightning, the same as the
+## bolts in the sky (effects/pixelfx.gd).
 func _draw_strike() -> void:
+	const PX := 3.0
+	if flight.charge > 0.3:
+		# Small arcs snapping round the rigging, more of them and longer as the charge builds.
+		var live: float = (flight.charge - 0.3) / 0.7
+		var tick: int = int(_t * 16.0)
+		for k: int in 1 + int(live * 5.0):
+			if PixelFx.rnd(tick, k) > 0.25 + 0.6 * live:
+				continue
+			_rng.seed = tick * 31 + k
+			var a: Vector2 = Vector2(lerpf(-300.0, 300.0, PixelFx.rnd(tick, k + 20)), lerpf(-360.0, -60.0, PixelFx.rnd(tick, k + 40)))
+			var b: Vector2 = a + Vector2.from_angle(PixelFx.rnd(tick, k + 60) * TAU) * (30.0 + 70.0 * live)
+			PixelFx.draw_bolt(self, PixelFx.bolt(_rng, a / PX, b / PX, 0.4, 0.2, 0.5), Vector2.ZERO, PX, 0.4)
 	if _strike_left <= 0.0:
 		return
-	var a: Vector2 = Vector2(Storm.gap(flight.x, _strike_from.x), flight.height - _strike_from.y) * T.UNIT
-	var b: Vector2 = Vector2(0, -220)
-	var fade: float = _strike_left / 0.32
-	var flick: float = 0.6 + 0.4 * sin(_strike_left * 90.0)
-	var side: Vector2 = (b - a).normalized().orthogonal()
-	var line: PackedVector2Array = PackedVector2Array()
-	for i: int in 15:
-		var q: float = float(i) / 14.0
-		var kink: float = (sin(_strike_seed + float(i) * 2.7) + sin(_strike_seed * 1.7 + float(i) * 5.1) * 0.6) * 38.0 * sin(PI * q)
-		line.append(a.lerp(b, q) + side * kink)
-	draw_polyline(line, Color(0.62, 0.6, 1.0, 0.45 * fade), 22.0)
-	draw_polyline(line, Color(0.85, 0.86, 1.0, 0.9 * fade * flick), 9.0)
-	draw_polyline(line, Color(1, 1, 1, fade * flick), 4.0)
-	for k: int in 2:
-		var at: int = 4 + k * 5
-		var tip: Vector2 = line[at] + (side * (1.0 if k == 0 else -1.0) + (b - a).normalized()) * 150.0
-		draw_polyline(PackedVector2Array([line[at], line[at].lerp(tip, 0.5) + side * 20.0, tip]), Color(0.9, 0.9, 1.0, 0.7 * fade * flick), 4.0)
+	var from: Vector2 = Vector2(Storm.gap(flight.x, _strike_from.x), flight.height - _strike_from.y) * T.UNIT
+	var k: float = _strike_left / 0.32
+	if _strike_left > 0.16 and _strike_left < 0.21:
+		k *= 0.3
+	_rng.seed = int(_strike_seed * 1000.0)
+	PixelFx.draw_bolt(self, PixelFx.bolt(_rng, from / PX, Vector2(0, -220) / PX, 0.22, 0.5), Vector2.ZERO, PX, k)
 
 
 ## Thin, forked lightning inside each patch. It flickers more when you're close.
@@ -318,17 +322,21 @@ func _draw_pockets() -> void:
 		if absf(c.x) > 3400.0 + r or absf(c.y) > 2400.0 + r:
 			continue
 		var rich: float = clampf(k.air / 18.0, 0.4, 1.0)
-		for b: int in 18:
-			var s1: float = fposmod(sin(float(b) * 12.9898 + k.phase * 78.233) * 43758.5453, 1.0)
-			var s2: float = fposmod(sin(float(b) * 39.346 + k.phase * 11.135) * 24634.6345, 1.0)
-			var rise: float = fposmod(_t * (0.05 + 0.07 * s2) + s1, 1.0)
-			var bx: float = (s1 * 2.0 - 1.0) * r * 0.72 + sin(_t * 1.3 + float(b)) * 7.0
-			var half: float = sqrt(maxf(0.0, 1.0 - pow(bx / r, 2.0))) * r * 0.9
-			var at: Vector2 = c + Vector2(bx, half - 2.0 * half * rise)
-			var px: float = 5.0 + 6.0 * s2
-			var fade: float = sin(PI * rise)
-			draw_rect(Rect2((at - Vector2(px, px) * 0.5).snapped(Vector2(3, 3)), Vector2(px, px)), Color(0.9, 0.99, 1.0, 0.85 * fade), false, 3.0)
-			draw_rect(Rect2((at - Vector2(px, px) * 0.5).snapped(Vector2(3, 3)), Vector2(2.5, 2.5)), Color(1.0, 1.0, 1.0, 0.7 * fade))
+		# Bubbles of good air rising through it and bursting at the top: Sprite Fusion's bubbles (effects/pixelfx.gd).
+		for b: int in 22:
+			var s1: float = PixelFx.rnd(b, int(k.phase * 10.0))
+			var s2: float = PixelFx.rnd(b, int(k.phase * 10.0) + 50)
+			var size: float = 0.6 + 2.8 * s2 * s2
+			var life: float = fposmod(_t * (0.09 + 0.05 * size / 3.4) + s1 * 7.0, 1.15)
+			var bx: float = (s1 * 2.0 - 1.0) * r * 0.7
+			var half: float = sqrt(maxf(0.0, 1.0 - pow(bx / r, 2.0))) * r * 0.85
+			var top: Vector2 = c + Vector2(bx, -half)
+			if life > 1.0:
+				PixelFx.pop(self, top, size, 3.0, (life - 1.0) / 0.15)
+				continue
+			var sway: float = sin(_t * (4.0 + 2.0 / size) * 0.5 + float(b)) * (1.0 + size * 1.6) * 3.0
+			var at: Vector2 = c + Vector2(bx + sway, half - 2.0 * half * life)
+			PixelFx.bubble(self, at, size + 0.6 * life, 3.0, minf(1.0, life * 6.0))
 
 
 func _draw_rafts() -> void:

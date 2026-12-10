@@ -5351,7 +5351,7 @@ func _lightning_check() -> void:
 	f.height = p.h
 	await frames(90)
 	say(f.charge > 0.05 and f.charge < 1.0 and f.strikes == 0, "beside a rough patch she charges up, with time to pull away (%.2f after a second and a half)" % f.charge)
-	say(game.hud.charge > 0.0, "and the screen shows the static")
+	say(game.hud.charge > 0.0, "and the game knows to show the static")
 	f.tank = 40.0
 	var got: int = await beside_patch(20.0)
 	say(got == 1, "stay there and the patch strikes her")

@@ -81,9 +81,9 @@ const CURRENTS: Array[Array] = [
 # Oxygen pockets: across, height, how big, drift, and the breathing time the scoop gathers each second inside one.
 # There is no good air anywhere else on this world. Richer ones lie deeper.
 const POCKETS: Array[Array] = [
-	[120.0, 16.0, 9.0, 0.5, 9.0], [310.0, 12.0, 9.0, 0.5, 9.0],
+	[200.0, 16.0, 9.0, 0.5, 9.0], [360.0, 14.0, 9.0, 0.5, 9.0],
 	[205.0, -13.0, 10.0, -0.8, 13.0], [15.0, -31.0, 10.0, -0.8, 13.0],
-	[150.0, -47.0, 11.0, 0.6, 18.0], [345.0, -52.0, 11.0, 0.6, 18.0],
+	[150.0, -47.0, 11.0, 0.6, 18.0], [295.0, -50.0, 11.0, 0.6, 18.0],
 ]
 # Mixing: heat scooped into the oxygen tank makes the air stale. A little does nothing, and it clears by itself.
 const STALE_PER_HEAT := 0.012   # How stale each unit of heat makes it, from 0 to 1.

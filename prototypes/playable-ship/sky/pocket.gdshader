@@ -32,9 +32,9 @@ void fragment() {
 	col = mix(col, vec3(0.93, 1.0, 1.0), rim * 0.7);
 	// Wisps: thin bright threads drifting upward.
 	float wisp = smoothstep(0.86, 1.0, 1.0 - abs(cloudy(vec2(p.x * 3.4 + seed, p.y * 1.5 + t * 0.10) + seed * 2.3, vec2(4096.0)) - 0.5) * 8.0);
-	col += vec3(0.5, 0.6, 0.6) * wisp * body * 0.5;
+	col += vec3(0.5, 0.6, 0.6) * wisp * body * 0.2;
 	float breath = 0.9 + 0.1 * sin(t * 1.1 + seed);
-	float alpha = (body * (0.44 + 0.2 * info.g) + rim * 0.5 + wisp * body * 0.3) * breath;
+	float alpha = (body * (0.44 + 0.2 * info.g) + rim * 0.5 + wisp * body * 0.1) * breath;
 	// A faint halo so it can be picked out from a long way off.
 	alpha = max(alpha, smoothstep(1.5, 0.9, rad + (big - 0.5) * 0.3) * 0.16);
 	COLOR = vec4(col, clamp(alpha, 0.0, 0.85));
