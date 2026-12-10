@@ -82,7 +82,7 @@ static func fit() -> void:
 	Ship.WHEEL_GO = "Climb up to the wheel on the bridge"
 	Ship.NAME = "The Pneuma Horizon"
 	Ship.CARGO_START = [
-		[Crate.Kind.PUMPKIN, Vector2(-180, Ship.UPPER_Y)],
+		[Crate.Kind.PUMPKIN, Vector2(-62, Ship.UPPER_Y)],
 		[Crate.Kind.BOTTLES, Vector2(-300, 0)],
 		[Crate.Kind.FISH, Vector2(-260, Ship.HOLD_FLOOR)],
 		[Crate.Kind.BOTTLES, Vector2(-180, Ship.HOLD_FLOOR)],
