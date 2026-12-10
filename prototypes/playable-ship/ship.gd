@@ -179,6 +179,8 @@ static var PAINTED_FILE := "res://pictures/ship.png"
 static var WHEEL_WHERE := "on the bridge"
 ## Where the valve on the scoop's pipe stands, on ships with an oxygen tank.
 static var SCOOP_VALVE := Vector2(90000, 0)
+## Where a boiler can stand on a ship with built-in pipe (the middle of its bottom edge). Empty on a ship with none.
+static var BOILER_BERTHS: Array[Vector2] = []
 ## What's in her stores at the start of a voyage, besides the scrap every ship starts with.
 static var START_STORES: Dictionary[String, int] = {}
 ## The shipwright's board is out, and whether you've everything the next ship needs.
@@ -566,6 +568,7 @@ func _draw() -> void:
 		_draw_line_coil()
 	_draw_refit()
 	_draw_scoop_valve()
+	_draw_berths()
 	_draw_bubble_machine()
 	_draw_sonar()
 	_draw_signal()
@@ -1695,6 +1698,26 @@ func _draw_winch() -> void:
 # --- The boiler ---
 
 ## The trolley, the boom it rides out on, and the hook on its rope.
+## An empty boiler berth: an iron bed plate bolted to the floor, with four studs waiting for the boiler's feet.
+func _draw_berths() -> void:
+	if not Pipes.PREBUILT:
+		return
+	for feet: Vector2 in BOILER_BERTHS:
+		if flight.boiler_built and feet.distance_to(flight.boiler_at) < 4.0:
+			continue
+		var w: float = BOILER_SIZE.x
+		var plate: Rect2 = Rect2(feet + Vector2(-w * 0.5, -7.0), Vector2(w, 7.0))
+		draw_rect(plate.grow(2.0), DARK)
+		draw_rect(plate, Color("5b5560"))
+		draw_rect(Rect2(plate.position, Vector2(w, 2.0)), Color("8a8490"))
+		for k: int in 4:
+			var stud: Vector2 = feet + Vector2(-w * 0.5 + 12.0 + (w - 24.0) * float(k) / 3.0, -7.0)
+			draw_rect(Rect2(stud + Vector2(-3, -6), Vector2(6, 6)), DARK)
+			draw_rect(Rect2(stud + Vector2(-2, -5), Vector2(4, 4)), Color("c9954a"))
+		if not flight.boiler_built:
+			draw_rect(plate.grow(4.0), Color("ffd98a", 0.25 + 0.2 * sin(_t * 3.0)), false, 2.0)
+
+
 ## The scoop's changeover: a lever, not a wheel, so it never reads as one of the heat valves. It leans toward the
 ## lamp for the tank it's feeding, amber for heat and pale blue for oxygen.
 func _draw_scoop_valve() -> void:
@@ -1718,6 +1741,11 @@ func _draw_scoop_valve() -> void:
 	draw_line(p, tip, Color("d9d2c0") if using == "scoop_valve" else Color("8f8a80"), 4.0)
 	draw_circle(tip, 7.5, DARK)
 	draw_circle(tip, 5.5, Color("9fe6ff") if to_air else Color("ffb347"))
+
+
+## Whether somebody standing on the floor below could turn a valve here.
+static func valve_reachable(mid: Vector2) -> bool:
+	return absf(stand_for(mid).y - mid.y) <= T.VALVE_REACH
 
 
 ## Where the shipwright's board stands while a wreck's alongside: on the gangway between the two hulls.

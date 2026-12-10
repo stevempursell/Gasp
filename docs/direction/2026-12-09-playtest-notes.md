@@ -203,3 +203,20 @@ what you're trying to scoop, forgiving if you mix them a little by accident.
 
 Not done: the pockets are code-drawn and want painting; they aren't on the radar; nobody has played it, so the tank
 sizes and pocket richness are first guesses; the Pneuma Horizon needs the same system with rooms.
+
+## Built-in pipe and lightning (built 2026-12-09)
+
+**Built-in pipe (Pneuma Horizon).** Nobody lays pipe on her now; the laying code stays for ships built piece by
+piece. Pipe is already run inside the hull to two boiler berths (hold by the tank, bow by the scoop), each branch
+with one valve you can reach from a floor. The boiler snaps to the nearest berth. Open question for Steve: keep the
+bow berth (it sits beyond the rail and tips her hard) or have one berth only. The bed plates are code-drawn.
+
+**Lightning.** Within about twice a rough patch's size the ship charges up: sparks in the rigging, static creeping
+in from the screen's edges, a hint the first time. At full charge (six seconds right at a patch's edge) the patch
+strikes her. Pull away and the charge leaks off.
+- Nothing fitted: a strike knocks 7 heat out of the tank and shakes her just over halfway to breaking something.
+- Lightning rod (Instruments blueprint: 1 instrument, 1 drawing, 4 scrap): strikes do no harm.
+- Storm battery (Ship blueprint, after the rod: 1 drawing, 2 instruments, 2 parts): each strike is 9 heat in the
+  tank, so rough patches become worth skirting.
+Not done: the rod and battery aren't drawn on the ship; the bolt and flash are code-drawn; numbers are unplayed.
+The robot's older checks run with lightning off.

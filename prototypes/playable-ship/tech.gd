@@ -23,6 +23,8 @@ const CARDS: Array[Dictionary] = [
 		"finds": {"drawing": 2, "instrument": 1}, "needs": {"part": 1}, "fit": true},
 	{"key": "plates", "branch": 0, "name": "Hull plates", "does": "Rough weather has a much harder time breaking things.",
 		"finds": {"drawing": 3}, "needs": {"scrap": 6}, "fit": true},
+	{"key": "battery", "branch": 0, "name": "Storm battery", "does": "Lightning caught by the rod is kept as heat in the tank. It needs the lightning rod.",
+		"finds": {"drawing": 1, "instrument": 2}, "needs": {"part": 2}, "fit": true, "after": "rod"},
 	{"key": "hull", "branch": 0, "hidden": true, "hint": "A wreck towed home whole could be bolted on."},
 	{"key": "bubble", "branch": 1, "name": "Breath Bubble", "does": "It keeps a bubble of good air round the ship while there's heat, and it needs the boiler.",
 		"finds": {"sample": 1}, "needs": {}, "fit": false},
@@ -33,6 +35,8 @@ const CARDS: Array[Dictionary] = [
 		"finds": {"instrument": 2}, "needs": {}, "fit": false},
 	{"key": "chart", "branch": 2, "name": "Chart instruments", "does": "It adds a chart of the whole voyage to the logbook.",
 		"finds": {"instrument": 2, "drawing": 1}, "needs": {}, "fit": false},
+	{"key": "rod", "branch": 2, "name": "Lightning rod", "does": "Lightning runs down it and off the keel, so a strike does the ship no harm.",
+		"finds": {"instrument": 1, "drawing": 1}, "needs": {"scrap": 4}, "fit": true},
 	{"key": "signal", "branch": 2, "name": "Signal lamp", "does": "It can flash a message to the rafts from your bridge, for when you have news worth sending.",
 		"finds": {"instrument": 1, "drawing": 1}, "needs": {"part": 1}, "fit": true},
 ]
@@ -60,6 +64,8 @@ static func done(f: Flight, key: String) -> bool:
 static func can_work(f: Flight, key: String) -> bool:
 	var c: Dictionary = card(key)
 	if c.is_empty() or c.get("hidden", false) or done(f, key):
+		return false
+	if c.has("after") and not done(f, String(c["after"])):
 		return false
 	var all: Dictionary = cost(c)
 	for k: String in all:

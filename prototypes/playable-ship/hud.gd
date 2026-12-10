@@ -185,6 +185,9 @@ var warnings: Array[Dictionary] = []
 var air: float = 1.0
 var air_shown: bool = false
 var blackout: float = 0.0
+## A lightning strike whites the screen for a moment; and how charged the ship is, from 0 to 1.
+var flash: float = 0.0
+var charge: float = 0.0
 var air_outside: bool = false
 ## Where your air is coming from, under the dial.
 var air_from: String = "Cabin air"
@@ -701,6 +704,7 @@ func word_for(action: String) -> String:
 
 func _process(dt: float) -> void:
 	_scroll_credits(dt)
+	flash = maxf(0.0, flash - dt * 3.5)
 	var real: float = dt / maxf(0.01, Engine.time_scale)
 	_t += real
 	if not get_tree().paused:
@@ -728,6 +732,23 @@ func _draw() -> void:
 		return
 	if blackout > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, clampf(blackout / 1.2, 0.0, 1.0)))
+	if flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.9, 0.92, 1.0, 0.55 * flash * flash))
+	if charge > 0.3:
+		# Static crawling in from the edges of the screen, stronger the nearer the strike.
+		var live: float = (charge - 0.3) / 0.7
+		for k: int in 14:
+			var seed: float = floorf(_t * 14.0) * 7.13 + float(k) * 3.7
+			var edge: float = fposmod(sin(seed) * 43758.5453, 1.0)
+			var along: float = fposmod(sin(seed * 1.9) * 24634.63, 1.0)
+			if edge > live:
+				continue
+			var top: bool = k % 2 == 0
+			var p0: Vector2 = Vector2(along * size.x, 0.0 if top else size.y)
+			var dirn: float = 1.0 if top else -1.0
+			var p1: Vector2 = p0 + Vector2(sin(seed * 3.3) * 26.0, dirn * (14.0 + 30.0 * live))
+			var p2: Vector2 = p1 + Vector2(sin(seed * 5.1) * 22.0, dirn * (10.0 + 22.0 * live))
+			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(0.8, 0.84, 1.0, 0.35 + 0.4 * live), 2.0)
 	if air_shown and air < 0.3:
 		# Short of air, the world closes in.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.45 * (1.0 - air / 0.3) * (0.8 + 0.2 * sin(_t * 9.0))))

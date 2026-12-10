@@ -23,6 +23,10 @@ var wreck_ready: bool = false
 var salvage_left: Array[int] = []
 ## Once there's a line on the wreck, the game draws it beside the ship instead.
 var hide_wreck: bool = false
+## A strike on the ship: where it came from in the sky, and how long it has left on screen.
+var _strike_from: Vector2 = Vector2.ZERO
+var _strike_left: float = 0.0
+var _strike_seed: float = 0.0
 
 var _t: float = 0.0
 
@@ -53,8 +57,16 @@ func _layer(shader: Shader, draws: Callable) -> Node2D:
 	return n
 
 
+## Shows a bolt from that place in the sky to the ship.
+func strike(from: Vector2) -> void:
+	_strike_from = from
+	_strike_left = 0.32
+	_strike_seed = randf() * 100.0
+
+
 func _process(dt: float) -> void:
 	_t += dt
+	_strike_left = maxf(0.0, _strike_left - dt)
 	queue_redraw()
 	for n: Node2D in [_glow, _vapor, _heads, _airs]:
 		(n.material as ShaderMaterial).set_shader_parameter("t", _t)
@@ -80,6 +92,7 @@ static func salvage_spot(flight_now: Flight, i: int) -> Vector2:
 
 func _draw() -> void:
 	_draw_bolts()
+	_draw_strike()
 	_draw_next_far_away()
 	var w: Vector2 = offset_to(flight, World.at())
 	_draw_pockets()
@@ -186,6 +199,29 @@ func _draw_patch(p: Storm.Patch) -> void:
 		uvs.append(corner * wide)
 	var info: Color = Color(fmod(p.phase * 0.137, 1.0), near, flash, 1.0)
 	RenderingServer.canvas_item_add_triangle_array(_heads.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([info, info, info, info]), uvs)
+
+
+## The bolt that hits the ship: a thick jagged line from the patch to her masthead, with two forks, flickering out.
+func _draw_strike() -> void:
+	if _strike_left <= 0.0:
+		return
+	var a: Vector2 = Vector2(Storm.gap(flight.x, _strike_from.x), flight.height - _strike_from.y) * T.UNIT
+	var b: Vector2 = Vector2(0, -220)
+	var fade: float = _strike_left / 0.32
+	var flick: float = 0.6 + 0.4 * sin(_strike_left * 90.0)
+	var side: Vector2 = (b - a).normalized().orthogonal()
+	var line: PackedVector2Array = PackedVector2Array()
+	for i: int in 15:
+		var q: float = float(i) / 14.0
+		var kink: float = (sin(_strike_seed + float(i) * 2.7) + sin(_strike_seed * 1.7 + float(i) * 5.1) * 0.6) * 38.0 * sin(PI * q)
+		line.append(a.lerp(b, q) + side * kink)
+	draw_polyline(line, Color(0.62, 0.6, 1.0, 0.45 * fade), 22.0)
+	draw_polyline(line, Color(0.85, 0.86, 1.0, 0.9 * fade * flick), 9.0)
+	draw_polyline(line, Color(1, 1, 1, fade * flick), 4.0)
+	for k: int in 2:
+		var at: int = 4 + k * 5
+		var tip: Vector2 = line[at] + (side * (1.0 if k == 0 else -1.0) + (b - a).normalized()) * 150.0
+		draw_polyline(PackedVector2Array([line[at], line[at].lerp(tip, 0.5) + side * 20.0, tip]), Color(0.9, 0.9, 1.0, 0.7 * fade * flick), 4.0)
 
 
 ## Thin, forked lightning inside each patch. It flickers more when you're close.

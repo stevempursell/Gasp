@@ -10,6 +10,7 @@ const T := preload("res://tuning.gd")
 const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Pipes := preload("res://pipes.gd")
+const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
 
 ## Goes up when the file's layout changes. _migrate() brings older files up to date.
@@ -66,6 +67,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["outs"] = f.outs.duplicate()
 	flight["boiler_at"] = _v(f.boiler_at)
 	flight["room_at"] = _v(f.room_at)
+	flight["charge"] = f.charge
 	flight["air_tank"] = f.air_tank
 	flight["scoop_to"] = f.scoop_to
 	flight["stale"] = f.stale
@@ -175,6 +177,7 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	f.air_tank = clampf(float(flight.get("air_tank", Flight.AIR_HOLDS)), 0.0, Flight.AIR_HOLDS)
 	f.scoop_to = int(flight.get("scoop_to", 0)) if Flight.AIR_HOLDS > 0.0 else 0
 	f.stale = float(flight.get("stale", 0.0))
+	f.charge = float(flight.get("charge", 0.0))
 	f.room_at = _to_v(flight["room_at"])
 	f.fitted.clear()
 	for k: Variant in flight["fitted"]:
@@ -208,6 +211,8 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 		p.valve = bool(row["valve"])
 		p.amount = float(row["amount"])
 		f.pipes.pieces.append(p)
+	if Pipes.PREBUILT and f.pipes.pieces.is_empty():
+		f.pipes.prelay(Ship.BOILER_BERTHS, Ship.BOILER_SIZE, Ship.valve_reachable)
 	f.pipes.boiler.clear()
 	f.pipes.built.clear()
 	if f.boiler_built:

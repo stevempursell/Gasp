@@ -367,7 +367,11 @@ func restart() -> void:
 	crates.clear()
 	if player != null:
 		player.queue_free()
+	Flight.LIGHTNING = not checking or lightning_in_checks
 	flight = Flight.new()
+	Pipes.PREBUILT = not Ship.BOILER_BERTHS.is_empty() and (not checking or prebuilt_in_checks)
+	if Pipes.PREBUILT:
+		flight.pipes.prelay(Ship.BOILER_BERTHS, Ship.BOILER_SIZE, Ship.valve_reachable)
 	# The robot's checks were written with the scope there from the start.
 	flight.sonar_built = checking and scope_at_start
 	ship.flight = flight
@@ -729,6 +733,37 @@ func _check_overboard(c: Crate, down: Vector2) -> void:
 
 ## Short messages when something changes. They say what happened, not what to do next.
 func _step_story(dt: float) -> void:
+	# Static: sparks climb the rigging as the charge builds, faster as it nears a strike.
+	hud.charge = flight.charge
+	_crackle -= get_process_delta_time()
+	if flight.charge > 0.25 and _crackle <= 0.0:
+		_crackle = lerpf(0.5, 0.07, flight.charge)
+		var where: Vector2 = Vector2(randf_range(Ship.DECK_LEFT, Ship.DECK_RIGHT), randf_range(-320.0, -40.0))
+		_fx.dust(where, 2, 0.5 + flight.charge, Color("cfd8ff"))
+		if flight.charge > 0.6:
+			_sounds.play("click", 0.25 + 0.3 * flight.charge, randf_range(1.6, 2.4))
+	if flight.charge > 0.3:
+		_tell("static", "Your hair's standing up. That rough patch is charging the ship, and if you stay this close it'll strike her, so pull away.", 7.0)
+	for hit: Dictionary in flight.just_struck:
+		_view.strike(hit["from"])
+		hud.flash = 1.0
+		_sounds.play("thunder", 1.0, 1.3)
+		_sounds.play("boom", 1.0, 1.6)
+		match String(hit["kind"]):
+			"battery":
+				_bump(0.3)
+				_fx.sparkle(Vector2(0, -200), 18)
+				hud.say("Lightning down the rod and into the battery: that's %d heat in the tank." % int(T.STRIKE_GAIN), 4.0)
+			"rod":
+				_bump(0.3)
+				_fx.sparkle(Vector2(0, -200), 10)
+				hud.say("Lightning struck the rod and ran off the keel. No harm done.", 3.5)
+			_:
+				_bump(1.0)
+				_fx.splinters(Vector2(0, -160), 16, Color("dfe6ff"))
+				hud.alert("Lightning struck her! It knocked %d heat out of the tank, and another like that could break something." % int(T.STRIKE_HEAT), 5.0)
+				_tell("struck", "Lightning comes from the dark knots of cloud when you stay near one. A lightning rod, from the blueprints at a forge, makes it harmless.", 8.0)
+	flight.just_struck.clear()
 	for p: int in flight.just_broke:
 		breaks += 1
 		var point: Vector2 = ship.part_point(p)
@@ -1309,7 +1344,10 @@ func _on_built(what: String) -> void:
 	if what == "valve":
 		hud.say("That's a valve. Tap %s to open or shut it, or hold to turn it a little at a time, because the boiler only burns heat while the valve is open." % hud.word_for("grab"), 6.0)
 	elif what == "boiler":
-		hud.say("The boiler needs a pipe from the tank, so press %s and choose pipe." % hud.word_for("build"), 5.5)
+		if Pipes.PREBUILT:
+			hud.say("The boiler's on its bed and the pipe's already run to it. There's a valve on that pipe, and the boiler only burns heat while it's open, so shut it when you're short.", 8.0)
+		else:
+			hud.say("The boiler needs a pipe from the tank, so press %s and choose pipe." % hud.word_for("build"), 5.5)
 	elif what == "chart":
 		hud.say("You've started a chart, and you'll find it in the logbook, which opens with %s." % hud.word_for("logbook"), 6.5)
 	elif what == "sonar":
@@ -1630,6 +1668,8 @@ func objective() -> String:
 		if flight.boiler_built:
 			return "Lay pipe from the tank to the boiler by pressing %s and choosing pipe." % hud.word_for("build")
 		if flight.stores.has("boiler"):
+			if Pipes.PREBUILT:
+				return "Take the boiler to one of her two bed plates, in the hold by the tank or at the bow by the scoop, and press %s to bolt it down." % hud.word_for("build")
 			return "Press %s to build the boiler wherever you want it." % hud.word_for("build")
 		return "Unpack the boiler's crate: hold %s on it." % hud.word_for("grab")
 	if World.pages.has(World.page_id()):
@@ -1718,6 +1758,11 @@ func _show_next() -> void:
 
 
 var air_in_checks: bool = false
+## The robot's older checks fly close to rough patches and were written before lightning.
+var lightning_in_checks: bool = false
+var _crackle: float = 0.0
+## The robot's older checks lay their own pipe. A check that wants the built-in pipe sets this.
+var prebuilt_in_checks: bool = false
 var _air_warned: bool = false
 var _blackout: float = 0.0
 

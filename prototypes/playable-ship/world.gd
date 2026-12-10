@@ -122,6 +122,10 @@ const UPGRADES: Dictionary[String, Dictionary] = {
 		"fitted": "The diving helmet's yours now. It goes on whenever you step outside, and it holds air for more than twice as long as the mask."},
 	"signal": {"name": "Signal lamp", "weight": 1.0,
 		"fitted": "The signal lamp's standing at the bridge window. Stop beside a raft when you've news for them, and it'll carry it across."},
+	"rod": {"name": "Lightning rod", "weight": 1.0,
+		"fitted": "The lightning rod's up. Lightning will still find you near a rough patch, but it runs down the rod and does no harm."},
+	"battery": {"name": "Storm battery", "weight": 4.0,
+		"fitted": "The storm battery's wired to the rod, so every strike she takes now goes into the tank as heat. Rough patches are worth skirting."},
 	"plates": {"name": "Hull plates", "weight": 8.0,
 		"fitted": "The iron plates are on, and rough weather will have a much harder time breaking things."},
 }

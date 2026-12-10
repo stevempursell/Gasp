@@ -82,6 +82,7 @@ static func fit() -> void:
 	Ship.LEDGER = Rect2()
 	Ship.NAME_PLATE = Rect2()
 	Ship.START_STORES = {}
+	Ship.BOILER_BERTHS = []
 	Ship.SCOOP_VALVE = Vector2(196, 0)
 	Ship.WHEEL_WHERE = "in the wheelhouse"
 	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"

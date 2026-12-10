@@ -34,6 +34,11 @@ static var HULL: PackedVector2Array = [
 	Vector2(340, 172), Vector2(-390, 172), Vector2(-480, 132), Vector2(-528, 70)]
 
 
+## True on a ship whose pipe is built in: the boiler stands at a berth where pipe already ends, and nobody lays any.
+## Laying your own pipe comes back with ships you build piece by piece.
+static var PREBUILT := false
+
+
 class Piece:
 	var a: Vector2i
 	var b: Vector2i
@@ -65,6 +70,26 @@ var built: Array[Rect2] = []
 
 func _init() -> void:
 	tank = places_in(TANK)
+
+
+## Lays the ship's built-in pipe from the tank to each boiler berth, with one valve on each branch near its berth.
+## "reachable" says whether somebody standing on the floor could turn a valve at a place.
+func prelay(berths: Array[Vector2], size: Vector2, reachable: Callable) -> void:
+	for feet: Vector2 in berths:
+		var box: Rect2 = Rect2(feet - Vector2(size.x * 0.5, size.y), size)
+		# Built-in pipe keeps inside the hull as far as it can, out of the way of the deck.
+		var path: Array[Vector2i] = shortest(tank, places_in(box), 9.0)
+		for i: int in path.size() - 1:
+			if piece_between(path[i], path[i + 1]) == null:
+				lay(path[i], path[i + 1])
+		# The valve goes on the piece nearest the berth that you can reach from a floor, and that no other branch shares.
+		for i: int in range(path.size() - 2, 0, -1):
+			var v: Piece = piece_between(path[i - 1], path[i])
+			var mid: Vector2 = (at(v.a) + at(v.b)) * 0.5
+			if not v.valve and not box.grow(20.0).has_point(mid) and reachable.call(mid):
+				v.valve = true
+				v.amount = 1.0
+				break
 
 
 static func at(n: Vector2i) -> Vector2:

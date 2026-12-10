@@ -91,6 +91,13 @@ const STALE_FREE := 0.3         # Below this you'd never notice.
 const STALE_COST := 0.3         # Fully stale air is used up this much faster.
 const STALE_CLEARS := 45.0      # Seconds for fully stale air to clear.
 const AIR_TANK_LOW := 0.3
+# Lightning: skirting a rough patch charges the ship up, and when it's full the patch strikes her.
+const STRIKE_REACH := 2.1       # Charge builds inside this many times the patch's size, strongest at its edge.
+const STRIKE_EVERY := 6.0       # Seconds right at the edge of a patch between strikes.
+const STRIKE_FADES := 9.0       # Seconds for a full charge to leak away in clear air.
+const STRIKE_HEAT := 7.0        # Heat a strike knocks out of the tank.
+const STRIKE_BEATING := 0.55    # How much of the way to breaking something one strike takes you.
+const STRIKE_GAIN := 9.0        # Heat a battery stores from a strike.
 const CURRENT_WAVE := 62.0      # How long each bend is, and how far it swings up and down.
 const CURRENT_SWAY := 5.0
 # Rough patches: across, height, how big, drift. There are more of them deeper down.

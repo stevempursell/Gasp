@@ -81,6 +81,7 @@ static func fit() -> void:
 	Ship.NAME_PLATE = Rect2()
 	# She has no forge, so she carries two repair parts from the start.
 	Ship.START_STORES = {"part": 2}
+	Ship.BOILER_BERTHS = []
 	Ship.SCOOP_VALVE = Vector2(-60, 0)
 	Ship.WHEEL_WHERE = "under the awning"
 	Ship.WHEEL_GO = "Go to the wheel under the awning"

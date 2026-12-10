@@ -31,6 +31,8 @@ static var SCOOP_ANCHOR := Vector2(470, 110)
 static var ONE_BAG := false
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
 static var SCOOP_FIXED := false
+## Whether rough patches throw lightning at the ship. The robot's older checks were written before they did.
+static var LIGHTNING := true
 ## How much breathing time her oxygen tank holds, in seconds. 0 means she has none, and the old cabin air rules apply.
 static var AIR_HOLDS := 0.0
 ## A boiler built into the hull keeps the ship this warm whenever there's heat in the tank, with nothing to lay or
@@ -88,6 +90,11 @@ var buffet: float = 0.0
 var rough: float = 0.0           # How hard the weather is hitting the ship, from 0 to 1.
 var beating: float = 0.0
 var safe_left: float = 0.0
+## Static building up on the ship from a rough patch close by, from 0 to 1. At 1 it strikes.
+var charge: float = 0.0
+## Strikes the game hasn't shown yet: {"from": where the patch is in the sky, "kind": "hit", "rod" or "battery"}.
+var just_struck: Array[Dictionary] = []
+var strikes: int = 0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.
 var scoop_knocked: bool = false
 var queue: Array[int] = []       # What the workshop is making. It works on the first one.
@@ -643,6 +650,7 @@ func _feel_storm(dt: float) -> void:
 		if worst > rough:
 			rough = worst
 			zone = worst_zone
+	_feel_lightning(dt)
 	if zone < 0:
 		beating = maxf(0.0, beating - T.CALMS_DOWN * dt)
 		return
@@ -654,6 +662,41 @@ func _feel_storm(dt: float) -> void:
 	beating += rough * hard * dt
 	if beating > breaks_at() and safe_left <= 0.0:
 		_break_something(zone)
+
+
+## Lightning. Close to a rough patch the ship charges up, and at full charge the patch strikes her. With nothing
+## fitted, a strike knocks heat out of the tank and shakes her most of the way to breaking something. A lightning
+## rod takes it harmlessly, and a battery behind the rod keeps it as heat.
+func _feel_lightning(dt: float) -> void:
+	var near: float = 0.0
+	var from: Vector2 = Vector2.ZERO
+	if LIGHTNING:
+		for p: Storm.Patch in storm.patches:
+			var off: Vector2 = Vector2(Storm.gap(p.x, x), height - p.h)
+			var n: float = clampf((p.r * T.STRIKE_REACH - off.length()) / (p.r * (T.STRIKE_REACH - 1.0)), 0.0, 1.0)
+			if n > near:
+				near = n
+				from = Vector2(p.x, p.h)
+	if near <= 0.0:
+		charge = maxf(0.0, charge - dt / T.STRIKE_FADES)
+		return
+	charge += near * dt / T.STRIKE_EVERY
+	if charge < 1.0:
+		return
+	charge = 0.0
+	strikes += 1
+	var kind: String = "hit"
+	if fitted.has("battery") and fitted.has("rod"):
+		kind = "battery"
+		tank = minf(tank_holds(), tank + T.STRIKE_GAIN)
+	elif fitted.has("rod"):
+		kind = "rod"
+	else:
+		tank = maxf(0.0, tank - T.STRIKE_HEAT)
+		beating += breaks_at() * T.STRIKE_BEATING
+		if beating > breaks_at() and safe_left <= 0.0:
+			_break_something(randi() % ZONES.size())
+	just_struck.append({"from": from, "kind": kind})
 
 
 ## Breaks the first thing in this part of the ship that isn't already broken.

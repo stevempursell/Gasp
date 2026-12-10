@@ -1042,9 +1042,11 @@ func unhook() -> void:
 ## What's on the build list now. The boiler's there from the start, and the store room once you've got its plans.
 ## Valves are there once you've laid some pipe.
 func unlocked() -> Array[String]:
-	var out: Array[String] = ["pipe"]
-	if not flight.pipes.pieces.is_empty():
-		out.append("valve")
+	var out: Array[String] = []
+	if not Pipes.PREBUILT:
+		out.append("pipe")
+		if not flight.pipes.pieces.is_empty():
+			out.append("valve")
 	if not flight.boiler_built:
 		out.append("boiler")
 	if flight.stores.has("plans") and not flight.room_built:
@@ -1155,12 +1157,24 @@ func _find_place() -> Dictionary:
 	# It snaps to the ship's building grid: its left edge is always on one of the grid's lines, like everything built.
 	var x: float = Place.snap(want - size.x * 0.5) + size.x * 0.5
 	var feet: Vector2 = Vector2(x, floor_y)
+	var berth: bool = placing == "boiler" and Pipes.PREBUILT
+	var far: bool = false
+	if berth:
+		# Built-in pipe: the boiler goes on whichever berth is nearest.
+		feet = Ship.BOILER_BERTHS[0]
+		for b: Vector2 in Ship.BOILER_BERTHS:
+			if b.distance_to(player.feet()) < feet.distance_to(player.feet()):
+				feet = b
+		x = feet.x
+		far = feet.distance_to(player.feet()) > 190.0
 	var r: Rect2 = Place.box(feet, size)
 	var out: Dictionary = {"feet": feet, "why": "", "tip": 0.0, "pipe": -1}
 	var weight: float = T.BOILER_WEIGHT if placing == "boiler" else T.ROOM_WEIGHT * T.CARGO_WEIGHT
 	out["tip"] = clampf(weight * x / 2600.0, -1.0, 1.0)
 	var why: String = Place.why_not(r, Place.crate_boxes(crates) + ship.built_boxes(false))
-	if why == Place.OK:
+	if far:
+		why = "The boiler bolts down on one of her two bed plates, where the pipe's already run: down in the hold by the tank, or up at the bow by the scoop."
+	if why == Place.OK and not berth:
 		for p: Pipes.Piece in flight.pipes.pieces:
 			if r.grow(-2.0).has_point(Pipes.at(p.a)) or r.grow(-2.0).has_point(Pipes.at(p.b)):
 				why = "There's pipe in the way."
@@ -1175,7 +1189,7 @@ func _find_place() -> Dictionary:
 		if path.is_empty():
 			why = "Pipe couldn't reach it there."
 		else:
-			out["pipe"] = path.size() - 1
+			out["pipe"] = 0 if berth else path.size() - 1
 	out["why"] = why
 	return out
 

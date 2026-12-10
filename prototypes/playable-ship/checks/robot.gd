@@ -5314,6 +5314,215 @@ func _demo_grow() -> void:
 	game.start_mark = 3
 
 
+## Holds the ship beside a rough patch until it strikes, or the time runs out. Returns how many strikes landed.
+func beside_patch(seconds: float, how_near: float = 1.25) -> int:
+	var f: Flight = game.flight
+	var p: Object = f.storm.patches[0]
+	var before: int = f.strikes
+	var t: float = 0.0
+	while t < seconds and f.strikes == before:
+		f.x = p.x - p.r * how_near
+		f.height = p.h
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.lean = 0.0
+		f.lean_v = 0.0
+		await frames(1)
+		t += 1.0 / 60.0
+	return f.strikes - before
+
+
+## Lightning: near a rough patch the ship charges and is struck. A rod makes it harmless, and a battery keeps it.
+func _lightning_check() -> void:
+	game.lightning_in_checks = true
+	await again()
+	var f: Flight = game.flight
+	var Tech: GDScript = load("res://tech.gd")
+	say(Flight.LIGHTNING and f.charge == 0.0, "the ship starts with no charge on her")
+	# Far from any patch nothing builds.
+	f.height = T.STORM_TOP + 40.0
+	await wait(2.0)
+	say(f.charge == 0.0 and f.strikes == 0, "in clear sky nothing builds")
+	# Beside a patch, outside the part that knocks her about, the charge builds and she's struck.
+	f.tank = 40.0
+	f.beating = 0.0
+	var p: Object = f.storm.patches[0]
+	f.x = p.x - p.r * 1.25
+	f.height = p.h
+	await frames(90)
+	say(f.charge > 0.05 and f.charge < 1.0 and f.strikes == 0, "beside a rough patch she charges up, with time to pull away (%.2f after a second and a half)" % f.charge)
+	say(game.hud.charge > 0.0, "and the screen shows the static")
+	f.tank = 40.0
+	var got: int = await beside_patch(20.0)
+	say(got == 1, "stay there and the patch strikes her")
+	say(f.tank < 40.0 - T.STRIKE_HEAT + 1.5 and f.tank > 40.0 - T.STRIKE_HEAT - 4.0, "which knocks heat out of the tank (%.1f)" % f.tank)
+	var bust: int = 0
+	for part: int in Flight.Part.size():
+		if f.broken(part):
+			bust += 1
+	say(f.beating >= f.breaks_at() * 0.5 and bust == 0, "and shakes her most of the way to a break, but one strike breaks nothing (%.2f of %.2f)" % [f.beating, f.breaks_at()])
+	say(is_zero_approx(f.charge) or f.charge < 0.2, "the charge is spent")
+	await wait(0.2)
+	# Pull away and the charge leaks off.
+	f.charge = 0.8
+	f.height = T.STORM_TOP + 40.0
+	await wait(3.0)
+	say(f.charge < 0.6 and f.strikes == 1, "pull away and the charge leaks off without a strike (%.2f)" % f.charge)
+	# The battery can't be worked out before the rod.
+	f.stores.add("drawing", 6)
+	f.stores.add("instrument", 6)
+	f.stores.add("part", 6)
+	f.stores.add("scrap", 12)
+	say(not Tech.can_work(f, "battery") and Tech.can_work(f, "rod"), "the battery's blueprint waits for the rod")
+	say(Tech.work(f, "rod") and f.fitted.has("rod"), "worked out the lightning rod, and it's fitted")
+	f.tank = 40.0
+	f.beating = 0.0
+	got = await beside_patch(20.0)
+	say(got == 1 and f.tank > 38.0 and f.beating < f.breaks_at() * 0.3, "with the rod, a strike costs nothing (%.1f heat, %.2f shaken)" % [f.tank, f.beating])
+	say(Tech.work(f, "battery") and f.fitted.has("battery"), "worked out the storm battery")
+	f.tank = 40.0
+	got = await beside_patch(20.0)
+	say(got == 1 and f.tank > 40.0 + T.STRIKE_GAIN - 2.5, "with the battery, a strike puts heat in the tank (%.1f)" % f.tank)
+	# The save keeps both.
+	var Save: GDScript = load("res://save.gd")
+	var file: String = "user://lightning-check.json"
+	Save.write(game, file)
+	game.restart()
+	say(Save.load_into(game, file) and game.flight.fitted.has("rod") and game.flight.fitted.has("battery"), "the save remembers the rod and the battery")
+	Save.erase(file)
+	game.lightning_in_checks = false
+	game.restart()
+	say(not Flight.LIGHTNING, "the older checks still fly without lightning")
+
+
+## Pictures of lightning: static building, the strike, and the rod taking one.
+func _demo_lightning() -> void:
+	game.lightning_in_checks = true
+	game.start_mark = 2
+	game.restart()
+	await wait(1.0)
+	var f: Flight = game.flight
+	f.tank = 50.0
+	await take_wheel()
+	var p: Object = f.storm.patches[0]
+	var t: float = 0.0
+	while f.charge < 0.8 and t < 20.0:
+		f.x = p.x - p.r * 1.3
+		f.height = p.h
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.lean = 0.0
+		await frames(1)
+		t += 1.0 / 60.0
+	await shot("lightning-01-static-building")
+	await beside_patch(10.0, 1.3)
+	await frames(3)
+	await shot("lightning-02-struck")
+	f.fit_upgrade("rod")
+	f.fit_upgrade("battery")
+	await beside_patch(12.0, 1.3)
+	await frames(3)
+	await shot("lightning-03-into-the-battery")
+	game.lightning_in_checks = false
+	game.start_mark = 3
+
+
+## Built-in pipe: the Pneuma Horizon's pipe is already run to two boiler berths, each with a valve, and nobody lays any.
+func _berth_check() -> void:
+	game.prebuilt_in_checks = true
+	game.start_mark = 3
+	game.restart()
+	await wait(0.5)
+	var f: Flight = game.flight
+	var valves: int = 0
+	for p: Pipes.Piece in f.pipes.pieces:
+		if p.valve:
+			valves += 1
+	say(Pipes.PREBUILT and f.pipes.pieces.size() > 20 and valves == 2, "her pipe is already run to both berths, with a valve on each (%d pieces, %d valves)" % [f.pipes.pieces.size(), valves])
+	f.stores.add("boiler")
+	f.stores.add("scrap", 40)
+	var list: Array[String] = game.hands.unlocked()
+	say(list.has("boiler") and not list.has("pipe") and not list.has("valve"), "the build list offers the boiler but no pipe and no valve (%s)" % str(list))
+	# Far from a berth it tells you where they are. Near one, it snaps to it.
+	await get_to(Vector2(-300.0, 0.0))
+	say(await open_build("boiler"), "chose the boiler from the list")
+	await wait(0.3)
+	var s: Dictionary = game.hands.place_spot
+	say(not s.is_empty() and str(s["why"]).contains("bed plates"), "away from a berth it says where they are")
+	game.hands.let_go()
+	await wait(0.2)
+	await get_to(Vector2(Ship.BOILER_BERTHS[1].x - 120.0, 0.0))
+	say(await open_build("boiler"), "walked to the bow berth and chose the boiler")
+	await wait(0.3)
+	s = game.hands.place_spot
+	say(not s.is_empty() and (s["feet"] as Vector2).distance_to(Ship.BOILER_BERTHS[1]) < 1.0 and str(s["why"]) == "", "it sits on the berth (%s, %s)" % [s.get("feet"), s.get("why")])
+	await tap("jump")
+	await wait(0.5)
+	say(f.boiler_built and f.boiler_at.distance_to(Ship.BOILER_BERTHS[1]) < 1.0, "bolted it down")
+	say(f.connected(), "and it's joined to the tank with no pipe laid by hand")
+	f.tank = 40.0
+	await wait(2.0)
+	say(f.flow_boiler > 0.0, "heat flows to it (%.2f)" % f.flow_boiler)
+	# Walk to the bow branch's valve and shut it by hand.
+	var mine: Pipes.Piece = null
+	for p: Pipes.Piece in f.pipes.pieces:
+		if p.valve and (mine == null or Pipes.at(p.a).x > Pipes.at(mine.a).x):
+			mine = p
+	var mid: Vector2 = (Pipes.at(mine.a) + Pipes.at(mine.b)) * 0.5
+	note("bow valve at %s, stand at %s" % [mid.round(), Ship.stand_for(mid).round()])
+	await get_to(Ship.stand_for(mid))
+	await wait(0.3)
+	say(game.hands.target != null and game.hands.target.key == "pipe_valve", "walked to the bow branch's valve and it lights up (%s)" % (game.hands.target.key if game.hands.target else "nothing"))
+	await tap("grab")
+	await wait(1.0)
+	say(mine.shut and f.flow_boiler == 0.0, "shut it by hand, and the boiler stops drawing heat (%.2f open)" % mine.amount)
+	# The save keeps the pipe, and a grown ship gets hers.
+	var Save: GDScript = load("res://save.gd")
+	var d: Dictionary = Save.pack(game)
+	(d["flight"] as Dictionary)["pipes"] = []
+	Save.unpack(game, d)
+	say(game.flight.pipes.pieces.size() > 20, "a ship that arrives with no pipe gets her built-in pipe (%d)" % game.flight.pipes.pieces.size())
+	game.prebuilt_in_checks = false
+	game.restart()
+	say(not Pipes.PREBUILT and game.flight.pipes.pieces.is_empty(), "the older checks still start with no pipe")
+
+
+## Pictures of the built-in pipe: both berths empty, then the boiler on each.
+func _demo_berth() -> void:
+	game.prebuilt_in_checks = true
+	game.start_mark = 3
+	game.restart()
+	await wait(1.0)
+	var f: Flight = game.flight
+	f.stores.add("boiler")
+	f.tank = 50.0
+	game.player.position = Vector2(Ship.BOILER_BERTHS[1].x - 130.0, -30.0)
+	await wait(1.0)
+	await shot("berth-01-bow-berth-empty")
+	await open_build("boiler")
+	await wait(0.6)
+	await shot("berth-02-bow-berth-outline")
+	await tap("jump")
+	await wait(2.5)
+	await shot("berth-03-boiler-at-the-bow")
+	game.restart()
+	await wait(0.5)
+	f = game.flight
+	f.stores.add("boiler")
+	f.tank = 50.0
+	await get_to(Ship.WINCH)
+	await climb(Ship.HOLD_LADDER, false)
+	await run_to(Ship.BOILER_BERTHS[0].x + 120.0)
+	await wait(0.6)
+	await shot("berth-04-hold-berth-empty")
+	await open_build("boiler")
+	await wait(0.6)
+	await tap("jump")
+	await wait(2.5)
+	await shot("berth-05-boiler-in-the-hold")
+	game.prebuilt_in_checks = false
+
+
 ## Pictures of oxygen: the First Gasp's valve and gauge, and her scoop in a pocket.
 func _demo_oxygen() -> void:
 	game.start_mark = 1
