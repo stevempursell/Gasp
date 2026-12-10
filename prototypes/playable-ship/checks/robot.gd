@@ -5695,6 +5695,35 @@ func _demo_wind() -> void:
 	game.start_mark = 3
 
 
+## Close pictures of the painted fittings on each ship: the changeover lever, the lightning rod and the storm battery.
+func _demo_kit() -> void:
+	game.air_in_checks = true
+	for mark: int in [1, 2, 3]:
+		game.start_mark = mark
+		game.restart()
+		game.flight.fitted["rod"] = true
+		game.flight.fitted["battery"] = true
+		game.flight.charge = 0.7
+		game.zoom_fixed = 1.5
+		await wait(1.0)
+		await run_to(clampf(Ship.BATTERY_AT.x + 45.0, Ship.DECK_LEFT + 60.0, Ship.DECK_RIGHT - 60.0))
+		await wait(1.2)
+		await shot("kit-%d-battery" % mark)
+		await run_to(Ship.SCOOP_VALVE.x + 30.0 if mark < 3 else -200.0)
+		await wait(1.2)
+		await shot("kit-%d-lever" % mark)
+		if mark == 3:
+			await climb(0, true)
+			await run_to(-200.0)
+			await wait(1.2)
+			await shot("kit-3-rod")
+		if mark < 3:
+			await run_to(clampf(Ship.ROD_AT.x + 70.0, Ship.DECK_LEFT + 60.0, Ship.DECK_RIGHT - 60.0))
+			await wait(1.2)
+			await shot("kit-%d-rod" % mark)
+	game.start_mark = 3
+
+
 ## Pictures of a raft in the sky, and of the rafts moored at the Deep Light.
 func _demo_raft() -> void:
 	game.voyage_in_checks = true

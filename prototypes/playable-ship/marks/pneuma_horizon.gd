@@ -77,6 +77,8 @@ static func fit() -> void:
 	Ship.HELM_SQUASH = 1.0
 	Ship.BENCH_PAINTED = false
 	Ship.PROP_SCALE = 1.0
+	Ship.ROD_AT = Vector2(-238, Ship.UPPER_Y - 150.0)
+	Ship.BATTERY_AT = Vector2(-236, 0)
 	Ship.SCOOP_VALVE = Vector2(90000, 0)
 	Ship.WHEEL_WHERE = "on the bridge"
 	Ship.WHEEL_GO = "Climb up to the wheel on the bridge"

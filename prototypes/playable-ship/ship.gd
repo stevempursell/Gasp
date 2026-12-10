@@ -163,6 +163,9 @@ static var ANVIL_AT := Vector2.ZERO
 ## How big the fittings drawn onto the painting are (gauges, valves, the lever, the gramophone), so their pixels
 ## match the painting's. 1 is the size they are on the Pneuma Horizon.
 static var PROP_SCALE := 1.0
+## Where the lightning rod's foot and the storm battery stand once they're fitted.
+static var ROD_AT := Vector2(99999, 0)
+static var BATTERY_AT := Vector2(99999, 0)
 ## A painted glass tank the game fills with light, if she has one. Empty means the game draws the tank.
 static var TANK_GLASS := Rect2()
 ## The grappling line you throw by hand when there's no crane.
@@ -578,6 +581,7 @@ func _draw() -> void:
 	else:
 		_draw_line_coil()
 	_draw_refit()
+	_draw_storm_kit()
 	_fitting(SCOOP_VALVE, 20.0)
 	_draw_scoop_valve()
 	_fitting_done()
@@ -1674,6 +1678,30 @@ func _draw_bubble_machine() -> void:
 		draw_circle(window, 11.0, Color(0.8, 0.95, 1.0, 0.12 + 0.05 * sin(_t * 2.0)))
 
 
+## The lightning rod and the storm battery, once they're fitted: the rod's cable runs down to the battery's jars.
+func _draw_storm_kit() -> void:
+	if flight == null or _prop("rod") == null:
+		return
+	var charged: float = clampf(flight.charge, 0.0, 1.0)
+	if flight.fitted.has("rod") and ROD_AT.x < 80000.0:
+		_fitting(ROD_AT, 11.0)
+		draw_texture_rect(_prop("rod"), Rect2(ROD_AT + Vector2(-12.0, -174.0), Vector2(24.0, 174.0)), false)
+		if charged > 0.05:
+			var tip: Vector2 = ROD_AT + Vector2(-0.5, -166.0)
+			draw_texture_rect(soft_puff(), Rect2(tip - Vector2(14, 14), Vector2(28, 28)), false, Color(0.75, 0.9, 1.0, 0.75 * charged))
+		_fitting_done()
+	if flight.fitted.has("battery") and BATTERY_AT.x < 80000.0:
+		_fitting(BATTERY_AT, 24.0)
+		var box: Rect2 = Rect2(BATTERY_AT + Vector2(-22.0, -58.0), Vector2(44.0, 58.0))
+		draw_texture_rect(_prop("battery"), box, false)
+		# The jars glow while there's a strike building, and flare when one's just been caught.
+		var live: float = maxf(charged * 0.6, 0.0)
+		for k: int in 3:
+			var jar: Vector2 = box.position + Vector2(11.0 + 11.2 * float(k), 30.0)
+			draw_texture_rect(soft_puff(), Rect2(jar - Vector2(8, 10), Vector2(16, 20)), false, Color(0.6, 0.85, 1.0, 0.12 + live * (0.7 + 0.3 * sin(_t * 9.0 + float(k)))))
+		_fitting_done()
+
+
 ## Starts a fitting that stands on the deck at "at": a soft shadow where it meets the planks, so it sits on the
 ## painting and not over it, and the ship's own scale for everything drawn until _fitting_done().
 var _fit_off: Vector2 = Vector2.ZERO
@@ -1767,6 +1795,15 @@ func _draw_berths() -> void:
 		if flight.boiler_built and feet.distance_to(flight.boiler_at) < 4.0:
 			continue
 		var w: float = BOILER_SIZE.x
+		var bed: Texture2D = _prop("bed")
+		if bed != null:
+			var tall: float = w * float(bed.get_height()) / float(bed.get_width())
+			var where: Rect2 = Rect2(feet + Vector2(-w * 0.5, -tall), Vector2(w, tall))
+			draw_texture_rect(soft_puff(), Rect2(feet.x - w * 0.6, feet.y - 4.0, w * 1.2, 9.0), false, Color(0.03, 0.02, 0.01, 0.6))
+			draw_texture_rect(bed, where, false)
+			if not flight.boiler_built:
+				draw_texture_rect(bed, where, false, Color(1.0, 0.85, 0.5, 0.18 + 0.14 * sin(_t * 3.0)))
+			continue
 		var plate: Rect2 = Rect2(feet + Vector2(-w * 0.5, -7.0), Vector2(w, 7.0))
 		draw_rect(plate.grow(2.0), DARK)
 		draw_rect(plate, Color("5b5560"))
@@ -1783,6 +1820,25 @@ func _draw_berths() -> void:
 ## lamp for the tank it's feeding, amber for heat and pale blue for oxygen.
 func _draw_scoop_valve() -> void:
 	if Flight.AIR_HOLDS <= 0.0 or SCOOP_VALVE.x > 80000.0:
+		return
+	var stand: Texture2D = _prop("lever")
+	if stand != null:
+		# The painted stand: an iron post with a brass plate and two lamps. Only the arm and the lit lamp are drawn.
+		draw_texture_rect(stand, Rect2(SCOOP_VALVE + Vector2(-20.0, -53.0), Vector2(40.0, 53.0)), false)
+		var hub: Vector2 = SCOOP_VALVE + Vector2(0, -30.5)
+		var air: bool = flight.scoop_to == 1
+		var lit: Vector2 = SCOOP_VALVE + Vector2(7.3 if air else -7.3, -39.5)
+		var glow: Color = Color("9fe6ff") if air else Color("ffb347")
+		draw_circle(lit, 4.6, Color(glow, 0.85))
+		draw_circle(lit + Vector2(-1.2, -1.4), 1.5, Color(1, 1, 1, 0.8))
+		draw_texture_rect(soft_puff(), Rect2(lit - Vector2(13, 13), Vector2(26, 26)), false, Color(glow, 0.3 + 0.1 * sin(_t * 4.0)))
+		var knob: Vector2 = hub + Vector2(13.0 if air else -13.0, -30.0)
+		draw_line(hub, knob, DARK, 5.0)
+		draw_line(hub, knob, Color("d9d2c0") if using == "scoop_valve" else Color("6f6a68"), 2.4)
+		draw_circle(knob, 5.0, DARK)
+		draw_circle(knob, 3.6, Color("c9954a"))
+		draw_circle(knob + Vector2(-1.0, -1.2), 1.2, Color("f0d9a0"))
+		draw_circle(hub, 2.6, DARK)
 		return
 	var p: Vector2 = SCOOP_VALVE + Vector2(0, -30)
 	_beam(SCOOP_VALVE, p, IRON, 6.0)
@@ -1820,6 +1876,18 @@ func _draw_refit() -> void:
 	if not refit_ready:
 		return
 	var at: Vector2 = refit_at()
+	var board: Texture2D = _prop("board")
+	if board != null:
+		var r: Rect2 = Rect2(at.x - 36.0, at.y - 73.0, 72.0, 73.0)
+		draw_texture_rect(soft_puff(), Rect2(at.x - 44.0, at.y - 4.0, 88.0, 9.0), false, Color(0.03, 0.02, 0.01, 0.6))
+		draw_texture_rect(board, r, false)
+		var lamp: Vector2 = at + Vector2(-14.0, -49.0)
+		if refit_can:
+			draw_circle(lamp, 2.6, Color("ffe6a8"))
+			draw_texture_rect(soft_puff(), Rect2(lamp - Vector2(20, 20), Vector2(40, 40)), false, Color(1.0, 0.8, 0.4, 0.42 + 0.12 * sin(_t * 5.0)))
+		if _trim("refit", DARK) != DARK:
+			draw_rect(r.grow(2.0), USE, false, 3.0)
+		return
 	draw_rect(Rect2(at.x - 3.0, at.y - 46.0, 6.0, 46.0), DARK)
 	draw_rect(Rect2(at.x - 1.5, at.y - 46.0, 3.0, 46.0), Color("7a5a3e"))
 	_draw_ledger(Rect2(at.x - 17.0, at.y - 86.0, 34.0, 50.0))

@@ -225,7 +225,11 @@ func _draw_strike() -> void:
 	if _strike_left > 0.16 and _strike_left < 0.21:
 		k *= 0.3
 	_rng.seed = int(_strike_seed * 1000.0)
-	PixelFx.draw_bolt(self, PixelFx.bolt(_rng, from / PX, Vector2(0, -220) / PX, 0.22, 0.5), Vector2.ZERO, PX, k)
+	# With a rod fitted the bolt goes to its tip. Without one it lands amidships.
+	var to: Vector2 = Vector2(0, -220)
+	if flight.fitted.has("rod") and Ship.ROD_AT.x < 80000.0:
+		to = Ship.ROD_AT + Vector2(0, -168.0 * Ship.PROP_SCALE)
+	PixelFx.draw_bolt(self, PixelFx.bolt(_rng, from / PX, to / PX, 0.22, 0.5), Vector2.ZERO, PX, k)
 
 
 ## Thin, forked lightning inside each patch. It flickers more when you're close.

@@ -249,3 +249,15 @@ a steering wheel on top of a painted steering wheel.
 Still wrong: crates are one size on every ship and look big on the small ones; fittings are lit flat, not by the
 painting's light; the painted wheel doesn't turn; the Pneuma Horizon hasn't had the same pass; bed plates, the
 shipwright's board and the lever are code-drawn.
+
+## Painted fittings (2026-12-09, after 0.0.3)
+
+Five pieces that were drawn in code are now painted (Gemini, cut with `tools/cut_prop.py`, sources in
+`art/props/fittings/`): the scoop's changeover lever stand, the shipwright's board, the boiler bed plate, the
+lightning rod and the storm battery.
+- The rod and battery show on the ship once fitted (Ship.ROD_AT, Ship.BATTERY_AT in each mark). A strike runs to
+  the rod's tip. The battery's jars glow as a strike builds.
+- Second Wind: the lever moved clear of the bottles crate. Pneuma Horizon: the bridge crate moved off the burner
+  control.
+- `--demo=kit` takes close pictures of these on all three ships.
+Seen while doing it, not fixed: you can walk straight off the Second Wind's stern past the wheelhouse.

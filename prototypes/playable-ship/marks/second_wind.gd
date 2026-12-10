@@ -88,7 +88,9 @@ static func fit() -> void:
 	Ship.BENCH_PAINTED = true
 	Ship.ANVIL_AT = Vector2(124, -53)
 	Ship.PROP_SCALE = 0.78
-	Ship.SCOOP_VALVE = Vector2(196, 0)
+	Ship.ROD_AT = Vector2(-300, -138)
+	Ship.BATTERY_AT = Vector2(-300, 0)
+	Ship.SCOOP_VALVE = Vector2(174, 0)
 	Ship.WHEEL_WHERE = "in the wheelhouse"
 	Ship.WHEEL_GO = "Go to the wheel in the wheelhouse at the stern"
 	Ship.NAME = "The Second Wind"
@@ -96,7 +98,7 @@ static func fit() -> void:
 	Ship.PAINTED_AT = Rect2(-358.4, -492.1, 735.7, 694.4)
 	Ship.CARGO_START = [
 		[Crate.Kind.APPLES, Vector2(-150, 0)],
-		[Crate.Kind.BOTTLES, Vector2(205, 0)],
+		[Crate.Kind.BOTTLES, Vector2(210, 0)],
 	]
 	Ship.DOCK = Vector2(884, 14)
 	# The oxygen tank feeds the wheelhouse, so that's where you can breathe.
