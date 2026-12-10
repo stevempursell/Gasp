@@ -6,7 +6,8 @@ from PIL import Image
 
 old = Image.open(sys.argv[1]).convert("RGBA")
 raw = Image.open(sys.argv[2]).convert("RGB")
-W, H = round(old.size[0] * 1.4), round(old.size[1] * 1.4)
+K = float(sys.argv[4]) if len(sys.argv) > 4 else 1.4
+W, H = round(old.size[0] * K), round(old.size[1] * K)
 S = 4  # search at quarter size
 ow, oh = W // S, H // S
 flat = Image.new("RGBA", old.size, (255, 0, 255, 255)); flat.alpha_composite(old)

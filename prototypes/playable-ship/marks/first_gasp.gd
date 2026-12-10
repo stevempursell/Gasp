@@ -57,6 +57,7 @@ static func fit() -> void:
 	Ship.BAGS = [Vector2(22, -258)]
 	Ship.BAG_SIZE = [Vector2(178, 94)]
 	Ship.BAG_BURNER = [18.0]
+	Ship.BURNER_LIFT = 0.0
 	Ship.BAG_COUNT = 1
 	Ship.BEAM_Y = -200.0
 	Ship.BEAM_LEFT = NOWHERE

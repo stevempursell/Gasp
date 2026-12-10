@@ -67,6 +67,8 @@ static var ENGINE := Vector2(-262, 0)
 static var BAGS: Array[Vector2] = [Vector2(-434, -349), Vector2(346, -324)]
 static var BAG_SIZE: Array[Vector2] = [Vector2(148, 112), Vector2(238, 128)]
 static var BAG_BURNER: Array[float] = [-30.0, -60.0]
+## How far above the bag's underside the burner's mouth sits, for a burner hung up inside the netting.
+static var BURNER_LIFT: float = 0.0
 static var BEAM_Y := -200.0
 static var BEAM_LEFT := 80.0
 static var BEAM_END := 560.0
@@ -457,7 +459,7 @@ func _draw_lights() -> void:
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
 		var burner: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 24.0)
 		if _painted != null:
-			burner = BAGS[0 if s < 0.0 else 1] + Vector2(BAG_BURNER[0 if s < 0.0 else 1], BAG_SIZE[0 if s < 0.0 else 1].y * 0.9)
+			burner = BAGS[0 if s < 0.0 else 1] + Vector2(BAG_BURNER[0 if s < 0.0 else 1], BAG_SIZE[0 if s < 0.0 else 1].y * 0.9 - BURNER_LIFT)
 		_light(burner, 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
 	if flight.flow_scoop > 0.05:
 		_light(scoop_point(), 130.0 + 14.0 * flight.flow_scoop, Color(1, 0.8, 0.5, 0.75 + 0.1 * sin(_t * 13.0)))
@@ -697,7 +699,7 @@ func _draw_bag(s: float) -> void:
 			draw_colored_polygon(ring, Color(0.12, 0.16, 0.3, 0.3 * (1.0 - heat)))
 	# The burner under it: a small flame that roars while heat goes up.
 	var flow: float = flight.flow_left if s < 0.0 else flight.flow_right
-	var under: Vector2 = at + Vector2(BAG_BURNER[i], size.y * 0.93)
+	var under: Vector2 = at + Vector2(BAG_BURNER[i], size.y * 0.93 - BURNER_LIFT)
 	if flight.broken(Flight.Part.BURNER_LEFT if s < 0.0 else Flight.Part.BURNER_RIGHT):
 		var waste: float = flight.waste_left if s < 0.0 else flight.waste_right
 		_gas(under, under + Vector2(-150, 60), clampf(waste * 1.2, 0.0, 2.0), 40.0, 11.0, 1.8, 0.2)

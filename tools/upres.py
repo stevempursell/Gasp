@@ -19,6 +19,8 @@ prompt = ("Redraw this exact pixel-art airship at twice the resolution. Keep eve
           "Only make it sharper: crisp, clean, hard-edged pixel art with finer detail in the wood grain, rivets, rope and "
           "canvas, the same dark outline, no blur, no soft edges, no anti-aliasing haze. Keep the plain solid magenta "
           "#FF00FF background. " + extra)
+if extra.startswith("PROMPT:"):
+    prompt = extra[7:]
 client = genai.Client(api_key=os.environ.get("GOOGLE_AI_API_KEY") or os.environ.get("GEMINI_API_KEY"))
 resp = client.models.generate_content(
     model="gemini-3-pro-image",
