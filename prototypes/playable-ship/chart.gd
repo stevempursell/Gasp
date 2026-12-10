@@ -15,11 +15,14 @@ const HIGH := Vector2(-95.0, 135.0)
 ## Where the ship is: how far across, and how high.
 var ship: Vector2 = Vector2.ZERO
 var _font: Font
+## Kept here, because a picture nobody holds is thrown away before it reaches the screen.
+var _paper: Texture2D
 
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	custom_minimum_size = Vector2(760, 210)
+	clip_contents = true
 
 
 ## Where a place in the sky goes on the paper.
@@ -30,19 +33,19 @@ func spot(at: Vector2) -> Vector2:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), INK)
-	draw_rect(Rect2(Vector2.ZERO, size).grow(-3.0), PAPER)
-	# The storm: everything under its top, with a rolling edge.
-	var top: PackedVector2Array = PackedVector2Array()
-	var steps: int = 60
-	for i: int in steps + 1:
-		var x: float = lerpf(4.0, size.x - 4.0, float(i) / float(steps))
-		top.append(Vector2(x, spot(Vector2(0, T.STORM_TOP)).y + sin(float(i) * 0.9) * 3.0 + sin(float(i) * 0.37) * 2.0))
-	var fill: PackedVector2Array = top.duplicate()
-	fill.append(Vector2(size.x - 4.0, size.y - 4.0))
-	fill.append(Vector2(4.0, size.y - 4.0))
-	draw_colored_polygon(fill, Color(STORM, 0.9))
-	draw_polyline(top, STORM, 2.0)
+	# The painted chart: cream paper above, the storm washed in below. It's placed so the wash's edge sits on the storm's top.
+	var storm_y: float = spot(Vector2(0, T.STORM_TOP)).y
+	if _paper == null and ResourceLoader.exists("res://pictures/hud/chart.png"):
+		_paper = load("res://pictures/hud/chart.png")
+	if _paper != null:
+		var paper: Texture2D = _paper
+		var h: float = maxf((size.y - storm_y) / 0.28, size.x / 2.357) + 6.0
+		var w: float = h * 2.357
+		draw_texture_rect(paper, Rect2((size.x - w) * 0.5, storm_y - h * 0.72, w, h), false)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+		draw_rect(Rect2(0.0, storm_y, size.x, size.y - storm_y), Color(STORM, 0.9))
+	draw_rect(Rect2(Vector2.ZERO, size), INK, false, 3.0)
 	draw_string(_font, Vector2(20.0, size.y - 14.0), "the storm", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)
 	_words("clear sky", Vector2(20.0, 24.0), 13, Color(INK, 0.6))
 	# The way from place to place, as far as you know it.
