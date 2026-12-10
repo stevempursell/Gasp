@@ -1,2 +1,0 @@
-warning: The `tool.uv.dev-dependencies` field (used in `C:\Users\Steve\.claude\skills\gemini-image-gen\scripts\pyproject.toml`) is deprecated and will be removed in a future release; use `dependency-groups.dev` instead
-✅ Image saved to: F:\Dev\gasp-fable\art\props\fittings\lever.png
