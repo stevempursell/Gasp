@@ -1344,6 +1344,8 @@ func _draw_beacon() -> void:
 	boxes.append(room)
 	texts.append(para)
 	box_of_text.append(room)
+	# A soft shade behind it, so it reads over a bright town as well as over sky.
+	_round_box(para.grow_individual(12, 7, 12, 7), Color(0.07, 0.07, 0.11, 0.46), 8)
 	for row: String in rows:
 		var base: Vector2 = Vector2(size.x - 18.0 - _text_width(row, 15), line_y + _font.get_ascent(15))
 		draw_string_outline(_font, base, row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(INK, 0.8))

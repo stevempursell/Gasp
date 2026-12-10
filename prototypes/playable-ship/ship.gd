@@ -1180,16 +1180,29 @@ func _draw_tank() -> void:
 func _draw_glass_tank() -> void:
 	var g: Rect2 = TANK_GLASS
 	var full: float = clampf(flight.tank / flight.tank_holds(), 0.0, 1.0)
-	var glass: PackedVector2Array = _capsule(g, g.size.y * 0.5)
+	# A long tank has round ends. A tall one is a fire door, a square with its corners eased.
+	var glass: PackedVector2Array = _capsule(g, g.size.y * 0.5 if g.size.x >= g.size.y else g.size.x * 0.2)
 	if full > 0.01:
 		var top: float = g.end.y - g.size.y * full
 		var slosh: float = sin(_t * 1.7) * 1.2 - lean * 30.0
 		var level: PackedVector2Array = PackedVector2Array([Vector2(g.position.x - 2, top - slosh), Vector2(g.end.x + 2, top + slosh), Vector2(g.end.x + 2, g.end.y + 2), Vector2(g.position.x - 2, g.end.y + 2)])
 		for part: PackedVector2Array in Geometry2D.intersect_polygons(glass, level):
 			if part.size() >= 3:
-				draw_colored_polygon(part, Color(HOT.lerp(HOTTER, 0.25 + 0.15 * sin(_t * 2.3)), 0.82))
+				# Deep orange at the bottom up to a bright yellow surface, never one flat colour.
+				var shades: PackedColorArray = PackedColorArray()
+				for v: Vector2 in part:
+					var up_it: float = clampf((g.end.y - v.y) / maxf(1.0, g.end.y - top), 0.0, 1.0)
+					shades.append(Color(Color(0.86, 0.33, 0.1).lerp(HOTTER, up_it * (0.8 + 0.15 * sin(_t * 2.3))), 0.78))
+				draw_polygon(part, shades)
+		# The surface catches the light, and a few bubbles rise through it.
+		draw_line(Vector2(g.position.x + 3.0, top - slosh * 0.8), Vector2(g.end.x - 3.0, top + slosh * 0.8), Color(1.0, 0.95, 0.7, 0.7), 1.2)
+		for k: int in 4:
+			var q: float = fmod(_t * (0.22 + 0.05 * float(k)) + float(k) * 0.31, 1.0)
+			var b: Vector2 = Vector2(g.position.x + g.size.x * (0.2 + 0.2 * float(k)) + sin(_t * 2.0 + float(k)) * 1.5, g.end.y - (g.end.y - top) * q)
+			if b.y > top + 2.0:
+				draw_circle(b, 1.0 + 0.5 * float(k % 2), Color(1.0, 0.93, 0.65, 0.55 * (1.0 - q)))
 		var r: float = g.size.x * (0.5 + 0.4 * full)
-		draw_texture_rect(soft_puff(), Rect2(g.get_center() - Vector2(r, r * 0.7), Vector2(r, r * 0.7) * 2.0), false, Color(1.0, 0.7, 0.3, 0.22 * full))
+		draw_texture_rect(soft_puff(), Rect2(g.get_center() - Vector2(r, r * 0.7), Vector2(r, r * 0.7) * 2.0), false, Color(1.0, 0.7, 0.3, 0.14 * full))
 	if flight.flow_vent > 0.02:
 		var up: Vector2 = Vector2.UP.rotated(-lean)
 		var vent: Vector2 = Vector2(g.get_center().x, g.position.y - 6.0)

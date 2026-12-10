@@ -193,19 +193,31 @@ func _draw() -> void:
 
 
 ## Each stall's name, lettered onto the board the painting hangs over it. A stall with no painted board gets one drawn.
+## Boards painted blank on the town that aren't a stall's: lettered the same way.
+const PLAQUES: Array[Dictionary] = [{"says": "Ember Reach", "sign": Vector2(154.0, -127.0), "px": 6, "wide": 40.0}]
+var _plank: Texture2D
+
+
 func _draw_signs() -> void:
-	for s: Dictionary in SERVICES:
+	var signs: Array[Dictionary] = []
+	signs.append_array(SERVICES)
+	signs.append_array(PLAQUES)
+	for s: Dictionary in signs:
 		if not s.has("sign"):
 			continue
-		var name: String = String(s.get("says", s["name"] if s["open"] else "Opening soon"))
+		var name: String = String(s.get("says", s["name"] if s.get("open", false) else "Opening soon"))
 		var px: int = int(s["px"])
 		var at: Vector2 = s["sign"]
 		var w: float = float(s.get("wide", _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 16.0))
 		if s.get("board", false):
 			var box: Rect2 = Rect2(at.x - w * 0.5, at.y - float(px) * 0.9, w, float(px) * 1.8)
-			draw_rect(box.grow(2.0), Color("2a1d22"))
-			draw_rect(box, Color("7a5234"))
-			draw_rect(Rect2(box.position, Vector2(box.size.x, 2.0)), Color("9a6c45"))
+			if ResourceLoader.exists("res://pictures/hud/button.png"):
+				if _plank == null:
+					_plank = load("res://pictures/hud/button.png")
+				draw_texture_rect(_plank, box.grow_individual(5.0, 3.0, 5.0, 3.0), false)
+			else:
+				draw_rect(box.grow(2.0), Color("2a1d22"))
+				draw_rect(box, Color("7a5234"))
 		var base: Vector2 = Vector2(at.x - w * 0.5, at.y + float(px) * 0.36)
 		draw_string(_font, base + Vector2(0, 1), name, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color("2a1d22"))
 		draw_string(_font, base, name, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color("f2dfb0"))
