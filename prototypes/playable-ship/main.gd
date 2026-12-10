@@ -118,6 +118,8 @@ var _was_rough: bool = false
 var _first_break: bool = false
 ## A check is running, so the restart key works and nothing is saved or loaded.
 var checking: bool = false
+## A robot play-through recorded as a video: moments that checks skip play as they do for a person.
+var filming: bool = false
 ## The checks can turn this off to play as a new player does, with no scope until the Sonar set is built.
 var scope_at_start: bool = true
 var music: Music
@@ -1518,7 +1520,7 @@ func grow() -> bool:
 		var along: float = lerpf(Ship.DECK_LEFT + 30.0, Ship.DECK_RIGHT - 30.0, float(k) / 8.0)
 		_fx.sparkle(Vector2(along, -50.0 - 30.0 * float(k % 3)), 14)
 		_fx.splinters(Vector2(along, -20.0), 7, Color("ffe9a0"))
-	if not checking:
+	if not checking or filming:
 		for k: int in 6:
 			get_tree().create_timer(0.25 + 0.22 * float(k) + 0.05 * float(k * k)).timeout.connect(
 				func() -> void: _sounds.play("knock", 0.5 - 0.06 * float(k), 0.9 + 0.08 * float(k % 3)))
@@ -1526,7 +1528,7 @@ func grow() -> bool:
 	_show_next()
 	# What she is comes after her name has had its moment.
 	var words: String = GREW[to]
-	if checking:
+	if checking and not filming:
 		hud.say(words, 12.0)
 	else:
 		get_tree().create_timer(5.2).timeout.connect(func() -> void: hud.say(words, 12.0))

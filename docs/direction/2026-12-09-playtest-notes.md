@@ -270,3 +270,14 @@ Seen while doing it, not fixed: you can walk straight off the Second Wind's ster
 - Building a ship shows her name across the sky for six seconds with a line naming the hull she's built round,
   sparks along her whole deck and a run of hammer knocks. The stores list and the long description wait until
   the name has gone.
+
+## Sharper small ships, plain growth words, a gameplay video (2026-12-09)
+
+- Steve: the painted ships look a little fuzzy. Cause: the two small ships' paintings had about 1.4 painted pixels
+  to each game unit where the Pneuma Horizon has 2, so the game stretched them unevenly. Both were redrawn by Gemini
+  at 2K from the same picture (`tools/upres.py`), lined up with the old one by search (`tools/align_sharp.py`), and
+  now have 2 pixels to the unit. Sources and overlays are in `art/marks/sharp/`.
+- Steve: don't add reverence to wreck names. Growth text says "you salvaged enough of that wreck to turn your ship
+  into something new" and "a bigger ship", with no wreck names.
+- `--demo=film` with `--write-movie` records the robot's whole voyage. `clips/voyage-after-0.0.3.mp4`.
+- Seen in the video: the "new beacon" message comes up under the new ship's name; it should wait like the others.

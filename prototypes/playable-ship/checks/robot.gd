@@ -5695,6 +5695,18 @@ func _demo_wind() -> void:
 	game.start_mark = 3
 
 
+## A whole play-through for a video: a new voyage in the First Gasp with oxygen, lightning and the depth bands on,
+## dives for heat, the first wreck, building the Second Wind, then a dive in her and on to the next wreck.
+## Record it with --write-movie.
+func _demo_film() -> void:
+	game.filming = true
+	game.air_in_checks = true
+	game.lightning_in_checks = true
+	game.bands_in_checks = true
+	await _growtrip_check()
+	await wait(4.0)
+
+
 ## Close pictures of the painted fittings on each ship: the changeover lever, the lightning rod and the storm battery.
 func _demo_kit() -> void:
 	game.air_in_checks = true
