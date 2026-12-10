@@ -382,6 +382,9 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 
 
 func take(key: String) -> bool:
+	# No ship has a winch and hook any more: what used to be the winch is the line thrown from the bow.
+	if key == "winch" and not Ship.HAS_CRANE:
+		key = "line"
 	return await grab(key, PLACES[key])
 
 
@@ -925,7 +928,47 @@ func hook_to(where: Callable, done: Callable, limit: float = 14.0) -> bool:
 
 
 ## Hooks a crate, or salvage on the wreck, carries it along the beam and lowers it onto whatever's there.
+## With no hook, a load is fetched on foot: the wreck is brought alongside if the load is on her, and it's carried.
+func _carry_load(which: Callable, to_x: float) -> bool:
+	for attempt: int in 2:
+		var found: Crate = null
+		for c: Crate in game.crates:
+			if c.gone() or c.tied:
+				continue
+			var l: Object = WinchScript.Load.new()
+			l.at = c.top()
+			l.box = c.size
+			l.turn = c.rotation
+			l.crate = c
+			if game._wreck_crates.has(c) and c.position.x > Ship.DECK_RIGHT:
+				l.salvage = game._wreck_crates[c]
+				l.on_wreck = true
+			if which.call(l):
+				found = c
+				break
+		if found != null:
+			return await carry_crate(found, to_x)
+		if game.docked:
+			return false
+		game.boarding = true
+		game.hands.boarding = true
+		if not await take("line"):
+			note("couldn't throw the line")
+			return false
+		for i: int in 60:
+			if game.docked:
+				break
+			await wait(0.5)
+		await put_down()
+	return false
+
+
+const WinchScript := preload("res://winch.gd")
+
+
 func move_crate(which: Callable, to_x: float, label: String = "") -> bool:
+	if not Ship.HAS_CRANE:
+		return await _carry_load(which, to_x)
 	for attempt: int in 3:
 		if not await take("winch"):
 			note("couldn't take the winch")
@@ -2028,7 +2071,7 @@ func _crowded_check() -> void:
 		var c: Crate = game.crates[1]
 		_clear_crates([c])
 		var place: Vector2 = PLACES[key]
-		var way: float = -1.0 if key in ["scoop", "crank_left", "winch"] else 1.0
+		var way: float = -1.0 if key in ["scoop", "crank_left", "winch", "line"] else 1.0
 		c.position = place + Vector2(way * 42.0, -c.size.y * 0.5)
 		game.player.position = place + Vector2(way * 4.0, -29.0)
 		if key == "bench":
@@ -2302,7 +2345,7 @@ func _crate_controls(with: String) -> void:
 	press("up", true)
 	await wait(0.5)
 	press("up", false)
-	say(game.player.ladder < 0 and heavy.carried, with + "you can't climb a ladder while you're carrying a heavy crate")
+	say(game.player.ladder >= 0 and heavy.carried, with + "you can climb a ladder with a heavy crate over your head, now there's no hook to lift it")
 	await put_down()
 	await wait(0.3)
 	say(not heavy.carried, with + "letting go puts it down")
@@ -3847,9 +3890,8 @@ func _demo_boardsalvage() -> void:
 	print("SCRAP ", scrap_was, " -> ", game.flight.stores.count["scrap"], " air ", game.player.air)
 	await shot("unpacked")
 	var boiler: Crate = _wreck_crate(Crate.Kind.BOILER)
-	say(await move_crate(func(l: Object) -> bool: return l.get("crate") == boiler, 250.0, "boiler"), "winched the boiler's crate home")
+	say(await open_crate(boiler) and game.flight.stores.has("boiler"), "unpacked the boiler's crate where it stood on the wreck, and the boiler's in the stores")
 	await wait(0.5)
-	print("BOILER at ", boiler.position.round(), " on wreck ", game.boiler_on_wreck(), " lean ", rad_to_deg(game.flight.lean))
 	await shot("boiler-home")
 	say(await take("wheel"), "took the wheel")
 	await wait(0.3)

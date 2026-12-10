@@ -40,7 +40,8 @@ static func fit() -> void:
 	Ship.WORKBENCH = Vector2(-336, 0)
 	Ship.VALVE_WORKSHOP = Vector2(-110, 0)
 	Ship.HELM = Vector2(-120, Ship.UPPER_Y)
-	Ship.WINCH = Vector2(100, 0)
+	# No winch and hook any more: she throws a line from the bow like the smaller ships, and cargo is carried across.
+	Ship.WINCH = Vector2(99999.0, 0)
 	Ship.BUBBLE_MACHINE = Vector2(46, 0)
 	Ship.SONAR = Vector2(50, Ship.UPPER_Y - 38)
 	Ship.SIGNAL = Vector2(-20, Ship.UPPER_Y - 38)
@@ -104,7 +105,7 @@ static func fit() -> void:
 	Ship.PAINTED_AT = Rect2(-734, -459, 1376, 768)
 	Ship.HAS_UPPER = true
 	Ship.HAS_HOLD = true
-	Ship.HAS_CRANE = true
+	Ship.HAS_CRANE = false
 	Ship.HAS_BENCH = true
 	Ship.HAS_ENGINE = true
 	Ship.HAS_REEL = true
@@ -112,7 +113,7 @@ static func fit() -> void:
 	Ship.HELM_RISE = 44.0
 	Ship.HELM_R = 32.0
 	Ship.TANK_GLASS = Rect2()
-	Ship.LINE_AT = Vector2.ZERO
+	Ship.LINE_AT = Vector2(396, 0)
 	Ship.AIR_NAME = "Cabin air"
 	Ship.TRACE_ROUTES = []
 	Ship.PIPE_ROUTES = [

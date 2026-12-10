@@ -251,7 +251,7 @@ const GRAB_REACH := 78.0        # How far to either side you can reach the ship'
 const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbed.
 const REACH := 34.0             # How close you need to be to a crate.
 const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
-const CLIMB_CARRY := 2.5        # Crates this light or lighter can be carried up and down ladders. Heavier ones need the winch.
+const CLIMB_CARRY := 99.0       # Any crate you can carry goes up and down ladders over your head, now there is no hook to lift the heavy ones.
 const MEND_TIME := 1.6		   # Hold the mend key by a break this long to fix it.
 const UNPACK_TIME := 0.6        # Hold the use key on a crate this long to unpack it into the stores.
 # --- One use key (version 6) ---

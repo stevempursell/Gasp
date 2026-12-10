@@ -649,7 +649,7 @@ func _draw() -> void:
 		_draw_solid_wood()
 	if HAS_HOLD:
 		_draw_hold_hatch()
-	if HAS_CRANE:
+	if HAS_UPPER:
 		_draw_name_plate()
 	_draw_hook()
 	if _painted == null:
