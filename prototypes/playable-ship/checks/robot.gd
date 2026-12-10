@@ -5942,7 +5942,7 @@ func _demo_opensky() -> void:
 	say(Jobs.state(f, key) == Jobs.TAKEN, "took the first job (%s)" % Jobs.job(key).get("title", "?"))
 	await tap("grab")
 	await wait(0.4)
-	say(World.live.size() == 1 and World.target == int(World.live[0]["id"]), "the job put its wreck in the sky (%s)" % World.place()["name"])
+	say(_not_islands().size() == 1 and World.target == int(_not_islands()[0]["id"]), "the job put its wreck in the sky (%s)" % World.place()["name"])
 	await shot("taken")
 	# The open sky goes through the save file whole: the board, the wreck in the sky, the money and the debt.
 	const SaveScript := preload("res://save.gd")
@@ -5951,7 +5951,7 @@ func _demo_opensky() -> void:
 	SaveScript.unpack(game, packed)
 	f = game.flight
 	await wait(0.5)
-	say(World.open and World.live.size() == 1 and World.board == board_was and f.debt == OpenSky.DEBT and Jobs.state(f, key) == Jobs.TAKEN
+	say(World.open and _not_islands().size() == 1 and World.board == board_was and f.debt == OpenSky.DEBT and Jobs.state(f, key) == Jobs.TAKEN
 		and World.place()["at"] is Vector2 and game.at_city, "the open sky came back whole from the save file")
 	# Cast off and go there.
 	await run_to(100.0, 40.0)
@@ -5994,7 +5994,7 @@ func _demo_opensky() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == pay, "handed it in and was paid %d (%d)" % [pay, f.money])
-	say(World.live.is_empty(), "the job's wreck has left the sky")
+	say(_not_islands().is_empty(), "the job's wreck has left the sky")
 	await shot("paid")
 	await tap("grab")
 	await wait(0.4)
@@ -6457,6 +6457,93 @@ func _trade_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## Floating islands: Anvil Rock is always in the sky. Tie up to her, carry a lump of ore across, and fly away, and
+## it's grown back by the time you come again.
+func _demo_islands() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	var isles: Array[Dictionary] = []
+	for p: Dictionary in World.live:
+		if p.get("island", false):
+			isles.append(p)
+	say(isles.size() == OpenSky.ISLANDS.size(), "the islands are in the sky from the start (%d)" % isles.size())
+	say(game.hud.islands.size() == OpenSky.ISLANDS.size(), "and on the scope")
+	if isles.is_empty():
+		return
+	var p: Dictionary = isles[0]
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	# Stop beside her and she's the one you're working.
+	f.x = (p["at"] as Vector2).x - 30.0
+	f.height = (p["at"] as Vector2).y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	say(World.target == int(p["id"]), "stopping beside Anvil Rock makes her the place you're at")
+	game.zoom_fixed = 0.6
+	await _beside_wreck()
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.0)
+	await shot("approach")
+	say(await _dock_wreck(), "tied up to the island")
+	say(game._wreck.island, "she's drawn as an island, not a wreck")
+	await wait(1.0)
+	await shot("tied-up")
+	var ore: Crate = null
+	for c: Crate in game.crates:
+		if c.kind == Crate.Kind.ORE and not c.gone() and c.position.x > Ship.DECK_RIGHT and (ore == null or c.position.x < ore.position.x):
+			ore = c
+	say(ore != null and _wreck_crate(Crate.Kind.CRYSTAL) != null, "there's ore and crystal on her")
+	if ore != null:
+		say(await carry_crate(ore, Ship.DECK_RIGHT - 60.0), "carried a lump of ore aboard")
+		await shot("ore-aboard")
+		var scrap: int = f.stores.count["scrap"]
+		await use_crate(ore, "open")
+		await wait(0.4)
+		say(f.stores.count["scrap"] == scrap + 6, "the ore broke up into scrap (%d)" % f.stores.count["scrap"])
+	await run_to(Ship.DECK_RIGHT - 120.0, 40.0)
+	game._cast_off()
+	await wait(0.5)
+	game.zoom_fixed = 0.0
+	f.x += 120.0
+	await wait(1.0)
+	say(World.target != int(p["id"]), "flying on, the beacon turned away")
+	say((p["left"] as Array).size() < (p["salvage"] as Array).size(), "what you took is gone from her")
+	p["regrow"] = 0.2
+	await wait(0.6)
+	say((p["left"] as Array).size() == (p["salvage"] as Array).size(), "a while later, her ore has grown back")
+	game.start_mark = 3
+
+
+func _islands_check() -> void:
+	await _demo_islands()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## The places in the open sky other than the floating islands, which are always there.
+func _not_islands() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p: Dictionary in World.live:
+		if not p.get("island", false):
+			out.append(p)
+	return out
 
 
 func _opensky_check() -> void:

@@ -73,7 +73,7 @@ limit are all replaced by this plan.
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | open | A landmark worth exploring |
+| P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | first pass 2026-12-10: two islands (OpenSky.ISLANDS), ore and crystals that grow back, painted island, ore and crystal art; caches not yet; check "islands" | A landmark worth exploring |
 
 **Art that goes with these steps** (see `docs/agents/art.md`): the Second Wind, the Pneuma Horizon and the random-drop hulls
 repainted with room slots below deck; 7 rooms in classes D to A, clean and damaged; 6 deck fittings in classes D to A; a

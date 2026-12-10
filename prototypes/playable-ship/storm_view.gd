@@ -8,6 +8,7 @@ const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
+const WreckDeck := preload("res://wreck_deck.gd")
 const Art := preload("res://art.gd")
 
 const DARK := Color("231a26")
@@ -114,7 +115,7 @@ func _draw() -> void:
 		_draw_light(w)
 	elif not World.at_station() and not hide_wreck and absf(w.x) < 4200.0 and absf(w.y) < 2800.0:
 		draw_set_transform(w + Vector2(0, sin(_t * 0.7) * 4.0), sin(_t * 0.4) * 0.02, Vector2.ONE)
-		_draw_wreck()
+		_draw_wreck(World.open and World.place().get("island", false))
 		if salvage_left.has(World.key_crate()):
 			var pulse: float = fmod(_t * 0.6, 1.0)
 			draw_arc(Vector2(World.salvage()[World.key_crate()][1], -59), 48.0 + 70.0 * pulse, 0.0, TAU, 40, Color(0.91, 0.72, 0.31, (1.0 - pulse) * 0.9), 3.0)
@@ -412,7 +413,7 @@ func _draw_other_wrecks() -> void:
 		if absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
 			continue
 		draw_set_transform(at + Vector2(0, sin(_t * 0.7 + float(p["id"])) * 4.0), sin(_t * 0.4 + float(p["id"])) * 0.02, Vector2.ONE)
-		_draw_wreck()
+		_draw_wreck(p.get("island", false))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for i: Variant in p["left"]:
 			var kind: int = Crate.Kind.get(String(p["salvage"][int(i)][0]).to_upper())
@@ -420,7 +421,12 @@ func _draw_other_wrecks() -> void:
 			Crate.draw_box(self, kind, int(Crate.INSIDE[kind].get("scrap", 0)), at + Vector2(float(p["salvage"][int(i)][1]), -14.0 - size.y * 0.5), 0.0, false, false, _module_tag(p["salvage"][int(i)]))
 
 
-func _draw_wreck() -> void:
+func _draw_wreck(island: bool = false) -> void:
+	if island:
+		if WreckDeck._island == null:
+			WreckDeck._island = load("res://pictures/island.png")
+		draw_texture_rect(WreckDeck._island, WreckDeck.ISLAND_PICTURE, false)
+		return
 	if _wreck_picture == null and ResourceLoader.exists("res://pictures/wreck.png"):
 		_wreck_picture = load("res://pictures/wreck.png")
 	if _wreck_picture != null:

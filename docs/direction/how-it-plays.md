@@ -114,6 +114,12 @@ anything and pays four times as much for them, and sells its own fish and bottle
 sum, and says who pays better, so you never work anything out. Trading is by the crate, a raft only has a few to spare
 at once, and every crate weighs her down, so a profitable run is a long, heavy, deep one.
 
+Two floating islands hang in the open sky, held up on the heat rising under them, and show on the scope as pale stone
+diamonds. Anvil Rock is high on the far side of the Holloways and mostly iron; the Lantern Rock is deep and far out
+and glows with amber crystals. You tie up to one like a wreck and walk out along its top. A lump of ore breaks up into
+scrap for the yard, and crystals sell to the chandler. Both are heavy, so the ship can't take everything at once. What
+you take comes back a few minutes after you've flown off, so an island is a place to return to, not a one-off.
+
 What the player feels: you can always see something worth flying to, and you always carry something you'd rather not
 lose.
 

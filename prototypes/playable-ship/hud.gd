@@ -249,6 +249,8 @@ var goal: Vector2 = World.at()
 var echo: Vector2 = Vector2.INF
 ## The rafts you can trade with, in the open sky: green triangles on the scope.
 var rafts: Array[Vector2] = []
+## The floating islands: small stone-grey diamonds on the scope.
+var islands: Array[Vector2] = []
 ## Where the city is, for the scope. Off the scope until the game says.
 var haven: Vector2 = Vector2.INF
 var going: float = 0.0
@@ -1294,6 +1296,12 @@ func _draw_beacon() -> void:
 			var rp: Vector2 = c + (roff / maxf(rd, 0.01)) * (r - 9.0) * rd / (rd + 30.0)
 			draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -6), rp + Vector2(6, 4.5), rp + Vector2(-6, 4.5)]), INK)
 			draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -4), rp + Vector2(4, 3), rp + Vector2(-4, 3)]), Color("a8d98a"))
+		for isle: Vector2 in islands:
+			var ioff: Vector2 = Vector2(isle.x - flight.x, flight.height - isle.y)
+			var idist: float = ioff.length()
+			var ip: Vector2 = c + (ioff / maxf(idist, 0.01)) * (r - 9.0) * idist / (idist + 30.0)
+			draw_colored_polygon(PackedVector2Array([ip + Vector2(0, -6), ip + Vector2(6, 0), ip + Vector2(0, 6), ip + Vector2(-6, 0)]), INK)
+			draw_colored_polygon(PackedVector2Array([ip + Vector2(0, -4), ip + Vector2(4, 0), ip + Vector2(0, 4), ip + Vector2(-4, 0)]), Color("c9b48e"))
 		if haven.is_finite():
 			# A steady warm square for the city: always there to come home to.
 			var hoff: Vector2 = Vector2(haven.x - flight.x, flight.height - haven.y)
@@ -1711,7 +1719,7 @@ const PICTURE := 38.0
 const STORE_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals"}
 
 
 ## The inventory screen, in the middle of the screen: three columns for what you're carrying, the stores and the hold.

@@ -1670,9 +1670,10 @@ func _step_dock(dt: float) -> void:
 
 func _dock() -> void:
 	docked = true
+	_wreck.island = World.open and World.place().get("island", false)
 	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
-	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + WreckDeck.DECK_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + _wreck.deck_right() - Ship.DECK_RIGHT + 10.0, 930.0)
 	for i: int in winch.salvage_left.duplicate():
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.tag = _tag_for(i)
@@ -1682,6 +1683,9 @@ func _dock() -> void:
 	winch.salvage_left.clear()
 	_sounds.play("thump", 0.5, 0.7)
 	_bump(0.3)
+	if World.open and World.place().get("island", false):
+		hud.say("You've tied up to %s. The lumps of iron ore make scrap for the yard and the amber crystals sell in the city. They're heavy, so mind how much you take." % World.place()["name"], 8.0)
+		return
 	if World.open:
 		# Her logbook's in the wheelhouse: it goes in yours as soon as you're alongside.
 		_add_page(World.page_id())
@@ -2619,6 +2623,7 @@ func _job_done(key: String) -> void:
 func _step_sky(dt: float) -> void:
 	_step_random(dt)
 	_step_trade(dt)
+	_step_islands(dt)
 	if flight.storm.grid == null:
 		# The open sky's air is on a grid, and it's had a while to settle before you get there.
 		flight.storm.grid = AirGrid.new()
@@ -2692,6 +2697,12 @@ func _sky_objective() -> String:
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
 		return "%s is sinking. Stop beside her and throw the line from the bow, or fly on." % _capital(String(p["name"]))
+	if p.get("island", false):
+		if docked:
+			return "Carry the ore and crystals you want off %s, keeping an eye on your air and her weight, then cast off at the bow." % p["name"]
+		if grappled:
+			return "Hauling in to %s." % p["name"]
+		return "Stop beside %s and throw the line from the bow, or fly on." % p["name"]
 	if docked:
 		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
 			return "Cross to %s and carry the sealed crate back aboard your ship, keeping an eye on your air." % p["name"]
@@ -3313,4 +3324,32 @@ func _buy(good: String) -> String:
 	flight.stores.add(good, int(OpenSky.CRATE_OF[good]))
 	_sounds.play("clink", 0.5, 1.3)
 	return "They've passed a crate of %s across, and it's in your hold." % OpenSky.goods_word(good)
+
+
+# --- Floating islands ---
+
+## The islands are always in the open sky. What you dig off one comes back a while after you've flown away.
+func _step_islands(dt: float) -> void:
+	for w: Dictionary in OpenSky.ISLANDS:
+		var there: bool = false
+		for p: Dictionary in World.live:
+			if p.get("island", false) and p["name"] == w["name"]:
+				there = true
+				break
+		if not there:
+			World.add_island(w)
+	var marks: Array[Vector2] = []
+	for w: Dictionary in OpenSky.ISLANDS:
+		marks.append(Vector2(w["at"][0], w["at"][1]))
+	hud.islands = marks
+	for p: Dictionary in World.live:
+		if not p.get("island", false) or int(p["id"]) == World.target:
+			continue
+		if (p["left"] as Array).size() >= (p["salvage"] as Array).size():
+			p["regrow"] = OpenSky.ISLAND_REGROW
+			continue
+		p["regrow"] = float(p.get("regrow", OpenSky.ISLAND_REGROW)) - dt
+		if float(p["regrow"]) <= 0.0:
+			p["left"] = range((p["salvage"] as Array).size())
+			p["regrow"] = OpenSky.ISLAND_REGROW
 

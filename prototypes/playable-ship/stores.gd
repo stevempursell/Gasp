@@ -7,12 +7,12 @@ const T := preload("res://tuning.gd")
 ## The everyday cargo, in the same order as the crates' kinds, so a crate of apples unpacks into "apples".
 const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
 ## Everything that can be in the stores, in the order they're shown.
-const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans", "drawing", "sample", "instrument", "tank", "propeller", "plates", "apples", "fish", "pumpkin", "bottles"]
+const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans", "drawing", "sample", "instrument", "tank", "propeller", "plates", "apples", "fish", "pumpkin", "bottles", "crystal"]
 ## How heavy one of each is, on the same scale as the cargo. The everyday cargo is added below.
 const WEIGHT: Dictionary[String, float] = {
 	"scrap": T.SCRAP_WEIGHT, "pipe": T.PIPE_WEIGHT, "part": T.PART_WEIGHT,
 	"boiler": T.BOILER_WEIGHT / T.CARGO_WEIGHT, "plans": 0.0, "drawing": 0.0, "sample": 0.0, "instrument": 0.0,
-	"tank": 9.0, "propeller": 5.0, "plates": 8.0,
+	"tank": 9.0, "propeller": 5.0, "plates": 8.0, "crystal": 0.6,
 }
 
 var count: Dictionary[String, int] = {}

@@ -254,6 +254,17 @@ static func add_random_place(w: Dictionary) -> int:
 	return int(p["id"])
 
 
+## A floating island (open_sky.gd's ISLANDS): always in the sky, never sinking, and never anybody's job.
+static func add_island(w: Dictionary) -> int:
+	var salvage: Array = w["salvage"].duplicate(true)
+	var p: Dictionary = {"id": next_id, "job": "", "name": String(w["name"]), "at": Vector2(float(w["at"][0]), float(w["at"][1])),
+		"kind": WRECK, "salvage": salvage, "key": -1, "gives": "", "finds": {}, "found": String(w["found"]), "log": "",
+		"plans": 0, "left": range(salvage.size()), "island": true, "regrow": 0.0}
+	next_id += 1
+	live.append(p)
+	return int(p["id"])
+
+
 ## A place leaves the sky: its job's done. Its logbook page is kept.
 static func remove_place(id: int) -> void:
 	var p: Dictionary = live_place(id)

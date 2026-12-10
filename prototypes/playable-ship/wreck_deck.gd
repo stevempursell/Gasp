@@ -8,6 +8,17 @@ const Ship := preload("res://ship.gd")
 const DECK_LEFT := -255.0
 const DECK_RIGHT := 190.0
 const PICTURE := Rect2(-309.0, -190.0, 559.5, 379.5)
+## A floating island's painting, placed so its flat top is the same walkable deck.
+const ISLAND_PICTURE := Rect2(-317.4, -162.2, 1004.6, 560.8)
+## An island's top runs much further than a wreck's deck.
+const ISLAND_DECK_RIGHT := 630.0
+static var _island: Texture2D = null
+
+## Whether this is an island rather than a wreck.
+var island: bool = false:
+	set(on):
+		island = on
+		queue_redraw()
 
 var docked: bool = false
 var _picture: Texture2D
@@ -34,6 +45,11 @@ func _ready() -> void:
 	visible = false
 
 
+## Where her deck ends, on the far side from your ship.
+func deck_right() -> float:
+	return ISLAND_DECK_RIGHT if island else DECK_RIGHT
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	if visible:
@@ -45,7 +61,7 @@ func set_docked(on: bool) -> void:
 	docked = on
 	if on:
 		var left: float = Ship.DECK_RIGHT - 4.0 - position.x
-		var floor_rect: Rect2 = Rect2(left, -14.0, DECK_RIGHT - left, 16.0)
+		var floor_rect: Rect2 = Rect2(left, -14.0, deck_right() - left, 16.0)
 		(_shape.shape as RectangleShape2D).size = floor_rect.size
 		_body.position = floor_rect.get_center()
 	_shape.set_deferred("disabled", not on)
@@ -65,7 +81,11 @@ func _draw() -> void:
 	if Ship.HAS_CRANE or not docked:
 		for k: int in rope.size() - 1:
 			preload("res://art.gd").rope(self, rope[k], rope[k + 1], 5.0)
-	if _picture != null:
+	if island:
+		if _island == null:
+			_island = load("res://pictures/island.png")
+		draw_texture_rect(_island, ISLAND_PICTURE, false)
+	elif _picture != null:
 		draw_texture_rect(_picture, PICTURE, false)
 	if not docked:
 		return

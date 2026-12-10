@@ -12,12 +12,13 @@ signal broke_loose(crate: RigidBody2D)
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
 ## PARCEL is a patron's sealed crate and SHIP_PLANS the plans for a bigger ship: both are kept whole, never unpacked.
 ## MODULE is a room cut from a wreck (modules.gd), whole in its frame, to install below deck.
-enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS, MODULE }
+enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS, MODULE, ORE, CRYSTAL }
 
-const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans", "module"]
+const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans", "module", "ore", "crystal"]
 const SIZES: Array[Vector2] = [
 	Vector2(50, 46), Vector2(40, 42), Vector2(58, 40), Vector2(52, 52), Vector2(54, 46), Vector2(46, 40),
 	Vector2(84, 90), Vector2(88, 94), Vector2(70, 70), Vector2(76, 60), Vector2(64, 52), Vector2(56, 48), Vector2(80, 46), Vector2(88, 80),
+	Vector2(56, 53), Vector2(50, 56),
 ]
 ## What's in each crate from the wreck.
 const INSIDE: Dictionary[Kind, Dictionary] = {
@@ -27,14 +28,20 @@ const INSIDE: Dictionary[Kind, Dictionary] = {
 	Kind.FINDS: {},
 	# Kept whole: what's inside isn't yours to open.
 	Kind.PARCEL: {}, Kind.SHIP_PLANS: {}, Kind.MODULE: {},
+	# Off the islands: a lump of iron ore the yard takes as scrap, and amber crystals the chandler buys.
+	Kind.ORE: {"scrap": 6}, Kind.CRYSTAL: {"crystal": 2},
 }
+## The things off an island are drawn as themselves, not in a crate.
+const LUMPS: Dictionary[Kind, String] = {Kind.ORE: "res://pictures/things/ore.png", Kind.CRYSTAL: "res://pictures/things/crystal.png"}
+static var _lumps: Dictionary = {}
 ## Everything solid, the player and the boiler, but not the grating over the hold's hatch.
 const MASK := 1 | 2 | 4 | 8 | 16
 ## Seconds of trembling before each one gives way. Different, so they go one after another.
-const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0, 14.0, 14.0, 15.0]
+const HOLDS_FOR: Array[float] = [9.0, 11.0, 14.0, 12.0, 13.0, 12.5, 15.0, 15.0, 15.0, 15.0, 15.0, 14.0, 14.0, 15.0, 15.0, 15.0]
 const WOOD: Array[Color] = [
 	Color("a8713f"), Color("7d8a6b"),
 	Color("6d8794"), Color("8f6a3c"), Color("5c7a72"), Color("5b6f8f"), Color("6e6258"), Color("6e6258"), Color("7a6a4a"), Color("5a606e"), Color("4a5f86"), Color("8a5a3a"), Color("6a7f9a"), Color("7a6a5a"),
+	Color("5a5a62"), Color("c89a6a"),
 ]
 
 var kind: Kind = Kind.APPLES
@@ -195,6 +202,10 @@ func describe() -> String:
 		return "Sealed crate"
 	if kind == Kind.SHIP_PLANS:
 		return "Ship plans"
+	if kind == Kind.ORE:
+		return "Lump of iron ore (%d scrap)" % contents.get("scrap", 0)
+	if kind == Kind.CRYSTAL:
+		return "Amber crystals (%d)" % contents.get("crystal", 0)
 	if kind == Kind.MODULE:
 		var m: Array = preload("res://modules.gd").from_tag(tag)
 		return preload("res://modules.gd").words(m[0], m[1]) if not m.is_empty() else "A room"
@@ -221,12 +232,23 @@ func inside_words() -> PackedStringArray:
 const STORE_WORDS: Dictionary[String, String] = {
 	"scrap": "scrap", "pipe": "pipe", "part": "repair parts", "boiler": "the boiler", "plans": "plans",
 	"drawing": "ship drawings", "sample": "air samples", "instrument": "instruments",
-	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles",
+	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles", "crystal": "crystals",
 	"tank": "the bigger tank", "propeller": "the brass propeller", "plates": "the hull plates"}
 
 
 ## A small picture of something in the stores. The everyday cargo uses the picture on its crate.
+static func lump(what: int) -> Texture2D:
+	if not _lumps.has(what):
+		_lumps[what] = load(LUMPS[what]) if ResourceLoader.exists(LUMPS[what]) else null
+	return _lumps[what]
+
+
 static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> void:
+	if what == "crystal":
+		var pic: Texture2D = lump(Kind.CRYSTAL)
+		if pic != null:
+			ci.draw_texture_rect(pic, Rect2(at - Vector2(14, 16) * s, Vector2(28, 32) * s), false)
+		return
 	var i: int = Stores.GOODS.find(what)
 	if i >= 0:
 		draw_symbol(ci, i, at, 15.0 * s)
@@ -451,6 +473,12 @@ static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: f
 	ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
 	if what == Kind.MODULE:
 		_draw_module(ci, h, tag)
+		_draw_corners(ci, h, teal)
+		return
+	if LUMPS.has(what):
+		var pic: Texture2D = lump(what)
+		if pic != null:
+			ci.draw_texture_rect(pic, Rect2(-h, full), false)
 		_draw_corners(ci, h, teal)
 		return
 	var wood: Color = WOOD[what]

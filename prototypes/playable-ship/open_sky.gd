@@ -65,7 +65,7 @@ const STORY: Array[Dictionary] = [
 
 ## Prices are for one of a thing (one apple, one pumpkin); the game always shows the whole sum, so nobody has to work
 ## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
-const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10}
+const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9}
 const KETTLE_BUYS: Dictionary[String, int] = {"fish": 5}
 const RAFT_STOCK := 3
 ## Seconds for a raft to get another crate in, of each thing it sells.
@@ -83,11 +83,27 @@ const RAFTS: Array[Dictionary] = [
 		"hello": "The Long Table feeds everybody who passes, and they net more fish than they can cook, but nothing grows down here.",
 		"sells": {"fish": 1, "bottles": 1}, "buys": {"apples": 4, "pumpkin": 22}},
 ]
+# --- Floating islands: rock held up by the heat rising under it, with iron ore and amber crystals to dig ---
+
+## Each is always there, and you tie up to it like a wreck. The line is thrown to the last thing in its list, so that
+## one is nearest the mooring post. What you dig grows back (or settles out of the gas again)
+## a while after you've gone. "at" is where her rock lies; the further and deeper, the more crystals.
+const ISLANDS: Array[Dictionary] = [
+	{"name": "Anvil Rock", "at": [-560.0, 64.0],
+		"found": "A shelf of rock is floating here on the heat coming up under it, with an old mooring post at one end and iron showing in its side.",
+		"salvage": [["ore", 540.0], ["crystal", 400.0], ["ore", 260.0], ["crystal", 110.0], ["ore", -40.0], ["ore", -170.0]]},
+	{"name": "the Lantern Rock", "at": [1080.0, 30.0],
+		"found": "A rock is floating down here in the deep, glowing amber where crystals have grown out of it.",
+		"salvage": [["crystal", 540.0], ["ore", 400.0], ["crystal", 260.0], ["crystal", 110.0], ["ore", -40.0], ["crystal", -170.0]]},
+]
+## Seconds after you've flown off before an island's ore and crystals are back.
+const ISLAND_REGROW := 240.0
+
 ## Each crate's worth, by good, as it comes out of a crate.
-const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1}
+const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1, "crystal": 2}
 ## What one and many of each good are called.
 const GOOD_WORDS: Dictionary[String, Array] = {"apples": ["apple", "apples"], "bottles": ["bottle", "bottles"],
-	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"]}
+	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"], "crystal": ["crystal", "crystals"]}
 
 
 ## "6 apples", "a pumpkin".
