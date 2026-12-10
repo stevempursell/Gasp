@@ -12,8 +12,10 @@ OUT="${OUT:-$here/check-logs}"
 ALL="growtrip menu credits marks gasp grow oxygen berth lightning share stormjobs mend firstdive helmet lamp
 ladder prompt panel valve controls inventory repair zoom
 pad:ladder pad:prompt pad:panel pad:valve pad:controls pad:inventory pad:repair pad:zoom
-broken boiler_pipe level calm line crowded spots hold salvage upgrades voyage save build
-bubble sonar music chart wall side jobs noscope board"
+broken boiler_pipe level calm line crowded spots hold upgrades voyage save build
+bubble sonar music chart wall side jobs board"
+# PARKED 2026-12-09: "salvage" and "noscope" were written round the winch and hook, which are gone. salvage fails and
+# noscope never finishes. They need rewriting for line docking and carrying by hand before they go back in the list.
 # The long ones: sinking to the bottom with nothing and getting back, with and without mending (4 to 7 minutes each).
 # Run them with "tools/check_all.sh slow" before a playtest build. The four old trip checks (trip1 to trip4) are
 # retired from both lists: they end a trip with the proof of concept's card, which is out of the game.

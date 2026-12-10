@@ -603,7 +603,7 @@ func open_junk() -> bool:
 		if c.gone() or c.kind != Crate.Kind.JUNK:
 			continue
 		if Ship.in_hold(c.position):
-			await get_to(Ship.WINCH)
+			await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 			await climb(Ship.HOLD_LADDER, false)
 		var opened: bool = await open_crate(c)
 		if not opened and Ship.in_hold(c.position) and c.position.x > Ship.HOLD_HATCH_LEFT and c.position.x < Ship.HOLD_HATCH_RIGHT:
@@ -949,16 +949,11 @@ func _carry_load(which: Callable, to_x: float) -> bool:
 		if found != null:
 			return await carry_crate(found, to_x)
 		if game.docked:
+			note("docked, but that load isn't there (wreck crates %s)" % [game._wreck_crates.values()])
 			return false
-		game.boarding = true
-		game.hands.boarding = true
-		if not await take("line"):
-			note("couldn't throw the line")
+		if not await _dock_wreck():
+			note("couldn't bring the wreck alongside")
 			return false
-		for i: int in 60:
-			if game.docked:
-				break
-			await wait(0.5)
 		await put_down()
 	return false
 
@@ -1125,8 +1120,31 @@ func open_crate(c: Crate) -> bool:
 
 ## Gets a crate out of the hold: carries it under the hatch if it isn't already, then winches it up to x.
 func winch_out(c: Crate, x: float) -> bool:
+	if not Ship.HAS_CRANE:
+		# No hook: go down for it, and bring it up the ladder over your head.
+		var l: Vector3 = Ship.LADDERS[Ship.HOLD_LADDER]
+		if not game.player.in_hold:
+			await climb(Ship.HOLD_LADDER, false)
+		if c.tied:
+			await use_crate(c, "untie")
+		for attempt: int in 3:
+			if not await pick_up(c):
+				continue
+			await run_to(l.x)
+			press("up", true)
+			await until(func() -> bool: return game.player.ladder < 0 and not game.player.in_hold and game.player.grounded, 8.0)
+			press("up", false)
+			await wait(0.2)
+			if game.player.held != c or game.player.in_hold:
+				await put_down()
+				continue
+			await run_to(x - signf(x - float(game.player.position.x)) * 30.0)
+			await put_down()
+			await wait(0.3)
+			return not Ship.in_hold(c.position) and not c.gone()
+		return false
 	if c.position.x > Ship.HOLD_HATCH_RIGHT - 34.0 or c.position.x < Ship.HOLD_HATCH_LEFT + 22.0:
-		await get_to(Ship.WINCH)
+		await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 		await climb(Ship.HOLD_LADDER, false)
 		if not await carry_crate(c, HATCH_MIDDLE):
 			note("couldn't carry the %s under the hatch (%s)" % [Crate.NAMES[c.kind], c.position.round()])
@@ -1149,7 +1167,7 @@ func _hold_check() -> void:
 	var oil: Crate = game.crates[1]
 	say(Ship.in_hold(fish.position) and Ship.in_hold(bottles.position), "two crates start in the hold")
 	await wait(1.0)
-	await get_to(Ship.WINCH)
+	await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 	say(await climb(Ship.HOLD_LADDER, false) and game.player.in_hold, "climbed down into the hold")
 	say(await carry_crate(bottles, -100.0), "carried a crate along to make room under the hatch (%s)" % bottles.position.round())
 	say(await climb(Ship.HOLD_LADDER, true) and not game.player.in_hold, "climbed out again")
@@ -1215,7 +1233,7 @@ func _salvage_check() -> void:
 	say(not game.hands.unlocked().has("room"), "the store room isn't on the build list yet")
 	say(await open_crate(got[2]), "opened the plans on the fore deck")
 	say(game.hands.unlocked().has("room"), "now the store room's on the build list")
-	await get_to(Ship.WINCH)
+	await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 	await climb(Ship.HOLD_LADDER, false)
 	say(await open_crate(got[0]), "opened the junk in the hold")
 	await climb(Ship.HOLD_LADDER, true)
@@ -1644,7 +1662,7 @@ func _panel_check() -> void:
 	await again()
 	var f: Flight = game.flight
 	var p: Node = game.hud.panel
-	await get_to(Ship.WINCH)
+	await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 	await climb(Ship.HOLD_LADDER, false)
 	var spot: Rect2 = game.ship.stores_spot()
 	await run_to(spot.get_center().x - 24.0)
@@ -2085,7 +2103,7 @@ func _crowded_check() -> void:
 		say(first == key and got_crate and lit() == key, "with a crate beside the %s, you can choose either one (%s, %s, %s)" % [key, first, got_crate, lit()])
 		await tap("grab")
 		await wait(0.6 if key == "valve" else 0.1)
-		say(holding(key) or key == "bench" and menu_open("forge") or key == "valve" and not game.flight.open_workshop or key == "scoop" and game.flight.scoop_going_out(), "and use the %s" % key)
+		say(holding(key) or key == "line" and game.player.held == null or key == "bench" and menu_open("forge") or key == "valve" and not game.flight.open_workshop or key == "scoop" and game.flight.scoop_going_out(), "and use the %s" % key)
 		await put_down()
 
 
@@ -5676,7 +5694,7 @@ func _demo_berth() -> void:
 	f = game.flight
 	f.stores.add("boiler")
 	f.tank = 50.0
-	await get_to(Ship.WINCH)
+	await get_to(Ship.WINCH if Ship.HAS_CRANE else Ship.LINE_AT)
 	await climb(Ship.HOLD_LADDER, false)
 	await run_to(Ship.BOILER_BERTHS[0].x + 120.0)
 	await wait(0.6)
