@@ -490,6 +490,17 @@ func _draw_front() -> void:
 		_front_pic = load(FRONT_FILE) if FRONT_FILE != "" and ResourceLoader.exists(FRONT_FILE) else null
 	if _front_pic != null and _painted != null:
 		_front.draw_texture_rect(_front_pic, PAINTED_AT, false)
+	elif _painted != null:
+		# No front layer painted for this ship, so at least each balloon goes over its burner's flame and pipe end.
+		for i: int in BAG_COUNT:
+			var ring: PackedVector2Array = PackedVector2Array()
+			var uvs: PackedVector2Array = PackedVector2Array()
+			for j: int in 40:
+				var a: float = TAU * float(j) / 40.0
+				var p: Vector2 = BAGS[i] + Vector2(cos(a) * BAG_SIZE[i].x, sin(a) * BAG_SIZE[i].y) * 0.96
+				ring.append(p)
+				uvs.append((p - PAINTED_AT.position) / PAINTED_AT.size)
+			_front.draw_polygon(ring, PackedColorArray([Color.WHITE]), uvs, _painted)
 
 
 func _burner_at(s: float) -> Vector2:

@@ -150,7 +150,8 @@ func _draw_hull_bar() -> void:
 	draw_rect(bar, Color("2e2a26"))
 	var col: Color = Color("dba54e") if integrity > 0.5 else Color("d2603f").lerp(CREAM, 0.25 + 0.25 * sin(_t * 6.0))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(integrity, 0.0, 1.0), bar.size.y)), col)
-	draw_string(_font, Vector2(16.0, y + 8.0), "Hull", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
+	# With no oxygen bar above it, the word sits lower so it clears the flame.
+	draw_string(_font, Vector2(16.0, y + (8.0 if air_tank >= 0.0 else 11.0)), "Hull", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
 
 
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
