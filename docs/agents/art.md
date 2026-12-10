@@ -18,6 +18,9 @@ goal: the "right side" Steve picked, painted from the render, not the render wit
 framing a room must look part of the hull: her own top plank runs over the hold and the posts tuck under it. The
 method, scripts and renders are in `art/blender/` (see its README).
 
+This is for new ships and their parts, and for rooms. Ships that already have a painting keep it: a whole-ship
+Second Wind trial (`art/blender/second_wind_full.py`) showed no gain in redrawing them (Steve, 2026-12-10).
+
 ## What the new plan needs painted (from 2026-12-10)
 Steve approved the open-sky progression plan, and [its art section](../progression-proposal.md) says what's wanted. Each
 ship is painted once, and rooms are separate pieces that drop into fixed slots, so no hull is ever generated or redrawn.

@@ -69,3 +69,11 @@ fitted through her painting: about game y 38 amidships, rising to 25 at the bow.
 - All 28 room pictures (7 rooms by 4 classes) and the empty bay are done this way. Gemini's originals and what was
   sent are in `renders/kit/`; the class D pictures the upgrades started from are in `renders/kit/src/`.
 - The `_damaged` pictures are still the old ones; the game doesn't draw them yet.
+
+## The whole ship (2026-12-10): for new ships only
+
+`second_wind_full.py` adds her deck fittings and balloon to the model, and `renders/full/` holds what Gemini painted
+from it. With her own painting as the style reference Gemini just copied that painting. With only a small swatch it
+followed the model, but it also copied the model's rough shapes (a square net, a flat roof) and dropped the hold's
+rooms. Steve: existing ships keep their paintings, and only their rooms are redone. New ships are modelled with
+care and painted this way, with parts that must stay exact (rooms) painted on their own.
