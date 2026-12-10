@@ -760,6 +760,12 @@ func _process(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 3.5)
 	var real: float = dt / maxf(0.01, Engine.time_scale)
 	_christen_age += real
+	if not get_tree().paused:
+		_objective_open = maxf(0.0, _objective_open - real)
+		if InputMap.has_action("objective") and Input.is_action_just_pressed("objective"):
+			_objective_pinned = not _objective_pinned
+			if not _objective_pinned:
+				_objective_open = 0.0
 	_t += real
 	if not get_tree().paused:
 		# A message that arrives while a new ship's name is up waits its turn.
@@ -1262,6 +1268,32 @@ func _draw_beacon() -> void:
 		var where: String = " and ".join([side, up].filter(func(w: String) -> bool: return w != ""))
 		words += " Its light is %s." % (where if where != "" else "right here")
 	if words == "":
+		return
+	# What to do next opens by itself when it changes, then tucks away behind a "!" until you ask for it.
+	var key: String = objective if objective != "" else beacon_words
+	if key != _objective_key:
+		_objective_key = key
+		_objective_open = OBJECTIVE_TIME
+	if _objective_open <= 0.0 and not _objective_pinned and pin == "":
+		var card: Rect2 = Rect2(size.x - 18.0 - 54.0, line_y, 54.0, 26.0)
+		boxes.append(card)
+		_round_box(card, Color(0.09, 0.085, 0.11, 0.72), 6)
+		draw_circle(card.position + Vector2(14, 13), 9.0, AMBER)
+		draw_string(_font, card.position + Vector2(11.0, 19.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
+		draw_rect(Rect2(card.position + Vector2(29, 5), Vector2(18, 16)), Color(CREAM, 0.9))
+		draw_string(_font, card.position + Vector2(33.0, 18.0), "O", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+		if not scope_unlocked and show_beacon:
+			# With no scope, the way to the wreck's light stays up in a few words.
+			var off2: Vector2 = Vector2(goal.x - flight.x, goal.y - flight.height)
+			var bits: Array[String] = []
+			if absf(off2.x) > 25.0:
+				bits.append("ahead" if off2.x > 0.0 else "behind")
+			if absf(off2.y) > 8.0:
+				bits.append("higher" if off2.y > 0.0 else "lower")
+			var short: String = "Beacon: " + (", ".join(bits) if not bits.is_empty() else "right here")
+			var sw: float = _text_width(short, 14)
+			var sp: Vector2 = Vector2(card.position.x - 10.0 - sw, line_y + 4.0)
+			_sky_text(short, sp, 14, CREAM, Rect2(sp, Vector2(sw, 18.0)))
 		return
 	var rows: Array[String] = _lines(words, 15, 330.0)
 	if pin != "":
@@ -2040,6 +2072,10 @@ var _logbook_close: Button
 var objective: String = ""
 ## The card pinned on the blueprint wall and how far along it is. It goes under the objective.
 var pin: String = ""
+const OBJECTIVE_TIME := 9.0
+var _objective_key: String = ""
+var _objective_open: float = 0.0
+var _objective_pinned: bool = false
 ## The pages you've brought home: {"name", "text"} each.
 var log_pages: Array[Dictionary] = []
 ## The words under the end card: "Carry on" once the voyage goes on, "Start again" in the checks.

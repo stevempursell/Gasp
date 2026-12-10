@@ -252,6 +252,8 @@ func _add_controls() -> void:
 	_bind("mend", [KEY_F], [JOY_BUTTON_RIGHT_STICK], JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_bind("inventory", [KEY_TAB, KEY_I], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind("logbook", [KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])
+	# Opens and shuts the note of what to do next, which otherwise tucks itself behind its "!".
+	_bind("objective", [KEY_O], [JOY_BUTTON_DPAD_RIGHT])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])

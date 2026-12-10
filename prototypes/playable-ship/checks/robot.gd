@@ -5691,6 +5691,9 @@ func _demo_wind() -> void:
 	game.player.position.x = Ship.CRANK_LEFT.x
 	await wait(0.8)
 	await shot("wind-01b-crank")
+	# Long enough for the note of what to do next to tuck itself away.
+	await wait(10.0)
+	await shot("wind-01c-note-tucked")
 	await take_wheel()
 	await wait(1.0)
 	await shot("wind-02-wheel")
