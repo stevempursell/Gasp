@@ -423,6 +423,7 @@ func toggle_menu() -> void:
 
 
 func _build_menu() -> void:
+	_theme_buttons()
 	_menu = PanelContainer.new()
 	_menu.visible = false
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -447,6 +448,28 @@ func _build_menu() -> void:
 		toggle_menu()
 		title_chosen.emit())
 	_quit_button = _button(list, "Quit to desktop", _on_quit_pressed)
+
+
+## Every button in every menu is the same painted walnut plank: brighter under the pointer, darker when pressed.
+func _theme_buttons() -> void:
+	if not ResourceLoader.exists("res://pictures/hud/button.png"):
+		return
+	var t: Theme = Theme.new()
+	var tex: Texture2D = load("res://pictures/hud/button.png")
+	for state: Array in [["normal", Color(0.86, 0.86, 0.9)], ["hover", Color(1.12, 1.06, 0.96)], ["pressed", Color(0.7, 0.68, 0.7)], ["disabled", Color(0.5, 0.5, 0.56, 0.7)]]:
+		var sb: StyleBoxTexture = StyleBoxTexture.new()
+		sb.texture = tex
+		sb.set_texture_margin_all(16.0)
+		sb.modulate_color = state[1]
+		sb.set_content_margin_all(8.0)
+		sb.content_margin_left = 16.0
+		sb.content_margin_right = 16.0
+		t.set_stylebox(String(state[0]), "Button", sb)
+	t.set_color("font_color", "Button", Color("f2e6c8"))
+	t.set_color("font_hover_color", "Button", Color("fff6dc"))
+	t.set_color("font_focus_color", "Button", Color("fff6dc"))
+	t.set_color("font_pressed_color", "Button", Color("e9b84e"))
+	theme = t
 
 
 func _button(list: VBoxContainer, text: String, action: Callable) -> Button:

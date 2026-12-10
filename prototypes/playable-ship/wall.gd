@@ -126,8 +126,7 @@ func _draw() -> void:
 	var s: float = minf(1.0, minf(size.x / (board.x + 20.0), size.y / (board.y + 20.0)))
 	var origin: Vector2 = (size - board * s) * 0.5
 	draw_set_transform(origin, 0.0, Vector2.ONE * s)
-	draw_rect(Rect2(Vector2.ZERO, board).grow(4.0), BRASS)
-	draw_rect(Rect2(Vector2.ZERO, board), Color("2a2230"))
+	draw_style_box(preload("res://hud.gd").plate(), Rect2(Vector2.ZERO, board).grow(14.0))
 	_words("Blueprints", Vector2(GAP, 8.0), 26, GOLD)
 	# What you've found so far.
 	var x: float = 190.0

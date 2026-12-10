@@ -3871,8 +3871,10 @@ func _dock_wreck() -> bool:
 	game.hands.boarding = true
 	game.winch.board_mode = true
 	game.air_in_checks = true
-	await _beside_wreck()
-	await wait(2.0)
+	# A ship that flew here is already parked, trimmed for what she carries. Only one that didn't is put beside it.
+	if not game.hands.wreck_close():
+		await _beside_wreck()
+		await wait(2.0)
 	if not await take("winch"):
 		return false
 	await wait(0.3)
