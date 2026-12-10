@@ -85,7 +85,7 @@ func _ready() -> void:
 		_skyline = load("res://pictures/city/skyline.png")
 	if ResourceLoader.exists("res://pictures/city/upper.png"):
 		_upper = load("res://pictures/city/upper.png")
-	for i: int in 8:
+	for i: int in 14:
 		var path: String = "res://pictures/city/person_%d.png" % i
 		if ResourceLoader.exists(path):
 			_people.append(load(path))
@@ -111,7 +111,7 @@ func _ready() -> void:
 	_bubble.size = BUBBLE.size
 	# Fine and faint, so up close it is a shimmer over the street and not a pattern across it.
 	_bubble.pixel = 2.0
-	_bubble.modulate = Color(1, 1, 1, 0.22)
+	_bubble.modulate = Color(1, 1, 1, 0.14)
 	_bubble.position = BUBBLE.get_center()
 	add_child(_bubble)
 	_people_out()
@@ -131,11 +131,6 @@ func _people_out() -> void:
 	for i: int in range(3, _people.size()):
 		var x: float = rng.randf_range(236.0, QUAY_RIGHT - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
-	# A few more of the same faces further along, so the place feels lived in.
-	for i: int in [4, 7, 3, 6]:
-		if i < _people.size():
-			var x2: float = rng.randf_range(500.0, QUAY_RIGHT - 80.0)
-			_folk.append({"who": i, "x": x2, "home": x2, "roam": rng.randf_range(200.0, 600.0), "v": 0.0, "wait": rng.randf_range(0.0, 6.0), "face": -1.0})
 
 
 func _process(dt: float) -> void:

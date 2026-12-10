@@ -1666,6 +1666,7 @@ func _step_city(dt: float) -> void:
 		_city.visible = absf(off.x) < 9000.0 and absf(off.y) < 5000.0
 		var bow: Vector2 = off - Vector2(Ship.DECK_RIGHT, 0.0)
 		hands.city_close = not grappled and bow.x > -200.0 and bow.x < City.REACH.x and absf(bow.y) < City.REACH.y
+		_fend_off_city(off)
 		if hands.city_close and absf(flight.speed) < flight.full_speed() * 0.5:
 			_tell("city", "That's %s. Stop beside its pier and throw the line from the bow, and they'll haul you in." % City.NAME, 7.0)
 		return
@@ -1683,6 +1684,35 @@ func _step_city(dt: float) -> void:
 	if docked:
 		flight.lean = lerpf(flight.lean, 0.0, 1.0 - exp(-4.0 * dt))
 		flight.lean_v = 0.0
+
+
+## The city is solid. A ship that would fly into it is eased back out the nearest way by the harbour's fenders.
+func _fend_off_city(off: Vector2) -> void:
+	var town: Rect2 = Rect2(off + Vector2(-30.0, -1500.0), Vector2(City.QUAY_RIGHT + 60.0, 1900.0))
+	var hull: Rect2 = Rect2(Ship.DECK_LEFT - 60.0, -420.0, Ship.DECK_RIGHT - Ship.DECK_LEFT + 60.0, 700.0)
+	if not town.intersects(hull):
+		return
+	# How far she'd have to move each way to be clear: left, right, up, down.
+	var left: float = hull.end.x - town.position.x
+	var right: float = town.end.x - hull.position.x
+	var up: float = hull.end.y - town.position.y
+	var down: float = town.end.y - hull.position.y
+	var least: float = minf(minf(left, right), minf(up, down))
+	if least == left:
+		flight.x -= left / T.UNIT
+		flight.speed = minf(flight.speed, 0.0)
+		flight.set_speed = minf(flight.set_speed, 0.0)
+	elif least == right:
+		flight.x += right / T.UNIT
+		flight.speed = maxf(flight.speed, 0.0)
+		flight.set_speed = maxf(flight.set_speed, 0.0)
+	elif least == up:
+		flight.height += up / T.UNIT
+		flight.climb_speed = maxf(flight.climb_speed, 0.0)
+	else:
+		flight.height -= down / T.UNIT
+		flight.climb_speed = minf(flight.climb_speed, 0.0)
+	_tell("city_fender", "%s's fenders eased you off. Stop beside the pier and throw the line from the bow." % City.NAME, 6.0)
 
 
 func _grapple_city() -> void:
