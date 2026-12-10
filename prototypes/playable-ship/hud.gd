@@ -51,6 +51,7 @@ const LABELS: Dictionary[String, Array] = {
 	"choose": ["W S", "D-pad", "D-pad"],
 	"inventory": ["Tab", "LB", "L1"],
 	"logbook": ["L", "RB", "R1"],
+	"objective": ["O", "Pad >", "Pad >"],
 }
 ## Which way to push the stick. Its picture has an arrow for each one.
 const STICK_WAYS: Dictionary[String, Array] = {
@@ -1275,13 +1276,20 @@ func _draw_beacon() -> void:
 		_objective_key = key
 		_objective_open = OBJECTIVE_TIME
 	if _objective_open <= 0.0 and not _objective_pinned and pin == "":
-		var card: Rect2 = Rect2(size.x - 18.0 - 54.0, line_y, 54.0, 26.0)
+		var card: Rect2 = Rect2(size.x - 16.0 - 96.0, line_y, 96.0, 44.0)
 		boxes.append(card)
-		_round_box(card, Color(0.09, 0.085, 0.11, 0.72), 6)
-		draw_circle(card.position + Vector2(14, 13), 9.0, AMBER)
-		draw_string(_font, card.position + Vector2(11.0, 19.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
-		draw_rect(Rect2(card.position + Vector2(29, 5), Vector2(18, 16)), Color(CREAM, 0.9))
-		draw_string(_font, card.position + Vector2(33.0, 18.0), "O", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+		if ResourceLoader.exists("res://pictures/hud/note.png"):
+			# The painted wooden card has its "!" on the left, and the key that opens it goes on the right.
+			draw_texture_rect(_pic("note"), card, false)
+		else:
+			_round_box(card, Color(0.09, 0.085, 0.11, 0.72), 6)
+			draw_circle(card.position + Vector2(24, 22), 14.0, AMBER)
+			draw_string(_font, card.position + Vector2(19.0, 31.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+		# The key or button that opens it, as it is on whatever the player is holding.
+		var iw: float = _icon_width("objective")
+		draw_set_transform(card.position + Vector2(62.0, 22.0), 0.0, Vector2.ONE * minf(0.85, 44.0 / maxf(iw, 1.0)))
+		_draw_icon("objective", Vector2(-iw * 0.5, 0.0))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if not scope_unlocked and show_beacon:
 			# With no scope, the way to the wreck's light stays up in a few words.
 			var off2: Vector2 = Vector2(goal.x - flight.x, goal.y - flight.height)
@@ -1292,7 +1300,7 @@ func _draw_beacon() -> void:
 				bits.append("higher" if off2.y > 0.0 else "lower")
 			var short: String = "Beacon: " + (", ".join(bits) if not bits.is_empty() else "right here")
 			var sw: float = _text_width(short, 14)
-			var sp: Vector2 = Vector2(card.position.x - 10.0 - sw, line_y + 4.0)
+			var sp: Vector2 = Vector2(card.position.x - 10.0 - sw, line_y + 13.0)
 			_sky_text(short, sp, 14, CREAM, Rect2(sp, Vector2(sw, 18.0)))
 		return
 	var rows: Array[String] = _lines(words, 15, 330.0)
