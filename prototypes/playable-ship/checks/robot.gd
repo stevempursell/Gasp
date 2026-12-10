@@ -5700,6 +5700,8 @@ func _demo_wind() -> void:
 ## Record it with --write-movie.
 func _demo_film() -> void:
 	game.filming = true
+	# As a player starts: no sonar set, so no scope and no gramophone on deck.
+	game.scope_at_start = false
 	game.air_in_checks = true
 	game.lightning_in_checks = true
 	game.bands_in_checks = true

@@ -1636,7 +1636,16 @@ func _draw_sonar() -> void:
 	var at: Vector2 = SONAR
 	var painted: Texture2D = _prop("sonar")
 	if painted != null:
-		draw_texture_rect(painted, Rect2(at.x - 13.5, at.y - 66.0, 27.0, 66.0), false)
+		# The box stands still and the horn swings slowly from side to side, listening.
+		var box: Rect2 = Rect2(at.x - 13.5, at.y - 66.0, 27.0, 66.0)
+		var cut: float = 0.52
+		var tw: float = float(painted.get_width())
+		var th: float = float(painted.get_height())
+		draw_texture_rect_region(painted, Rect2(box.position.x, box.position.y + box.size.y * cut, box.size.x, box.size.y * (1.0 - cut)), Rect2(0.0, th * cut, tw, th * (1.0 - cut)))
+		var neck: Vector2 = box.position + Vector2(box.size.x * 0.42, box.size.y * cut)
+		draw_set_transform(_fit_off + neck * _fit_scale, sin(_t * 0.9) * 0.16, Vector2.ONE * _fit_scale)
+		draw_texture_rect_region(painted, Rect2(box.position.x - neck.x, box.position.y - neck.y, box.size.x, box.size.y * cut + 0.5), Rect2(0.0, 0.0, tw, th * cut + 2.0))
+		draw_set_transform(_fit_off, 0.0, Vector2.ONE * _fit_scale)
 		# The green glass, with its sweep going round.
 		var glass: Vector2 = at + Vector2(3.5, -13.5)
 		draw_line(glass, glass + Vector2.from_angle(_t * 1.6) * 4.5, Color("c8ffe6"), 1.2)
