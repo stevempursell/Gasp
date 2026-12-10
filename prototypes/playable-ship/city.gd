@@ -57,6 +57,8 @@ var _skyline: Texture2D
 var _upper: Texture2D
 var _shaft: Texture2D
 var _people: Array[Texture2D] = []
+## Each person's four walking frames in a row, or null for somebody with none painted.
+var _walks: Array[Texture2D] = []
 var _folk: Array[Dictionary] = []
 var _body: StaticBody2D
 var _shape: CollisionShape2D
@@ -89,6 +91,8 @@ func _ready() -> void:
 		var path: String = "res://pictures/city/person_%d.png" % i
 		if ResourceLoader.exists(path):
 			_people.append(load(path))
+			var walk: String = "res://pictures/city/person_%d_walk.png" % i
+			_walks.append(load(walk) if ResourceLoader.exists(walk) else null)
 	_body = StaticBody2D.new()
 	_body.collision_layer = Ship.L_WALL
 	_body.collision_mask = 0
@@ -127,7 +131,7 @@ func _people_out() -> void:
 	rng.seed = 7
 	# The harbourmaster, the shipwright and the engineer keep to their own stalls.
 	for i: int in 3:
-		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 38.0, "home": float(SERVICES[i]["x"]) + 38.0, "roam": 14.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
+		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 56.0, "home": float(SERVICES[i]["x"]) + 56.0, "roam": 10.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
 	for i: int in range(3, _people.size()):
 		var x: float = rng.randf_range(236.0, QUAY_RIGHT - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
@@ -234,7 +238,20 @@ func _draw_people() -> void:
 		var k: float = 0.178
 		var size: Vector2 = Vector2(tex.get_width(), tex.get_height()) * k
 		var walking: bool = float(f["v"]) != 0.0
-		# A walker rocks from foot to foot, and somebody standing just breathes.
+		var strip: Texture2D = _walks[int(f["who"])] if int(f["who"]) < _walks.size() else null
+		if walking and strip != null:
+			# Painted steps: four frames, with a small dip on each footfall.
+			# The frame comes from where they are, so feet never slide: one full stride every 44 units.
+			var beat: float = absf(float(f["x"])) / 11.0
+			var frame: int = int(beat) % 4
+			if float(f["face"]) < 0.0:
+				frame = 3 - frame
+			var cell: float = float(strip.get_width()) / 4.0
+			var wide: float = cell * k
+			draw_set_transform(Vector2(float(f["x"]), -absf(sin(beat * PI)) * 0.8), 0.0, Vector2(float(f["face"]), 1.0))
+			draw_texture_rect_region(strip, Rect2(-wide * 0.5, -size.y, wide, size.y), Rect2(cell * float(frame), 0.0, cell, float(strip.get_height())))
+			continue
+		# Somebody standing just breathes, and anyone with no steps painted rocks from foot to foot.
 		var step: float = sin(_t * 9.0 + float(f["home"])) if walking else 0.0
 		var bob: float = -absf(step) * 2.2 if walking else sin(_t * 1.6 + float(f["home"])) * 0.6
 		var at: Vector2 = Vector2(float(f["x"]), bob)
