@@ -746,7 +746,9 @@ func _process(dt: float) -> void:
 	_christen_age += real
 	_t += real
 	if not get_tree().paused:
-		_message_left = maxf(0.0, _message_left - real)
+		# A message that arrives while a new ship's name is up waits its turn.
+		if _christen_age >= CHRISTEN_TIME:
+			_message_left = maxf(0.0, _message_left - real)
 		_alert_left = maxf(0.0, _alert_left - real)
 		_stores_left = maxf(0.0, _stores_left - real)
 	_message_age += real
@@ -792,7 +794,8 @@ func _draw() -> void:
 			else:
 				if not tidy or not labels.is_empty():
 					_draw_bar()
-				_draw_message()
+				if _christen_age >= CHRISTEN_TIME:
+					_draw_message()
 				if _stores_left > 0.0 and stores != null and _christen_age >= CHRISTEN_TIME:
 					draw_stores(stores, Vector2(232, size.y - 170.0))
 			_draw_choice()
