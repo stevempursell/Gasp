@@ -150,6 +150,8 @@ var rooms: Array[Dictionary] = []
 var fittings: Dictionary = {}
 ## The ember gas in her tank, how hard it's burning (0 to 1), and how fast it's coming in a second.
 var ember: float = 0.0
+## How far out she is in the open sky, from 0 by the city to 1 at the far edge. The weather's rougher out there.
+var far: float = 0.0
 var boost: float = 0.0
 var flow_ember: float = 0.0
 ## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
@@ -725,6 +727,7 @@ func _feel_storm(dt: float) -> void:
 		scoop_knocked = true
 	# Going faster, going deeper, or leaving the scoop out makes a hit worse.
 	var hard: float = 0.5 + 0.5 * absf(speed) / full_speed() + 0.35 * scoop_out + 0.4 * in_storm()
+	hard *= 1.0 + T.FAR_ROUGH * far
 	beating += rough * hard * dt
 	if beating > breaks_at() and safe_left <= 0.0:
 		_break_something(zone)
@@ -842,6 +845,26 @@ func reach(goal_x: float) -> float:
 		# With the tank emptied into the balloons, the ship is a bit lighter too.
 		top = height_with(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)
 	return top
+
+
+## The least heat in the tank that would still get her up to a place this far across, or -1 if even a full tank
+## wouldn't. It allows for what reach() does.
+func heat_to_reach(goal: Vector2) -> float:
+	var keep: float = tank
+	tank = tank_holds()
+	if reach(goal.x) < goal.y:
+		tank = keep
+		return -1.0
+	var lo: float = 0.0
+	var hi: float = tank_holds()
+	for i: int in 12:
+		tank = (lo + hi) * 0.5
+		if reach(goal.x) >= goal.y:
+			hi = tank
+		else:
+			lo = tank
+	tank = keep
+	return hi
 
 
 ## The same, if everything broken had been replaced. It doesn't allow for the heat that would take.

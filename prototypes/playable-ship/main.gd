@@ -1875,6 +1875,7 @@ func _moor() -> void:
 
 func _dock_city() -> void:
 	_moor()
+	_home_warned = 0
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
 	_bump(0.2)
@@ -2711,6 +2712,7 @@ func _job_done(key: String) -> void:
 
 
 func _step_sky(dt: float) -> void:
+	_step_home(dt)
 	_step_random(dt)
 	_step_trade(dt)
 	_step_islands(dt)
@@ -3564,6 +3566,43 @@ func _buy(good: String) -> String:
 	flight.stores.add(good, int(OpenSky.CRATE_OF[good]))
 	_sounds.play("clink", 0.5, 1.3)
 	return "They've passed a crate of %s across, and it's in your hold." % OpenSky.goods_word(good)
+
+
+# --- Getting home: the tank is how far you can go ---
+
+var _home_wait: float = 0.0
+var _home_need: float = -1.0
+## 1 once you've been told you're getting near the heat it takes to get home, 2 once you're past it. Back to 0 at the city.
+var _home_warned: int = 0
+
+
+## How far out she is sets how rough the weather is, and her heat sets how far she can go and still get home.
+func _step_home(dt: float) -> void:
+	flight.far = clampf(absf(flight.x - City.AT.x) / T.FAR_EDGE, 0.0, 1.0)
+	if at_city:
+		_home_need = -1.0
+		hud.home_heat = -1.0
+		return
+	_home_wait -= dt
+	if _home_wait <= 0.0:
+		_home_wait = 0.25
+		_home_need = flight.heat_to_reach(City.AT)
+	var holds: float = maxf(flight.tank_holds(), 0.001)
+	hud.home_heat = _home_need / holds if _home_need > 0.0 else (1.0 if _home_need < 0.0 else -1.0)
+	if _home_need <= 0.0 and _home_need != -1.0:
+		return
+	if _home_need > 0.0 and flight.far > 0.2:
+		_tell("home_heat", "The pale mark on her heat bar is what it'd take to get her home to %s from here. The further out you go, the more it is, and the rougher the weather gets." % City.NAME, 9.0)
+	var short: bool = _home_need < 0.0 or flight.tank < _home_need
+	if short and _home_warned < 2 and flight.flow_scoop < 0.01:
+		_home_warned = 2
+		hud.say("She hasn't the heat left to get home to %s from here. Find a current and scoop it before you go any further." % City.NAME, 8.0)
+		_sounds.play("bell", 0.4, 0.7)
+	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25:
+		_home_warned = 1
+		hud.say("She's getting near the heat it'd take to get home. Turn back soon, or scoop a current.", 7.0)
+	elif not short and flight.tank > _home_need * 1.6:
+		_home_warned = 0
 
 
 # --- Floating islands ---

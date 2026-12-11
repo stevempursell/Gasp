@@ -7198,3 +7198,58 @@ func _caches_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## How far you can go: out in the open sky the weather hits harder the further you are from the city, and a mark on
+## the heat bar shows the heat it'd take to get home, with a warning when you're getting near it or past it.
+func _demo_faraway() -> void:
+	const City := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	say(game.hud.home_heat < 0.0, "tied up at the city there's no mark for getting home")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	f.x = 300.0
+	f.height = 60.0
+	f.tank = f.tank_holds()
+	await wait(0.6)
+	var near: float = f.heat_to_reach(City.AT)
+	say(f.far > 0.1 and f.far < 0.3, "a little way out she's a little way from home (%.2f)" % f.far)
+	say(game.hud.home_heat > 0.0 and game.hud.home_heat < 1.0, "the heat bar marks what it'd take to get home (%.2f)" % game.hud.home_heat)
+	f.x = 1100.0
+	f.height = 30.0
+	await wait(0.6)
+	say(f.far > 0.8, "far out she's near the edge (%.2f)" % f.far)
+	var far: float = f.heat_to_reach(City.AT)
+	say(far > near * 1.3, "and getting home takes more heat (%.0f to %.0f)" % [near, far])
+	say(game._told.has("home_heat"), "the first time, you're told what the mark means")
+	await shot("mark")
+	# The weather's rougher out here: the same patch beats her harder.
+	var hard_far: float = 1.0 + T.FAR_ROUGH * f.far
+	say(hard_far > 1.6, "far out the weather hits her harder (%.2f times)" % hard_far)
+	# Running low.
+	f.tank = far * 1.15
+	f.flow_scoop = 0.0
+	await wait(0.5)
+	say(String(game.hud._message).contains("near the heat it'd take to get home"), "getting near it, you're warned (%s)" % game.hud._message)
+	f.tank = far * 0.6
+	await wait(0.5)
+	say(String(game.hud._message).contains("hasn't the heat left to get home"), "past it, you're told to scoop (%s)" % game.hud._message)
+	await shot("short")
+
+
+func _faraway_check() -> void:
+	await _demo_faraway()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

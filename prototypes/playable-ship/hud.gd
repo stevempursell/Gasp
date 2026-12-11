@@ -98,6 +98,9 @@ var air_tank_filling: bool = false
 ## The ember gas tank, from 0 to 1, or -1 if she has none: a rose bar with stripes under the hull. Filling, it
 ## glints; burning, it flickers.
 var ember: float = -1.0
+## In the open sky, the heat it'd take to get her home from here as a share of her tank, or -1 out of the open sky.
+## It's a pale mark on the heat bar.
+var home_heat: float = -1.0
 var ember_filling: bool = false
 var ember_burning: bool = false
 var air_stale: bool = false
@@ -1251,6 +1254,15 @@ func _draw_fed() -> void:
 	var k: float = clampf(flight.tank / maxf(flight.tank_holds(), 0.001), 0.0, 1.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), Color("e09a3c"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 3.0)), Color("ffd98a", 0.7))
+	if home_heat > 0.0:
+		# The heat she needs to get home: below it the bar goes red.
+		var hx: float = bar.position.x + bar.size.x * clampf(home_heat, 0.0, 1.0)
+		if k < home_heat:
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), Color("d2603f", 0.55 + 0.3 * sin(_t * 5.0)))
+		draw_line(Vector2(hx, bar.position.y - 4.0), Vector2(hx, bar.end.y + 4.0), INK, 4.0)
+		draw_line(Vector2(hx, bar.position.y - 4.0), Vector2(hx, bar.end.y + 4.0), CREAM, 2.0)
+		# A little roof over it: home.
+		draw_colored_polygon(PackedVector2Array([Vector2(hx - 5.0, bar.position.y - 3.0), Vector2(hx, bar.position.y - 8.0), Vector2(hx + 5.0, bar.position.y - 3.0)]), CREAM)
 	# What's in the hold that you reach for most: scrap, food and jars of air.
 	var st: Stores = flight.stores
 	var food: int = st.count["apples"] + st.count["fish"] + st.count["pumpkin"]
