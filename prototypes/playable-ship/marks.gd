@@ -70,6 +70,7 @@ static func fit(mark: int) -> void:
 	Ship.BEST_CLASS = ""
 	Ship.HOLD_SPACE = 4.0
 	Ship.FITTINGS = []
+	Ship.GATE_LEN = 80.0
 	Flight.EMBER_HOLDS = 0.0
 	Flight.FOUL_HOLDS = 0.0
 	SHIPS[which].fit()

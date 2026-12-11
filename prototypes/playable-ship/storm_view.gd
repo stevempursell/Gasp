@@ -532,6 +532,7 @@ func _draw_gas() -> void:
 		var img: Image = grid.image()
 		if _gas_picture == null:
 			_gas_picture = ImageTexture.create_from_image(img)
+			(_gas.material as ShaderMaterial).set_shader_parameter("cells", Vector2(img.get_width(), img.get_height()))
 		else:
 			_gas_picture.update(img)
 	var width: float = T.STORM_WIDTH

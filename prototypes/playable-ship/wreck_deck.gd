@@ -90,7 +90,8 @@ func _draw() -> void:
 	if not docked:
 		return
 	# The gangplank: boards from the ship's bow to the wreck's deck, with a rope rail.
-	var a: Vector2 = Vector2(Ship.DECK_RIGHT + 20.0 - position.x, -14.0)
+	# It starts where the ship's bow gate, folded down, ends.
+	var a: Vector2 = Vector2(Ship.DECK_RIGHT + Ship.GATE_LEN - 14.0 - position.x, -14.0)
 	var b: Vector2 = Vector2(DECK_LEFT + 30.0, -14.0)
 	draw_line(a + Vector2(0, 5), b + Vector2(0, 5), Color("2a1d22"), 12.0)
 	draw_line(a + Vector2(0, 4), b + Vector2(0, 4), Color("8a6a4a"), 8.0)

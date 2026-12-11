@@ -4557,6 +4557,7 @@ func _demo_city() -> void:
 	await run_to(dock.x + 300.0, 20.0)
 	await wait(0.5)
 	say(not game.player.outside and not game.player.overboard, "ashore on the pier, breathing the city's air (%s)" % game.player.position.round())
+	say(game.ship.gate > 0.99, "tied up, her bow gate is folded down onto the pier, and that's how you got ashore")
 	await shot("pier")
 	await run_to(dock.x + 305.0, 20.0)
 	await wait(0.4)
@@ -7430,6 +7431,21 @@ func _safetyline_check() -> void:
 				count += 1
 			was = p.hauling
 		say(count == 0 and Ship.aboard(p.position) and not p.overboard, "and you stay aboard, not hauled again (%d more hauls, %s)" % [count, p.position.round()])
+	# The rails at each end stop you walking off, and you can't hop over them without meaning to.
+	for way: String in ["right", "left"]:
+		var p2: Player = game.player
+		p2.wake_at(Vector2(0.0, -10.0))
+		await wait(0.3)
+		press(way, true)
+		await wait(3.0)
+		press("jump", true)
+		await wait(0.05)
+		press("jump", false)
+		await wait(1.0)
+		press(way, false)
+		await wait(0.5)
+		say(not p2.overboard and not p2.hauling and Ship.aboard(p2.position), "walking hard into the %s rail and hopping, you stay aboard (%s)" % ["bow" if way == "right" else "stern", p2.position.round()])
+	say(game.ship.gate < 0.01, "away from the city, the bow gate stands up as the bow rail")
 	game.open_sky = false
 	game.city_in_checks = false
 	game.voyage_in_checks = false

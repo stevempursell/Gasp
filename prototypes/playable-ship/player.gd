@@ -236,7 +236,7 @@ func _step_ladder() -> void:
 		in_hold = f > 2.0
 	elif in_hold and f < -4.0 and grounded:
 		in_hold = false
-	var want: int = Ship.L_WALL | Ship.L_CRATE | Ship.L_PLANK
+	var want: int = Ship.L_WALL | Ship.L_CRATE | Ship.L_PLANK | Ship.L_RAIL
 	if in_hold or (Ship.HOLD_LADDER >= 0 and ladder == Ship.HOLD_LADDER):
 		want = Ship.L_WALL
 	elif ladder < 0 and not in_hatch:

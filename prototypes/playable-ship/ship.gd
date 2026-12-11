@@ -40,8 +40,19 @@ const L_CRATE := 4
 const L_PLAYER := 8
 const L_BOILER := 16
 const L_PLANK := 32
+const L_RAIL := 64      # The rails at each end of the deck. They stop you, but cargo still goes over the side.
 const L_IN_HOLD := 128   # A player in the hold. Nothing bumps into them there, so they can't get stuck.
 static var RAIL_H := 46.0
+## How tall the rails at each end of the deck are to you: taller than the painted rail, so you don't stumble over,
+## but you can still jump it if you mean to.
+const RAIL_TALL := 64.0
+## The bow gate: a hinged gangplank that stands up as the bow rail and folds down onto a pier or the wreck's plank.
+## How long it is, from its hinge at the deck's end.
+static var GATE_LEN := 80.0
+## Where its hinge and board are in its picture, as shares of it, and how much flatter it's drawn than painted.
+const GATE_HINGE := Vector2(0.054, 0.372)
+const GATE_REACH := 0.937
+const GATE_SQUASH := 0.75
 static var BENCH := Rect2(-432, -60, 74, 60)
 static var DECK_AREA := Rect2(-446, -900, 890, 930)
 static var LAMPS: Array[Vector2] = [Vector2(-250, -156), Vector2(40, -104), Vector2(-200, 24), Vector2(170, 24)]
@@ -291,6 +302,11 @@ void fragment() {
 """
 var _marks: Node2D
 var _boiler_shape: CollisionShape2D
+var _bow_rail: CollisionShape2D
+var _gate_pic: Texture2D
+## Whether the bow gate should be down, and how far down it is, from 0 standing to 1 flat.
+var gate_down: bool = false
+var gate: float = 0.0
 var _room_walls: Array[CollisionShape2D] = []
 
 
@@ -365,6 +381,10 @@ func rebuild() -> void:
 		_solid(Rect2(UPPER_RIGHT, UPPER_Y - 150, 12, 150), 1)
 	if HAS_BENCH:
 		_solid(BENCH, 1)
+	# The rails at the stern and the bow. The bow one is the gate, and it's open while it's down.
+	_solid(Rect2(DECK_LEFT - 14.0, -RAIL_TALL, 14.0, RAIL_TALL), L_RAIL)
+	_bow_rail = _solid(Rect2(DECK_RIGHT - 8.0, -RAIL_TALL, 12.0, RAIL_TALL), L_RAIL)
+	_bow_rail.disabled = gate > 0.5
 	# You can walk in front of the boiler, but it stops crates.
 	_boiler_shape = _solid(Rect2(Vector2.ZERO, BOILER_SIZE), 16)
 	_boiler_shape.disabled = true
@@ -471,6 +491,10 @@ func part_stand(part: int) -> Vector2:
 func _process(dt: float) -> void:
 	signalling = maxf(0.0, signalling - dt)
 	_t += dt
+	var was: float = gate
+	gate = move_toward(gate, 1.0 if gate_down else 0.0, dt / 0.9)
+	if (was > 0.5) != (gate > 0.5) and _bow_rail != null:
+		_bow_rail.set_deferred("disabled", gate > 0.5)
 	# Lamps and balloons try to hang straight, but take a moment to catch up.
 	var h: float = minf(dt, 0.05) / 4.0
 	for i: int in 4:
@@ -735,6 +759,7 @@ func _draw() -> void:
 	if HAS_REEL:
 		_draw_scoop_handle()
 	_draw_damage()
+	_draw_gate()
 	for i: int in LAMPS.size():
 		var p: Vector2 = _lamp_end(i)
 		draw_line(LAMPS[i], p, DARK, 2.5)
@@ -743,6 +768,20 @@ func _draw() -> void:
 		draw_circle(p, 4.0, Color("fff8e0"))
 		var up: Vector2 = (LAMPS[i] - p).normalized()
 		draw_line(p + up * 9.0 - up.orthogonal() * 8.0, p + up * 9.0 + up.orthogonal() * 8.0, DARK, 4.0)
+
+
+## The bow gate, swinging on its hinge at the deck's end: upright it's the bow rail, flat it's the way across.
+func _draw_gate() -> void:
+	if _gate_pic == null:
+		_gate_pic = load("res://pictures/props/bow_gate.png")
+	var size: Vector2 = _gate_pic.get_size()
+	var wide: float = GATE_LEN / GATE_REACH
+	var tall: float = wide * size.y / size.x * GATE_SQUASH
+	# It eases down and lands with a little bounce.
+	var k: float = 1.0 - pow(1.0 - gate, 3.0)
+	draw_set_transform(Vector2(DECK_RIGHT - 4.0, 0.0), lerpf(-PI * 0.5, 0.0, k), Vector2.ONE)
+	draw_texture_rect(_gate_pic, Rect2(-GATE_HINGE.x * wide, -GATE_HINGE.y * tall, wide, tall), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Hot gas in the air. The scoop, leaks, the vent, the propeller and the balloons all use this, so it always

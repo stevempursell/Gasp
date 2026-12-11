@@ -151,6 +151,10 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not visible:
 		return
+	# The bubble shows from the wheel as a faint dome, but its chunky pixels would be blocks over the street up close,
+	# so it fades out as the camera comes in to walking distance.
+	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
+	_bubble.modulate.a = 0.14 * clampf((1.2 - zoom) / 0.6, 0.0, 1.0)
 	for f: Dictionary in _folk:
 		f["wait"] = float(f["wait"]) - dt
 		if float(f["wait"]) <= 0.0:
@@ -207,13 +211,13 @@ func _draw() -> void:
 		draw_texture_rect(_picture, PICTURE, false)
 	_draw_signs()
 	_draw_people()
-	if grappled or docked:
+	if grappled and not docked:
 		_draw_gangway()
 
 
 ## Each stall's name, lettered onto the board the painting hangs over it. A stall with no painted board gets one drawn.
 ## Boards painted blank on the town that aren't a stall's: lettered the same way.
-const PLAQUES: Array[Dictionary] = [{"says": "Ember Reach", "sign": Vector2(154.0, -127.0), "px": 6, "wide": 40.0}]
+const PLAQUES: Array[Dictionary] = [{"says": "Ember Reach", "sign": Vector2(154.0, -127.0), "px": 7, "wide": 44.0}]
 var _plank: Texture2D
 
 
@@ -238,8 +242,12 @@ func _draw_signs() -> void:
 				draw_rect(box.grow(2.0), Color("2a1d22"))
 				draw_rect(box, Color("7a5234"))
 		var base: Vector2 = Vector2(at.x - w * 0.5, at.y + float(px) * 0.36)
-		draw_string(_font, base + Vector2(0, 1), name, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color("2a1d22"))
-		draw_string(_font, base, name, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color("f2dfb0"))
+		# Lettered at four times the size and drawn a quarter as big, so it's sharp with the camera in close.
+		const SHARP := 4.0
+		draw_set_transform(base, 0.0, Vector2.ONE / SHARP)
+		draw_string(_font, Vector2(0, SHARP * 0.6), name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("2a1d22"))
+		draw_string(_font, Vector2.ZERO, name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("f2dfb0"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_people() -> void:
@@ -270,7 +278,7 @@ func _draw_people() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Boards from the ship's bow to the pier, with a rope rail, and the line you hauled in on.
+## The line you hauled in on. Once she's in, her bow gate folds down onto the pier.
 func _draw_gangway() -> void:
 	var a: Vector2 = Vector2(Ship.DECK_RIGHT + 20.0 - position.x, -position.y)
 	var b: Vector2 = Vector2(34.0, 0.0)

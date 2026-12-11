@@ -1671,6 +1671,8 @@ func _step_dock(dt: float) -> void:
 	hands.refit_name = Marks.name_of(grow_to()) if board else ""
 	ship.refit_ready = board
 	ship.refit_can = board and grow_missing() == ""
+	# Tied up to a wreck or the city, her bow gate is down as the way across.
+	ship.gate_down = docked
 	_step_city(dt)
 	if at_city:
 		return
@@ -1781,8 +1783,9 @@ var _city: City
 var city_in_checks: bool = false
 
 
+## Close enough that her bow gate, folded down, reaches the pier.
 func _city_dock() -> Vector2:
-	return Vector2(Ship.DECK_RIGHT + 150.0, 0.0)
+	return Vector2(Ship.DECK_RIGHT + Ship.GATE_LEN - 40.0, 0.0)
 
 
 ## The city floats where it is until there's a line on its pier. Then the ship hauls itself in, and the two are one floor.

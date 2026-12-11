@@ -14,8 +14,14 @@ void fragment() {
 	// Warp where we read the grid, so cell edges never show.
 	vec2 warp = vec2(cloudy(c * 0.8 + vec2(t * 0.02, 3.1), vec2(4096.0)) - 0.5,
 		cloudy(c * 0.8 + vec2(7.7, -t * 0.015), vec2(4096.0)) - 0.5) * 1.1 / cells;
-	vec4 f = texture(TEXTURE, UV + warp);
+	// It wraps round sideways, but never top to bottom: the sky above the grid isn't the sky below it.
+	vec2 at = UV + warp;
+	at.y = clamp(at.y, 0.5 / cells.y, 1.0 - 0.5 / cells.y);
+	vec4 f = texture(TEXTURE, at);
 	float grain = cloudy(c * 2.6 + vec2(t * 0.04, 0.0), vec2(4096.0));
+	// The grid's top and bottom fade out unevenly, so neither is ever a straight line across the sky.
+	float ragged = (cloudy(vec2(c.x * 0.7 + t * 0.03, 5.3), vec2(4096.0)) - 0.5) * 2.5;
+	float rim = smoothstep(0.0, 2.5, c.y + ragged) * smoothstep(0.0, 3.0, cells.y - c.y + ragged);
 	// Sweet air: pale blue-white, with wisps drifting up through it.
 	// No gas draws nothing at all; the noise only roughens the edges of what's there.
 	float o = smoothstep(0.02, 0.35, f.r) * (0.75 + 0.5 * grain);
@@ -36,5 +42,5 @@ void fragment() {
 	col += mix(vec3(0.70, 0.12, 0.40), vec3(1.0, 0.42, 0.62), grain) * e + vec3(1.0, 0.86, 0.45) * spark;
 	a += e * 0.66 + spark * 0.7;
 	float total = max(o + fo + e, 0.001);
-	COLOR = vec4(col / total, clamp(a, 0.0, 0.9));
+	COLOR = vec4(col / total, clamp(a, 0.0, 0.9) * rim);
 }
