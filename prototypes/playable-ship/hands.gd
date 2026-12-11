@@ -1640,6 +1640,9 @@ func _open(c: Crate) -> void:
 	for k: String in Stores.KINDS:
 		if c.contents.get(k, 0) > 0:
 			words.append("+%d %s" % [c.contents[k], Crate.STORE_WORDS[k]])
+	if c.crowns > 0:
+		flight.money += c.crowns
+		words.push_front("+%s" % preload("res://open_sky.gd").money(c.crowns))
 	if words.is_empty():
 		words.append("+%s" % Crate.NAMES[c.kind])
 	flight.stores.unpack(c.contents, c.mass)

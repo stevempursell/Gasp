@@ -116,7 +116,7 @@ static func pack(game: Node) -> Dictionary:
 		if c.gone() or on_wreck.has(c):
 			continue
 		crates.append({"kind": Crate.NAMES[c.kind], "at": _v(c.position), "turn": c.rotation, "tied": c.tied,
-			"trim_x": c.trim_x, "contents": c.contents.duplicate(), "tag": c.tag})
+			"trim_x": c.trim_x, "contents": c.contents.duplicate(), "tag": c.tag, "crowns": c.crowns})
 	return {
 		"version": VERSION,
 		"when": Time.get_datetime_string_from_system(false, true).left(16),

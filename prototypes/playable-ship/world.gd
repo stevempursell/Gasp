@@ -259,7 +259,7 @@ static func add_island(w: Dictionary) -> int:
 	var salvage: Array = w["salvage"].duplicate(true)
 	var p: Dictionary = {"id": next_id, "job": "", "name": String(w["name"]), "at": Vector2(float(w["at"][0]), float(w["at"][1])),
 		"kind": WRECK, "salvage": salvage, "key": -1, "gives": "", "finds": {}, "found": String(w["found"]), "log": "",
-		"plans": 0, "left": range(salvage.size()), "island": true, "regrow": 0.0}
+		"plans": 0, "left": range(salvage.size()), "island": true, "regrow": 0.0, "cache": (w.get("cache", {}) as Dictionary).duplicate(true)}
 	next_id += 1
 	live.append(p)
 	return int(p["id"])

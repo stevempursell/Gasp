@@ -61,6 +61,8 @@ var hung: bool = false
 var trim_x: float = 0.0
 ## What's inside. It goes into the stores when the crate's opened, and then the crate's gone.
 var contents: Dictionary[String, int] = {}
+## Money in a cache's strongbox, paid out when it's opened. Money isn't one of the stores, so it's kept apart.
+var crowns: int = 0
 var unpacked: bool = false
 ## Being carried. It isn't solid then, and goes wherever the player's hands are.
 var carried: bool = false

@@ -7115,3 +7115,86 @@ func _embertank_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## A cache on an island: a strongbox somebody hid on Anvil Rock, with money and stores in it. Once it's taken it
+## doesn't come back, though the ore does.
+func _demo_caches() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	var p: Dictionary = {}
+	for q: Dictionary in World.live:
+		if q.get("island", false) and q["name"] == "Anvil Rock":
+			p = q
+	if p.is_empty():
+		say(false, "Anvil Rock is in the sky")
+		return
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	f.x = (p["at"] as Vector2).x - 30.0
+	f.height = (p["at"] as Vector2).y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(0.5)
+	game.zoom_fixed = 0.6
+	await _beside_wreck()
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, each)
+	await wait(1.0)
+	say(await _dock_wreck(), "tied up to Anvil Rock")
+	await wait(1.0)
+	var box: Crate = _wreck_crate(Crate.Kind.FINDS)
+	say(box != null and box.crowns == 80 and box.contents.get("part", 0) == 3, "there's a strongbox on her with money and parts in it")
+	if box == null:
+		return
+	await shot("strongbox")
+	# The lumps nearer the ship are in the way of carrying it: take them off first.
+	for c: Crate in game.crates:
+		if c != box and not c.gone() and c.position.x > Ship.DECK_RIGHT + 30.0 and c.position.x < box.position.x:
+			c.unpack()
+	await wait(0.3)
+	var carried: bool = await carry_crate(box, Ship.DECK_RIGHT - 80.0)
+	say(carried, "carried the strongbox aboard (it's at %s, you're at %s, deck ends %.0f)" % [box.position.round(), game.player.position.round(), Ship.DECK_RIGHT])
+	await put_down()
+	var money: int = f.money
+	var parts: int = f.stores.count["part"]
+	await use_crate(box, "open")
+	await wait(0.5)
+	say(f.money == money + 80, "the strongbox paid %d crowns" % (f.money - money))
+	say(f.stores.count["part"] == parts + 3 and f.stores.count["pipe"] >= 4, "and stores")
+	say(String(game.hud._message).contains("hid that strongbox"), "you're told somebody hid it (%s)" % game.hud._message)
+	await shot("opened")
+	await run_to(Ship.DECK_RIGHT - 120.0, 40.0)
+	game._cast_off()
+	await wait(0.5)
+	game.zoom_fixed = 0.0
+	f.x += 120.0
+	await wait(1.0)
+	p["regrow"] = 0.2
+	await wait(0.6)
+	var cache_at: int = -1
+	for i: int in (p["salvage"] as Array).size():
+		if String(p["salvage"][i][0]) == "finds":
+			cache_at = i
+	say(not (p["left"] as Array).has(cache_at) and (p["left"] as Array).size() == (p["salvage"] as Array).size() - 1, "the ore grows back but the strongbox doesn't")
+	await wait(1.0)
+	say(not (p["left"] as Array).has(cache_at), "and it stays gone")
+	game.start_mark = 3
+
+
+func _caches_check() -> void:
+	await _demo_caches()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

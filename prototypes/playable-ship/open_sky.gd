@@ -96,14 +96,17 @@ const RAFTS: Array[Dictionary] = [
 
 ## Each is always there, and you tie up to it like a wreck. The line is thrown to the last thing in its list, so that
 ## one is nearest the mooring post. What you dig grows back (or settles out of the gas again)
-## a while after you've gone. "at" is where her rock lies; the further and deeper, the more crystals.
+## a while after you've gone. "at" is where her rock lies; the further and deeper, the more crystals. Each has one
+## strongbox ("finds") somebody cached there long ago, with "cache" in it: money and stores. That one never comes back.
 const ISLANDS: Array[Dictionary] = [
 	{"name": "Anvil Rock", "at": [-560.0, 64.0],
 		"found": "A shelf of rock is floating here on the heat coming up under it, with an old mooring post at one end and iron showing in its side.",
-		"salvage": [["ore", 540.0], ["crystal", 400.0], ["ore", 260.0], ["crystal", 110.0], ["ore", -40.0], ["ore", -170.0]]},
+		"salvage": [["ore", 540.0], ["crystal", 400.0], ["finds", 330.0], ["ore", 260.0], ["crystal", 110.0], ["ore", -40.0], ["ore", -170.0]],
+		"cache": {"crowns": 80, "stores": {"part": 3, "pipe": 4}}},
 	{"name": "the Lantern Rock", "at": [1080.0, 30.0],
 		"found": "A rock is floating down here in the deep, glowing amber where crystals have grown out of it.",
-		"salvage": [["crystal", 540.0], ["ore", 400.0], ["crystal", 260.0], ["crystal", 110.0], ["ore", -40.0], ["crystal", -170.0]]},
+		"salvage": [["crystal", 540.0], ["ore", 400.0], ["finds", 330.0], ["crystal", 260.0], ["crystal", 110.0], ["ore", -40.0], ["crystal", -170.0]],
+		"cache": {"crowns": 150, "stores": {"part": 4, "drawing": 2, "instrument": 1}}},
 ]
 ## Seconds after you've flown off before an island's ore and crystals are back.
 const ISLAND_REGROW := 240.0

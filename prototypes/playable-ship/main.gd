@@ -519,6 +519,7 @@ func _bring_salvage(i: int, top: Vector2, turn: float) -> Crate:
 	var kind: Crate.Kind = Winch.salvage_kind(i)
 	var c: Crate = _add_crate(kind, top + Vector2(0, Crate.size_of(kind).y))
 	c.tag = _tag_for(i)
+	_fill_cache(c)
 	c.rotation = turn
 	c.position = top + Vector2(0, c.size.y * 0.5).rotated(turn)
 	c.reset_physics_interpolation()
@@ -1394,6 +1395,15 @@ func _prompt_pipe() -> void:
 
 
 func _on_opened(c: Crate) -> void:
+	if c.kind == Crate.Kind.FINDS and World.open:
+		var bits: PackedStringArray = PackedStringArray()
+		if c.crowns > 0:
+			bits.append(OpenSky.money(c.crowns))
+		for k: String in c.contents:
+			bits.append("%d %s" % [c.contents[k], Crate.STORE_WORDS[k]])
+		var said: String = ", ".join(bits.slice(0, bits.size() - 1)) + " and " + bits[bits.size() - 1] if bits.size() > 1 else ("".join(bits) if not bits.is_empty() else "nothing at all")
+		hud.say("Somebody hid that strongbox out here a long time ago, and never came back for it. Inside were %s." % said, 7.0)
+		return
 	if c.kind >= Crate.Kind.BOILER:
 		# A strongbox belongs to the side wreck you're at, or else the earliest wreck whose page you haven't got yet.
 		if c.kind == Crate.Kind.FINDS and World.detour >= 0 and not World.at_station() and not World.pages.has(World.page_id()):
@@ -1528,6 +1538,7 @@ func grow() -> bool:
 	for c: Crate in _wreck_crates.keys():
 		if is_instance_valid(c) and not c.gone() and c.position.x > Ship.DECK_RIGHT + 30.0:
 			flight.stores.unpack(c.contents, c.mass)
+			flight.money += c.crowns
 			_on_opened(c)
 			crates.erase(c)
 			c.queue_free()
@@ -1692,6 +1703,7 @@ func _dock() -> void:
 	for i: int in winch.salvage_left.duplicate():
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.tag = _tag_for(i)
+		_fill_cache(c)
 		c.reset_physics_interpolation()
 		_bolt(c)
 		_wreck_crates[c] = i
@@ -2513,6 +2525,9 @@ func load_crates(rows: Array) -> void:
 		c.rotation = float(row["turn"])
 		c.trim_x = float(row["trim_x"])
 		c.tag = String(row.get("tag", ""))
+		if kind == Crate.Kind.FINDS and World.open:
+			c.fill(row.get("contents", {}))
+			c.crowns = int(row.get("crowns", 0))
 		_bolt(c)
 		if bool(row["tied"]):
 			c.tie()
@@ -2591,6 +2606,18 @@ func _title_view() -> void:
 
 
 # --- The open sky: jobs from the city's board, wrecks they put in the sky, money, and the shipyard ---
+
+## A strongbox on an island in the open sky is the cache somebody left there: it's filled with what the island's
+## "cache" says (open_sky.gd).
+func _fill_cache(c: Crate) -> void:
+	if not World.open or c.kind != Crate.Kind.FINDS:
+		return
+	var cache: Dictionary = World.place().get("cache", {})
+	if cache.is_empty():
+		return
+	c.fill(cache.get("stores", {}))
+	c.crowns = int(cache.get("crowns", 0))
+
 
 ## A crate from the wreck you're working that's kept whole: the patron's crate, or the ship plans.
 func _tag_for(i: int) -> String:
@@ -3558,11 +3585,16 @@ func _step_islands(dt: float) -> void:
 	for p: Dictionary in World.live:
 		if not p.get("island", false) or int(p["id"]) == World.target:
 			continue
-		if (p["left"] as Array).size() >= (p["salvage"] as Array).size():
+		# What grows back: everything but a cache that's been taken.
+		var back: Array = []
+		for i: int in (p["salvage"] as Array).size():
+			if String(p["salvage"][i][0]) != "finds" or (p["left"] as Array).has(i):
+				back.append(i)
+		if (p["left"] as Array).size() >= back.size():
 			p["regrow"] = OpenSky.ISLAND_REGROW
 			continue
 		p["regrow"] = float(p.get("regrow", OpenSky.ISLAND_REGROW)) - dt
 		if float(p["regrow"]) <= 0.0:
-			p["left"] = range((p["salvage"] as Array).size())
+			p["left"] = back
 			p["regrow"] = OpenSky.ISLAND_REGROW
 
