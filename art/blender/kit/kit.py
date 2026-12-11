@@ -1,6 +1,9 @@
 # The kit test (docs: "Fully modular ships" proposal, stage 1). A ship is a frame (her hull, deck and rigging, one
 # authored piece) and rooms (modelled in one standard cell, each rendered alone, any room fits any cell).
 # Everything is rendered straight from Blender at the game's 2 texels to the unit, with no paint-over pass.
+# Blender never renders a finished picture. Each piece is shot three times: its flat painted colours ("_alb"),
+# its light on plain white clay ("_lit"), and one flat colour per object ("_id"). assemble.py paints the
+# picture from those, so nothing shiny, metallic or physically lit ever reaches the game.
 #   python3 kit.py <out_dir>          needs "pip install bpy"; textures.py makes the textures first
 # One Blender unit is 100 game units. The camera is orthographic and looks down 15 degrees, as the ship paintings do.
 import bpy, bmesh, math, sys, random
@@ -40,6 +43,7 @@ def reset(res, centre):
     co.location = Vector(centre) - d * 20
     co.rotation_euler = (math.radians(90) - TILT, 0, 0)
     MATS.clear()
+    random.seed(sum(res) * 31 + int(centre[0] * 1000))
     return sc
 
 
@@ -51,9 +55,10 @@ def rgb(h):
 MATS = {}
 
 
-def mat(name, col, rough=0.8, metal=0.0, glow=0.0, tex=None, scale=1.6, rust=0.0):
-    """A material. "tex" multiplies a painted texture in, box-mapped, so no model needs unwrapping.
-    "rust" mixes rust in through noise."""
+def mat(name, col, rough=0.8, metal=0.0, glow=0.0, tex=None, scale=1.6, rust=0.0, pull=0.4, blend=0.0):
+    """A material is a flat painted colour. "tex" is a painted texture, box-mapped so no model needs unwrapping,
+    pulled part of the way ("pull") toward the part's own colour so parts differ but keep the brushwork.
+    "glow" marks a thing that gives light. Roughness, metal and rust are ignored: nothing here is shiny."""
     key = (name, col, tex, scale)
     if key in MATS:
         return MATS[key]
@@ -61,33 +66,23 @@ def mat(name, col, rough=0.8, metal=0.0, glow=0.0, tex=None, scale=1.6, rust=0.0
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = rgb(col)
-    b.inputs["Roughness"].default_value = rough
-    b.inputs["Metallic"].default_value = metal
-    if glow:
-        b.inputs["Emission Color"].default_value = rgb(col); b.inputs["Emission Strength"].default_value = glow
+    m["glow"] = float(glow)
     if tex:
         co = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping")
         im = nt.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load("%s/%s.png" % (OUT, tex), check_existing=True)
-        im.projection = "BOX"; im.projection_blend = 0.0
+        im.projection = "BOX"; im.projection_blend = blend
         mp.inputs["Scale"].default_value = (scale, scale, scale)
-        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"
-        mix.inputs[0].default_value = 1.0
-        tint = rgb(col); mix.inputs[7].default_value = tuple(min(1, c * 3.0) for c in tint[:3]) + (1,)
+        mp.inputs["Location"].default_value = (random.random(), random.random(), random.random())
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MIX"
+        mix.inputs[0].default_value = pull
+        mix.inputs[7].default_value = rgb(col)
         nt.links.new(co.outputs["Object"], mp.inputs["Vector"]); nt.links.new(mp.outputs[0], im.inputs[0])
         nt.links.new(im.outputs[0], mix.inputs[6]); nt.links.new(mix.outputs[2], b.inputs["Base Color"])
-    if rust:
-        co = nt.nodes.new("ShaderNodeTexCoord"); nz = nt.nodes.new("ShaderNodeTexNoise")
-        nz.inputs["Scale"].default_value = 9.0; nz.inputs["Detail"].default_value = 6.0
-        ramp = nt.nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].position = 0.62 - rust * 0.3; ramp.color_ramp.elements[1].position = 0.66 - rust * 0.3
-        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
-        mix.inputs[6].default_value = rgb(col); mix.inputs[7].default_value = rgb("a8552a")
-        nt.links.new(co.outputs["Object"], nz.inputs["Vector"]); nt.links.new(nz.outputs[0], ramp.inputs[0])
-        nt.links.new(ramp.outputs[0], mix.inputs[0]); nt.links.new(mix.outputs[2], b.inputs["Base Color"])
-        mr = nt.nodes.new("ShaderNodeMath"); mr.operation = "SUBTRACT"; mr.inputs[0].default_value = metal
-        nt.links.new(ramp.outputs[0], mr.inputs[1]); nt.links.new(mr.outputs[0], b.inputs["Metallic"])
     MATS[key] = m
     return m
+
+
+JIT = 0.012     # how far out of true a hand-built thing sits, in Blender units (about two pixels)
 
 
 def add(o, m):
@@ -98,6 +93,8 @@ def box(m, x0, x1, y0, y1, z0, z1, bevel=0.0):
     bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
     o = bpy.context.object; o.scale = (x1 - x0, y1 - y0, z1 - z0)
     bpy.ops.object.transform_apply(scale=True)
+    if JIT:         # nothing a crew nailed up is square: a slight lean, less on long things
+        o.rotation_euler = (0, random.uniform(-1, 1) * JIT / max(0.05, x1 - x0, z1 - z0) * 2, 0)
     if bevel:
         mod = o.modifiers.new("b", "BEVEL"); mod.width = bevel; mod.segments = 2
     return add(o, m)
@@ -124,6 +121,9 @@ def ball(m, at, r, scale=(1, 1, 1)):
 def rod(m, a, b, r):
     """A round bar from a to b: ropes, rails, rungs."""
     a, b = Vector(a), Vector(b)
+    if JIT:
+        a = a + Vector((random.uniform(-1, 1), 0, random.uniform(-1, 1))) * JIT * 0.5
+        b = b + Vector((random.uniform(-1, 1), 0, random.uniform(-1, 1))) * JIT * 0.5
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=(b - a).length, vertices=8, location=(a + b) / 2)
     o = bpy.context.object
     o.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
@@ -137,16 +137,16 @@ def point(at, energy, col=(1.0, 0.72, 0.38), soft=0.05):
 
 def key(strength):
     """The key light: warm, from the front and upper left, the same for every piece, so they all match."""
-    l = bpy.data.lights.new("K", "SUN"); l.energy = strength; l.color = (1.0, 0.86, 0.68); l.angle = math.radians(25)
+    l = bpy.data.lights.new("K", "SUN"); l.energy = strength; l.color = (1.0, 0.86, 0.68); l.angle = math.radians(50)
     o = bpy.data.objects.new("K", l); bpy.context.scene.collection.objects.link(o)
     o.rotation_euler = (math.radians(62), 0, math.radians(-22))
 
 
-IRON = lambda: mat("iron", "4a4650", 0.55, 0.85, rust=0.5)
+IRON = lambda: mat("iron", "5a5862", tex="iron", scale=2.2, pull=0.25)
 DARK = lambda: mat("darkiron", "2c282e", 0.55, 0.8)
 BRASS = lambda: mat("brass", "c9a04e", 0.3, 1.0)
 COPPER = lambda: mat("copper", "b36a43", 0.35, 1.0)
-WOODT = lambda n, c, s=1.6: mat(n, c, tex="planks", scale=s)
+WOODT = lambda n, c, s=1.6: mat(n, c, tex="planks", scale=s, pull=0.6)
 
 
 def lantern(x, z, y=None):
@@ -165,11 +165,13 @@ def rivets(x0, x1, y, z, n, r=0.012):
 # --- Rooms. Each is built in the cell from (0, 0, 0) to (W, D, HC). ---
 
 def shell():
-    box(WOODT("back", "6b4630"), 0, W, D, D + 0.04, 0, HC + 0.2)
-    box(WOODT("floor", "7a5236"), 0, W, 0, D, 0, 0.055)
+    global JIT
+    keep, JIT = JIT, 0.0        # the shell is shared by every cell and has to tile, so it stays true
+    box(mat("back", "4a3230", tex="planks", scale=1.6, pull=0.82), 0, W, D, D + 0.04, 0, HC + 0.2)
+    box(mat("floor", "8a623f", tex="deck", scale=2.4), 0, W, 0, D, 0, 0.055)
     for x in (0.36, 0.74):
-        box(WOODT("rib", "4f3324"), x - 0.035, x + 0.035, D - 0.04, D, 0.055, HC + 0.2)
-    box(WOODT("wallbeam", "4f3324"), 0, W, D - 0.05, D, HC * 0.62, HC * 0.62 + 0.055)
+        box(WOODT("rib", "36231e"), x - 0.035, x + 0.035, D - 0.04, D, 0.055, HC + 0.2)
+    box(WOODT("wallbeam", "36231e"), 0, W, D - 0.05, D, HC * 0.62, HC * 0.62 + 0.055)
     # The frame every cell shares: half a post each side, a sill and a beam. Two neighbours make one whole post,
     # so a room's edges are always hidden and any room fits any cell.
     fr = WOODT("frame", "5a3a2b", 2.2)
@@ -183,7 +185,8 @@ def shell():
         for z0 in (0, HC - 0.085):
             box(ir, x0, x0 + 0.08, -0.037, -0.03, z0, z0 + 0.085)
             ball(DARK(), (x0 + 0.04, -0.04, z0 + 0.043), 0.013)
-    key(2.2)
+    JIT = keep
+    key(1.5)
 
 
 def room_empty():
@@ -219,7 +222,7 @@ def room_boiler():
 
 
 def crate(x0, x1, y0, y1, z0, z1):
-    c = mat("crate", "9a7045", tex="planks", scale=3.2); dk = mat("cratedark", "6a4a30", tex="planks", scale=3.2)
+    c = mat("crate", "b08552", tex="planks", scale=3.2, pull=0.55); dk = mat("cratedark", "6a4a30", tex="planks", scale=3.2)
     box(c, x0, x1, y0, y1, z0, z1)
     t = 0.028
     for a, b in ((z0, z0 + t), (z1 - t, z1)):
@@ -235,7 +238,7 @@ def crate(x0, x1, y0, y1, z0, z1):
 def room_cargo():
     crate(0.12, 0.44, 0.12, 0.38, 0.055, 0.32); crate(0.6, 0.95, 0.14, 0.42, 0.055, 0.38)
     crate(0.66, 0.92, 0.16, 0.4, 0.38, 0.6)
-    cyl(mat("barrel", "7c5238", tex="planks", scale=3.0), (0.52, 0.34, 0.26), 0.105, 0.4)
+    cyl(mat("barrel", "8c5a38", tex="planks", scale=3.0, pull=0.6), (0.52, 0.34, 0.26), 0.105, 0.4)
     for z in (0.12, 0.4):
         cyl(DARK(), (0.52, 0.34, z), 0.11, 0.03)
     sk = mat("sack", "b59a72", 0.95)
@@ -249,7 +252,7 @@ def room_cargo():
 
 def room_tank():
     for x, col in ((0.3, "9a4634"), (0.64, "5f8ea0")):
-        t = mat("tank" + col, col, 0.45, 0.5, rust=0.25)
+        t = mat("tank" + col, col, tex="iron", scale=2.6, pull=0.7)
         cyl(t, (x, 0.3, 0.42), 0.15, 0.6); ball(t, (x, 0.3, 0.72), 0.15, (1, 1, 0.6))
         for z in (0.16, 0.44, 0.7):
             cyl(BRASS(), (x, 0.3, z), 0.157, 0.028)
@@ -265,7 +268,7 @@ def room_tank():
 
 
 def room_forge():
-    brick = mat("brick", "8a4a36", 0.95, tex="planks", scale=4.0)
+    brick = mat("brick", "8a4a36", tex="brick", scale=2.6, pull=0.2)
     box(brick, 0.1, 0.5, 0.18, D, 0.055, 0.62, 0.01); box(brick, 0.2, 0.4, 0.28, D, 0.62, HC, 0.01)
     box(mat("hearth", "f08a30", glow=4.0), 0.18, 0.42, 0.17, 0.19, 0.2, 0.44)
     box(DARK(), 0.15, 0.45, 0.15, 0.18, 0.44, 0.5, 0.01); box(DARK(), 0.15, 0.45, 0.15, 0.18, 0.14, 0.2, 0.01)
@@ -289,7 +292,7 @@ def piece_ladder():
         rod(wd, (x, 0.1, 0.055), (x, 0.1, HC + 0.05), 0.014)
     for k in range(9):
         rod(wd, (0.86, 0.1, 0.14 + k * 0.105), (1.0, 0.1, 0.14 + k * 0.105), 0.011)
-    key(2.2)
+    key(1.5)
 
 
 ROOMS = {"empty": room_empty, "boiler": room_boiler, "cargo": room_cargo, "tank": room_tank, "forge": room_forge}
@@ -345,16 +348,16 @@ def build_frame():
     for p in me.polygons:
         p.use_smooth = True
     hull = bpy.data.objects.new("hull", me); bpy.context.scene.collection.objects.link(hull)
-    hull.data.materials.append(mat("hullwood", "6b4a36", tex="hull", scale=0.75))
+    hull.data.materials.append(mat("hullwood", "6b4a36", tex="hull", scale=0.3, pull=0.12))
     # Her wale along the sheer, the keel strip, and iron patch plates.
     wale = WOODT("wale", "4a2f24", 2.0)
     for (x0, z0), (x1, z1) in zip(sheer, sheer[1:]):
         rod(wale, (x0, -0.05, z0 - 0.03), (x1, -0.05, z1 - 0.03), 0.045)
-    plate = mat("plate", "6a6670", 0.5, 0.8, tex="iron", scale=2.5)
+    plate = mat("plate", "6a6670", tex="iron", scale=1.6, pull=0.2)
     for x, z, w, h in ((-0.75, -0.55, 0.5, 0.36), (4.75, -0.6, 0.55, 0.4), (3.6, -1.75, 0.5, 0.3)):
         o = box(plate, x, x + w, -0.33, -0.3, z, z + h, 0.004)
     # The deck: planks running back from the front edge, and the far rail.
-    deck = WOODT("deck", "8a623f", 1.3)
+    deck = mat("deck", "94683f", tex="deck", scale=1.5, pull=0.2)
     box(deck, -1.3, 5.6, 0.0, 0.95, -0.04, 0.0)
     for i in range(0, len(sheer) - 1):
         (x0, z0), (x1, z1) = sheer[i], sheer[i + 1]
@@ -395,7 +398,7 @@ def build_frame():
     for x in (2.95, 3.95):
         for y in (0.12, 0.78):
             rod(wale, (x, y, 0.0), (x, y, 0.78), 0.022)
-    aw = box(mat("awning", "b9a27c", 0.95, tex="canvas", scale=1.2), 2.85, 4.05, 0.05, 0.85, 0.78, 0.8); aw.rotation_euler = (0, math.radians(4), 0)
+    aw = box(mat("awning", "b9a27c", tex="canvas", scale=0.9, pull=0.2), 2.85, 4.05, 0.05, 0.85, 0.78, 0.8); aw.rotation_euler = (0, math.radians(4), 0)
     box(WOODT("bench", "6a4a30", 2.5), 3.1, 3.8, 0.3, 0.6, 0.22, 0.27, 0.006)
     for x in (3.14, 3.76):
         box(WOODT("bench", "6a4a30", 2.5), x - 0.03, x + 0.03, 0.32, 0.58, 0.0, 0.22)
@@ -405,11 +408,15 @@ def build_frame():
     box(DARK(), W + 0.82, W + 1.04, 0.05, 0.3, -0.035, 0.004)
     # The balloon: patched canvas in a rope net, tail fins, the burner hanging under it.
     bc = (2.65, 0.45, 3.05)
-    env = ball(mat("canvas", "b9a27c", 0.95, tex="canvas", scale=0.55), bc, 1.0, (2.75, 1.2, 1.18))
+    env = ball(mat("canvas", "b9a27c", tex="canvas", scale=0.27, pull=0.15, blend=0.08), bc, 1.0, (2.75, 1.2, 1.18))
+    bpy.ops.object.transform_apply(scale=True)
+    lump = bpy.data.textures.new("lump", "CLOUDS"); lump.noise_scale = 0.8
+    env.modifiers.new("s", "SUBSURF").levels = 1
+    dm = env.modifiers.new("d", "DISPLACE"); dm.texture = lump; dm.strength = 0.07; dm.texture_coords = "GLOBAL"
     for k in range(-3, 4):      # hoops of the net round her
-        x = bc[0] + k * 0.72
+        x = bc[0] + k * 0.72 + random.uniform(-0.09, 0.09)
         r = 1.2 * math.sqrt(max(0.02, 1 - ((x - bc[0]) / 2.75) ** 2))
-        bpy.ops.mesh.primitive_torus_add(major_radius=r + 0.012, minor_radius=0.02, location=(x, bc[1], bc[2]), rotation=(0, math.radians(90), 0))
+        bpy.ops.mesh.primitive_torus_add(major_radius=r + 0.012, minor_radius=0.02, location=(x, bc[1], bc[2]), rotation=(0, math.radians(90), random.uniform(-0.07, 0.07)))
         o = bpy.context.object; o.scale = (1.18 / 1.2, 1, 1); add(o, rope)
     for a in (-0.5, 0.0, 0.5):  # lines along her
         pts = []
@@ -422,7 +429,7 @@ def build_frame():
     for x in (0.75, 1.65, 3.65, 4.55):  # stays down to the deck
         r = math.sqrt(max(0.02, 1 - ((x - bc[0]) / 2.75) ** 2))
         rod(rope, (x, 0.2, bc[2] - 1.18 * r * 0.9), ((x - 0.35) * 0.85 + 0.35, 0.06, 0.0), 0.014)
-    fin = mat("fin", "a8926c", 0.95, tex="canvas", scale=1.5)
+    fin = mat("fin", "a8926c", tex="canvas", scale=1.0, pull=0.25)
     tail = bc[0] - 2.75
     for sz in (1, -1):                           # tail fins at her stern end, above and below
         box(fin, tail - 0.5, tail + 0.3, 0.43, 0.47, bc[2] + sz * 0.12, bc[2] + sz * 0.62)
@@ -447,7 +454,7 @@ def build_frame():
         o.location = Vector(o.location) + o.rotation_euler.to_matrix() @ Vector((0, 0, 0.27))
     box(fin, -1.5, -1.12, 0.12, 0.15, -1.3, -0.82)
     rod(wale, (-1.12, 0.13, -0.7), (-1.12, 0.13, -1.34), 0.022)
-    key(3.0)
+    key(1.9)
 
 
 def ids(sc):
@@ -464,8 +471,44 @@ def ids(sc):
         o.data.materials.clear(); o.data.materials.append(m)
 
 
+def albedo(sc):
+    """Every material becomes its own flat colour, giving no light and taking none: the painter's local colour."""
+    sc.cycles.samples = 24
+    sc.cycles.filter_width = 1.3        # averages the texture under each pixel, so brushwork does not turn to grit
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+    for m in bpy.data.materials:
+        nt = m.node_tree; b = nt.nodes.get("Principled BSDF")
+        if not b:
+            continue
+        e = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes["Material Output"]
+        src = b.inputs["Base Color"]
+        if src.is_linked:
+            nt.links.new(src.links[0].from_socket, e.inputs[0])
+        else:
+            e.inputs[0].default_value = src.default_value
+        nt.links.new(e.outputs[0], out.inputs[0])
+
+
+def clay(sc):
+    """Everything white and matt, lit as the piece is lit: only where the light and the shadow fall."""
+    sc.cycles.samples = 96
+    sc.cycles.filter_width = 0.01
+    sc.world.node_tree.nodes["Background"].inputs[1].default_value = 0.45
+    sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.42, 0.42, 0.46, 1)
+    white = bpy.data.materials.new("clay"); white.use_nodes = True
+    white.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
+    white.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
+    lamp = bpy.data.materials.new("lamp"); lamp.use_nodes = True
+    lamp.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
+    lamp.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 2.0
+    for o in [o for o in sc.objects if o.type == "MESH"]:
+        glow = o.data.materials and o.data.materials[0].get("glow", 0.0)
+        o.data.materials.clear(); o.data.materials.append(lamp if glow else white)
+
+
 def shoot(sc, tag):
-    sc.render.filepath = "%s/%s.png" % (OUT, tag); bpy.ops.render.render(write_still=True)
+    albedo(sc); sc.render.filepath = "%s/%s_alb.png" % (OUT, tag); bpy.ops.render.render(write_still=True)
+    clay(sc); sc.render.filepath = "%s/%s_lit.png" % (OUT, tag); bpy.ops.render.render(write_still=True)
     ids(sc); sc.render.filepath = "%s/%s_id.png" % (OUT, tag); bpy.ops.render.render(write_still=True)
 
 

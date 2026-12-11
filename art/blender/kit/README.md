@@ -17,3 +17,21 @@ rendered pieces can look like one of ours without the Gemini pass.
 What it found is in the proposal doc. In short: pieces line up exactly and any room fits any cell; a frame made as
 one authored hull looks like a boat where stacked end caps did not; the result is cleaner and less hand-drawn than
 the painted rooms.
+
+## The painted finish (2026-12-11)
+
+Steve's brief: the kit must read as a hand-painted illustration, not a 3D render with an outline. So Blender no
+longer renders a finished picture. `kit.py` shoots each piece three times: flat colour (`_alb`), light on white
+clay (`_lit`) and one colour per object (`_id`). `assemble.py` paints the piece from those:
+
+- Colour comes only from the painted textures (`textures.py`: uneven boards, wandering seams, brush strokes, faded
+  odd boards, stitched patches, brushed rust). Nothing is metallic or shiny, because no surface is ever shaded.
+- Light is cut into three shapes (plum shadow, half-tone, warm light) with wandering edges. Lamp colour is kept.
+- Lines are warm dark brown, heavy and uneven on the silhouette, lighter inside, weaker between like colours,
+  fading in shadow and breaking off here and there.
+- Boxes and rods sit a pixel or two out of true (`JIT`), the balloon is lumpy and her net hoops are uneven. The
+  shared cell shell stays exact, so rooms still tile.
+- Small detail is grouped by a median pass, then every pixel snaps to the palette of the approved art.
+
+Known gaps against the Second Wind painting: no cloth folds or sag, the net is still a grid, lamps do not bloom,
+and shapes are still built from primitives. Those are modelling jobs, not finishing jobs.

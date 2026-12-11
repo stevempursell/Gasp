@@ -1,11 +1,12 @@
 # Finishes the kit's renders and assembles ships from them.
 #   python3 assemble.py <out_dir> <game pictures dir>
-# Finish: an outline where two objects meet (from the flat-colour picture), then every pixel snapped to a palette
-# taken from the game's approved art (the Second Wind and the class D rooms), so the kit sits in her colours.
+# Finish: each piece is painted from three Blender passes (flat colour, light on clay, object ids), see finish().
+# Then every pixel is snapped to a palette taken from the game's approved art (the Second Wind and the class D
+# rooms), so the kit sits in her colours.
 # Assemble: the frame's picture, then each cell's room on top at its place on the grid. Nothing is aligned by eye.
 import sys, glob
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 OUT, PICS = sys.argv[1], sys.argv[2]
 DARK = (35, 26, 38)
@@ -20,32 +21,83 @@ def palette():
     a = a[~((a[:, 0] > 200) & (a[:, 1] < 80) & (a[:, 2] > 200))]          # not her magenta background
     px = np.concatenate([np.array(r).reshape(-1, 3) for r in ref] + [a[::7]])
     strip = Image.fromarray(px[: (len(px) // 256) * 256].reshape(-1, 256, 3))
-    return strip.quantize(72, method=Image.Quantize.MEDIANCUT)
+    return strip.quantize(96, method=Image.Quantize.MEDIANCUT)
 
 
 PAL = palette()
 
 
-def finish(tag):
-    a = np.array(Image.open("%s/%s.png" % (OUT, tag)).convert("RGBA")).astype(int)
-    d = np.array(Image.open("%s/%s_id.png" % (OUT, tag)).convert("RGBA")).astype(int)
-    e = np.zeros(a.shape[:2], bool)
-    e[:, :-1] |= np.abs(d[:, 1:] - d[:, :-1]).sum(2) > 24
-    e[:-1] |= np.abs(d[1:] - d[:-1]).sum(2) > 24
-    e &= a[..., 3] > 128
-    for c in range(3):
-        a[..., c] = np.where(e, (a[..., c] * 0.35 + DARK[c] * 0.65).astype(int), a[..., c])
-    im = Image.fromarray(a.astype("uint8"), "RGBA")
-    q = im.convert("RGB").quantize(palette=PAL, dither=Image.Dither.NONE).convert("RGBA")
-    q.putalpha(im.getchannel("A").point(lambda v: 255 if v > 128 else 0))
+def cloud(shape, cell, seed):
+    """Soft noise from 0 to 1, for wobbling an edge or breaking a line the way a hand does."""
+    rng = np.random.default_rng(seed)
+    h, w = shape
+    small = Image.fromarray((rng.random((h // cell + 2, w // cell + 2)) * 255).astype("uint8"))
+    return np.array(small.resize((w, h), Image.BICUBIC), float) / 255.0
+
+
+def grow(mask):
+    m = mask.copy()
+    m[1:] |= mask[:-1]; m[:-1] |= mask[1:]; m[:, 1:] |= mask[:, :-1]; m[:, :-1] |= mask[:, 1:]
+    return m
+
+
+SHADE = np.array([0.50, 0.42, 0.56])       # shadow: darker and cooler, toward plum, never toward black
+HALF = np.array([0.80, 0.76, 0.80])
+LIGHT = np.array([1.10, 1.04, 0.92])       # light: a little warmer
+LINE = np.array([52.0, 30.0, 26.0])        # the line colour: dark warm brown
+
+
+def finish(tag, seed=0):
+    """Paints one piece from its three passes: flat colour, light on clay, and object ids.
+    Light is cut into three painted shapes with wandering edges. Lines are warm brown, heavy on the silhouette,
+    light and broken inside, and they give out in shadow and between things of the same colour."""
+    alb = Image.open("%s/%s_alb.png" % (OUT, tag)).convert("RGBA")
+    lit = Image.open("%s/%s_lit.png" % (OUT, tag)).convert("RGB")
+    ido = np.array(Image.open("%s/%s_id.png" % (OUT, tag)).convert("RGBA")).astype(int)
+    solid = ido[..., 3] > 128
+    shape = solid.shape
+    # Group the small detail: a painter puts down a patch of colour, not every grain.
+    col = np.array(alb.convert("RGB").filter(ImageFilter.MedianFilter(3)), float)
+    # The light, simplified into broad shapes and then cut into shadow, half-tone and light.
+    lum = np.array(lit.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.2)), float)
+    warm = lum / np.maximum(1.0, lum.mean(2, keepdims=True))            # the lamps' colour, kept
+    v = lum.mean(2) + (cloud(shape, 18, seed + 1) - 0.5) * 6 + (cloud(shape, 5, seed + 2) - 0.5) * 2
+    s1 = np.clip((v - 152) / 4.0, 0, 1)[..., None]                      # shadow to half-tone
+    s2 = np.clip((v - 178) / 4.0, 0, 1)[..., None]                      # half-tone to light
+    s3 = np.clip((v - 228) / 10.0, 0, 1)[..., None]                     # close to a lamp
+    tone = SHADE + (HALF - SHADE) * s1 + (LIGHT - HALF) * s2 + np.array([0.22, 0.12, -0.02]) * s3
+    out = col * tone * (0.75 + 0.25 * warm)
+    # A little unevenness in the paint itself.
+    out *= (0.98 + 0.04 * cloud(shape, 40, seed + 3))[..., None]
+    # Lines. Where two objects meet, and round the outside.
+    e = np.zeros(shape, bool)
+    e[:, :-1] |= np.abs(ido[:, 1:] - ido[:, :-1]).sum(2) > 24
+    e[:-1] |= np.abs(ido[1:] - ido[:-1]).sum(2) > 24
+    e &= solid
+    rim = solid & ~(np.roll(solid, 1, 0) & np.roll(solid, -1, 0) & np.roll(solid, 1, 1) & np.roll(solid, -1, 1))
+    blur = np.array(Image.fromarray(col.astype("uint8")).filter(ImageFilter.GaussianBlur(2.0)), float)
+    same = np.abs(col - blur).sum(2) < 30                                # both sides much the same colour
+    weight = np.where(same, 0.6, 0.88)
+    weight = weight * (0.45 + 0.55 * s1[..., 0])                         # lines sink into shadow
+    brk = cloud(shape, 9, seed + 4)
+    weight = np.where(brk < 0.3, weight * 0.15, weight)                  # and break off here and there
+    heavy = grow(rim) & solid & (cloud(shape, 22, seed + 5) > 0.42)      # the silhouette swells and thins
+    strength = np.where(e, weight, 0.0)
+    strength = np.maximum(strength, np.where(rim, 0.9, 0.0))
+    strength = np.maximum(strength, np.where(heavy, 0.7, 0.0))
+    line = LINE * 0.75 + out * 0.25 * 0.5                                # the line takes some of what it crosses
+    out = out * (1 - strength[..., None]) + line * strength[..., None]
+    im = Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGB")
+    q = im.quantize(palette=PAL, dither=Image.Dither.NONE).convert("RGBA")
+    q.putalpha(Image.fromarray((solid * 255).astype("uint8")))
     return q
 
 
 def ship(rooms, ladders=((1, 0), (1, 1))):
     """rooms: {(column, row): kind}. Ladders go over the rooms in those cells."""
-    s = finish("frame_a")
+    s = finish("frame_a", 100)
     for (c, r), kind in rooms.items():
-        s.alpha_composite(finish("room_" + kind), (ORIGIN_PX[0] + c * 220, ORIGIN_PX[1] + r * 200))
+        s.alpha_composite(finish("room_" + kind, c * 10 + r), (ORIGIN_PX[0] + c * 220, ORIGIN_PX[1] + r * 200))
     lad = finish("piece_ladder")
     for c, r in ladders:
         s.alpha_composite(lad, (ORIGIN_PX[0] + c * 220, ORIGIN_PX[1] + r * 200))
