@@ -200,7 +200,34 @@ func _init() -> void:
 # --- Questions ---
 
 func tank_holds() -> float:
-	return T.TANKS[tank_kind]["holds"]
+	return T.TANKS[tank_kind]["holds"] + _room_holds("heat")
+
+
+## How much oxygen she holds: her own tank, if she has one, and more with a tank room.
+func air_holds() -> float:
+	return AIR_HOLDS + _room_holds("air") if AIR_HOLDS > 0.0 else 0.0
+
+
+## How much ember gas she holds: none without a class B tank room or better, unless she's built with a tank.
+func ember_holds() -> float:
+	return EMBER_HOLDS + _room_holds("ember")
+
+
+## How much foul air she holds: none without a class C tank room or better, unless she's built with a tank.
+func foul_holds() -> float:
+	return FOUL_HOLDS + _room_holds("foul")
+
+
+func _room_holds(gas: String) -> float:
+	return preload("res://modules.gd").tank_room_holds(rooms, gas) if not rooms.is_empty() else 0.0
+
+
+## With a tank room swapped out, what no longer fits goes.
+func _fit_holds() -> void:
+	tank = minf(tank, tank_holds())
+	air_tank = minf(air_tank, air_holds())
+	ember = minf(ember, ember_holds())
+	foul = minf(foul, foul_holds())
 
 
 func tank_weight() -> float:
@@ -253,21 +280,21 @@ func lift_per_heat() -> float:
 ## the oxygen tank and heat to run it.
 func _filter(dt: float) -> void:
 	flow_filter = 0.0
-	if rooms.is_empty() or foul <= 0.0 or AIR_HOLDS <= 0.0 or air_tank >= AIR_HOLDS - 0.5 or tank <= 0.5:
+	if rooms.is_empty() or foul <= 0.0 or AIR_HOLDS <= 0.0 or air_tank >= air_holds() - 0.5 or tank <= 0.5:
 		return
 	var rate: float = preload("res://modules.gd").filter_rate(rooms)
 	if rate <= 0.0:
 		return
-	var done: float = minf(minf(rate * dt, foul), (AIR_HOLDS - air_tank) / T.FILTER_AIR)
+	var done: float = minf(minf(rate * dt, foul), (air_holds() - air_tank) / T.FILTER_AIR)
 	foul -= done
-	air_tank = minf(AIR_HOLDS, air_tank + done * T.FILTER_AIR)
+	air_tank = minf(air_holds(), air_tank + done * T.FILTER_AIR)
 	tank = maxf(0.0, tank - done * T.FILTER_HEAT)
 	flow_filter = done / dt
 
 
 ## The burner's cranked all the way up and there's ember gas to burn.
 func boosting() -> bool:
-	return EMBER_HOLDS > 0.0 and ember > 0.01 and maxf(set_left, set_right) >= T.BALLOON_FULL * 0.97
+	return ember > 0.01 and ember_holds() > 0.0 and maxf(set_left, set_right) >= T.BALLOON_FULL * 0.97
 
 
 func extra_weight() -> float:
@@ -498,6 +525,7 @@ func step(dt: float) -> void:
 	boost = move_toward(boost, 1.0 if boosting() else 0.0, dt / T.EMBER_RAMP)
 	if boost > 0.0:
 		ember = maxf(0.0, ember - T.EMBER_BURN * boost * dt)
+	_fit_holds()
 	_filter(dt)
 	_fly(dt)
 	_step_lean(dt)
@@ -563,15 +591,15 @@ func _move_heat(dt: float) -> void:
 	var mouth: Vector2 = scoop_at()
 	if AIR_HOLDS > 0.0 and scoop_to == 1:
 		flow_air = scoop_air_here() * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
-		air_tank = minf(AIR_HOLDS, air_tank + flow_air * dt)
+		air_tank = minf(air_holds(), air_tank + flow_air * dt)
 		stale = minf(1.0, stale + could * dt * T.STALE_PER_HEAT)
 		if grid != null and not scoop_shut and (scoop_out >= 0.3 or SCOOP_FIXED):
 			# Foul air spoils the oxygen tank, and what you scoop up is gone from the sky. Her foul air tank catches it
 			# first, until it's full.
 			var thick: float = storm.foul_at(mouth.x, mouth.y)
-			if FOUL_HOLDS > 0.0 and foul < FOUL_HOLDS and thick > 0.02:
+			if foul < foul_holds() and thick > 0.02:
 				flow_foul = thick * T.FOUL_FILL * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
-				foul = minf(FOUL_HOLDS, foul + flow_foul * dt)
+				foul = minf(foul_holds(), foul + flow_foul * dt)
 			else:
 				stale = minf(1.0, stale + thick * grid.FOUL_STALE * dt)
 			grid.drain("oxygen", mouth.x, mouth.y, flow_air * dt / grid.OXYGEN_FULL * grid.DRAIN)
@@ -581,9 +609,9 @@ func _move_heat(dt: float) -> void:
 		var rich: float = storm.grid.rich("ember", mouth.x, mouth.y)
 		grid.drain("ember", mouth.x, mouth.y, rich * dt * grid.DRAIN)
 		# Ember gas fills its own tank as well as burning hot on the way in.
-		if EMBER_HOLDS > 0.0 and rich > 0.02:
+		if ember_holds() > 0.0 and rich > 0.02:
 			flow_ember = rich * T.EMBER_FILL * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
-			ember = minf(EMBER_HOLDS, ember + flow_ember * dt)
+			ember = minf(ember_holds(), ember + flow_ember * dt)
 	flow_scoop = could * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
 	flow_scoop_pipe = could * gets_through(Part.PIPE_SCOOP, Part.SCOOP, T.BROKEN_SCOOP)
 	total_in += flow_scoop * dt

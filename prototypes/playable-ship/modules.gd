@@ -19,8 +19,14 @@ const ROOMS: Dictionary[String, Dictionary] = {
 		"weight": [2.0, 2.5, 3.0, 3.5], "scrap": [1, 2, 4, 6]},
 	"sonar": {"name": "Sonar room", "does": "It pings for wrecks and pockets of gas.", "better": "A better one hears further, and finds rarer wrecks.",
 		"weight": [3.0, 3.5, 4.0, 4.5], "scrap": [1, 2, 4, 6]},
-	"tank": {"name": "Tank room", "does": "It holds extra heat and oxygen.", "better": "A better one holds more of both.",
-		"weight": [7.0, 8.0, 9.0, 10.0], "scrap": [2, 4, 6, 9]},
+	# "heat", "air", "foul" and "ember" are how much more of each she holds with it. A class C one adds a foul air
+	# tank, and a class B one an ember gas tank too. "glass" is where each small tank's sight glass is in the room's
+	# picture, in its pixels, so the level can be drawn in it.
+	"tank": {"name": "Tank room", "does": "It holds extra heat and oxygen. A class C one has a tank for foul air as well, and a class B one another for ember gas.", "better": "A better one holds more, and more kinds of gas.",
+		"weight": [7.0, 8.0, 9.0, 10.0], "scrap": [2, 4, 6, 9],
+		"heat": [20.0, 30.0, 45.0, 60.0], "air": [60.0, 90.0, 120.0, 180.0], "foul": [0.0, 40.0, 40.0, 60.0], "ember": [0.0, 0.0, 40.0, 60.0],
+		"glass": [{}, {"foul": Rect2(165, 105, 5, 51)}, {"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 101, 7, 55)},
+			{"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 102, 7, 53)}]},
 	"forge": {"name": "Forge", "does": "It turns scrap into repair parts.", "better": "A better one is quicker, and knows more.",
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
 	"storm": {"name": "Storm battery", "does": "It stores lightning from the rod on deck as heat.", "better": "A better one holds more.",
@@ -29,6 +35,16 @@ const ROOMS: Dictionary[String, Dictionary] = {
 	"filter": {"name": "Filter room", "does": "It scrubs the foul air from its tank into good air for your oxygen, burning a little heat to do it.", "better": "A better one scrubs faster.",
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8], "rate": [0.5, 0.8, 1.2, 1.7]},
 }
+
+
+## How much more of a gas ("heat", "air", "foul" or "ember") a set of rooms holds: the best tank room's.
+static func tank_room_holds(rooms: Array, gas: String) -> float:
+	var best: float = 0.0
+	for r: Variant in rooms:
+		var d: Dictionary = r
+		if not d.is_empty() and String(d["room"]) == "tank":
+			best = maxf(best, float(ROOMS["tank"][gas][maxi(0, class_index(String(d["class"])))]))
+	return best
 
 
 ## How much foul air a set of rooms scrubs a second: the best filter room's rate.

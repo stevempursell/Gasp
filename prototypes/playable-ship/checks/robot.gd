@@ -6512,7 +6512,7 @@ func _demo_gasgrid() -> void:
 			f.scoop_out = 1.0
 			f.stale = 0.0
 			# With her foul air tank full, nothing catches it.
-			f.foul = Flight.FOUL_HOLDS
+			f.foul = f.foul_holds()
 			await wait(3.0)
 			say(f.stale > 0.05, "with no room in the foul air tank, scooping foul air on oxygen spoils the tank (%.2f)" % f.stale)
 			f.foul = 0.0
@@ -7049,6 +7049,7 @@ func _fittings_check() -> void:
 ## climb, and the chandler in the city buys what's left.
 func _demo_embertank() -> void:
 	const OpenSky := preload("res://open_sky.gd")
+	const Modules := preload("res://modules.gd")
 	game.city_in_checks = true
 	game.air_in_checks = true
 	game.voyage_in_checks = true
@@ -7058,7 +7059,14 @@ func _demo_embertank() -> void:
 	game.new_voyage()
 	await wait(1.0)
 	var f: Flight = game.flight
-	say(Flight.EMBER_HOLDS > 0.0 and f.ember == 0.0, "the Second Wind has an empty ember tank")
+	say(f.ember_holds() == 0.0, "the Second Wind has no ember tank of her own")
+	f.rooms[1] = {"room": "tank", "class": "c"}
+	say(f.ember_holds() == 0.0 and f.foul_holds() > 0.0, "a class C tank room holds foul air but not ember gas")
+	var heat_was: float = f.tank_holds()
+	var air_was: float = f.air_holds()
+	f.rooms[1] = {"room": "tank", "class": "b"}
+	say(f.ember_holds() > 0.0 and f.ember == 0.0, "a class B one has an empty ember tank")
+	say(f.tank_holds() > heat_was and f.air_holds() > air_was, "and a better one holds more heat and oxygen (%.0f to %.0f, %.0f to %.0f)" % [heat_was, f.tank_holds(), air_was, f.air_holds()])
 	await run_to(100.0, 40.0)
 	game._leave_city()
 	await wait(0.5)
@@ -7080,10 +7088,10 @@ func _demo_embertank() -> void:
 	game.zoom_fixed = 0.45
 	await wait(4.0)
 	say(f.ember > 3.0, "scooping ember gas on heat fills her ember tank (%.1f)" % f.ember)
-	say(Ship.GAS_TANKS.has_area(), "her ember tank stands on deck, where you can see its level")
+	say((Modules.ROOMS["tank"]["glass"][2] as Dictionary).has("ember"), "its tank has a sight glass in the room's picture")
 	say(game._told.has("ember_tank"), "the first time, you're told what it's for")
 	await shot("filling")
-	f.ember = Flight.EMBER_HOLDS
+	f.ember = f.ember_holds()
 	f.scoop_shut = true
 	# Cranked all the way up, the burner burns it.
 	var lift: float = f.lift_per_heat()
@@ -7092,7 +7100,7 @@ func _demo_embertank() -> void:
 	await wait(2.0)
 	say(f.boosting() and f.boost > 0.9, "with the burner all the way up she burns ember gas")
 	say(f.lift_per_heat() > lift * 1.25, "and the balloon lifts more (%.2f to %.2f)" % [lift, f.lift_per_heat()])
-	say(f.ember < Flight.EMBER_HOLDS - 2.0, "it uses up the tank (%.1f)" % f.ember)
+	say(f.ember < f.ember_holds() - 2.0, "it uses up the tank (%.1f)" % f.ember)
 	await shot("burning")
 	# Turned down, it stops.
 	f.set_left = each
@@ -7316,7 +7324,9 @@ func _demo_foultank() -> void:
 	game.new_voyage()
 	await wait(1.0)
 	var f: Flight = game.flight
-	say(Flight.FOUL_HOLDS > 0.0 and f.foul == 0.0, "the Second Wind has an empty foul air tank")
+	say(f.foul_holds() == 0.0, "the Second Wind has no foul air tank of her own")
+	f.rooms[1] = {"room": "tank", "class": "c"}
+	say(f.foul_holds() > 0.0 and f.foul == 0.0, "a class C tank room has an empty foul air tank")
 	await run_to(100.0, 40.0)
 	game._leave_city()
 	await wait(0.5)
@@ -7342,19 +7352,22 @@ func _demo_foultank() -> void:
 	say(f.foul > 2.0, "scooping foul air on oxygen fills her foul air tank (%.1f)" % f.foul)
 	say(f.stale < 0.05, "and the oxygen stays sweet (%.2f)" % f.stale)
 	say(f.extra_weight() > light, "foul air is heavy, so she's weighed down (%.3f to %.3f)" % [light, f.extra_weight()])
-	say(Ship.GAS_TANKS.has_area() and game._told.has("foul_tank"), "the tank stands on deck, and the first time you're told what it's for")
+	say(game._told.has("foul_tank"), "the first time, you're told what it's for")
 	await shot("filling")
-	game.zoom_fixed = 1.6
-	var was: Array[float] = [game.flight.ember, game.flight.foul]
-	game.flight.ember = Flight.EMBER_HOLDS * 0.7
-	game.flight.foul = Flight.FOUL_HOLDS * 0.4
+	# A class B tank room shows both levels in its glasses.
+	game.zoom_fixed = 1.3
+	var was: float = f.foul
+	f.rooms[1] = {"room": "tank", "class": "b"}
+	f.ember = f.ember_holds() * 0.7
+	f.foul = f.foul_holds() * 0.4
 	await wait(0.8)
 	await shot("tanks-close")
-	game.flight.ember = was[0]
-	game.flight.foul = was[1]
+	f.ember = 0.0
+	f.foul = was
+	f.rooms[1] = {"room": "tank", "class": "c"}
 	game.zoom_fixed = 0.45
 	# Full, the foul air gets into the oxygen again.
-	f.foul = Flight.FOUL_HOLDS
+	f.foul = f.foul_holds()
 	f.stale = 0.0
 	await wait(3.0)
 	say(f.stale > 0.05, "once the tank's full, the foul air spoils the oxygen again (%.2f)" % f.stale)
@@ -7408,7 +7421,8 @@ func _demo_filter() -> void:
 	await wait(0.5)
 	f.x = 300.0
 	f.height = 70.0
-	# No filter room: the foul air just sits there.
+	# No filter room: the foul air just sits there, in a class C tank room's tank.
+	f.rooms[2] = {"room": "tank", "class": "c"}
 	f.foul = 30.0
 	f.air_tank = 100.0
 	f.tank = f.tank_holds()
@@ -7432,7 +7446,7 @@ func _demo_filter() -> void:
 	await wait(4.0)
 	say(30.0 - f.foul > scrubbed * 2.5, "a class A one is quicker (%.1f in 4 seconds)" % (30.0 - f.foul))
 	# It stops once the oxygen tank's full.
-	f.air_tank = Flight.AIR_HOLDS
+	f.air_tank = f.air_holds()
 	f.foul = 20.0
 	await wait(1.0)
 	say(f.foul > 19.0, "with the oxygen tank full it stops, and keeps the foul air")

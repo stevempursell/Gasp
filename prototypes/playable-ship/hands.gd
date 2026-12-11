@@ -1007,8 +1007,8 @@ func _inventory_rows() -> Array[Dictionary]:
 		rows.append({"key": "", "name": "Nothing yet", "skip": true})
 	elif hold_line != "":
 		rows.append({"key": "throwing", "name": "Throw things over the side"})
-	if Flight.FOUL_HOLDS > 0.0 and flight.foul >= 1.0:
-		rows.append({"key": "vent_foul", "name": "Vent the foul air over the side (%d%% full)" % int(round(100.0 * flight.foul / Flight.FOUL_HOLDS))})
+	if flight.foul_holds() > 0.0 and flight.foul >= 1.0:
+		rows.append({"key": "vent_foul", "name": "Vent the foul air over the side (%d%% full)" % int(round(100.0 * flight.foul / flight.foul_holds()))})
 	rows.append({"key": "close", "name": "Close"})
 	return rows
 

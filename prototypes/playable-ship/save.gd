@@ -201,8 +201,6 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	for i: int in mini(f.outs.size(), (flight.get("outs", []) as Array).size()):
 		f.outs[i] = float(flight["outs"][i])
 	f.boiler_at = _to_v(flight["boiler_at"])
-	# Saves from before the oxygen tank start with a full one.
-	f.air_tank = clampf(float(flight.get("air_tank", Flight.AIR_HOLDS)), 0.0, Flight.AIR_HOLDS)
 	f.scoop_to = int(flight.get("scoop_to", 0)) if Flight.AIR_HOLDS > 0.0 else 0
 	f.stale = float(flight.get("stale", 0.0))
 	f.charge = float(flight.get("charge", 0.0))
@@ -235,13 +233,15 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	# The rooms she has, slot by slot. A save from a ship with a different layout starts with what she's built with.
 	var rooms: Array = flight.get("rooms", [])
 	f.rooms.clear()
-	f.ember = minf(float(flight.get("ember", 0.0)), Flight.EMBER_HOLDS)
-	f.foul = minf(float(flight.get("foul", 0.0)), Flight.FOUL_HOLDS)
 	if rooms.size() == Ship.ROOM_SLOTS.size():
 		for r: Variant in rooms:
 			f.rooms.append((r as Dictionary).duplicate())
 	else:
 		f.rooms.assign(Ship.ROOM_START.duplicate(true))
+	# What her tanks hold depends on her tank room. Saves from before the oxygen tank start with a full one.
+	f.air_tank = clampf(float(flight.get("air_tank", f.air_holds())), 0.0, f.air_holds())
+	f.ember = minf(float(flight.get("ember", 0.0)), f.ember_holds())
+	f.foul = minf(float(flight.get("foul", 0.0)), f.foul_holds())
 	# Her fittings: what was saved for the ones she has, and class D for any that wasn't.
 	f.fittings = Ship.start_fittings()
 	var fits: Dictionary = flight.get("fittings", {})

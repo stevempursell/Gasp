@@ -80,3 +80,7 @@ from it. With her own painting as the style reference Gemini just copied that pa
 followed the model, but it also copied the model's rough shapes (a square net, a flat roof) and dropped the hold's
 rooms. Steve: existing ships keep their paintings, and only their rooms are redone. New ships are modelled with
 care and painted this way, with parts that must stay exact (rooms) painted on their own.
+- The tank room's classes C, B and A (2026-12-11) were remodelled with extra small tanks: `tank_rooms.py` builds
+  `tank3` (heat, oxygen, foul air) and `tank4` (and ember gas), then `paint_room.py new tank3|tank4` and
+  `up tank3 c`, `up tank4 b|a`, copied over `tank_c/b/a.png`. Each small tank's sight glass is left dark; its
+  pixel rect is in modules.gd's tank room "glass", where the game draws the level.

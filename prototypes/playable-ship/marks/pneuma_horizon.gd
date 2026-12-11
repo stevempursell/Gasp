@@ -80,7 +80,7 @@ static func fit() -> void:
 		# In the open sky her three compartments below deck are bays for rooms (docs/progression-proposal.md): two in
 		# the big one aft, one round the ladder, and one forward, where her boiler room is. How many is Steve's to set.
 		Ship.ROOM_SLOTS = [Rect2(-352, 32, 117, 140), Rect2(-235, 32, 117, 140), Rect2(-102, 32, 182, 140), Rect2(98, 32, 150, 140)]
-		Ship.ROOM_START = [{}, {}, {}, {"room": "boiler", "class": "d"}]
+		Ship.ROOM_START = [{}, {"room": "tank", "class": "c"}, {}, {"room": "boiler", "class": "d"}]
 		Ship.BEST_CLASS = "a"
 		Ship.FITTINGS = ["balloon", "burner", "scoop", "propeller", "plating"]
 	Ship.BOILER_BERTHS = [Vector2(-106, 167), Vector2(394, 0)]
@@ -166,10 +166,6 @@ static func fit() -> void:
 	# Her boiler room keeps her warm in the open sky. On the old route you fit her a boiler yourself.
 	Flight.HULL_WARMTH = 0.0 if Ship.ROOM_SLOTS.is_empty() else 0.6
 	Flight.AIR_HOLDS = 0.0
-	Flight.EMBER_HOLDS = 60.0
-	Flight.FOUL_HOLDS = 60.0
-	# Her gas tanks stand on the open deck forward of the cabin.
-	Ship.GAS_TANKS = Rect2(88, -96, 80, 97)
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.

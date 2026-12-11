@@ -160,12 +160,6 @@ static var BEST_CLASS := ""
 ## How many crates' worth she can carry without a cargo hold room: lashed on deck, or in her own small hold.
 ## A cargo hold room in one of her bays adds its own space (modules.gd).
 static var HOLD_SPACE := 4.0
-## Where her two small gas tanks stand on deck, ember gas on the left and foul air on the right, in game units, or
-## nothing if she has none. Each has a sight glass you read the level in; GAS_GLASS says where, as a share of the
-## picture (art/fittings/gas_tanks_raw.png, cut by hand).
-static var GAS_TANKS := Rect2()
-const GAS_GLASS: Dictionary[String, Rect2] = {"ember": Rect2(0.2244, 0.3392, 0.0739, 0.3955), "foul": Rect2(0.6974, 0.3392, 0.0739, 0.3955)}
-static var _gas_tanks_pic: Texture2D = null
 ## The fittings on her deck that can be swapped for better ones (modules.gd). The First Gasp has none.
 static var FITTINGS: Array[String] = []
 
@@ -675,7 +669,6 @@ func _draw() -> void:
 			_draw_burner(s)
 			_draw_balloon(s)
 	_draw_tank()
-	_draw_gas_tanks()
 	if HAS_ENGINE:
 		_draw_engine()
 	if flight.boiler_built:
@@ -1054,6 +1047,16 @@ func _draw_rooms() -> void:
 				# Wider than the picture: keep its floor, and lose a little of its ceiling.
 				src = Rect2(0.0, size.y - size.x / want, size.x, size.x / want)
 			draw_texture_rect_region(pic, r, src)
+			if not m.is_empty() and String(m["room"]) == "tank" and flight != null:
+				var glasses: Dictionary = Modules.ROOMS["tank"]["glass"][Modules.class_index(String(m["class"]))]
+				for kind: String in glasses:
+					var px: Rect2 = glasses[kind]
+					var holds: float = flight.ember_holds() if kind == "ember" else flight.foul_holds()
+					var have: float = flight.ember if kind == "ember" else flight.foul
+					# From the picture's pixels to the bay, through the part of the picture that shows.
+					var k: Vector2 = r.size / src.size
+					var g: Rect2 = Rect2(r.position + (px.position - src.position) * k, px.size * k)
+					_draw_gas_level(kind, g, clampf(have / holds, 0.0, 1.0) if holds > 0.0 else 0.0)
 		else:
 			draw_rect(r, Color("3a2c26"))
 	_draw_rungs(LADDERS[HOLD_LADDER])
@@ -1266,21 +1269,10 @@ func _draw_tank() -> void:
 
 
 ## The painted tank's glass, filled from the bottom with glowing heat.
-## The ember gas and foul air tanks on deck, with their levels in the sight glasses: ember gas glows rose and
-## sparks, foul air is a murky green that drifts.
-func _draw_gas_tanks() -> void:
-	if not GAS_TANKS.has_area() or (flight.EMBER_HOLDS <= 0.0 and flight.FOUL_HOLDS <= 0.0):
-		return
-	if _gas_tanks_pic == null:
-		_gas_tanks_pic = load("res://pictures/props/gas_tanks.png")
-	draw_texture_rect(_gas_tanks_pic, GAS_TANKS, false)
-	for kind: String in GAS_GLASS:
-		var holds: float = flight.EMBER_HOLDS if kind == "ember" else flight.FOUL_HOLDS
-		var full: float = clampf((flight.ember if kind == "ember" else flight.foul) / holds, 0.0, 1.0) if holds > 0.0 else 0.0
-		var f: Rect2 = GAS_GLASS[kind]
-		var g: Rect2 = Rect2(GAS_TANKS.position + f.position * GAS_TANKS.size, f.size * GAS_TANKS.size)
-		if full <= 0.01:
-			continue
+## A level in a tank room's sight glass, g in the ship's units: ember gas glows rose and sparks, foul air is a murky
+## green that drifts.
+func _draw_gas_level(kind: String, g: Rect2, full: float) -> void:
+	if full > 0.01:
 		var low: Color = Color("d0455e") if kind == "ember" else Color("5f8a3a")
 		var high: Color = Color("ffd0b8") if kind == "ember" else Color("c4ec7c")
 		if kind == "ember" and flight.boost > 0.05:
