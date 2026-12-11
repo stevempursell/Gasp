@@ -9,7 +9,7 @@ GODOT="${GODOT:-/c/Users/Steve/Downloads/Godot_v4.7.2-stable_win64.exe/Godot_v4.
 JOBS="${JOBS:-10}"
 OUT="${OUT:-$here/check-logs}"
 # The everyday whole check, run before each commit. It takes about a minute.
-ALL="holdspace plansback horizon fittings embertank foultank caches faraway opening growtrip menu credits marks gasp grow oxygen berth lightning share stormjobs mend firstdive helmet lamp
+ALL="holdspace plansback horizon fittings embertank foultank filter caches faraway opening growtrip menu credits marks gasp grow oxygen berth lightning share stormjobs mend firstdive helmet lamp
 ladder prompt panel valve controls inventory repair zoom
 pad:ladder pad:prompt pad:panel pad:valve pad:controls pad:inventory pad:repair pad:zoom
 broken boiler_pipe level calm line crowded spots hold upgrades voyage save build

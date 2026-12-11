@@ -7371,3 +7371,65 @@ func _foultank_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## The filter room: fitted below deck, it scrubs foul air from its tank into good air for the oxygen tank, burning a
+## little heat; a better one is quicker. Doctor Sen's job for the first one comes up on the board after four jobs.
+func _filter_check() -> void:
+	await _demo_filter()
+
+
+func _demo_filter() -> void:
+	const Modules := preload("res://modules.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	for c: String in Modules.CLASSES:
+		say(ResourceLoader.exists(Modules.picture("filter", c)), "there's a painted class %s filter room" % c.to_upper())
+	f.standing = 4
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("first_filter"), "after four jobs, Doctor Sen's filter room job is on the board (%s)" % [World.board])
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	f.x = 300.0
+	f.height = 70.0
+	# No filter room: the foul air just sits there.
+	f.foul = 30.0
+	f.air_tank = 100.0
+	f.tank = f.tank_holds()
+	await wait(1.0)
+	say(is_equal_approx(f.foul, 30.0), "without a filter room the foul air stays in its tank")
+	f.rooms[1] = {"room": "filter", "class": "d"}
+	var air: float = f.air_tank
+	var heat: float = f.tank
+	await wait(4.0)
+	var scrubbed: float = 30.0 - f.foul
+	say(scrubbed > 1.5, "a class D filter room scrubs the foul air (%.1f in 4 seconds)" % scrubbed)
+	say(f.air_tank > air + scrubbed * T.FILTER_AIR * 0.5, "into good air for the oxygen tank (%.0f to %.0f)" % [air, f.air_tank])
+	say(f.tank < heat, "and burns a little heat doing it")
+	say(game._told.has("filter_room"), "the first time, you're told what it's doing")
+	game.zoom_fixed = 0.8
+	await wait(0.6)
+	await shot("filter-room")
+	game.zoom_fixed = 0.0
+	f.rooms[1] = {"room": "filter", "class": "a"}
+	f.foul = 30.0
+	await wait(4.0)
+	say(30.0 - f.foul > scrubbed * 2.5, "a class A one is quicker (%.1f in 4 seconds)" % (30.0 - f.foul))
+	# It stops once the oxygen tank's full.
+	f.air_tank = Flight.AIR_HOLDS
+	f.foul = 20.0
+	await wait(1.0)
+	say(f.foul > 19.0, "with the oxygen tank full it stops, and keeps the foul air")
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

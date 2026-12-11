@@ -25,7 +25,20 @@ const ROOMS: Dictionary[String, Dictionary] = {
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
 	"storm": {"name": "Storm battery", "does": "It stores lightning from the rod on deck as heat.", "better": "A better one holds more.",
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8]},
+	# "rate" is how much foul air it scrubs a second, out of the foul air tank and into the oxygen tank as good air.
+	"filter": {"name": "Filter room", "does": "It scrubs the foul air from its tank into good air for your oxygen, burning a little heat to do it.", "better": "A better one scrubs faster.",
+		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8], "rate": [0.5, 0.8, 1.2, 1.7]},
 }
+
+
+## How much foul air a set of rooms scrubs a second: the best filter room's rate.
+static func filter_rate(rooms: Array) -> float:
+	var best: float = 0.0
+	for r: Variant in rooms:
+		var d: Dictionary = r
+		if not d.is_empty() and String(d["room"]) == "filter":
+			best = maxf(best, float(ROOMS["filter"]["rate"][maxi(0, class_index(String(d["class"])))]))
+	return best
 
 ## The fittings on deck, which every ship from the Second Wind on has one of each of: better ones are cut from wrecks
 ## like rooms, and swapped in place. "effect" is what each class does to her, as a multiple of a class D one: the

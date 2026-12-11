@@ -69,6 +69,9 @@ fitted through her painting: about game y 38 amidships, rising to 25 at the bow.
 - All 28 room pictures (7 rooms by 4 classes) and the empty bay are done this way. Gemini's originals and what was
   sent are in `renders/kit/`; the class D pictures the upgrades started from are in `renders/kit/src/`.
 - The `_damaged` pictures are still the old ones; the game doesn't draw them yet.
+- The filter room (2026-12-11) was added the same way: `filter_room.py` models it in the middle bay and renders
+  `renders/kit_filter_k1.png`, run headless with `blender -b --python art/blender/filter_room.py`; then
+  `paint_room.py new filter` and `up filter c|b|a`. It has no `_damaged` picture.
 
 ## The whole ship (2026-12-10): for new ships only
 

@@ -112,6 +112,7 @@ WHAT = {
     "storm": "a storm battery: a wooden rack of glass cells each holding a crackling blue-white spark, a big coil of copper turns on an iron core, white porcelain insulators and a big brass lever switch with a wooden handle on the back wall, wires running up into the deck",
     "boiler": "a boiler room: a pot-bellied riveted iron boiler with a glowing grate, copper pipes up into the deck, a coal scuttle",
     "cargo": "a cargo hold: stacked wooden crates, burlap sacks, a banded barrel and a shelf of jars",
+    "filter": "a filter room for foul air: on the left a tall glass column glowing with murky green gas, fed by a copper pipe from the deck above; a small iron fan housing with a red hand wheel; a stack of three iron drums packed with charcoal, banded in brass, the top lid propped open; on the right a little blue-grey receiver with a brass gauge and a copper pipe up into the deck; the gas in the column always stays a murky green",
 }
 CLASS = {
     "c": "Upgrade it to class C: the same room and the same things in the same places, but sound and properly repaired: no patches or rust holes, fresher wood, tidy fittings, a little brass.",

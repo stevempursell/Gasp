@@ -160,6 +160,8 @@ var flow_ember: float = 0.0
 ## The foul air in its tank, and how fast it's coming in a second.
 var foul: float = 0.0
 var flow_foul: float = 0.0
+## How fast the filter room is scrubbing foul air into the oxygen tank, a second.
+var flow_filter: float = 0.0
 ## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
 var cut_rank: int = 0
 
@@ -245,6 +247,22 @@ func total_out() -> float:
 
 func lift_per_heat() -> float:
 	return (1.0 + T.WARM_LIFT * warmth) * fitting("balloon") * (1.0 + T.EMBER_LIFT * boost)
+
+
+## The filter room scrubs foul air out of its tank into good air for the oxygen tank, while there's foul air, room in
+## the oxygen tank and heat to run it.
+func _filter(dt: float) -> void:
+	flow_filter = 0.0
+	if rooms.is_empty() or foul <= 0.0 or AIR_HOLDS <= 0.0 or air_tank >= AIR_HOLDS - 0.5 or tank <= 0.5:
+		return
+	var rate: float = preload("res://modules.gd").filter_rate(rooms)
+	if rate <= 0.0:
+		return
+	var done: float = minf(minf(rate * dt, foul), (AIR_HOLDS - air_tank) / T.FILTER_AIR)
+	foul -= done
+	air_tank = minf(AIR_HOLDS, air_tank + done * T.FILTER_AIR)
+	tank = maxf(0.0, tank - done * T.FILTER_HEAT)
+	flow_filter = done / dt
 
 
 ## The burner's cranked all the way up and there's ember gas to burn.
@@ -480,6 +498,7 @@ func step(dt: float) -> void:
 	boost = move_toward(boost, 1.0 if boosting() else 0.0, dt / T.EMBER_RAMP)
 	if boost > 0.0:
 		ember = maxf(0.0, ember - T.EMBER_BURN * boost * dt)
+	_filter(dt)
 	_fly(dt)
 	_step_lean(dt)
 

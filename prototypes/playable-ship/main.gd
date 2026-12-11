@@ -2163,8 +2163,10 @@ func _step_air(dt: float) -> void:
 	hud.ember_burning = flight.boost > 0.05
 	hud.foul = flight.foul / Flight.FOUL_HOLDS if Flight.FOUL_HOLDS > 0.0 and World.open else -1.0
 	hud.foul_filling = flight.flow_foul > 0.05
+	if flight.flow_filter > 0.05:
+		_tell("filter_room", "The filter room's scrubbing the foul air from its tank into good air for your oxygen. It burns a little heat as it goes.", 8.0)
 	if flight.flow_foul > 0.05:
-		_tell("foul_tank", "Her foul air tank is catching the foul air before it reaches your oxygen, on the dotted green gauge at the top. It's heavy stuff, so it weighs her down, but the chemists in the city pay well for it. You can vent it over the side from the inventory.", 10.0)
+		_tell("foul_tank", "Her foul air tank is catching the foul air before it reaches your oxygen, on the dotted green gauge at the top. It's heavy stuff, so it weighs her down, but the chemists in the city pay well for it, and a filter room would scrub it into air you can breathe. You can vent it over the side from the inventory.", 10.0)
 	if Flight.FOUL_HOLDS > 0.0 and flight.foul >= Flight.FOUL_HOLDS - 0.01 and flight.scoop_to == 1 and flight.storm.foul_at(flight.scoop_at().x, flight.scoop_at().y) > 0.05:
 		_tell("foul_full", "Her foul air tank's full, so the foul air's getting into your oxygen now. Get the scoop out of the green, or vent the tank.", 7.0)
 	if flight.flow_ember > 0.05:

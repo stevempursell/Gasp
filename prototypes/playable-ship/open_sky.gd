@@ -58,6 +58,12 @@ const STORY: Array[Dictionary] = [
 			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
 		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
 		"thanks": "She's got a hold now, so anything you carry down there stays put in a storm."},
+	{"key": "first_filter", "after": 4, "mark": 2, "type": "module", "room": ["filter", "d"], "from": "Doctor Sen", "title": "Breathing the bad air",
+		"ask": "Your foul air tank catches the green stuff, but it's only good for selling. A survey ship called the Patient Ember went down with a filter room aboard that scrubs it into air you can breathe. Cut it free, carry it home and fit it, and the deep's yours for as long as your heat lasts.",
+		"pay": 45, "wreck": {"name": "the Patient Ember", "at": [760.0, 40.0], "found": "She's a survey ship, low in the weather, and her filter room is still bolted to her deck.",
+			"log": "Survey ship Patient Ember. We were sampling the vents when the gas took the burner. The filter room's sound, and it kept us breathing to the end."},
+		"salvage": [["module", -150.0, "filter", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
+		"thanks": "With the filter room fitted, foul air's as good as oxygen, once it's scrubbed."},
 	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
 	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",
 		"ask": "When I was an apprentice I helped build a ship called the Pneuma Horizon, and her plans went down with the Gallant Reach, far out to the west and deep in the weather. Bring them home with thirty-six scrap for her frame, and I'll build her for you. She takes the best rooms there are.",
@@ -195,7 +201,7 @@ const SINK_SPEED := 0.05
 const SEEN_BY_EYE := 70.0
 const SEEN_BY_SONAR := 170.0
 const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
-const ROOMS_FOUND: Array[String] = ["cargo", "map", "sonar", "tank", "forge", "storm", "boiler"]
+const ROOMS_FOUND: Array[String] = ["cargo", "map", "sonar", "tank", "forge", "storm", "boiler", "filter"]
 ## The fittings a wreck can give, and how often a whole module on one is a fitting rather than a room.
 const FITTINGS_FOUND: Array[String] = ["balloon", "burner", "plating", "scoop", "propeller"]
 const FITTING_CHANCE := 0.4
