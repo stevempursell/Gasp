@@ -62,7 +62,7 @@ limit are all replaced by this plan.
 | # | Task | Status | Done means |
 |---|---|---|---|
 | P4.1 | Coarse air grid with simple rules: sort by weight, drift, drain, refill; shown as soft fields, not sprites | done 2026-12-10 (open sky only; air_grid.gd, sky/gas.gdshader, check "gasgrid") | Scooping visibly drains a pocket, which refills from its source |
-| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | done (2026-12-10): foul air (spoils oxygen) and ember gas (hot fuel on the cloud tops); ember gas has its own tank on the Second Wind and Pneuma Horizon, burns for a hard climb with the burner cranked all the way up, and sells to the city chandler; check "embertank" | Each gas has a colour and a pattern or symbol |
+| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | done (2026-12-10): foul air (spoils oxygen) and ember gas (hot fuel on the cloud tops); ember gas has its own tank on the Second Wind and Pneuma Horizon, burns for a hard climb with the burner cranked all the way up, and sells to the city chandler; check "embertank". Foul air has its own tank too (2026-12-11): it catches foul air before it spoils the oxygen, weighs her down, sells in the city and can be vented; check "foultank" | Each gas has a colour and a pattern or symbol |
 
 **Step 5. Trade runs** (prices and a menu at the raft stations; only fun with danger or a choice of route)
 

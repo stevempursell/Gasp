@@ -40,6 +40,9 @@ static var AIR_HOLDS := 0.0
 ## Her ember gas tank (docs/progression-proposal.md, deep gas harvesting), or 0 if she has none. Ember gas scooped
 ## with the lever on heat goes in it, and the burner, cranked all the way up, burns it for a hard climb.
 static var EMBER_HOLDS := 0.0
+## Her foul air tank, or 0 if she has none. With the lever on oxygen it catches the foul air before it reaches the
+## oxygen tank, until it's full. Foul air is heavy, and the city pays well for it.
+static var FOUL_HOLDS := 0.0
 ## A boiler built into the hull keeps the ship this warm whenever there's heat in the tank, with nothing to lay or
 ## light. The Second Wind has one. From 0 to 1, on the same scale as a boiler you build yourself.
 static var HULL_WARMTH := 0.0
@@ -154,6 +157,9 @@ var ember: float = 0.0
 var far: float = 0.0
 var boost: float = 0.0
 var flow_ember: float = 0.0
+## The foul air in its tank, and how fast it's coming in a second.
+var foul: float = 0.0
+var flow_foul: float = 0.0
 ## The best class of module you can cut free from a wreck: 0 none, 1 for D up to 4 for A.
 var cut_rank: int = 0
 
@@ -250,6 +256,7 @@ func extra_weight() -> float:
 	var usual: float = T.TANKS[T.START_TANK_KIND]["weight"] + T.TANKS[T.START_TANK_KIND]["gas_weight"] * T.START_TANK
 	var rooms_extra: float = preload("res://modules.gd").weight_all(rooms) - ROOMS_BASE if not rooms.is_empty() else 0.0
 	rooms_extra += preload("res://modules.gd").fittings_weight(fittings)
+	rooms_extra += foul * T.FOUL_WEIGHT
 	return boiler_share * T.BOILER_WEIGHT - cargo_lost * T.CARGO_WEIGHT + tank_weight() - usual + rooms_extra * T.CARGO_WEIGHT
 
 
@@ -525,6 +532,7 @@ func _fill_tank(amount: float) -> void:
 func _move_heat(dt: float) -> void:
 	flow_vent = 0.0
 	flow_ember = 0.0
+	flow_foul = 0.0
 	leaks.fill(0.0)
 	# A broken scoop gathers very little. A broken pipe sprays out most of what's left.
 	var could: float = scoop_could_gather()
@@ -539,8 +547,14 @@ func _move_heat(dt: float) -> void:
 		air_tank = minf(AIR_HOLDS, air_tank + flow_air * dt)
 		stale = minf(1.0, stale + could * dt * T.STALE_PER_HEAT)
 		if grid != null and not scoop_shut and (scoop_out >= 0.3 or SCOOP_FIXED):
-			# Foul air spoils the oxygen tank, and what you scoop up is gone from the sky.
-			stale = minf(1.0, stale + storm.foul_at(mouth.x, mouth.y) * grid.FOUL_STALE * dt)
+			# Foul air spoils the oxygen tank, and what you scoop up is gone from the sky. Her foul air tank catches it
+			# first, until it's full.
+			var thick: float = storm.foul_at(mouth.x, mouth.y)
+			if FOUL_HOLDS > 0.0 and foul < FOUL_HOLDS and thick > 0.02:
+				flow_foul = thick * T.FOUL_FILL * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
+				foul = minf(FOUL_HOLDS, foul + flow_foul * dt)
+			else:
+				stale = minf(1.0, stale + thick * grid.FOUL_STALE * dt)
 			grid.drain("oxygen", mouth.x, mouth.y, flow_air * dt / grid.OXYGEN_FULL * grid.DRAIN)
 			grid.drain("foul", mouth.x, mouth.y, storm.foul_at(mouth.x, mouth.y) * dt * grid.DRAIN)
 		could = 0.0

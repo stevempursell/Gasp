@@ -2161,6 +2161,12 @@ func _step_air(dt: float) -> void:
 	hud.ember = flight.ember / Flight.EMBER_HOLDS if Flight.EMBER_HOLDS > 0.0 and World.open else -1.0
 	hud.ember_filling = flight.flow_ember > 0.05
 	hud.ember_burning = flight.boost > 0.05
+	hud.foul = flight.foul / Flight.FOUL_HOLDS if Flight.FOUL_HOLDS > 0.0 and World.open else -1.0
+	hud.foul_filling = flight.flow_foul > 0.05
+	if flight.flow_foul > 0.05:
+		_tell("foul_tank", "Her foul air tank is catching the foul air before it reaches your oxygen, on the dotted green gauge at the top. It's heavy stuff, so it weighs her down, but the chemists in the city pay well for it. You can vent it over the side from the inventory.", 10.0)
+	if Flight.FOUL_HOLDS > 0.0 and flight.foul >= Flight.FOUL_HOLDS - 0.01 and flight.scoop_to == 1 and flight.storm.foul_at(flight.scoop_at().x, flight.scoop_at().y) > 0.05:
+		_tell("foul_full", "Her foul air tank's full, so the foul air's getting into your oxygen now. Get the scoop out of the green, or vent the tank.", 7.0)
 	if flight.flow_ember > 0.05:
 		_tell("ember_tank", "Ember gas is filling her ember tank, the striped rose gauge at the top. Crank the burner all the way up and it burns for a hard climb, or sell what you don't use to the chandler.", 9.0)
 	if flight.boost > 0.5:
@@ -2723,7 +2729,7 @@ func _step_sky(dt: float) -> void:
 	# The first time the scoop's mouth is in foul air or ember gas, say what it is and what to do with it.
 	var mouth: Vector2 = flight.scoop_at()
 	if flight.storm.foul_at(mouth.x, mouth.y) > 0.2:
-		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, so keep the scoop out of it or swing its lever over to heat.", 9.0)
+		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, unless she has a foul air tank to catch it, so keep the scoop out of it or swing its lever over to heat.", 9.0)
 	if flight.storm.grid.rich("ember", mouth.x, mouth.y) > 0.2:
 		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and what's left over fills an ember tank, if she has one. Once you've drawn it all you'll have to come back later.", 9.0)
 	# Stopping beside a wreck in the sky makes her the one you're working.
@@ -3503,6 +3509,11 @@ func _show_market(where: String, note: String = "") -> void:
 		rows.append({"title": "Sell your ember gas", "do": "sell:ember", "ready": gas > 0,
 			"words": "Her ember tank's %d%% full, and he'll give you %s for it." % [int(round(100.0 * flight.ember / Flight.EMBER_HOLDS)), OpenSky.money(gas * OpenSky.EMBER_PRICE)],
 			"why": "Her ember tank's empty. Scoop ember gas off the cloud tops, with the lever on heat."})
+	if where == "city" and Flight.FOUL_HOLDS > 0.0:
+		var bad: int = int(flight.foul)
+		rows.append({"title": "Sell your foul air", "do": "sell:foul", "ready": bad > 0,
+			"words": "Her foul air tank's %d%% full, and the chemists will give you %s for it." % [int(round(100.0 * flight.foul / Flight.FOUL_HOLDS)), OpenSky.money(bad * OpenSky.FOUL_PRICE)],
+			"why": "Her foul air tank's empty. Scoop the green haze down in the deep, with the lever on oxygen."})
 	var sells: Dictionary = _market_sells(where)
 	for good: String in sells:
 		var cost: int = int(sells[good]) * int(OpenSky.CRATE_OF[good])
@@ -3535,6 +3546,14 @@ func _first_up(text: String) -> String:
 
 
 func _sell(good: String) -> String:
+	if good == "foul":
+		var bad: int = int(flight.foul)
+		if bad <= 0:
+			return ""
+		flight.foul -= float(bad)
+		flight.money += bad * OpenSky.FOUL_PRICE
+		_sounds.play("clink", 0.6, 1.1)
+		return "The chemists have drawn off her foul air into their flasks and paid you %s." % OpenSky.money(bad * OpenSky.FOUL_PRICE)
 	if good == "ember":
 		var gas: int = int(flight.ember)
 		if gas <= 0:

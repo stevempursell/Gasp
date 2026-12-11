@@ -167,6 +167,7 @@ static func fit() -> void:
 	Flight.HULL_WARMTH = 0.0 if Ship.ROOM_SLOTS.is_empty() else 0.6
 	Flight.AIR_HOLDS = 0.0
 	Flight.EMBER_HOLDS = 60.0
+	Flight.FOUL_HOLDS = 60.0
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.

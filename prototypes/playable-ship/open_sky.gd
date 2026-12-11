@@ -76,6 +76,8 @@ const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3
 const KETTLE_BUYS: Dictionary[String, int] = {"fish": 5}
 ## What the chandler pays for ember gas, for each of the measures her ember tank holds (a full Second Wind's is 40).
 const EMBER_PRICE := 1
+## And for foul air, which the city's chemists want: it's harder to come by, deep down.
+const FOUL_PRICE := 2
 const RAFT_STOCK := 3
 ## Seconds for a raft to get another crate in, of each thing it sells.
 const RAFT_RESTOCK := 90.0

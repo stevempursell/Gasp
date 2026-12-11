@@ -6511,8 +6511,11 @@ func _demo_gasgrid() -> void:
 			f.scoop_shut = false
 			f.scoop_out = 1.0
 			f.stale = 0.0
+			# With her foul air tank full, nothing catches it.
+			f.foul = Flight.FOUL_HOLDS
 			await wait(3.0)
-			say(f.stale > 0.05, "scooping foul air on oxygen spoils the tank (%.2f)" % f.stale)
+			say(f.stale > 0.05, "with no room in the foul air tank, scooping foul air on oxygen spoils the tank (%.2f)" % f.stale)
+			f.foul = 0.0
 			f.stale = 0.0
 		if row[2] == "ember-gas":
 			say(game._told.has("ember_gas"), "the first time the scoop is in ember gas, you're told what it's for")
@@ -7299,3 +7302,72 @@ func _opening_check() -> void:
 	say(scrap >= int(Marks.needs(2).get("scrap", 0)), "the Long Shot's junk alone pays for her frame (%d of %d scrap)" % [scrap, int(Marks.needs(2).get("scrap", 0))])
 	var space: float = Ship.HOLD_SPACE
 	say(1.0 + junk <= space, "and the First Gasp's hold takes the plans and all of it (%d of %.0f)" % [1 + junk, space])
+
+
+## The foul air tank: with the lever on oxygen it catches foul air before it spoils the oxygen, until it's full. It
+## weighs her down, the city buys it, and it can be vented over the side from the inventory.
+func _demo_foultank() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 3
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	say(Flight.FOUL_HOLDS > 0.0 and f.foul == 0.0, "the Second Wind has an empty foul air tank")
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(0.5)
+	var grid: RefCounted = f.storm.grid
+	if grid == null:
+		say(false, "the open sky's air is on a grid")
+		return
+	var vent: Dictionary = grid.vents[0]
+	f.x = float(vent["x"]) + 4.0
+	f.height = float(vent["h"]) - 6.0
+	f.speed = 0.0
+	f.set_speed = 0.0
+	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, maxf(0.0, each))
+	f.scoop_to = 1
+	f.scoop_shut = false
+	f.scoop_out = 1.0
+	f.stale = 0.0
+	var light: float = f.extra_weight()
+	game.zoom_fixed = 0.45
+	await wait(3.0)
+	say(f.foul > 2.0, "scooping foul air on oxygen fills her foul air tank (%.1f)" % f.foul)
+	say(f.stale < 0.05, "and the oxygen stays sweet (%.2f)" % f.stale)
+	say(f.extra_weight() > light, "foul air is heavy, so she's weighed down (%.3f to %.3f)" % [light, f.extra_weight()])
+	say(game.hud.foul > 0.0 and game._told.has("foul_tank"), "the gauge shows it, and the first time you're told what it's for")
+	await shot("filling")
+	# Full, the foul air gets into the oxygen again.
+	f.foul = Flight.FOUL_HOLDS
+	f.stale = 0.0
+	await wait(3.0)
+	say(f.stale > 0.05, "once the tank's full, the foul air spoils the oxygen again (%.2f)" % f.stale)
+	say(game._told.has("foul_full"), "and you're told so")
+	f.scoop_shut = true
+	game.zoom_fixed = 0.0
+	# Vented over the side from the inventory.
+	game.hands._on_chosen("inventory", "vent_foul")
+	await wait(0.2)
+	say(f.foul == 0.0 and f.extra_weight() <= light + 0.001, "venting it empties the tank and she's light again")
+	# The city buys it.
+	f.foul = 30.0
+	var money: int = f.money
+	var said: String = game._sell("foul")
+	say(f.money == money + 30 * OpenSky.FOUL_PRICE and f.foul < 1.0, "the city buys the foul air (%s)" % said)
+
+
+func _foultank_check() -> void:
+	await _demo_foultank()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()

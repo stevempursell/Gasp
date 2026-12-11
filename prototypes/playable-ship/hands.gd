@@ -1007,6 +1007,8 @@ func _inventory_rows() -> Array[Dictionary]:
 		rows.append({"key": "", "name": "Nothing yet", "skip": true})
 	elif hold_line != "":
 		rows.append({"key": "throwing", "name": "Throw things over the side"})
+	if Flight.FOUL_HOLDS > 0.0 and flight.foul >= 1.0:
+		rows.append({"key": "vent_foul", "name": "Vent the foul air over the side (%d%% full)" % int(round(100.0 * flight.foul / Flight.FOUL_HOLDS))})
 	rows.append({"key": "close", "name": "Close"})
 	return rows
 
@@ -1110,6 +1112,11 @@ func _on_chosen(kind: String, key: String) -> void:
 			_use_item(key.trim_prefix("use:"))
 		elif key.begins_with("throw:"):
 			_throw_out(key.trim_prefix("throw:"))
+		elif key == "vent_foul":
+			flight.foul = 0.0
+			sounds.play("whoosh", 0.7, 0.6)
+			hud.say("The foul air hisses out of its tank and sinks away below her, and she's lighter for it.", 4.0)
+			panel.open("inventory", _inventory_title(), _inventory_rows())
 		elif key == "throwing" or key == "back":
 			_throwing = key == "throwing"
 			panel.open("inventory", _inventory_title(), _inventory_rows())

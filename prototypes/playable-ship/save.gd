@@ -97,6 +97,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["debt"] = f.debt
 	flight["rooms"] = f.rooms.duplicate(true)
 	flight["ember"] = f.ember
+	flight["foul"] = f.foul
 	flight["fittings"] = f.fittings.duplicate()
 	flight["cut_rank"] = f.cut_rank
 	flight["stores"] = {"count": f.stores.count.duplicate(), "supplies": f.stores.supplies}
@@ -235,6 +236,7 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	var rooms: Array = flight.get("rooms", [])
 	f.rooms.clear()
 	f.ember = minf(float(flight.get("ember", 0.0)), Flight.EMBER_HOLDS)
+	f.foul = minf(float(flight.get("foul", 0.0)), Flight.FOUL_HOLDS)
 	if rooms.size() == Ship.ROOM_SLOTS.size():
 		for r: Variant in rooms:
 			f.rooms.append((r as Dictionary).duplicate())
