@@ -1806,6 +1806,8 @@ func _step_city(dt: float) -> void:
 			_tell("city", "That's %s. Stop beside its pier and throw the line from the bow, and they'll haul you in." % City.NAME, 7.0)
 		return
 	hands.city_close = false
+	# Tied up or hauling in, she's right beside it. Out of reach it was hidden, so it has to be shown again here.
+	_city.visible = true
 	if not docked:
 		_city.position = _city.position.move_toward(_city_dock(), HAUL_IN * 2.0 * dt)
 		if _city.position.distance_to(_city_dock()) < 0.5:
