@@ -160,6 +160,12 @@ static var BEST_CLASS := ""
 ## How many crates' worth she can carry without a cargo hold room: lashed on deck, or in her own small hold.
 ## A cargo hold room in one of her bays adds its own space (modules.gd).
 static var HOLD_SPACE := 4.0
+## Where her two small gas tanks stand on deck, ember gas on the left and foul air on the right, in game units, or
+## nothing if she has none. Each has a sight glass you read the level in; GAS_GLASS says where, as a share of the
+## picture (art/fittings/gas_tanks_raw.png, cut by hand).
+static var GAS_TANKS := Rect2()
+const GAS_GLASS: Dictionary[String, Rect2] = {"ember": Rect2(0.2244, 0.3392, 0.0739, 0.3955), "foul": Rect2(0.6974, 0.3392, 0.0739, 0.3955)}
+static var _gas_tanks_pic: Texture2D = null
 ## The fittings on her deck that can be swapped for better ones (modules.gd). The First Gasp has none.
 static var FITTINGS: Array[String] = []
 
@@ -669,6 +675,7 @@ func _draw() -> void:
 			_draw_burner(s)
 			_draw_balloon(s)
 	_draw_tank()
+	_draw_gas_tanks()
 	if HAS_ENGINE:
 		_draw_engine()
 	if flight.boiler_built:
@@ -1259,6 +1266,47 @@ func _draw_tank() -> void:
 
 
 ## The painted tank's glass, filled from the bottom with glowing heat.
+## The ember gas and foul air tanks on deck, with their levels in the sight glasses: ember gas glows rose and
+## sparks, foul air is a murky green that drifts.
+func _draw_gas_tanks() -> void:
+	if not GAS_TANKS.has_area() or (flight.EMBER_HOLDS <= 0.0 and flight.FOUL_HOLDS <= 0.0):
+		return
+	if _gas_tanks_pic == null:
+		_gas_tanks_pic = load("res://pictures/props/gas_tanks.png")
+	draw_texture_rect(_gas_tanks_pic, GAS_TANKS, false)
+	for kind: String in GAS_GLASS:
+		var holds: float = flight.EMBER_HOLDS if kind == "ember" else flight.FOUL_HOLDS
+		var full: float = clampf((flight.ember if kind == "ember" else flight.foul) / holds, 0.0, 1.0) if holds > 0.0 else 0.0
+		var f: Rect2 = GAS_GLASS[kind]
+		var g: Rect2 = Rect2(GAS_TANKS.position + f.position * GAS_TANKS.size, f.size * GAS_TANKS.size)
+		if full <= 0.01:
+			continue
+		var low: Color = Color("d0455e") if kind == "ember" else Color("5f8a3a")
+		var high: Color = Color("ffd0b8") if kind == "ember" else Color("c4ec7c")
+		if kind == "ember" and flight.boost > 0.05:
+			high = high.lerp(Color("fff0c0"), 0.5 + 0.5 * sin(_t * 14.0))
+		var top: float = g.end.y - g.size.y * full
+		var slosh: float = sin(_t * (1.9 if kind == "ember" else 0.9)) * 0.6 - lean * 8.0
+		var glass: PackedVector2Array = _capsule(g, g.size.x * 0.45)
+		var level: PackedVector2Array = PackedVector2Array([Vector2(g.position.x - 1, top - slosh), Vector2(g.end.x + 1, top + slosh), Vector2(g.end.x + 1, g.end.y + 1), Vector2(g.position.x - 1, g.end.y + 1)])
+		for part: PackedVector2Array in Geometry2D.intersect_polygons(glass, level):
+			if part.size() < 3:
+				continue
+			var shades: PackedColorArray = PackedColorArray()
+			for v: Vector2 in part:
+				shades.append(low.lerp(high, clampf((g.end.y - v.y) / maxf(1.0, g.end.y - top), 0.0, 1.0)))
+			draw_polygon(part, shades)
+		draw_line(Vector2(g.position.x + 0.5, top - slosh * 0.8), Vector2(g.end.x - 0.5, top + slosh * 0.8), Color(high.lightened(0.4), 0.8), 1.0)
+		# Ember gas sparks as it rises; foul air drifts in slow blobs.
+		for k: int in 3:
+			var q: float = fmod(_t * ((0.5 if kind == "ember" else 0.12) + 0.07 * float(k)) + float(k) * 0.37, 1.0)
+			var b: Vector2 = Vector2(g.get_center().x + sin(_t * 1.3 + float(k) * 2.0) * g.size.x * 0.25, g.end.y - (g.end.y - top) * q)
+			if b.y > top + 1.5:
+				draw_circle(b, 0.6 if kind == "ember" else 1.1, Color(high.lightened(0.5), 0.7 * (1.0 - q)))
+		var glow: float = g.size.y * (0.4 + 0.4 * full)
+		draw_texture_rect(soft_puff(), Rect2(g.get_center() - Vector2(glow * 0.6, glow * 0.5), Vector2(glow * 1.2, glow)), false, Color(high, 0.22 * full))
+
+
 func _draw_glass_tank() -> void:
 	var g: Rect2 = TANK_GLASS
 	var full: float = clampf(flight.tank / flight.tank_holds(), 0.0, 1.0)

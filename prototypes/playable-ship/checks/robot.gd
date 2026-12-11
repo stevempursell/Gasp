@@ -7080,7 +7080,7 @@ func _demo_embertank() -> void:
 	game.zoom_fixed = 0.45
 	await wait(4.0)
 	say(f.ember > 3.0, "scooping ember gas on heat fills her ember tank (%.1f)" % f.ember)
-	say(game.hud.ember > 0.0, "the ember gauge shows it")
+	say(Ship.GAS_TANKS.has_area(), "her ember tank stands on deck, where you can see its level")
 	say(game._told.has("ember_tank"), "the first time, you're told what it's for")
 	await shot("filling")
 	f.ember = Flight.EMBER_HOLDS
@@ -7093,7 +7093,6 @@ func _demo_embertank() -> void:
 	say(f.boosting() and f.boost > 0.9, "with the burner all the way up she burns ember gas")
 	say(f.lift_per_heat() > lift * 1.25, "and the balloon lifts more (%.2f to %.2f)" % [lift, f.lift_per_heat()])
 	say(f.ember < Flight.EMBER_HOLDS - 2.0, "it uses up the tank (%.1f)" % f.ember)
-	say(game.hud.ember_burning, "the gauge flickers while it burns")
 	await shot("burning")
 	# Turned down, it stops.
 	f.set_left = each
@@ -7343,8 +7342,17 @@ func _demo_foultank() -> void:
 	say(f.foul > 2.0, "scooping foul air on oxygen fills her foul air tank (%.1f)" % f.foul)
 	say(f.stale < 0.05, "and the oxygen stays sweet (%.2f)" % f.stale)
 	say(f.extra_weight() > light, "foul air is heavy, so she's weighed down (%.3f to %.3f)" % [light, f.extra_weight()])
-	say(game.hud.foul > 0.0 and game._told.has("foul_tank"), "the gauge shows it, and the first time you're told what it's for")
+	say(Ship.GAS_TANKS.has_area() and game._told.has("foul_tank"), "the tank stands on deck, and the first time you're told what it's for")
 	await shot("filling")
+	game.zoom_fixed = 1.6
+	var was: Array[float] = [game.flight.ember, game.flight.foul]
+	game.flight.ember = Flight.EMBER_HOLDS * 0.7
+	game.flight.foul = Flight.FOUL_HOLDS * 0.4
+	await wait(0.8)
+	await shot("tanks-close")
+	game.flight.ember = was[0]
+	game.flight.foul = was[1]
+	game.zoom_fixed = 0.45
 	# Full, the foul air gets into the oxygen again.
 	f.foul = Flight.FOUL_HOLDS
 	f.stale = 0.0

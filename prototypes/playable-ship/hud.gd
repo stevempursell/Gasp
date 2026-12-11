@@ -95,17 +95,9 @@ var pipes_have: Array[bool] = [true, true, true, true, true]
 ## The oxygen tank, from 0 to 1, or -1 on a ship with none; and where the scoop's valve points (0 heat, 1 oxygen).
 var air_tank: float = -1.0
 var air_tank_filling: bool = false
-## The ember gas tank, from 0 to 1, or -1 if she has none: a rose bar with stripes under the hull. Filling, it
-## glints; burning, it flickers.
-var ember: float = -1.0
 ## In the open sky, the heat it'd take to get her home from here as a share of her tank, or -1 out of the open sky.
 ## It's a pale mark on the heat bar.
 var home_heat: float = -1.0
-## The foul air tank, from 0 to 1, or -1 if she has none: a green bar with dots under the ember gauge.
-var foul: float = -1.0
-var foul_filling: bool = false
-var ember_filling: bool = false
-var ember_burning: bool = false
 var air_stale: bool = false
 var scoop_to: int = -1
 ## The nearest oxygen pocket from the ship (across, up), or INF.
@@ -180,45 +172,7 @@ func _goal_box() -> Rect2:
 
 ## Where the bars at the top left end, so what goes under them clears them.
 func _bars_end() -> float:
-	return (70.0 if air_tank >= 0.0 else 58.0) + (12.0 if ember >= 0.0 else 0.0) + (12.0 if foul >= 0.0 else 0.0)
-
-
-func _draw_foul() -> void:
-	var y: float = (54.0 if air_tank >= 0.0 else 42.0) + (24.0 if ember >= 0.0 else 12.0)
-	var bar: Rect2 = Rect2(46.0, y, 186.0, 6.0)
-	draw_rect(bar.grow(2.0), Color(INK, 0.85))
-	draw_rect(bar, Color("232c22"))
-	var col: Color = Color("9bc46a")
-	var fill: Rect2 = Rect2(bar.position, Vector2(bar.size.x * clampf(foul, 0.0, 1.0), bar.size.y))
-	draw_rect(fill, col)
-	# Dots, so it doesn't read by colour alone, and isn't mistaken for the ember gauge's stripes.
-	var x: float = fill.position.x + 3.0
-	while x < fill.end.x - 1.0:
-		draw_rect(Rect2(Vector2(x, fill.position.y + 2.0), Vector2(2.0, 2.0)), Color(INK, 0.4))
-		x += 6.0
-	if foul_filling:
-		draw_rect(bar.grow(2.0), Color(col, 0.5 + 0.4 * sin(_t * 8.0)), false, 1.5)
-	draw_string(_font, Vector2(19.0, y + 8.0), "Foul", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(CREAM, 0.9))
-
-
-func _draw_ember() -> void:
-	var y: float = (54.0 if air_tank >= 0.0 else 42.0) + 12.0
-	var bar: Rect2 = Rect2(46.0, y, 186.0, 6.0)
-	draw_rect(bar.grow(2.0), Color(INK, 0.85))
-	draw_rect(bar, Color("2e2230"))
-	var col: Color = Color("f08a9a")
-	if ember_burning:
-		col = col.lerp(Color("ffd2a0"), 0.5 + 0.5 * sin(_t * 14.0))
-	var fill: Rect2 = Rect2(bar.position, Vector2(bar.size.x * clampf(ember, 0.0, 1.0), bar.size.y))
-	draw_rect(fill, col)
-	# Stripes, so it doesn't read by colour alone.
-	var x: float = fill.position.x + 3.0
-	while x < fill.end.x - 1.0:
-		draw_line(Vector2(x, fill.end.y), Vector2(minf(x + 4.0, fill.end.x), fill.position.y), Color(INK, 0.35), 1.0)
-		x += 7.0
-	if ember_filling:
-		draw_rect(bar.grow(2.0), Color(col, 0.5 + 0.4 * sin(_t * 8.0)), false, 1.5)
-	draw_string(_font, Vector2(10.0, y + 8.0), "Ember", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(CREAM, 0.9))
+	return 70.0 if air_tank >= 0.0 else 58.0
 
 
 func _draw_goal() -> void:
@@ -985,10 +939,6 @@ func _draw() -> void:
 					_draw_hold()
 			if air_tank >= 0.0 and not panel.is_open():
 				_draw_air_tank()
-			if ember >= 0.0 and not panel.is_open():
-				_draw_ember()
-			if foul >= 0.0 and not panel.is_open():
-				_draw_foul()
 			if pipes_shown and not panel.is_open():
 				_draw_pipes_strip()
 			if grab_at != Vector2.INF and not panel.is_open():

@@ -171,6 +171,8 @@ static func fit() -> void:
 	Flight.EMBER_HOLDS = 40.0
 	# And one for foul air, which catches it before it spoils the oxygen.
 	Flight.FOUL_HOLDS = 40.0
+	# They stand on the bow deck past the scoop handle, ember gas on the left and foul air on the right.
+	Ship.GAS_TANKS = Rect2(266, -78, 64, 78)
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 3
 	# What has to stay clear, and her one floor.

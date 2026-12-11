@@ -168,6 +168,8 @@ static func fit() -> void:
 	Flight.AIR_HOLDS = 0.0
 	Flight.EMBER_HOLDS = 60.0
 	Flight.FOUL_HOLDS = 60.0
+	# Her gas tanks stand on the open deck forward of the cabin.
+	Ship.GAS_TANKS = Rect2(88, -96, 80, 97)
 	Flight.SCOOP_FIXED = false
 	Flight.FIRST_TANK = 0
 	# What has to stay clear, and her floors.
