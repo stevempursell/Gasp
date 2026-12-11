@@ -7399,14 +7399,34 @@ func _foultank_check() -> void:
 ## little heat; a better one is quicker. Doctor Sen's job for the first one comes up on the board after four jobs.
 ## The safety line on the Second Wind: fall off either side and it hauls you back onto her deck, where you stay.
 func _safetyline_check() -> void:
+	for mark: int in [1, 2]:
+		await _safetyline_on(mark)
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+func _safetyline_on(mark: int) -> void:
 	game.city_in_checks = true
 	game.air_in_checks = true
 	game.voyage_in_checks = true
 	game.open_sky = true
-	game.start_mark = 2
+	game.start_mark = mark
 	game._rng.seed = 5
 	game.new_voyage()
 	await wait(1.0)
+	# A new voyage starts tied up at the pier, with the bow gate down: walk across it and you're ashore.
+	await wait(1.0)
+	var walker: Player = game.player
+	walker.wake_at(Vector2(Ship.DECK_RIGHT - 60.0, -10.0))
+	await wait(0.3)
+	press("right", true)
+	await wait(4.0)
+	press("right", false)
+	await wait(0.3)
+	say(game.ship.gate > 0.99 and walker.position.x > Ship.DECK_RIGHT + Ship.GATE_LEN and not walker.overboard, "%s: from her deck you walk across the bow gate onto the pier (%s)" % [Marks.name_of(mark), walker.position.round()])
 	await run_to(100.0, 40.0)
 	game._leave_city()
 	await wait(1.0)
@@ -7422,7 +7442,7 @@ func _safetyline_check() -> void:
 			if not p.hauling and not p.overboard and p.grounded and Ship.aboard(p.position):
 				landed = true
 				break
-		say(landed, "over the %s side, the line hauls you back onto her deck (%s)" % ["bow" if side > 0.0 else "stern", p.position.round()])
+		say(landed, "%s: over the %s side, the line hauls you back onto her deck (%s)" % [Marks.name_of(mark), "bow" if side > 0.0 else "stern", p.position.round()])
 		var count: int = 0
 		var was: bool = false
 		for i: int in 20:
@@ -7444,14 +7464,8 @@ func _safetyline_check() -> void:
 		await wait(1.0)
 		press(way, false)
 		await wait(0.5)
-		say(not p2.overboard and not p2.hauling and Ship.aboard(p2.position), "walking hard into the %s rail and hopping, you stay aboard (%s)" % ["bow" if way == "right" else "stern", p2.position.round()])
+		say(not p2.overboard and not p2.hauling and Ship.aboard(p2.position), "%s: walking hard into the %s rail and hopping, you stay aboard (%s)" % [Marks.name_of(mark), "bow" if way == "right" else "stern", p2.position.round()])
 	say(game.ship.gate < 0.01, "away from the city, the bow gate stands up as the bow rail")
-	game.open_sky = false
-	game.city_in_checks = false
-	game.voyage_in_checks = false
-	game.start_mark = Marks.FIRST
-	game.restart()
-
 
 func _filter_check() -> void:
 	await _demo_filter()
