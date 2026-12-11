@@ -48,7 +48,7 @@ test checks it. An update never wipes a player.
 3. Export Windows, Linux, Windows with checks and Web, and run a check on the exported Windows build.
 4. Commit "Playtest X.Y.Z" and tag `vX.Y.Z`.
 5. Copy the Windows export to `F:\Dev\gasp-playtest\windows` and the Web export to `F:\Dev\gasp-playtest\html5`, and push each with butler
-   (channels `windows` and `html5`), with `--userversion X.Y.Z`. On the itch page the `html5` file is the one marked to play in the browser.
+   (channels `windows` and `html5`), and the Linux export to `F:\Dev\gasp-playtest\linux` (channel `linux`, from 0.0.6), with `--userversion X.Y.Z`. On the itch page the `html5` file is the one marked to play in the browser.
 6. Log it below and in `F:\Dev\gasp-playtest\RELEASES.md`.
 
 ## Release log
@@ -58,7 +58,7 @@ test checks it. An update never wipes a player.
 | 2026-12-09 | 0.1.0-dev.2026-12-09 | Windows, 08:24 | `7fd9758` plus uncommitted work | itch `neon-arterial/skyship-project:windows` | Unnumbered build, pushed by the distribution session before numbering began |
 | 2026-12-09 | 0.0.1 | Windows, 08:35 | `7badc51`, tag `v0.0.1` | itch `neon-arterial/skyship-project:windows`, build #2651556 | First numbered playtest build. See `CHANGELOG.md` |
 | 2026-12-09 | 0.0.2 | Web and Windows, 10:15 | `772ad75`, tag `v0.0.2` | itch `neon-arterial/skyship-project:html5`, build #2652592; `:windows`, build #2652594 | First browser build. Same game as 0.0.1. See `CHANGELOG.md` |
-| 2026-12-11 | 0.0.6 | Web and Windows, 08:08 | `5380f06`, tag `v0.0.6` | itch `neon-arterial/skyship-project:html5`, build #2674591; `:windows`, build #2674589 | Hold space, fittings, the Pneuma Horizon's bays, the ember tank, island caches, rougher weather far out. See `CHANGELOG.md` |
+| 2026-12-11 | 0.0.6 | Web, Windows and Linux, 08:08 | `5380f06`, tag `v0.0.6` | itch `neon-arterial/skyship-project:html5`, build #2674591; `:windows`, build #2674589; `:linux`, build #2674621 (first Linux build, never run on Linux) | Hold space, fittings, the Pneuma Horizon's bays, the ember tank, island caches, rougher weather far out. See `CHANGELOG.md` |
 | 2026-12-09 | 0.0.3 | Web and Windows, 18:57 | `a5eaf60`, tag `v0.0.3` | itch `neon-arterial/skyship-project:html5`, build #2657172; `:windows`, build #2657173 | The ship grows, oxygen, lightning, built-in pipe. Pushed to GitHub the same hour. See `CHANGELOG.md` |
 | 2026-12-10 | 0.0.4 | Web and Windows, 06:02 | `230e02e`, tag `v0.0.4` | itch `neon-arterial/skyship-project:html5`, build #2661663; `:windows`, build #2661661 | A city to tie up at, line docking, one look for the menus. Not pushed to GitHub. See `CHANGELOG.md` |
 | 2026-12-10 | 0.0.5 | Web and Windows, 12:08 | `8b1f570`, tag `v0.0.5` | itch `neon-arterial/skyship-project:html5`, build #2664755; `:windows`, build #2664753 | The open sky: city start on credit, jobs, sinking wrecks, rooms, air grid, trade, islands. See `CHANGELOG.md` |
