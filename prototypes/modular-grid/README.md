@@ -42,3 +42,16 @@ The end card keeps your last four runs, each with its layout's letters, so you c
 
 `godot --headless --path prototypes/modular-grid -- --check` runs 35 checks of the rules and of walking, climbing and
 mending, and prints the count. `-- --shot=<file>` saves a picture of the drydock, and with `--storm` of the storm.
+
+## The robot
+
+`godot --headless --path prototypes/modular-grid -- --robot=<file.csv>` has a robot play in your place. It stands at
+the wheel, and when a room that matters breaks it walks there by the shortest way, mends it and comes back. It plays
+300 random layouts of each frame through 5 different storms, and a second robot that never leaves the wheel plays the
+same storms. It writes one line a layout (about 7 minutes). The score is heat left, plus air left, plus crates kept
+out of 100, less a point for every second off the wheel; that weighting is a guess, so read the columns too.
+
+What it found on 2026-12-11: the same rooms arranged differently score anywhere from about 90 to 250. Nearly all of
+that is one thing, how many rooms that matter sit on an outside wall (each costs about 30 points and 15 seconds off
+the wheel). Distance to those rooms matters a little. Balance doesn't matter at all in the storm, and cargo has no
+reward, so the best ships carry none and put the map room and forge on the outside as armour.
