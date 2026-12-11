@@ -124,7 +124,13 @@ static func fit() -> void:
 	Ship.BAG_COUNT = 2
 	Ship.HELM_RISE = 44.0
 	Ship.HELM_R = 32.0
-	Ship.TANK_GLASS = Rect2()
+	# Her heat tank is the grandest glass one, in a steel cradle against the cabin wall (art/heat_tanks).
+	Ship.TANK_PICTURE = "res://pictures/props/heat_tank_pneuma.png"
+	Ship.TANK_FRONT = "res://pictures/props/heat_tank_pneuma_front.png"
+	Ship.TANK_PICTURE_AT = Rect2(-220, -128, 100, 128)
+	Ship.TANK_GLASS = Rect2(-202, -103, 63, 94)
+	Ship.TANK_ROUND = true
+	Ship.HELM_POST = true
 	Ship.LINE_AT = Vector2(396, 0)
 	Ship.AIR_NAME = "Cabin air"
 	Ship.TRACE_ROUTES = []

@@ -62,7 +62,13 @@ static func fit() -> void:
 	Ship.SIGNAL = Vector2(-164, 0)
 	Ship.SCOOP_HANDLE = Vector2(250, 0)
 	Ship.TANK_AT = Vector2(-4, 0)
-	Ship.TANK_GLASS = Rect2(-21, -79, 34, 42)
+	# Her heat tank is glass, painted into the hull in place of the old iron stove (art/heat_tanks).
+	Ship.TANK_GLASS = Rect2(-47, -149, 89, 131)
+	Ship.TANK_PICTURE = ""
+	Ship.TANK_FRONT = "res://pictures/props/heat_tank_second_wind_front.png"
+	Ship.TANK_PICTURE_AT = Rect2(-54.9, -165.1, 110, 164)
+	Ship.TANK_ROUND = true
+	Ship.HELM_POST = false
 	Ship.ENGINE = Vector2(NOWHERE, 0)
 	Ship.BAGS = [Vector2(30, -342)]
 	Ship.BAG_SIZE = [Vector2(262, 140)]

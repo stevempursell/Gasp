@@ -205,6 +205,16 @@ static var ROD_AT := Vector2(99999, 0)
 static var BATTERY_AT := Vector2(99999, 0)
 ## A painted glass tank the game fills with light, if she has one. Empty means the game draws the tank.
 static var TANK_GLASS := Rect2()
+## A painted heat tank drawn over the hull, for a ship whose hull picture hasn't one (empty if it has), and the
+## tank's front (its bands, frame and the glass's shine) drawn over the heat liquid, so the liquid shows only through
+## the glass. Both are drawn at TANK_PICTURE_AT, in the ship's units.
+static var TANK_PICTURE := ""
+static var TANK_FRONT := ""
+static var TANK_PICTURE_AT := Rect2()
+## Whether the glass is a tall round-ended tank (true) or a square window with eased corners (false).
+static var TANK_ROUND := false
+## Whether the game draws a post under the wheel, for a ship whose painting has none.
+static var HELM_POST := false
 ## The grappling line you throw by hand when there's no crane.
 static var LINE_AT := Vector2.ZERO
 ## The pipes the ship is built with: to the left burner, the right burner, the forge, the engine, and from the scoop.
@@ -597,7 +607,12 @@ func _draw_lights() -> void:
 		_light(_lamp_end(i), r, Color(1, 1, 1, (0.35 + 0.2 * home_glow) * dark_boost))
 	var full: float = flight.tank / flight.tank_holds()
 	if full > 0.02:
-		_light(TANK_AT + Vector2(0, -tank_size().y * (0.1 + 0.4 * full)), 90.0 + 120.0 * full, Color(1, 0.8, 0.6, (0.3 + 0.35 * full) * dark_boost))
+		# A glass tank glows from its liquid; the game's drawn tank from partway up.
+		var glow_at: Vector2 = TANK_AT + Vector2(0, -tank_size().y * (0.1 + 0.4 * full))
+		if TANK_GLASS.has_area():
+			glow_at = Vector2(TANK_GLASS.get_center().x, TANK_GLASS.end.y - TANK_GLASS.size.y * minf(full, 1.0) * 0.5)
+		# A tall glass tank holds so much liquid that a full glow would wash its orange out to pale yellow.
+		_light(glow_at, 90.0 + 120.0 * full, Color(1, 0.8, 0.6, (0.3 + 0.35 * full) * dark_boost * (0.35 if TANK_ROUND else 1.0)))
 	for s: float in ([-1.0] if BAG_COUNT == 1 else [-1.0, 1.0]) as Array[float]:
 		var heat: float = fullness(s)
 		_light(_balloon_at(s) + Vector2(0, 70), 130.0, Color(1, 0.8, 0.6, heat * heat * 0.5))
@@ -1331,11 +1346,22 @@ func _draw_gas_level(kind: String, g: Rect2, full: float) -> void:
 		draw_texture_rect(soft_puff(), Rect2(g.get_center() - Vector2(glow * 0.6, glow * 0.5), Vector2(glow * 1.2, glow)), false, Color(high, 0.22 * full))
 
 
+var _tank_pics: Dictionary[String, Texture2D] = {}
+
+
+func _tank_pic(path: String) -> Texture2D:
+	if not _tank_pics.has(path):
+		_tank_pics[path] = load(path)
+	return _tank_pics[path]
+
+
 func _draw_glass_tank() -> void:
 	var g: Rect2 = TANK_GLASS
 	var full: float = clampf(flight.tank / flight.tank_holds(), 0.0, 1.0)
-	# A long tank has round ends. A tall one is a fire door, a square with its corners eased.
-	var glass: PackedVector2Array = _capsule(g, g.size.y * 0.5 if g.size.x >= g.size.y else g.size.x * 0.2)
+	if TANK_PICTURE != "":
+		draw_texture_rect(_tank_pic(TANK_PICTURE), TANK_PICTURE_AT, false)
+	# A long tank has round ends, and so does a tall round one. A tall window is a square with its corners eased.
+	var glass: PackedVector2Array = _capsule(g, g.size.y * 0.5 if g.size.x >= g.size.y else g.size.x * (0.5 if TANK_ROUND else 0.2))
 	if full > 0.01:
 		var top: float = g.end.y - g.size.y * full
 		var slosh: float = sin(_t * 1.7) * 1.2 - lean * 30.0
@@ -1346,7 +1372,9 @@ func _draw_glass_tank() -> void:
 				var shades: PackedColorArray = PackedColorArray()
 				for v: Vector2 in part:
 					var up_it: float = clampf((g.end.y - v.y) / maxf(1.0, g.end.y - top), 0.0, 1.0)
-					shades.append(Color(Color(0.86, 0.33, 0.1).lerp(HOTTER, up_it * (0.8 + 0.15 * sin(_t * 2.3))), 0.78))
+					# A tall tank keeps its orange most of the way up, so it doesn't wash out to pale yellow.
+					var warm: float = up_it * up_it if TANK_ROUND else up_it
+					shades.append(Color(Color(0.86, 0.33, 0.1).lerp(HOTTER if not TANK_ROUND else HOT, warm * (0.8 + 0.15 * sin(_t * 2.3))), 0.78 if not TANK_ROUND else 0.88))
 				draw_polygon(part, shades)
 		# The surface catches the light, and a few bubbles rise through it.
 		draw_line(Vector2(g.position.x + 3.0, top - slosh * 0.8), Vector2(g.end.x - 3.0, top + slosh * 0.8), Color(1.0, 0.95, 0.7, 0.7), 1.2)
@@ -1357,6 +1385,8 @@ func _draw_glass_tank() -> void:
 				draw_circle(b, 1.0 + 0.5 * float(k % 2), Color(1.0, 0.93, 0.65, 0.55 * (1.0 - q)))
 		var r: float = g.size.x * (0.5 + 0.4 * full)
 		draw_texture_rect(soft_puff(), Rect2(g.get_center() - Vector2(r, r * 0.7), Vector2(r, r * 0.7) * 2.0), false, Color(1.0, 0.7, 0.3, 0.14 * full))
+	if TANK_FRONT != "":
+		draw_texture_rect(_tank_pic(TANK_FRONT), TANK_PICTURE_AT, false)
 	if flight.flow_vent > 0.02:
 		var up: Vector2 = Vector2.UP.rotated(-lean)
 		var vent: Vector2 = Vector2(g.get_center().x, g.position.y - 6.0)
@@ -2050,7 +2080,7 @@ func _draw_helm() -> void:
 		return
 	if _prop("wheel") != null:
 		var mid: Vector2 = HELM + Vector2(0, -HELM_RISE)
-		if not TANK_GLASS.has_area():
+		if HELM_POST:
 			draw_rect(Rect2(HELM.x - 6, HELM.y - 30, 12, 30), DARK)
 			draw_rect(Rect2(HELM.x - 4, HELM.y - 30, 8, 30), Color("a8823c"))
 		if _trim("wheel", DARK) != DARK:

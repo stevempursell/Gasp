@@ -53,6 +53,11 @@ static func fit() -> void:
 	Ship.SCOOP_HANDLE = Vector2(NOWHERE, 0)
 	Ship.TANK_AT = Vector2(16, -13)
 	Ship.TANK_GLASS = Rect2(-36, -72, 106, 54)
+	Ship.TANK_PICTURE = ""
+	Ship.TANK_FRONT = ""
+	Ship.TANK_PICTURE_AT = Rect2()
+	Ship.TANK_ROUND = false
+	Ship.HELM_POST = false
 	Ship.ENGINE = Vector2(NOWHERE, 0)
 	Ship.BAGS = [Vector2(22, -258)]
 	Ship.BAG_SIZE = [Vector2(178, 94)]
