@@ -29,18 +29,18 @@ const SHOW_SKYLINE := false
 ## Every stall along the promenade, left to right. "open" ones do something. The shut ones are room for services
 ## to come: each only needs its "open" set and something to do in main.gd's _on_city().
 const SERVICES: Array[Dictionary] = [
-	{"key": "jobs", "name": "Mission office", "x": 305.0, "open": true, "do": "Read the mission board", "sign": Vector2(304, -138), "px": 12, "wide": 107.0},
-	{"key": "repair", "name": "Shipwright's yard", "x": 535.0, "open": true, "do": "Have her mended", "sign": Vector2(525, -146), "px": 9, "wide": 86.0},
-	{"key": "fuel", "name": "Flue station", "x": 791.0, "open": true, "do": "Fill her tanks", "sign": Vector2(791, -188), "px": 11, "board": true},
+	{"key": "jobs", "name": "Mission office", "x": 305.0, "open": true, "do": "Read the mission board", "painted": Rect2(242, -158.5, 124, 39), "sign": Vector2(304, -138), "px": 12, "wide": 107.0},
+	{"key": "repair", "name": "Shipwright's yard", "x": 535.0, "open": true, "do": "Have her mended", "painted": Rect2(476, -163, 98, 30), "sign": Vector2(525, -146), "px": 9, "wide": 86.0},
+	{"key": "fuel", "name": "Flue station", "x": 791.0, "open": true, "do": "Fill her tanks", "painted": Rect2(745, -205.8, 92, 35.6), "sign": Vector2(791, -188), "px": 11, "board": true},
 	{"key": "chandler", "name": "Chandler", "x": 970.0, "open": false, "do": "Read the notice", "trade_do": "Sell goods",
 		"shut": "The chandler's shutter is down, and a chalked note says they'll trade stores again once the supply runs start."},
-	{"key": "charts", "name": "Chart room", "x": 1060.0, "open": false, "do": "Read the notice", "sign": Vector2(1060, -120), "px": 7, "wide": 57.0,
+	{"key": "charts", "name": "Chart room", "x": 1060.0, "open": false, "do": "Read the notice", "painted": Rect2(1025, -135.5, 70, 27), "sign": Vector2(1060, -120), "px": 7, "wide": 57.0,
 		"shut": "The chart room is shut. A card on the shutter says the cartographer is away sounding the lower bands."},
 	{"key": "outfitter", "name": "Outfitter", "x": 1150.0, "open": false, "do": "Read the notice",
 		"shut": "The outfitter's shutter is down. Somebody has scratched 'back when there's iron' into the paint."},
-	{"key": "kettle", "name": "The Kettle", "x": 1319.0, "open": false, "do": "Look in at the Kettle", "trade_do": "Sell Odile fish", "sign": Vector2(1299, -140), "px": 11, "wide": 76.0, "says": "The Kettle",
+	{"key": "kettle", "name": "The Kettle", "x": 1319.0, "open": false, "do": "Look in at the Kettle", "trade_do": "Sell Odile fish", "painted": Rect2(1256, -158, 88, 34), "sign": Vector2(1299, -140), "px": 11, "wide": 76.0, "says": "The Kettle",
 		"shut": "The Kettle's table is out, but Odile says there's nothing on the menu until somebody brings her fish."},
-	{"key": "lodgings", "name": "Lodgings", "x": 1696.0, "open": false, "do": "Knock", "sign": Vector2(1695, -141), "px": 9, "wide": 72.0, "says": "Rooms to let",
+	{"key": "lodgings", "name": "Lodgings", "x": 1696.0, "open": false, "do": "Knock", "painted": Rect2(1654, -157.5, 84, 33), "sign": Vector2(1695, -141), "px": 9, "wide": 72.0, "says": "Rooms to let",
 		"shut": "A card in the window says rooms to let, ask within. You knock, and nobody comes yet."},
 ]
 
@@ -217,7 +217,7 @@ func _draw() -> void:
 
 ## Each stall's name, lettered onto the board the painting hangs over it. A stall with no painted board gets one drawn.
 ## Boards painted blank on the town that aren't a stall's: lettered the same way.
-const PLAQUES: Array[Dictionary] = [{"says": "Ember Reach", "sign": Vector2(154.0, -127.0), "px": 7, "wide": 44.0}]
+const PLAQUES: Array[Dictionary] = [{"key": "plaque", "painted": Rect2(126, -145, 56, 36), "says": "Ember Reach", "sign": Vector2(154.0, -127.0), "px": 7, "wide": 44.0}]
 var _plank: Texture2D
 
 
@@ -227,6 +227,11 @@ func _draw_signs() -> void:
 	signs.append_array(PLAQUES)
 	for s: Dictionary in signs:
 		if not s.has("sign"):
+			continue
+		# A sign with its lettering painted on (art/city_signs/make_signs.py) is drawn as that picture.
+		var pic: Texture2D = _painted_sign(String(s.get("key", "")))
+		if pic != null and s.has("painted"):
+			draw_texture_rect(pic, s["painted"], false)
 			continue
 		var name: String = String(s.get("says", s["name"] if s.get("open", false) else "Opening soon"))
 		var px: int = int(s["px"])
@@ -248,6 +253,16 @@ func _draw_signs() -> void:
 		draw_string(_font, Vector2(0, SHARP * 0.6), name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("2a1d22"))
 		draw_string(_font, Vector2.ZERO, name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("f2dfb0"))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+var _sign_pics: Dictionary[String, Texture2D] = {}
+
+
+func _painted_sign(key: String) -> Texture2D:
+	if not _sign_pics.has(key):
+		var path: String = "res://pictures/city/signs/%s.png" % key
+		_sign_pics[key] = load(path) if key != "" and ResourceLoader.exists(path) else null
+	return _sign_pics[key]
 
 
 func _draw_people() -> void:
