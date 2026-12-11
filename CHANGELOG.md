@@ -4,6 +4,38 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## v0.0.6, 2026-12-11: a full hold, better parts, and a sky that pushes back
+
+A voyage saved in 0.0.5 still loads.
+
+- **A hold that fills up.** Each ship's hold takes so many crates' worth: five on the First Gasp, six on the Second
+  Wind and eight on the Pneuma Horizon, and a cargo hold room below deck adds more. It shows as "Hold 3 of 5" beside
+  your money. She won't cast off overloaded, so you choose what comes home, and the inventory has a row for throwing
+  things over the side.
+- **Plans that come back.** Drop a ship's plans over the side and they drift back to the wreck you found them on.
+- **Better parts on deck.** The Second Wind carries a balloon, burner, scoop, propeller and hull plating. Wrecks
+  sometimes have a better one bolted on: cut it free, carry it aboard and swap it for hers. A better balloon lifts
+  more, a better burner heats the balloon faster, and better plating takes more of a beating. A better scoop or
+  propeller just looks finer.
+- **The Pneuma Horizon has bays.** She has room for four rooms below deck, one already taken by her boiler room, and
+  a job on the board for her plans once you've done enough work. Good rooms and fittings come across when you
+  change ships; the rest are broken up for scrap.
+- **An ember gas tank.** The Second Wind has a small tank of its own for ember gas. Scoop the rose glow on the cloud
+  tops, then crank the burner all the way up and it burns for a hard climb. The chandler buys what you don't use.
+- **Caches on the islands.** Somebody hid a strongbox on each floating island a long time ago, with money and stores
+  inside. Once you've taken it, it's gone for good.
+- **Further out is rougher.** The weather hits harder the further you are from the city. A pale mark on the heat bar
+  shows the heat it'd take to get home from where you are, and you're warned when you get close to it.
+
+Known problems:
+
+- Nobody but the checks has played any of this. Every price, pay rate and distance is still a first guess.
+- "Crowns" is a stand-in name for the money, and the Pneuma Horizon's bays and the timing of her plans are stand-ins.
+- Fittings only show on their pallets. A better balloon doesn't yet look different once it's on the ship.
+- Foul air has no tank of its own.
+- The townsfolk still don't talk, and the chart room, outfitter and lodgings still do nothing.
+- The Windows build is the one to test. The browser build is exported the same way and no more tested.
+
 ## v0.0.5, 2026-12-10: the open sky
 
 A new voyage now starts in the open sky. A voyage saved in 0.0.4 still loads, and carries on along the old route.
