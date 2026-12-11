@@ -34,20 +34,20 @@ limit are all replaced by this plan.
 | P1.3 | The currency, with a placeholder name: job wages and selling goods pay it; it pays the debt and buys repair parts | done (2026-12-10): wages only, no selling yet | Money isn't carried in the hold |
 | P1.4 | The city board: three or four jobs, refreshed each time the player comes home, built from a few mission types plus hand-written patron jobs (Bess and Old Tam's jobs become patron jobs) | done (2026-12-10) | The player picks the job, so two runs needn't match |
 | P1.5 | Hold many places at once, replacing the fixed list and the "next place and the one after" tracking: job wrecks, random wrecks and landmarks | done (2026-12-10) | A real code change; job wrecks stay until the job is done |
-| P1.6 | One hold for everything: goods, crates, ship plans, a loose module, materials and repair parts all count toward its space and weight. The First Gasp's hold is the few crates tied down on deck; no warehouse | open: weight counts, space limit not yet | Replaces stores with no limit; a full hold forces a choice |
-| P1.7 | Ship plans: a crate found at a wreck, opened docked in the city to a build menu (picture, materials against what you have, stats, a Build button, the "This will scrap your current ship" warning). The crate comes back at its wreck if lost | done (2026-12-10): a lost crate doesn't come back yet | Replaces building the next ship round a wreck's hull |
-| P1.8 | The first 30 minutes as a path: the first job, the repair, two or three more jobs, plans found by about minute 18, the Second Wind built by about minute 24 | in progress: the path plays, timings not tuned | Playable start to finish with the First Gasp scrapped and the debt still owed |
+| P1.6 | One hold for everything: goods, crates, ship plans, a loose module, materials and repair parts all count toward its space and weight. The First Gasp's hold is the few crates tied down on deck; no warehouse | done (2026-12-10): space counted in crates' worth (First Gasp 5, Second Wind 6, Pneuma Horizon 8, cargo holds add more); "Hold 3 of 5" beside the purse; she won't cast off overfull, the counter won't sell into a full hold, and the inventory can throw things over the side; check "holdspace" | Replaces stores with no limit; a full hold forces a choice |
+| P1.7 | Ship plans: a crate found at a wreck, opened docked in the city to a build menu (picture, materials against what you have, stats, a Build button, the "This will scrap your current ship" warning). The crate comes back at its wreck if lost | done (2026-12-10): a plans crate lost over the side drifts back to its wreck; check "plansback" | Replaces building the next ship round a wreck's hull |
+| P1.8 | The first 30 minutes as a path: the first job, the repair, two or three more jobs, plans found by about minute 18, the Second Wind built by about minute 24 | done (2026-12-10): timed from the game's own numbers (check "opening"): job 2 done at about 13.5 min, plans found at about 17, the Second Wind built at about 22, leaving a few minutes for an off-route wreck. No numbers needed changing | Playable start to finish with the First Gasp scrapped and the debt still owed |
 
 **Step 2. Rooms and modules on the Second Wind**
 
 | # | Task | Status | Done means |
 |---|---|---|---|
 | P2.1 | The Second Wind with a boiler room below deck and two empty slots, walkable, with a standard doorway and ladder space in every room | done (2026-12-10) | The ship holds her course while the player is below deck |
-| P2.2 | Modules as rooms and fittings, classed D to A, in fixed slots: a better class fits the same slot with its own art | done for rooms (2026-12-10); fittings on deck not yet | Empty slots show as bare hull; a swapped-out module is scrapped for materials |
+| P2.2 | Modules as rooms and fittings, classed D to A, in fixed slots: a better class fits the same slot with its own art | done (2026-12-10): rooms below deck, and five fittings on deck (balloon, burner, scoop, propeller, hull plating) from the Second Wind on; better ones are cut from random wrecks and swapped in, with painted pallets and a brass class tag; checks "horizon", "fittings". Fitted-on-the-ship art per class still to come | Empty slots show as bare hull; a swapped-out module is scrapped for materials |
 | P2.3 | The cutting skill, rank D to A, taught by the shipwright at rank D; one intact module per wreck now and then, one loose module can ride in the hold | done (2026-12-10): the "first_room" story job; random module drops wait for step 3 | The board's guaranteed class D cargo hold room can be cut free and installed |
-| P2.4 | Changing ships: class D and C modules are scrapped with the old hull; B and A come across into free slots or matching fittings | done for rooms (2026-12-10); the Pneuma Horizon has no bays yet, so everything is scrapped going to her | The Pneuma Horizon's slot count and plan timing stay open for Steve |
+| P2.4 | Changing ships: class D and C modules are scrapped with the old hull; B and A come across into free slots or matching fittings | done (2026-12-10): the Pneuma Horizon has four bays (one with her boiler room) as a placeholder for Steve; class B and A rooms and fittings come across, the rest are scrapped; checks "horizon", "fittings" | The Pneuma Horizon's slot count and plan timing stay open for Steve |
 | P2.6 | Rooms belong to the hull, not pasted on it (Steve, 2026-12-10, after 0.0.5). Today each room is its own painting drawn through a window cut in the front layer, so its outlines, light and shading don't match the ship | done (2026-12-10): modelled in Blender, painted by Gemini as one with her hull, her own top plank over the hold; all 28 room pictures redone (art/blender) | Each bay and each room class is painted into the Second Wind's own picture (or a matching cutaway layer), lit by the same lamps, with the hull's edges running over it; an empty bay looks like bare hull of the same ship |
-| P2.5 | Decide with Steve how much the fittings change stats (balloon, burner and plating, or all cosmetic); left to development | open | Written up in plain words for Steve, not guessed |
+| P2.5 | Decide with Steve how much the fittings change stats (balloon, burner and plating, or all cosmetic); left to development | built the middle way as a switch (Modules.FITTINGS_THAT_COUNT), written up for Steve in docs/progression-proposal.md: balloon, burner and plating change how she flies, scoop and propeller are looks only. Waiting on Steve | Written up in plain words for Steve, not guessed |
 
 **Step 3. Random wrecks**
 
@@ -55,14 +55,14 @@ limit are all replaced by this plan.
 |---|---|---|---|
 | P3.1 | Random wrecks across the map that drift and sink, made from the known hull layouts with random rooms, cargo, hazard and damage | done (2026-12-10): one wreck picture for all of them for now; one every 1 to 2 minutes, lasting 4 to 7, are placeholders | A find is now or never; how often and how long are Steve's open decisions |
 | P3.2 | About 10 more random-drop hulls with their own slots and highest class, found as ship plans at random wrecks | open | Hull details are Steve's open decisions |
-| P3.3 | Distance sets danger and reward; the ship's range is the edge, not a wall | in progress: further out, the rooms on random wrecks are better | Heat, oxygen and carrying weight decide how far the player goes |
+| P3.3 | Distance sets danger and reward; the ship's range is the edge, not a wall | done (2026-12-10): further out, random wrecks carry better rooms and fittings, and the weather hits up to 1.8 times harder; a mark on the heat bar shows the heat to get home, with warnings near and past it; weight already slows the climb; check "faraway" | Heat, oxygen and carrying weight decide how far the player goes |
 
 **Step 4. Air on a coarse grid, with deep gas harvesting** (Steve chose a coarse grid first; one set of rules on every build, browser included)
 
 | # | Task | Status | Done means |
 |---|---|---|---|
 | P4.1 | Coarse air grid with simple rules: sort by weight, drift, drain, refill; shown as soft fields, not sprites | done 2026-12-10 (open sky only; air_grid.gd, sky/gas.gdshader, check "gasgrid") | Scooping visibly drains a pocket, which refills from its source |
-| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | first pass 2026-12-10: foul air (spoils oxygen) and ember gas (hot fuel on the cloud tops); no tank of its own yet | Each gas has a colour and a pattern or symbol |
+| P4.2 | Deep gas harvesting: new gases found only in deeper bands, richer and riskier | done (2026-12-10): foul air (spoils oxygen) and ember gas (hot fuel on the cloud tops); ember gas has its own tank on the Second Wind and Pneuma Horizon, burns for a hard climb with the burner cranked all the way up, and sells to the city chandler; check "embertank" | Each gas has a colour and a pattern or symbol |
 
 **Step 5. Trade runs** (prices and a menu at the raft stations; only fun with danger or a choice of route)
 
@@ -74,7 +74,7 @@ limit are all replaced by this plan.
 
 | # | Task | Status | Done means |
 |---|---|---|---|
-| P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | first pass 2026-12-10: two islands (OpenSky.ISLANDS), ore and crystals that grow back, painted island, ore and crystal art; caches not yet; check "islands" | A landmark worth exploring |
+| P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | first pass 2026-12-10: two islands (OpenSky.ISLANDS), ore and crystals that grow back, painted island, ore and crystal art; and a strongbox cache on each that never comes back (money and stores); checks "islands", "caches" | A landmark worth exploring |
 
 **Art that goes with these steps** (see `docs/agents/art.md`): the Second Wind, the Pneuma Horizon and the random-drop hulls
 repainted with room slots below deck; 7 rooms in classes D to A, clean and damaged; 6 deck fittings in classes D to A; a

@@ -100,6 +100,15 @@ The Second Wind can take class B, so the move to the Pneuma Horizon can keep som
 
 **For development to decide: are fittings mostly cosmetic?** Steve sees them that way. If they are, the hull sets lift, speed and toughness, and fittings only change the look. The catch: the balloon and burner are what keep the weight trade-off alive. Without them, the only answer to a heavy hold is a new ship. One middle way: the balloon, burner and plating change stats, and the rest are cosmetic. Steve has left this call to development (2026-12-10).
 
+**What development chose (2026-12-10), for Steve to look over.** The middle way. Three fittings change how she flies, and two only change her look:
+
+- A better **balloon** lifts more, so she can carry a fuller hold without sinking. Class A lifts a fifth more than class D.
+- A better **burner** heats the balloon faster, so she climbs out of trouble sooner. Class A is nearly twice as quick.
+- Better **hull plating** takes more of a beating in rough weather before something breaks. Class A takes nearly twice as much.
+- A better **scoop** or **propeller** is finer made and looks it, but does nothing else.
+
+Better burners and plating are heavier, so they eat into what the balloon can carry. When you change ships, class B and A fittings come across and the rest are scrapped, as with rooms. If Steve would rather they were all looks, it's one list in the code to empty, and no fitting changes anything after that.
+
 The Second Wind's bow crane winches crates aboard. It's part of the ship, not a module.
 
 **Variety.** Two players' ships differ by which hull they own and which modules they've pushed up:
@@ -288,11 +297,11 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 - [ ] The city: its name, and how it fits the convoy and raft lore
 - [ ] The currency: what it's called
 - [ ] The debt: its size, and what it's for after the Second Wind (balance later)
-- [ ] Fittings: whether they change stats or are mostly cosmetic. Left to development
+- [x] Fittings: whether they change stats or are mostly cosmetic. Development chose the middle way (balloon, burner and plating count; scoop and propeller are looks), written up above for Steve to look over
 - [ ] Modules: confirm the room and fitting lists, and what each class gives
 - [ ] Cutting free: how higher ranks are learned
 - [ ] The research wall at the forge in 0.0.3: keep it, or drop it now that the lightning rod and storm battery are modules
-- [ ] The Pneuma Horizon's slot count, and when her ship plans turn up
+- [ ] The Pneuma Horizon's slot count, and when her ship plans turn up (placeholder in the game: four bays, one of them her boiler room, and her plans on the board after eight jobs)
 - [ ] The 10 or so random-drop hulls: their slots, highest classes and how rare their plans are
 - [ ] How often intact modules turn up, and at what class
 - [ ] Random wrecks: how often they appear, and how long before they sink

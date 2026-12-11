@@ -7253,3 +7253,49 @@ func _faraway_check() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+## The first thirty minutes in the open sky, timed from the game's own numbers: how far out the first jobs and the
+## Long Shot lie, how fast she flies, how many jobs bring the plans job up, and what the Second Wind's frame takes.
+## A person's pace is a guess, written down here so it can be argued with: she averages three quarters of her top
+## speed, a dive for heat takes a minute a trip, tying up takes 45 seconds, each crate 25 seconds to carry across and
+## open, the board and the office 30 seconds each, mending what the weather breaks 30 seconds a trip, and the first two
+## jobs take 3 and 1 minutes longer while you learn. An off-route wreck on the way is the slack that's left.
+## The goal (docs/progression-proposal.md): the plans found by about minute 18, and the Second Wind built by 24.
+func _opening_check() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	const City := preload("res://city.gd")
+	Marks.fit(1)
+	var cruise: float = T.FULL_SPEED * (1.0 + T.CLEAR_AIR) * 0.75
+	var job_secs: Callable = func(across: float, high: float, crates: int) -> float:
+		var fly: float = 2.0 * absf(across - City.AT.x) / cruise + 2.0 * absf(high - City.AT.y) / T.TOP_SPEED
+		return 30.0 + fly + 60.0 + 45.0 + 25.0 * crates + 30.0 + 30.0
+	var ring: Dictionary = OpenSky.RINGS[0]
+	var across: float = (float(ring["across"][0]) + float(ring["across"][1])) * 0.5 + City.AT.x
+	var high: float = (float(ring["high"][0]) + float(ring["high"][1])) * 0.5
+	var plans: Dictionary = {}
+	for s: Dictionary in OpenSky.STORY:
+		if s["key"] == "yard_plans":
+			plans = s
+	var t: float = 0.0
+	var times: PackedStringArray = PackedStringArray()
+	for i: int in int(plans["after"]):
+		t += job_secs.call(across, high, 1) + (180.0 if i == 0 else 60.0 if i == 1 else 0.0)
+		times.append("job %d done at %.1f min" % [i + 1, t / 60.0])
+	var w: Array = plans["wreck"]["at"]
+	var junk: int = 0
+	for row: Array in plans["salvage"]:
+		if row[0] == "junk":
+			junk += 1
+	var out: float = 30.0 + absf(float(w[0]) - City.AT.x) / cruise + absf(float(w[1]) - City.AT.y) / T.TOP_SPEED + 60.0 + 45.0
+	var found: float = t + out
+	var home: float = found + 30.0 + 25.0 * (1 + junk) + absf(float(w[0]) - City.AT.x) / cruise + absf(float(w[1]) - City.AT.y) / T.TOP_SPEED + 30.0
+	var built: float = home + 60.0
+	times.append("plans job up at %.1f, plans found at %.1f, home at %.1f, Second Wind built at %.1f" % [t / 60.0, found / 60.0, home / 60.0, built / 60.0])
+	say(true, "the opening: " + "; ".join(times))
+	say(found / 60.0 > 12.0 and found / 60.0 < 19.0, "the Second Wind's plans are found by about minute 18 (%.1f)" % (found / 60.0))
+	say(built / 60.0 < 24.0, "and she's built by minute 24 (%.1f)" % (built / 60.0))
+	var scrap: int = int(Ship.START_STORES.get("scrap", 0)) + junk * T.JUNK_SCRAP
+	say(scrap >= int(Marks.needs(2).get("scrap", 0)), "the Long Shot's junk alone pays for her frame (%d of %d scrap)" % [scrap, int(Marks.needs(2).get("scrap", 0))])
+	var space: float = Ship.HOLD_SPACE
+	say(1.0 + junk <= space, "and the First Gasp's hold takes the plans and all of it (%d of %.0f)" % [1 + junk, space])
