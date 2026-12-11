@@ -1197,13 +1197,6 @@ func _draw_scoop() -> void:
 	var wide: float = lerpf(20.0, 46.0, minf(1.0, out * 2.0)) * big
 	if flight.scoop_shut:
 		wide = 15.0
-	# The gas swirls in from all around.
-	if flight.flow_scoop > 0.02:
-		for k: int in clampi(int(4.0 + flight.flow_scoop * 4.0), 0, 26):
-			var q: float = fmod(_t * 1.1 + float(k) * 0.618, 1.0)
-			var a: float = float(k) * 2.4 + q * 3.2
-			var p: Vector2 = end + down * 30.0 + Vector2.from_angle(a) * lerpf(210.0, 8.0, q) * Vector2(1.0, 0.6)
-			draw_circle(p, lerpf(14.0, 5.0, q), Color(HOT.lerp(HOTTER, q), 0.1 + 0.75 * q))
 	draw_set_transform(end, -lean, Vector2.ONE)
 	var mouth: PackedVector2Array = PackedVector2Array([
 		Vector2(-10, -6), Vector2(10, -6), Vector2(wide, 40), Vector2(-wide, 40)])

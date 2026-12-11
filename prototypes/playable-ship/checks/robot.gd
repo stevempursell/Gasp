@@ -7396,6 +7396,47 @@ func _foultank_check() -> void:
 
 ## The filter room: fitted below deck, it scrubs foul air from its tank into good air for the oxygen tank, burning a
 ## little heat; a better one is quicker. Doctor Sen's job for the first one comes up on the board after four jobs.
+## The safety line on the Second Wind: fall off either side and it hauls you back onto her deck, where you stay.
+func _safetyline_check() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_mark = 2
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.0)
+	await run_to(100.0, 40.0)
+	game._leave_city()
+	await wait(1.0)
+	for side: float in [1.0, -1.0]:
+		var p: Player = game.player
+		p.wake_at(Vector2(side * (Ship.DECK_RIGHT + 80.0), -20.0))
+		var hauled: int = 0
+		var landed: bool = false
+		for i: int in 60:
+			await wait(0.1)
+			if p.hauling:
+				hauled += 1
+			if not p.hauling and not p.overboard and p.grounded and Ship.aboard(p.position):
+				landed = true
+				break
+		say(landed, "over the %s side, the line hauls you back onto her deck (%s)" % ["bow" if side > 0.0 else "stern", p.position.round()])
+		var count: int = 0
+		var was: bool = false
+		for i: int in 20:
+			await wait(0.1)
+			if p.hauling and not was:
+				count += 1
+			was = p.hauling
+		say(count == 0 and Ship.aboard(p.position) and not p.overboard, "and you stay aboard, not hauled again (%d more hauls, %s)" % [count, p.position.round()])
+	game.open_sky = false
+	game.city_in_checks = false
+	game.voyage_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
 func _filter_check() -> void:
 	await _demo_filter()
 

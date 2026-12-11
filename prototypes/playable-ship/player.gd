@@ -451,11 +451,16 @@ func _start_haul() -> void:
 	line_caught.emit()
 
 
+## Where the line sets you down: on her deck, on the side you went over, clear of cargo. A ship with an upper deck
+## aft (the Pneuma Horizon) puts you on that from the stern side; one without puts you on the main deck.
 func _clear_landing(side: float) -> Vector2:
-	var y: float = -150.0 if side > 0.0 else Ship.UPPER_Y - 130.0
+	var upper: bool = side < 0.0 and Ship.UPPER_Y > -5000.0
+	var y: float = Ship.UPPER_Y - 130.0 if upper else -150.0
+	# Start just in from the deck's edge, so she never lands you over the side again.
+	var edge: float = minf(350.0, (Ship.DECK_RIGHT if side > 0.0 else -Ship.DECK_LEFT) - 50.0)
 	for i: int in 6:
-		var x: float = side * (350.0 - 60.0 * float(i))
-		if side < 0.0 and x > Ship.HATCH_LEFT - 60.0:
+		var x: float = side * (edge - 60.0 * float(i))
+		if upper and x > Ship.HATCH_LEFT - 60.0:
 			break
 		var clear: bool = true
 		for c: Crate in crates:
@@ -463,7 +468,7 @@ func _clear_landing(side: float) -> Vector2:
 				clear = false
 		if clear:
 			return Vector2(x, y)
-	return Vector2(side * 400.0, y - 80.0)
+	return Vector2(side * edge, y - 80.0)
 
 
 func _step_haul(dt: float) -> void:
@@ -472,7 +477,7 @@ func _step_haul(dt: float) -> void:
 	var outside: Vector2 = Vector2(side * 625.0, _haul_to.y - 30.0)
 	if _haul_t < 0.22:
 		# The line stretches, then springs back.
-		position = _haul_from + gravity_dir * sin(_haul_t / 0.22 * PI) * 46.0
+		position = _haul_from + gravity_dir * sin(_haul_t / 0.22 * PI) * 18.0
 	else:
 		var k: float = smoothstep(0.0, 1.0, (_haul_t - 0.22) / 0.78)
 		position = _haul_from.bezier_interpolate(_haul_from.lerp(outside, 0.6), outside, _haul_to, k)
