@@ -11,7 +11,7 @@ from PIL import Image
 OUT = sys.argv[1]
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures_ai")
 # name: (the colour to move its average to, how far to move it)
-TINT = {"hull": ("6f523c", 0.85), "planks": ("7c5a3e", 0.6), "deck": ("94704a", 0.6), "canvas": ("a8936f", 0.85), "iron": ("5f616b", 0.6)}
+TINT = {"hull": ("62503c", 0.95), "planks": ("7c5a3e", 0.6), "deck": ("94704a", 0.6), "canvas": ("a1937a", 0.95), "iron": ("5f616b", 0.6)}
 
 for name, (colour, far) in TINT.items():
     a = np.array(Image.open(os.path.join(HERE, name + ".png")).convert("RGB"), float)

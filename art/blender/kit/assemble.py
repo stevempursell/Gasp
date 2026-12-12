@@ -1,6 +1,6 @@
 # Finishes the kit's renders and assembles ships from them.
 #   python3 assemble.py <out_dir> <game pictures dir>
-# Finish: each piece is painted from three Blender passes (flat colour, light on clay, object ids), see finish().
+# Finish: each piece is painted from four Blender passes (flat colour, light on clay, object ids, and what gives light), see finish().
 # Then every pixel is snapped to a palette taken from the game's approved art (the Second Wind and the class D
 # rooms), so the kit sits in her colours.
 # Assemble: the frame's picture, then each cell's room on top at its place on the grid. Nothing is aligned by eye.
@@ -10,18 +10,25 @@ from PIL import Image, ImageFilter
 
 OUT, PICS = sys.argv[1], sys.argv[2]
 DARK = (35, 26, 38)
-ORIGIN_PX = (360, 960)
+ORIGIN_PX = (360, 1080)
 CELLS = [(0, 0), (1, 0), (2, 0), (3, 0), (1, 1), (2, 1)]
 
 
 def palette():
     ref = [Image.open(p).convert("RGB") for p in sorted(glob.glob(PICS + "/rooms/*_d.png"))]
-    ship = Image.open(PICS + "/second_wind.png").convert("RGB")
-    a = np.array(ship).reshape(-1, 3)
+    ship = np.array(Image.open(PICS + "/second_wind.png").convert("RGBA")).reshape(-1, 4)
+    a = ship[ship[:, 3] > 200][:, :3]
     a = a[~((a[:, 0] > 200) & (a[:, 1] < 80) & (a[:, 2] > 200))]          # not her magenta background
-    px = np.concatenate([np.array(r).reshape(-1, 3) for r in ref] + [a[::7]])
-    strip = Image.fromarray(px[: (len(px) // 256) * 256].reshape(-1, 256, 3))
-    return strip.quantize(96, method=Image.Quantize.MEDIANCUT)
+    px = np.concatenate([np.array(r).reshape(-1, 3) for r in ref] + [a])
+    # Every colour that's really used counts, not only the commonest ones: otherwise the rooms' reds crowd out her browns
+    # and golds, and wood snaps to red and brass to orange.
+    bins, count = np.unique(px // 6, axis=0, return_counts=True)
+    keep = count > 40
+    c = bins.astype(int)
+    keep &= c[:, 1] <= np.maximum(c[:, 0], c[:, 2]) + 1       # no bright greens: her green planks are faded ones
+    px = np.repeat(bins[keep] * 6 + 3, np.ceil(count[keep] ** 0.35).astype(int), axis=0).astype("uint8")
+    strip = Image.fromarray(px[: (len(px) // 64) * 64].reshape(-1, 64, 3))
+    return strip.quantize(224, method=Image.Quantize.MEDIANCUT, kmeans=3)
 
 
 PAL = palette()
@@ -41,14 +48,14 @@ def grow(mask):
     return m
 
 
-SHADE = np.array([0.50, 0.42, 0.56])       # shadow: darker and cooler, toward plum, never toward black
-HALF = np.array([0.80, 0.76, 0.80])
+SHADE = np.array([0.48, 0.44, 0.54])       # shadow: darker and cooler, toward plum, never toward black
+HALF = np.array([0.78, 0.77, 0.80])
 LIGHT = np.array([1.10, 1.04, 0.92])       # light: a little warmer
 LINE = np.array([52.0, 30.0, 26.0])        # the line colour: dark warm brown
 
 
 def finish(tag, seed=0):
-    """Paints one piece from its three passes: flat colour, light on clay, and object ids.
+    """Paints one piece from its passes: flat colour, light on clay, object ids, and what gives light.
     Light is cut into three painted shapes with wandering edges. Lines are warm brown, heavy on the silhouette,
     light and broken inside, and they give out in shadow and between things of the same colour."""
     alb = Image.open("%s/%s_alb.png" % (OUT, tag)).convert("RGBA")
@@ -67,6 +74,17 @@ def finish(tag, seed=0):
     s3 = np.clip((v - 228) / 10.0, 0, 1)[..., None]                     # close to a lamp
     tone = SHADE + (HALF - SHADE) * s1 + (LIGHT - HALF) * s2 + np.array([0.22, 0.12, -0.02]) * s3
     out = col * tone * (0.75 + 0.25 * warm)
+    # Fires and lamps: pale in the middle, orange at the rim, with a warm glow laid over what's round them.
+    glo = Image.open("%s/%s_glo.png" % (OUT, tag)).convert("RGB")
+    g = np.array(glo, float); on = g.max(2) > 60
+    if on.any():
+        core = np.array(Image.fromarray((on * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(2.5)), float)[..., None] / 255.0
+        heart = np.clip(core * 2.6 - 1.45, 0, 1) * (0.55 + 0.45 * cloud(shape, 6, seed + 6))[..., None]
+        fire = np.array([236.0, 110.0, 38.0]) * (1 - heart) + np.array([255.0, 214.0, 112.0]) * heart
+        halo = sum(np.array(Image.fromarray((on * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(r)), float) * k for r, k in ((5, 1.1), (14, 1.5), (30, 2.0)))[..., None] / 255.0
+        halo = np.clip(halo, 0, 0.5)
+        out = out * (1 + 0.9 * halo) + np.array([92.0, 48.0, 12.0]) * halo
+        out = np.where(on[..., None], fire, out)
     # A little unevenness in the paint itself.
     out *= (0.98 + 0.04 * cloud(shape, 40, seed + 3))[..., None]
     # Lines. Where two objects meet, and round the outside.
