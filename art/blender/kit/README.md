@@ -35,3 +35,19 @@ clay (`_lit`) and one colour per object (`_id`). `assemble.py` paints the piece 
 
 Known gaps against the Second Wind painting: no cloth folds or sag, the net is still a grid, lamps do not bloom,
 and shapes are still built from primitives. Those are modelling jobs, not finishing jobs.
+
+## The Gemini textures (2026-12-11)
+
+Gemini paints the tileable textures in `textures_ai/` (planks, hull, deck, canvas, iron), and the kit's painted pass
+still renders the ship, so seams and light stay the same on every piece. `use_ai_textures.py <out>` puts them in
+place of the stand-ins, tinted toward the Second Wind's colours. The order is `textures.py`, `use_ai_textures.py`,
+`kit.py`, `assemble.py`, all with the same full output path. Blender 5.3 itself runs the third:
+`blender -b --python kit.py -- <out>`.
+
+All five tile. The first iron had rust round its rim, which made a grid of rust crosses, so it was painted again.
+
+Beside the same ship with the stand-ins, the hull gains the most: real boards, odd repairs, bindings. The balloon gets
+proper stitched patches. The rooms hardly change, because little of a room is big enough to show brushwork. Against
+the Second Wind she is still redder and plainer, and what's left is mostly shapes: the hull is a half-moon with no
+ribs or rails, the net is a grid, the cloth has no folds, the heat tank is a plain drum, and the fires and lamps
+don't glow. Better textures won't fix those.
