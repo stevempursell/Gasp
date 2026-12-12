@@ -21,6 +21,16 @@ const STORM_SECONDS := 75.0
 const WALK := 230.0
 const CLIMB := 150.0
 const MEND_SECONDS := 1.5
+# What the storm costs, a second. Everything ends up in one number, what the trip was worth.
+const HEAT_BURN := 0.5         # Flying her, whatever she carries.
+const HEAT_STUFFY := 0.45      # More, with a boiler that has no vent.
+const BREATH := 0.9            # The crew's air.
+const FILTER_AIR := 0.35       # What a working filter gives back, and as much again if it draws fresh air.
+const STRAY_AWAY := 1.0        # Off course while nobody's at the wheel, and less with a map room that has a window.
+const STRAY_MAP := 0.5
+const STRAY_LEAN := 0.9        # Off course when she leans right over, even at the wheel. Nothing under 2 degrees.
+const STRAY_SPENT := 1.0       # And more with no heat, or no air.
+const CRATE_PAYS := 15.0
 
 var grid := Grid.new()
 var font: Font
@@ -39,8 +49,10 @@ var broken: Dictionary[Vector2i, bool] = {}
 var flash: Dictionary = {}           # The last strike: {"cell", "side", "age"}.
 var heat: float = 100.0
 var air: float = 100.0
-var off_course: float = 0.0          # Seconds spent away from the wheel.
-var drift: float = 0.0
+var heat_full: float = 100.0
+var off_wheel: float = 0.0           # Seconds spent away from the wheel.
+var strayed: float = 0.0             # How far off course she's gone.
+var plates: Dictionary[Vector2i, bool] = {}   # Rooms whose plating hasn't been struck yet.
 var level: int = -1                  # Where you are: -1 is the deck, else the row.
 var px: float = HELM_X
 var climbing: bool = false
@@ -55,6 +67,7 @@ var lean_now: float = 0.0
 var runs: Array[String] = []
 var storm_seed: int = 7
 var last_crates: int = 0
+var last_worth: float = 0.0
 # --- The robot (see "--robot" at the bottom): it plays in your place by setting these. ---
 var botting: bool = false
 var bot_leaves_wheel: bool = true
@@ -136,9 +149,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not on_dock:
 			grid.ladders[cur] = not grid.ladders.get(cur, false)
 	elif _pressed(event, [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER]):
-		grid.balloon = maxf(0.0, grid.balloon - 0.5)
+		grid.balloon = maxf(grid.balloon_least(), grid.balloon - 0.5)
 	elif _pressed(event, [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER]):
-		grid.balloon = minf(grid.columns() - 1.0, grid.balloon + 0.5)
+		grid.balloon = minf(grid.balloon_most(), grid.balloon + 0.5)
 	elif _pressed(event, [KEY_TAB], [JOY_BUTTON_Y]):
 		_start_frame((grid.frame + 1) % Grid.FRAMES.size())
 	elif _pressed(event, [KEY_ENTER], [JOY_BUTTON_START]):
@@ -190,7 +203,12 @@ func _begin_storm() -> void:
 	rng.seed = storm_seed             # The same storm every time, so two layouts can be compared.
 	next_strike = 5.0
 	broken.clear(); flash = {}
-	heat = 100.0; air = 100.0; off_course = 0.0; drift = 0.0
+	heat_full = grid.heat_full()
+	heat = heat_full; air = 100.0; off_wheel = 0.0; strayed = 0.0
+	plates.clear()
+	for c: Vector2i in grid.cells():
+		if grid.plated(c):
+			plates[c] = true
 	level = -1; px = HELM_X; climbing = false; py = 0.0; mend = 0.0; crate_clock = 0.0
 	hits = 0; mended = 0
 	crates_at_start = _crates()
@@ -210,8 +228,9 @@ func _crates() -> int:
 func _end_storm() -> void:
 	mode = "after"
 	last_crates = _crates()
-	var line: String = "%s: heat %d, air %d, crates %d of %d, %d s off the wheel, %d of %d mended" % [
-		_layout_word(), int(heat), int(air), _crates(), crates_at_start, int(off_course), mended, hits]
+	last_worth = worth()
+	var line: String = "%s: worth %d. Heat %d, air %d, crates %d of %d, strayed %d, mended %d of %d" % [
+		_layout_word(), int(last_worth), int(heat), int(air), _crates(), crates_at_start, int(strayed), mended, hits]
 	runs.push_front(line)
 	if runs.size() > 4:
 		runs.pop_back()
@@ -222,6 +241,19 @@ func _end_storm() -> void:
 		if grid.room_at(c) == "cargo":
 			grid.crates[c] = 3
 	queue_redraw()
+
+
+## What the trip was worth: the heat and air she has left, what her crates pay, less how far she strayed.
+func worth() -> float:
+	return heat + air + CRATE_PAYS * _crates() - strayed
+
+
+## Whether she has this room, in one piece, in a place that suits it.
+func _has_working(room: String) -> bool:
+	for c: Vector2i in grid.cells():
+		if grid.room_at(c) == room and not broken.has(c) and not grid.suits(c).is_empty() and grid.suits(c)[1]:
+			return true
+	return false
 
 
 ## A short word for a layout: a letter a cell, row by row (G is the forge, F the filter).
@@ -269,6 +301,15 @@ func _storm_step(dt: float) -> void:
 	_step_player(dt)
 	# What broken rooms cost, every second they stay broken.
 	crate_clock += dt
+	heat -= HEAT_BURN * dt
+	air -= BREATH * dt
+	for c: Vector2i in grid.cells():
+		if broken.has(c):
+			continue
+		if grid.room_at(c) == "boiler" and not grid.on_side(c):
+			heat -= HEAT_STUFFY * dt
+		if grid.room_at(c) == "filter" and grid.filter_joined(c):
+			air += FILTER_AIR * (2.0 if grid.on_bottom(c) else 1.0) * dt
 	for c: Vector2i in broken:
 		match grid.room_at(c):
 			"boiler":
@@ -277,7 +318,7 @@ func _storm_step(dt: float) -> void:
 				heat -= 1.2 * dt
 				grid.fill[c] = maxf(0.0, grid.fill.get(c, 0.0) - 0.06 * dt)   # It leaks, so her balance shifts too.
 			"filter":
-				air -= 1.8 * dt
+				air -= 0.9 * dt
 			"cargo":
 				if crate_clock >= 4.0 and grid.crates.get(c, 0) > 0:
 					grid.crates[c] -= 1
@@ -285,11 +326,12 @@ func _storm_step(dt: float) -> void:
 		crate_clock = 0.0
 	heat = maxf(0.0, heat); air = maxf(0.0, air)
 	var at_wheel: bool = level < 0 and not climbing and absf(px - HELM_X) < 34.0
-	if at_wheel:
-		drift = maxf(0.0, drift - 2.0 * dt)
-	else:
-		off_course += dt
-		drift = minf(100.0, drift + 1.6 * dt)
+	strayed += STRAY_LEAN * clampf((absf(grid.lean()) - 2.0) / (Grid.MAX_LEAN - 2.0), 0.0, 1.0) * dt
+	if heat <= 0.0 or air <= 0.0:
+		strayed += STRAY_SPENT * dt
+	if not at_wheel:
+		off_wheel += dt
+		strayed += (STRAY_MAP if _has_working("map") else STRAY_AWAY) * dt
 	lean_now = lerpf(lean_now, grid.lean() + sin(t * 2.1) * 1.5, minf(1.0, dt * 2.0))
 	if flash.has("age"):
 		flash["age"] += dt
@@ -305,7 +347,9 @@ func _step_strikes(_dt: float) -> void:
 	var face: Array = faces[rng.randi() % faces.size()]
 	var c: Vector2i = face[0]
 	flash = {"cell": c, "side": face[1], "age": 0.0}
-	if grid.room_at(c) != "" and not broken.has(c):
+	if plates.has(c):
+		plates.erase(c)               # The forge's plating takes the first one.
+	elif grid.room_at(c) != "" and not broken.has(c):
 		broken[c] = true
 		hits += 1
 
@@ -409,8 +453,11 @@ func _draw_ship(lean_deg: float, ghost: bool) -> void:
 				draw_rect(Rect2(r.position + Vector2(12, 34), Vector2(60.0 * grid.fill[c], 8)), INK)
 			for k: int in grid.crates.get(c, 0):
 				draw_rect(Rect2(r.position + Vector2(12 + k * 20, 34), Vector2(16, 16)), INK, false, 2.0)
-			if room == "filter" and not grid.filter_joined(c):
-				_text(r.position + Vector2(10, 62), "not joined", 13, INK)
+			var suit: Array = grid.suits(c)
+			if not suit.is_empty():
+				_text(r.position + Vector2(10, 66), suit[0], 13, INK if suit[1] else PAPER)
+			if plates.has(c) if mode == "storm" else grid.plated(c):
+				draw_rect(r.grow(-7), Color("c9ccd4"), false, 3.0)
 		if broken.has(c):
 			_text(r.position + Vector2(10, 84), "BROKEN: hold Space", 12, INK)
 		# The weather's side: a heavy line on every face it can hit.
@@ -458,8 +505,17 @@ func _draw() -> void:
 		_draw_ship(grid.lean(), true)
 		_draw_ship(0.0, false)
 		_text(Vector2(24, 34), "Drydock: " + String(Grid.FRAMES[grid.frame]["name"]), 22)
-		_text(Vector2(24, 60), "Arrows move. Space picks up or puts down. L ladder. Q and E move the balloon. Tab next frame. Enter launches.", 14)
-		_text(Vector2(24, 80), "The blue edges face the weather. The gold outline is how she'll lean.", 14)
+		_text(Vector2(24, 60), "Arrows move. Space picks up or puts down. L ladder.", 14)
+		_text(Vector2(24, 80), "Q and E move the balloon. Tab next frame. Enter launches.", 14)
+		_text(Vector2(24, 104), "The blue edges face the weather.", 14)
+		_text(Vector2(24, 124), "The gold outline is how she'll lean.", 14)
+		_text(Vector2(760, 620), "Where rooms want to be", 16)
+		_text(Vector2(760, 644), "Boiler and map room: on a side wall, for a vent and a window.", 14)
+		_text(Vector2(760, 664), "Filter: beside a tank, with nothing under it, for fresh air.", 14)
+		_text(Vector2(760, 684), "Forge: plates the rooms joined to it (silver edge).", 14)
+		_text(Vector2(760, 704), "A plated room takes one hit before it breaks.", 14)
+		_text(Vector2(760, 724), "Tanks carry heat and crates pay, if they stay whole.", 14)
+		_text(Vector2(760, 744), "Keep her level, or she strays even with you at the wheel.", 14)
 		var w: float = grid.weight(); var lift: float = float(Grid.FRAMES[grid.frame]["lift"])
 		_bar(Vector2(900, 120), "Weight", 100.0 * w / lift, BAD if w > lift else GOOD)
 		_text(Vector2(900, 144), "against what her balloon lifts", 12)
@@ -488,11 +544,13 @@ func _draw() -> void:
 		return
 	_draw_ship(lean_now, false)
 	_text(Vector2(24, 34), "Storm: %d s left" % int(maxf(0.0, STORM_SECONDS - t)), 22)
-	_text(Vector2(24, 60), "A and D walk. W and S climb at a ladder. Hold Space in a broken room to mend it. Stand at the wheel to hold her course.", 14)
-	_bar(Vector2(900, 110), "Heat", heat, Color("ffb347"))
-	_bar(Vector2(900, 136), "Air", air, Color("b8d8e6"))
-	_bar(Vector2(900, 162), "Off course", drift, BAD)
-	_text(Vector2(900, 190), "Crates %d of %d" % [_crates(), crates_at_start], 15)
+	_text(Vector2(24, 60), "A and D walk. W and S climb at a ladder.", 14)
+	_text(Vector2(24, 80), "Hold Space in a broken room to mend it.", 14)
+	_text(Vector2(24, 100), "Stand at the wheel to hold her course.", 14)
+	_bar(Vector2(900, 110), "Heat %d" % int(heat), heat * 100.0 / (Grid.HEAT_BARE + 2.0 * Grid.HEAT_TANK), Color("ffb347"))
+	_bar(Vector2(900, 136), "Air %d" % int(air), air, Color("b8d8e6"))
+	_bar(Vector2(900, 162), "Strayed %d" % int(strayed), strayed, BAD)
+	_text(Vector2(900, 190), "Crates %d of %d.  Worth %d so far" % [_crates(), crates_at_start, int(worth())], 15)
 	if mode == "after":
 		draw_rect(Rect2(240, 560, 800, 200), Color(INK, 0.92))
 		_text(Vector2(264, 596), "Out of the storm", 22, GOLD)
@@ -557,6 +615,41 @@ func _check() -> void:
 				fine = false
 		_ok("frame %d narrows as it goes down" % i, fine)
 		_ok("frame %d has faces for the weather" % i, g.faces().size() > 0)
+	# The pulls: what each room's place does for it.
+	g.frame = 0; g.clear()
+	g.put(Vector2i(0, 0), "boiler"); g.put(Vector2i(1, 0), "tank"); g.put(Vector2i(1, 1), "filter"); g.put(Vector2i(2, 0), "forge"); g.put(Vector2i(3, 0), "map")
+	_ok("a boiler on the side has a vent", g.suits(Vector2i(0, 0))[1])
+	_ok("a map room on the side has a window", g.suits(Vector2i(3, 0))[1])
+	_ok("a filter by a tank with nothing under it draws fresh air", g.suits(Vector2i(1, 1))[1])
+	_ok("a forge plates the rooms joined to it", g.plated(Vector2i(1, 0)) and g.plated(Vector2i(3, 0)))
+	_ok("but not the rest, nor itself, nor bare hull", not g.plated(Vector2i(0, 0)) and not g.plated(Vector2i(2, 0)) and not g.plated(Vector2i(2, 1)))
+	g.put(Vector2i(1, 0), "boiler")
+	_ok("a boiler in the middle runs hot", not g.suits(Vector2i(1, 0))[1])
+	_ok("a tank room carries more heat", is_equal_approx(g.heat_full(), Grid.HEAT_BARE))
+	g.put(Vector2i(1, 0), "tank")
+	_ok("and one tank adds its share", is_equal_approx(g.heat_full(), Grid.HEAT_BARE + Grid.HEAT_TANK))
+	_ok("the balloon only moves a little", is_equal_approx(g.balloon_most() - g.balloon_least(), Grid.BALLOON_ROOM * 2.0))
+	_start_frame(0)
+	grid.clear(); grid.put(Vector2i(0, 0), "boiler"); grid.put(Vector2i(1, 0), "forge")
+	_begin_storm()
+	_ok("plating is on when the storm starts", plates.has(Vector2i(0, 0)))
+	for k: int in 4000:
+		if hits > 0 or not plates.has(Vector2i(0, 0)):
+			break
+		t = next_strike
+		_step_strikes(0.0)
+	_ok("and takes the first strike", not plates.has(Vector2i(0, 0)) and not broken.has(Vector2i(0, 0)))
+	# A heavy end makes her stray with you at the wheel the whole time.
+	var gone: Array[float] = []
+	for heavy: bool in [false, true]:
+		grid.clear(); grid.put(Vector2i(1, 0), "boiler"); grid.put(Vector2i(3, 0) if heavy else Vector2i(2, 0), "forge")
+		_begin_storm()
+		next_strike = 9999.0
+		for k: int in 600:
+			_storm_step(1.0 / 60.0)
+		gone.append(strayed)
+	_ok("level, she holds her course", gone[0] < 0.1)
+	_ok("leaning, she strays", gone[1] > 2.0)
 	# The storm itself, played by nobody: it must end, and a ship left alone must lose something.
 	_start_frame(0)
 	_begin_storm()
@@ -614,7 +707,17 @@ func _check() -> void:
 
 const DECK := Vector2i(-1, -1)
 ## What the robot mends first. Rooms that cost nothing broken are left.
-const MATTERS: Dictionary = {"boiler": 4, "tank": 3, "filter": 2, "cargo": 2}
+const MATTERS: Dictionary = {"boiler": 5, "tank": 4, "cargo": 3, "filter": 3}
+## A map room is only worth a walk if it's doing something: see _bot_worth().
+const MAP_MATTERS := 1
+
+
+func _bot_worth(c: Vector2i) -> int:
+	if grid.room_at(c) == "map":
+		return MAP_MATTERS if grid.on_side(c) else 0
+	if grid.room_at(c) == "cargo" and grid.crates.get(c, 0) == 0:
+		return 0
+	return MATTERS.get(grid.room_at(c), 0)
 
 
 ## Where you can go from a place in one move: [the place, the ladder's cell or DECK for a doorway].
@@ -658,9 +761,9 @@ func _bot_think() -> void:
 		var from_here: Dictionary[Vector2i, int] = _moves_to(here)
 		var best: float = -1.0
 		for c: Vector2i in broken:
-			var worth: int = MATTERS.get(grid.room_at(c), 0)
-			if worth > 0 and from_here.has(c) and worth - from_here[c] * 0.01 > best:
-				best = worth - from_here[c] * 0.01
+			var want: int = _bot_worth(c)
+			if want > 0 and from_here.has(c) and want - from_here[c] * 0.01 > best:
+				best = want - from_here[c] * 0.01
 				target = c
 	if here == target:
 		if target == DECK:
@@ -685,7 +788,7 @@ func _bot_think() -> void:
 		bot_up = 1.0 if (step[0] != DECK and step[0].y > level) else -1.0
 
 
-## One storm played by the robot. Returns [heat, air, share of crates kept, seconds off the wheel].
+## One storm played by the robot. Returns [heat, air, crates kept, how far she strayed, seconds off the wheel, worth].
 func _bot_storm(seed_by: int, leaves: bool) -> Array[float]:
 	storm_seed = seed_by
 	bot_leaves_wheel = leaves
@@ -693,90 +796,177 @@ func _bot_storm(seed_by: int, leaves: bool) -> Array[float]:
 	while mode == "storm":
 		_bot_think()
 		_storm_step(1.0 / 30.0)
-	var kept: float = 1.0 if crates_at_start == 0 else float(last_crates) / float(crates_at_start)
-	return [heat, air, kept, off_course]
+	return [heat, air, float(last_crates), strayed, off_wheel, last_worth]
 
 
+## The average of several storms.
+func _bot_storms(storms: int, leaves: bool) -> Array[float]:
+	var sum: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for sd: int in storms:
+		var a: Array[float] = _bot_storm(100 + sd, leaves)
+		for k: int in 6:
+			sum[k] += a[k] / storms
+	return sum
+
+
+## Puts the balloon where she sits most level, as any player would.
+func _level_balloon() -> void:
+	var at: float = grid.balloon_least()
+	var best: float = at
+	var least: float = INF
+	while at <= grid.balloon_most() + 0.01:
+		grid.balloon = at
+		if absf(grid.lean()) < least - 0.001:
+			least = absf(grid.lean())
+			best = at
+		at += 0.5
+	grid.balloon = best
+
+
+## Fits a ship: "pool" is every room there is, and the first ones go in her cells. "lads" is a ladder's column a row.
+func _fit(fr: int, pool: Array[String], lads: Array[int]) -> void:
+	grid.frame = fr
+	grid.clear()
+	var cells: Array = grid.cells()
+	for k: int in cells.size():
+		grid.put(cells[k], pool[k])
+	for row: int in lads.size():
+		grid.ladders[Vector2i(lads[row], row)] = true
+	_level_balloon()
+
+
+func _rows(fr: int) -> Array[Array]:
+	var out: Array[Array] = []
+	for c: Vector2i in Grid.FRAMES[fr]["cells"]:
+		while out.size() <= c.y:
+			out.append([])
+		out[c.y].append(c.x)
+	return out
+
+
+const POOL: Array[String] = ["boiler", "tank", "tank", "cargo", "cargo", "filter", "forge", "map"]
+const REPORT := "frame,how,layout,ladders,balloon,lean,tanks,holds,at_risk,risk_steps,boiler_vented,filter_fresh,map_window,plated,heat,air,crates,strayed,off_wheel,score,stay_score"
+
+
+func _random_ship(fr: int, pick: RandomNumberGenerator) -> Array:
+	var pool: Array[String] = POOL.duplicate()
+	for k: int in range(pool.size() - 1, 0, -1):
+		var j: int = pick.randi() % (k + 1)
+		var swap: String = pool[k]; pool[k] = pool[j]; pool[j] = swap
+	var lads: Array[int] = []
+	for row: Array in _rows(fr):
+		lads.append(row[pick.randi() % row.size()])
+	return [pool, lads]
+
+
+func _report_line(how: String, lads: Array[int], a: Array[float], stay: float) -> String:
+	var tanks: int = 0; var holds: int = 0; var at_risk: int = 0; var risk_steps: float = 0.0; var plated_n: int = 0
+	var vented: int = 0; var fresh: int = -1; var window: int = -1
+	var reach: Dictionary[Vector2i, int] = grid.steps()
+	for c: Vector2i in grid.cells():
+		var room: String = grid.room_at(c)
+		tanks += 1 if room == "tank" else 0
+		holds += 1 if room == "cargo" else 0
+		if MATTERS.has(room):
+			if not grid.exposed(c).is_empty():
+				at_risk += 1
+				risk_steps += reach[c]
+				plated_n += 1 if grid.plated(c) else 0
+		if room == "boiler": vented = 1 if grid.on_side(c) else 0
+		if room == "filter": fresh = 1 if grid.suits(c)[1] else 0
+		if room == "map": window = 1 if grid.on_side(c) else 0
+	var lad: String = ""
+	for x: int in lads:
+		lad += str(x)
+	return "%d,%s,%s,%s,%.1f,%.2f,%d,%d,%d,%.2f,%d,%d,%d,%d,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f,%.1f" % [grid.frame, how, _layout_word(), "L" + lad, grid.balloon, grid.lean(),
+		tanks, holds, at_risk, risk_steps / maxf(1.0, at_risk), vented, fresh, window, plated_n, a[0], a[1], a[2], a[3], a[4], a[5], stay]
+
+
+## "--robot=<file>" tries 300 random layouts of each frame. With "--climb" it looks for the best ones instead: from
+## random starts it keeps the best single change (swap two rooms, or move a ladder) until no change helps, and
+## writes down where each start ended up. "--frame=<n>" does one frame, so three can run side by side.
 func _robot(path: String) -> void:
 	botting = true
-	var storms: int = 5
-	var layouts: int = 300
-	var pick := RandomNumberGenerator.new()
-	pick.seed = 1
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var only: int = -1
+	for arg: String in args:
+		if arg.begins_with("--frame="):
+			only = int(arg.trim_prefix("--frame="))
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_line("frame,layout,ladders,balloon,lean,boiler_sheltered,tanks,tanks_sheltered,filter_joined,boiler_steps,holds,holds_sheltered,at_risk,risk_steps,heat,air,crates,off_wheel,score,stay_heat,stay_air,stay_crates,stay_score")
+	f.store_line(REPORT)
 	for fr: int in Grid.FRAMES.size():
-		var done: int = 0
-		var tries: int = 0
-		while done < layouts and tries < layouts * 20:
-			tries += 1
-			grid.frame = fr
-			grid.clear()
-			var pool: Array[String] = ["boiler", "tank", "tank", "cargo", "cargo", "filter", "forge", "map"]
-			for k: int in range(pool.size() - 1, 0, -1):
-				var j: int = pick.randi() % (k + 1)
-				var swap: String = pool[k]; pool[k] = pool[j]; pool[j] = swap
-			var cells: Array = grid.cells()
-			for k: int in cells.size():
-				grid.put(cells[k], pool[k])
-			# One ladder a row, in a cell picked at random.
-			var by_row: Dictionary[int, Array] = {}
-			for c: Vector2i in cells:
-				if not by_row.has(c.y):
-					by_row[c.y] = []
-				by_row[c.y].append(c)
-			var lad: String = ""
-			for row: int in by_row:
-				var c: Vector2i = by_row[row][pick.randi() % by_row[row].size()]
-				grid.ladders[c] = true
-				lad += "%d%d " % [c.x, c.y]
-			# The balloon where she sits most level, as any player would put it.
-			var best_at: float = 0.0
-			for h: int in (grid.columns() - 1) * 2 + 1:
-				grid.balloon = h * 0.5
-				if h == 0 or absf(grid.lean()) < best_at:
-					best_at = absf(grid.lean())
-			for h: int in (grid.columns() - 1) * 2 + 1:
-				grid.balloon = h * 0.5
-				if is_equal_approx(absf(grid.lean()), best_at):
-					break
-			if not grid.problems().is_empty():
-				continue
-			done += 1
-			var boiler_sheltered: int = 0; var tanks: int = 0; var tanks_sheltered: int = 0; var joined: int = -1; var boiler_steps: int = 0
-			var reach: Dictionary[Vector2i, int] = grid.steps()
-			# Cargo holds, how many are sheltered, how many rooms that matter face the weather, and how far those are.
-			var holds: int = 0; var holds_sheltered: int = 0; var at_risk: int = 0; var risk_steps: float = 0.0
-			for c: Vector2i in cells:
-				var room: String = grid.room_at(c)
-				if room == "cargo":
-					holds += 1
-					holds_sheltered += 1 if grid.exposed(c).is_empty() else 0
-				if MATTERS.has(room) and not grid.exposed(c).is_empty():
-					at_risk += 1
-					risk_steps += reach[c]
-				if room == "boiler":
-					boiler_sheltered = 1 if grid.exposed(c).is_empty() else 0
-					boiler_steps = reach[c]
-				if room == "tank":
-					tanks += 1
-					tanks_sheltered += 1 if grid.exposed(c).is_empty() else 0
-				if room == "filter":
-					joined = 1 if grid.filter_joined(c) else 0
-			var word: String = _layout_word()
-			var lean_at_rest: float = grid.lean()
-			var sum: Array[float] = [0.0, 0.0, 0.0, 0.0]
-			var stay: Array[float] = [0.0, 0.0, 0.0, 0.0]
-			for sd: int in storms:
-				var a: Array[float] = _bot_storm(100 + sd, true)
-				var b: Array[float] = _bot_storm(100 + sd, false)
-				for k: int in 4:
-					sum[k] += a[k] / storms
-					stay[k] += b[k] / storms
-			# One number to rank by: heat and air left, crates kept (out of 100), less a point a second off the wheel.
-			var score: float = sum[0] + sum[1] + 100.0 * sum[2] - sum[3]
-			var stay_score: float = stay[0] + stay[1] + 100.0 * stay[2] - stay[3]
-			f.store_line("%d,%s,%s,%.1f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f,%.1f,%.2f,%.1f" % [fr, word, lad.strip_edges(), grid.balloon, lean_at_rest,
-				boiler_sheltered, tanks, tanks_sheltered, joined, boiler_steps, holds, holds_sheltered, at_risk, risk_steps / maxf(1.0, at_risk), sum[0], sum[1], sum[2], sum[3], score, stay[0], stay[1], stay[2], stay_score])
-		print("frame %d: %d layouts played through %d storms each" % [fr, done, storms])
+		if only >= 0 and fr != only:
+			continue
+		var pick := RandomNumberGenerator.new()
+		pick.seed = 1 + fr
+		if args.has("--climb"):
+			_robot_climb(f, fr, pick)
+		else:
+			_robot_sample(f, fr, pick)
 	f.close()
+
+
+func _robot_sample(f: FileAccess, fr: int, pick: RandomNumberGenerator) -> void:
+	var done: int = 0
+	for k: int in 6000:
+		if done >= 300:
+			break
+		var ship: Array = _random_ship(fr, pick)
+		_fit(fr, ship[0], ship[1])
+		if not grid.problems().is_empty():
+			continue
+		done += 1
+		var a: Array[float] = _bot_storms(5, true)
+		f.store_line(_report_line("random", ship[1], a, _bot_storms(5, false)[5]))
+	print("frame %d: %d layouts played through 5 storms each" % [fr, done])
+
+
+func _robot_climb(f: FileAccess, fr: int, pick: RandomNumberGenerator) -> void:
+	var known: Dictionary[String, float] = {}
+	var rows: Array[Array] = _rows(fr)
+	var n: int = Grid.FRAMES[fr]["cells"].size()
+	var score := func(pool: Array[String], lads: Array[int]) -> float:
+		_fit(fr, pool, lads)
+		if not grid.problems().is_empty():
+			return -INF
+		var key: String = _layout_word() + str(lads)
+		if not known.has(key):
+			known[key] = _bot_storms(5, true)[5]
+		return known[key]
+	for start: int in 16:
+		var ship: Array = _random_ship(fr, pick)
+		var pool: Array[String] = ship[0]; var lads: Array[int] = ship[1]
+		var now: float = score.call(pool, lads)
+		while true:
+			var best: float = now; var best_pool: Array[String] = pool; var best_lads: Array[int] = lads
+			for i: int in n:
+				for j: int in range(i + 1, pool.size()):
+					if pool[i] == pool[j]:
+						continue
+					var p2: Array[String] = pool.duplicate()
+					p2[i] = pool[j]; p2[j] = pool[i]
+					var s: float = score.call(p2, lads)
+					if s > best:
+						best = s; best_pool = p2; best_lads = lads
+			for row: int in rows.size():
+				for x: int in rows[row]:
+					if x == lads[row]:
+						continue
+					var l2: Array[int] = lads.duplicate()
+					l2[row] = x
+					var s: float = score.call(pool, l2)
+					if s > best:
+						best = s; best_pool = pool; best_lads = l2
+			if best <= now:
+				break
+			now = best; pool = best_pool; lads = best_lads
+		_fit(fr, pool, lads)
+		if grid.problems().is_empty():
+			# Scored again on storms it didn't climb on, so a lucky fit to five storms doesn't count.
+			var a: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+			for sd: int in 20:
+				var one: Array[float] = _bot_storm(500 + sd, true)
+				for k: int in 6:
+					a[k] += one[k] / 20.0
+			f.store_line(_report_line("climbed", lads, a, 0.0))
+	print("frame %d: climbed from 16 starts, %d layouts tried" % [fr, known.size()])

@@ -25,6 +25,9 @@ const MAX_LEAN := 12.0        # Degrees.
 const LEAN_WEIGHT := 9.0      # How much off-centre weight leans her most of the way.
 const CRATE_WEIGHT := 1.0
 const TANK_FULL_WEIGHT := 4.0 # What a full tank's gas adds.
+const BALLOON_ROOM := 0.5     # How far her balloon can move from the middle, in cells. Too little to hide bad balance.
+const HEAT_BARE := 60.0       # The heat she carries with no tank room, and what each tank room adds.
+const HEAT_TANK := 25.0
 
 var frame: int = 0
 ## What's in each cell: a room's key, or "" for bare hull.
@@ -142,6 +145,58 @@ func steps() -> Dictionary[Vector2i, int]:
 	return out
 
 
+## The pulls against hiding everything inside. Each kind of room wants a place, and the wants clash.
+
+## A boiler or a map room on a side wall: the boiler has a vent there, the map room a window.
+func on_side(c: Vector2i) -> bool:
+	var e: Array[String] = exposed(c)
+	return e.has("left") or e.has("right")
+
+
+## A filter with nothing under it draws fresh air in through the bottom of the hull.
+func on_bottom(c: Vector2i) -> bool:
+	return exposed(c).has("bottom")
+
+
+## Rooms joined to a forge are plated: each takes one strike before it breaks. A forge doesn't plate itself.
+func plated(c: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if room_at(c + d) == "forge":
+			return room_at(c) != ""
+	return false
+
+
+func balloon_least() -> float:
+	return maxf(0.0, (columns() - 1) * 0.5 - BALLOON_ROOM)
+
+
+func balloon_most() -> float:
+	return minf(columns() - 1.0, (columns() - 1) * 0.5 + BALLOON_ROOM)
+
+
+## The heat she sets out with.
+func heat_full() -> float:
+	var h: float = HEAT_BARE
+	for c: Vector2i in cells():
+		if room_at(c) == "tank":
+			h += HEAT_TANK
+	return h
+
+
+## How a room's place suits it, in a word or two, and whether that's good. Empty if its place makes no odds.
+func suits(c: Vector2i) -> Array:
+	match room_at(c):
+		"boiler":
+			return ["vented", true] if on_side(c) else ["no vent", false]
+		"map":
+			return ["has a window", true] if on_side(c) else ["no window", false]
+		"filter":
+			if not filter_joined(c):
+				return ["not joined", false]
+			return ["fresh air", true] if on_bottom(c) else ["stale air", false]
+	return []
+
+
 ## A filter room only works joined to a tank room: beside it, above it or below it.
 func filter_joined(c: Vector2i) -> bool:
 	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -174,6 +229,8 @@ func warnings() -> Array[String]:
 	for c: Vector2i in cells():
 		if room_at(c) == "filter" and not filter_joined(c):
 			out.append("The filter isn't joined to a tank room, so it won't run.")
-	if absf(lean()) > 6.0:
-		out.append("She'll lean hard to the %s. Move weight or her balloon." % ("bow" if lean() > 0.0 else "stern"))
+		if room_at(c) == "boiler" and not on_side(c):
+			out.append("The boiler has no side wall to vent through, so it'll burn more heat.")
+	if absf(lean()) > 4.0:
+		out.append("She'll lean to the %s and stray off her course. Move some weight." % ("bow" if lean() > 0.0 else "stern"))
 	return out
