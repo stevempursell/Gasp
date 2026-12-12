@@ -81,6 +81,6 @@ What it found with the rules above, on 2026-12-12:
   about 40 to 86% of them, so those are real choices.
 - The hauler is the hard one: a random layout is worth about nothing, but a planned one reaches about 100.
 
-Still weak: climbing ends on one layout that leads the next different kind by 9 to 23 points (`CCTFGB`, `BFTCG` and
+Still weak: climbing ends on one layout that leads the next different kind by 11 to 23 points (`CCTFGB`, `BFTCG` and
 `BCTCFG`), the map room is the least wanted room, and the robot isn't a person, so whether arranging them is fun
 still needs someone to play it.
