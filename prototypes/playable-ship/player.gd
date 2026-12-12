@@ -164,7 +164,7 @@ func step(dt: float) -> void:
 		overboard = true
 	elif grounded:
 		overboard = false
-	if position.dot(gravity_dir) > T.LINE_LENGTH:
+	if position.dot(gravity_dir) > T.LINE_LENGTH and not in_hold:
 		_start_haul()
 
 
@@ -232,13 +232,14 @@ func _step_ladder() -> void:
 			# Step off sideways at the top or the bottom.
 			leave_ladder()
 	# You only leave the hold by its ladder, so a hard landing on the plank can't drop you through it.
-	if Ship.HOLD_LADDER >= 0 and ladder == Ship.HOLD_LADDER:
+	if Ship.goes_below(ladder):
 		in_hold = f > 2.0
 	elif in_hold and f < -4.0 and grounded:
 		in_hold = false
 	var want: int = Ship.L_WALL | Ship.L_CRATE | Ship.L_PLANK | Ship.L_RAIL
-	if in_hold or (Ship.HOLD_LADDER >= 0 and ladder == Ship.HOLD_LADDER):
-		want = Ship.L_WALL
+	if in_hold or Ship.goes_below(ladder):
+		# The covers over the ladders between a built ship's lower rooms hold you up until you climb down one.
+		want = Ship.L_WALL | (Ship.L_PLANK if Ship.BUILT != null and ladder < 0 else 0)
 	elif ladder < 0 and not in_hatch:
 		want |= Ship.L_GRATING
 	if collision_mask != want:
@@ -318,7 +319,8 @@ func carry_at(c: Crate) -> Vector2:
 	var x: float = position.x + facing * (RADIUS + c.size.x * 0.5 + 3.0)
 	var half: float = c.size.x * 0.5 + 2.0
 	if in_hold:
-		x = clampf(x, Ship.HOLD.position.x + half, Ship.HOLD.end.x - half)
+		var ends: Vector2 = preload("res://marks/built.gd").span_at(feet()) if Ship.BUILT != null else Vector2(Ship.HOLD.position.x, Ship.HOLD.end.x)
+		x = clampf(x, ends.x + half, ends.y - half)
 	else:
 		x = clampf(x, Ship.DECK_LEFT + half, maxf(Ship.DECK_RIGHT, Ship.extra_deck.end.x) - half)
 	return Vector2(x, position.y + HALF - 12.0 - c.size.y * 0.5)

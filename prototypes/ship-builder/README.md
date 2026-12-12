@@ -1,5 +1,8 @@
 # Ship builder: fully modular ships
 
+**In the game since 2026-12-12.** The playable ship has its own copy of the layout rules, the drawing and the pieces
+(`design.gd`, `ship_view.gd`, `pictures/parts/`), and that copy is the one to change. This prototype is kept as a record.
+
 What Steve asked for (2026-12-12): "fully modular ships like FTL and No Man's Sky freighters, but structured and hand
 painted." This replaces the idea of fixed hull frames with swappable rooms, which came from a handoff note and not
 from him.
@@ -45,7 +48,7 @@ there are no doubled walls between rooms.
 ## The pictures
 
 `source/` holds the four Gemini sheets: loose parts (two sheets), hull materials, and a balloon. `cut_parts.py` cuts
-them into `pictures/parts/` at the rooms' scale. None of it is in the game yet, so nothing is in `docs/licenses.md`.
+them into `pictures/parts/` at the rooms' scale. They're in the game too, and listed in `docs/licenses.md`.
 
 ## Checks
 

@@ -166,6 +166,8 @@ static var HAS_HOLD := true	  # A hold below, with a hatch and a ladder.
 ## Room slots below deck (modules.gd), each the standard size, and what's in them when she's new: {"room", "class"}
 ## each, or {} for an empty slot. A ship with none takes no rooms. BEST_CLASS is the best she can take.
 static var ROOM_SLOTS: Array[Rect2] = []
+## The layout of a ship you built yourself (design.gd), or null on one with a fixed shape. Her slots are her rooms.
+static var BUILT: RefCounted = null
 static var ROOM_START: Array[Dictionary] = []
 static var BEST_CLASS := ""
 ## How many crates' worth she can carry without a cargo hold room: lashed on deck, or in her own small hold.
@@ -368,7 +370,10 @@ func rebuild() -> void:
 	_solids.clear()
 	_room_walls.clear()
 	_painted = null
-	if HAS_HOLD:
+	_build_view()
+	if BUILT != null:
+		_build_floors()
+	elif HAS_HOLD:
 		_solid(Rect2(DECK_LEFT - 14, 0, DOWN_LEFT - DECK_LEFT + 14, DECK_THICK), L_WALL)
 		if HOLD_HATCH_LEFT > DOWN_RIGHT:
 			_solid(Rect2(DOWN_RIGHT, 0, HOLD_HATCH_LEFT - DOWN_RIGHT, DECK_THICK), L_WALL)
@@ -389,7 +394,7 @@ func rebuild() -> void:
 		_solid(Rect2(HATCH_RIGHT, UPPER_Y, UPPER_RIGHT - HATCH_RIGHT, UPPER_THICK), 1)
 		_solid(Rect2(UPPER_LEFT - 12, UPPER_Y - 150, 12, 150), 1)
 		_solid(Rect2(UPPER_RIGHT, UPPER_Y - 150, 12, 150), 1)
-	if HAS_BENCH:
+	if HAS_BENCH and BUILT == null:
 		_solid(BENCH, 1)
 	# The rails at the stern and the bow. The bow one is the gate, and it's open while it's down.
 	_solid(Rect2(DECK_LEFT - 14.0, -RAIL_TALL, 14.0, RAIL_TALL), L_RAIL)
@@ -404,6 +409,66 @@ func rebuild() -> void:
 		wall.disabled = true
 		_room_walls.append(wall)
 	queue_redraw()
+
+
+## A built ship is drawn from her layout, behind the crew, with her near rope and balloons in front of them.
+const View := preload("res://ship_view.gd")
+var _view: Node2D
+
+
+func _build_view() -> void:
+	if _view != null:
+		_view.queue_free()
+		_view = null
+	if BUILT == null:
+		return
+	const Built := preload("res://marks/built.gd")
+	_view = View.new()
+	_view.ship = BUILT
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_view.scale = Vector2.ONE * Built.SCALE
+	_view.position = Vector2(Built.shift(), 0)
+	_view.z_index = -1
+	_view.front_z = 8
+	add_child(_view)
+	_view.rebuild()
+
+
+## Her deck, every room's floor and every roof, each with a gap that only a ladder goes through, and walls where a
+## stretch of rooms below deck ends.
+func _build_floors() -> void:
+	const Built := preload("res://marks/built.gd")
+	for line: int in range(Built.Design.HIGHEST, Built.Design.DEEPEST + 2):
+		var y: float = line * Built.ROOM.y
+		var holes: Array[float] = []
+		for l: Vector3 in LADDERS:
+			if absf(l.y - y) < 1.0:
+				holes.append(l.x)
+		holes.sort()
+		for run: Vector2 in Built.runs(line):
+			var from: float = run.x - (14.0 if line == 0 else 0.0)
+			for x: float in holes:
+				if x > run.x and x < run.y:
+					_solid(Rect2(from, y, x - 17.0 - from, DECK_THICK), L_WALL)
+					# Cargo rests on the cover over a ladder. Above deck it's only a grating, so you climb up through it.
+					_solid(Rect2(x - 19.0, y, 38, 8), L_GRATING if line < 0 else L_PLANK | L_GRATING)
+					from = x + 17.0
+			_solid(Rect2(from, y, run.y - from, DECK_THICK), L_WALL)
+			if line > 0:
+				for x: float in [run.x - 8.0, run.y - 4.0]:
+					_solid(Rect2(x, y - Built.ROOM.y + DECK_THICK, 12, Built.ROOM.y - DECK_THICK), L_WALL)
+
+
+## Where you stand to read the stores' board.
+func stores_floor() -> float:
+	if BUILT != null:
+		return ceilf(stores_spot().end.y / 100.0) * 100.0
+	return stores_spot().end.y if flight.room_built else HOLD_FLOOR
+
+
+## Whether a ladder goes down below deck.
+static func goes_below(which: int) -> bool:
+	return which >= 0 and LADDERS[which].z > 0.0 if BUILT != null else HOLD_LADDER >= 0 and which == HOLD_LADDER
 
 
 var _solids: Array[StaticBody2D] = []
@@ -481,7 +546,7 @@ func stores_spot() -> Rect2:
 	# With a cargo hold below deck, the stores board hangs in it.
 	for i: int in mini(ROOM_SLOTS.size(), flight.rooms.size()):
 		if String(flight.rooms[i].get("room", "")) == "cargo":
-			return Rect2(ROOM_SLOTS[i].position + Vector2(16, LEDGER.position.y - ROOM_SLOTS[i].position.y), LEDGER.size)
+			return Rect2(ROOM_SLOTS[i].position + Vector2(16, 28 if BUILT != null else LEDGER.position.y - ROOM_SLOTS[i].position.y), LEDGER.size)
 	return LEDGER
 
 
@@ -719,7 +784,9 @@ func _draw() -> void:
 			draw_rect(bay, Color("6a4a32"), false, 2.0)
 		Art.draw_boiler(self, flight.boiler_at, 0.0, flight.warmth > 0.05, flight.warmth, _t)
 		_draw_boiler_door()
-	if _painted != null:
+	if BUILT != null:
+		pass
+	elif _painted != null:
 		# The decks and the cabin's end wall go over the pipes and the tank, as the drawn ones did.
 		for r: Rect2 in [Rect2(UPPER_LEFT - 12, UPPER_Y - 2, UPPER_RIGHT - UPPER_LEFT + 24, UPPER_THICK + 6), Rect2(DECK_LEFT - 16, -2, DECK_RIGHT - DECK_LEFT + 40, DECK_THICK + 4)]:
 			if r.position.y > -2000.0:
@@ -1091,6 +1158,7 @@ func _draw_rooms() -> void:
 		var m: Dictionary = flight.rooms[i] if flight != null and i < flight.rooms.size() else {}
 		var pic: Texture2D = _room_picture(Modules.EMPTY_PICTURE if m.is_empty() else Modules.picture(String(m["room"]), String(m["class"])))
 		if pic != null:
+			# A built ship's rooms are drawn with the rest of her, so only what moves in them is drawn here.
 			# A bay a different shape from the picture shows the middle of it, so it's never stretched.
 			var size: Vector2 = pic.get_size()
 			var want: float = r.size.x / r.size.y
@@ -1100,7 +1168,8 @@ func _draw_rooms() -> void:
 			elif size.x / size.y < want - 0.01:
 				# Wider than the picture: keep its floor, and lose a little of its ceiling.
 				src = Rect2(0.0, size.y - size.x / want, size.x, size.x / want)
-			draw_texture_rect_region(pic, r, src)
+			if BUILT == null:
+				draw_texture_rect_region(pic, r, src)
 			if not m.is_empty() and String(m["room"]) == "tank" and flight != null:
 				var glasses: Dictionary = Modules.ROOMS["tank"]["glass"][Modules.class_index(String(m["class"]))]
 				for kind: String in glasses:
@@ -1113,7 +1182,8 @@ func _draw_rooms() -> void:
 					_draw_gas_level(kind, g, clampf(have / holds, 0.0, 1.0) if holds > 0.0 else 0.0)
 		else:
 			draw_rect(r, Color("3a2c26"))
-	_draw_rungs(LADDERS[HOLD_LADDER])
+	if BUILT == null:
+		_draw_rungs(LADDERS[HOLD_LADDER])
 
 
 ## The opening in the deck where the ladder goes down.
@@ -1396,6 +1466,11 @@ func _draw_glass_tank() -> void:
 ## A scoop bolted under the bow. Heat streams into its mouth when you fly it through a current.
 func _draw_fixed_scoop() -> void:
 	var mouth: Vector2 = Flight.SCOOP_ANCHOR
+	if BUILT != null and _prop("scoop") != null:
+		# Hers hangs on a short chain from the tip of the bow.
+		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), DARK, 4.0)
+		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), Color("8c8478"), 1.6)
+		draw_texture_rect(_prop("scoop"), Rect2(mouth + Vector2(-22, -10), Vector2(44, 40)), false)
 	if flight.flow_scoop > 0.02:
 		for k: int in clampi(int(4.0 + flight.flow_scoop * 4.0), 0, 22):
 			var q: float = fmod(_t * 1.1 + float(k) * 0.618, 1.0)

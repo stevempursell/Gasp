@@ -13,29 +13,28 @@ Steve's current direction is in [the art restart](../direction/2026-12-08-art-re
 ## How ship art is made (Steve, 2026-12-10)
 
 Ships, their rooms and their parts are modelled in Blender in the game's own measurements, rendered, and painted
-over by Gemini as pixel art in the ship's own style, then cut into layers and pieces. The Second Wind's hold is the
+over by Gemini as pixel art in the ship's own style, then cut into layers and pieces. The Second Wind's hold was the
 goal: the "right side" Steve picked, painted from the render, not the render with a light paint pass. Anything
 framing a room must look part of the hull: her own top plank runs over the hold and the posts tuck under it. The
 method, scripts and renders are in `art/blender/` (see its README).
 
-This is for new ships and their parts, and for rooms. Ships that already have a painting keep it: a whole-ship
-Second Wind trial (`art/blender/second_wind_full.py`) showed no gain in redrawing them (Steve, 2026-12-10).
+**Since 2026-12-12 there are no whole ships to paint** (Steve: "fully modular ships like FTL and No Man's Sky freighters,
+but structured and hand painted"). The ship is put together in the game from painted pieces at the rooms' scale, 220 x 200
+pixels a room. `prototypes/ship-builder/README.md` says how the pieces were painted and cut.
 
 ## What the new plan needs painted (from 2026-12-10)
-Steve approved the open-sky progression plan, and [its art section](../progression-proposal.md) says what's wanted. Each
-ship is painted once, and rooms are separate pieces that drop into fixed slots, so no hull is ever generated or redrawn.
-- **The First Gasp:** nothing new.
-- **The Second Wind, the Pneuma Horizon and about 10 random-drop hulls:** each repainted with walkable room slots below
-  deck, ladders and hatches.
-- **Rooms:** 7 rooms, each in classes D to A, clean and damaged. Every slot is one standard size for now, and every room
+Steve approved the open-sky progression plan, and [its art section](../progression-proposal.md) says what's wanted.
+- **Hull pieces** (planks, beams, deck, rails, ladders, bow and stern parts): a first set is done. Finer versions are
+  wanted, so a richer ship looks richer. A piece has to tile or stretch, because no two ships are the same shape.
+- **Balloons and deck parts:** a first set is done. The three balloons are one painting at three sizes, and want their own.
+- **Rooms:** 7 rooms, each in classes D to A, clean and damaged. Every room is one standard size, and every room
   has a doorway on each side and room for a ladder or hatch.
 - **Deck fittings:** 6 fittings (balloon, burner, scoop, propeller, hull plating, lightning rod), each in classes D to A.
-- **Wrecks:** a damaged version of each hull layout; rooms and damage are added on top in code.
-- **The city:** one screen with the dock, the board and the shipyard, and a picture of a finished ship for the shipyard's
-  build menu. Its name, Ember Reach, is the current build's and Steve may change it.
+- **Wrecks:** damaged versions of the hull pieces, so wrecks can be different shapes.
+- **The city:** one screen with the dock, the board and the shipyard. Its name, Ember Reach, is the current build's and Steve may change it.
 - **Keeping the style from drifting:** one generation per room family (all four classes in one image), the same two style
   references every time, a magenta layout template, one locked master palette, damaged versions as edits of the clean
-  sheet, and a script that checks every room in a ship's slots. The prompt template is in the proposal.
+  sheet, and a script that checks every room in a ship. The prompt template is in the proposal.
 
 Steve's art direction below still wins, and painted quality still applies to every visible thing.
 

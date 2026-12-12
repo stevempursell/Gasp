@@ -45,6 +45,10 @@ Game code and art on Devs' or Art's branches, except by merging.
 - A private itch.io page exists for test builds (never linked or called a demo). The Mac isn't needed for Steam.
 
 ## Current state (2026-12-10)
+- **Fully modular ships (Steve, 2026-12-12).** The player has one ship and builds her room by room, with rooms cut from
+  wrecks and balloons bought at the yard. This replaces the fixed ships, slots, ship plans and random-drop hulls in the
+  entry below. The proposal, briefs, rulebooks, `docs/brief.md`, `docs/backlog.md` and `how-it-plays.md` were changed the
+  same day.
 - **Open-sky progression plan approved (Steve, 2026-12-10)** ([proposal](../progression-proposal.md)). A new game starts
   in the floating city (Ember Reach in the current build), the First Gasp is bought on credit, jobs come from the board
   and pay money, many places sit in the sky at once (job wrecks, random wrecks that sink, landmarks), ship plans found at

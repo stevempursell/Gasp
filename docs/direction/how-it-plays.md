@@ -64,7 +64,7 @@ matters most?** Get it wrong, and you could sink back towards the storm.
   like a reward. Staying up there means keeping the ship light and hot enough.**
 
 ## Why you go out (from 2026-12-10)
-A new game starts in a floating city. You buy your first ship, the First Gasp, on credit, and you owe for her. The city's
+A new game starts in a floating city. You buy a small ship on credit, two rooms under a little balloon, and you owe for her. The city's
 board always has three or four jobs, and you choose which to take. A job sends you to a wreck somewhere in the sky: bring
 back a named crate, deliver goods, or fetch something heavy enough that you need more dives to get it home. Jobs pay
 money, and money pays the debt and buys repair parts.
@@ -75,24 +75,24 @@ places never move, like the story wrecks and the raft stations, so the map has a
 city, the deeper, richer and more dangerous it gets, and how far you can go is limited by your heat, your air and what
 you can carry home, not by a wall.
 
-Everything you carry lives in one hold: goods to sell, crates for patrons, materials to build with, repair parts, even a
-ship's plans. The hold weighs the ship down, so a full hold means more heat to climb, and you choose what to carry and
+Everything you carry lives in one hold: goods to sell, crates for patrons, materials to build with and repair parts. The hold weighs the ship down, so a full hold means more heat to climb, and you choose what to carry and
 what to leave. There is no warehouse, because the ship is your home.
 
-Ships are earned and then built in the city. A crate of ship plans found at a wreck is carried home and opened at the
-shipyard, where you see the finished ship, what it needs and a warning that it will scrap your old one. You never build
-the next ship round a wreck's hull any more. The First Gasp has no rooms to fit out. The Second Wind, the first ship you
-build, has rooms below deck that you walk to and use, and you cut better rooms and fittings free from wrecks, from the
-weakest class D up to the best class A.
+She's the only ship you'll have, and you build her yourself. Her first two rooms are a patched boiler room and a map room,
+side by side under the deck. Every room after that is one you cut out of a wreck, from the weakest class D up to the best
+class A, and you choose where it goes: beside the others, below them, or up on deck, where rooms stack into a tower. The
+hull closes round whatever shape you make, and the ladders put themselves in.
 
-Here's how a room comes aboard. The Second Wind has three bays below deck in a row, reached by a ladder near the bow: a
-patched boiler room, and two bays of bare hull. When she's built, the shipwright shows you how to cut a class D room
-free, and puts up a job for a barge with her hold still bolted to her deck. You hold the use key on the bolted room to
-cut it loose, carry it across in your arms, take it down the ladder, set it down and hold the use key again to choose
-its bay. Swapping out a room breaks the old one up for scrap. Each room is something you walk into and use: the stores
-board hangs in the cargo hold, and looking round any other room tells you what it does and what a better one would do.
-Better rooms are heavier, so she needs a little more heat to climb with them. When you change ship, class B and A rooms
-come with you if there's a bay for them, and the patched ones are scrapped with the old hull.
+Here's how a room comes aboard. The shipwright's first job is for a barge with her hold still bolted to her deck. You
+hold the use key on the bolted room to cut it loose, carry it across in your arms, set it down on deck and cast off. Hold
+the use key on it again and you see your ship with every place it could go outlined. Point at one and the ship is shown
+with the room built in there; choose it and it's done. You can put it in place of a room you have, which breaks the old
+one up for scrap. Each room is something you walk into and use: the stores board hangs in the cargo hold, and looking
+round any other room tells you what it does and what a better one would do.
+
+Rooms are heavy, and the balloon can only lift so much. A little over what's easy and she flies lower; past what it can
+lift, you can't build the room in at all. So you go to the shipwright's yard, where you can move anything on her about,
+buy bigger balloons or more of them, put a workbench or a telescope on deck, and pay to learn how to cut better rooms.
 
 Wrecks with no job turn up as you fly, somewhere ahead of you. You spot one by eye when you're close, or on the scope,
 and from much further off with a sonar room, whose ping tells you which way she lies and how long she has. She's

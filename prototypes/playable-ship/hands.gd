@@ -183,6 +183,8 @@ func near(place: Vector2, reach: float = T.GRAB_REACH) -> bool:
 		if not c.gone() and not c.carried and absf(c.position.x - place.x) < 90.0 and lift > 0.0 and lift < 110.0:
 			reach = minf(maxf(reach, 110.0), reach + c.size.x)
 	var above: float = place.y - player.feet().y
+	if Ship.BUILT != null and absf(above) > 60.0:
+		return false   # It's on another floor.
 	return absf(player.position.x - place.x) < reach and above > -14.0 and above < 110.0
 
 
@@ -228,17 +230,17 @@ func things(everything: bool = false) -> Array[Thing]:
 	if flight.boiler_built:
 		out.append(_thing("boiler", flight.boiler_at, ship.boiler_door(), Vector2(44, 44)))
 	# The rooms below deck, from inside them.
-	if player.in_hold:
+	if player.in_hold or Ship.BUILT != null:
 		for i: int in mini(Ship.ROOM_SLOTS.size(), flight.rooms.size()):
 			# The cargo hold is where the stores board hangs, so using it is checking the stores.
 			if not flight.rooms[i].is_empty() and String(flight.rooms[i]["room"]) != "cargo":
 				var r: Rect2 = Ship.ROOM_SLOTS[i]
-				var room: Thing = _thing("room", Vector2(r.get_center().x, Ship.HOLD_FLOOR), r.get_center() + Vector2(0, 6), Vector2(64, 64))
+				var room: Thing = _thing("room", Vector2(r.get_center().x, Ship.HOLD_FLOOR if Ship.BUILT == null else r.end.y), r.get_center() + Vector2(0, 6), Vector2(64, 64))
 				room.menu = str(i)
 				out.append(room)
 	if Ship.HAS_HOLD or flight.room_built:
 		var ledger: Rect2 = ship.stores_spot()
-		var stand_y: float = ledger.end.y if flight.room_built else Ship.HOLD_FLOOR
+		var stand_y: float = ship.stores_floor()
 		out.append(_thing("stores", Vector2(ledger.get_center().x, stand_y), ledger.get_center(), ledger.size))
 	# Valves you've built into your own pipe.
 	for p: Pipes.Piece in flight.pipes.pieces:

@@ -9,11 +9,15 @@ const SHIPS: Dictionary[int, GDScript] = {
 	1: preload("res://marks/first_gasp.gd"),
 	2: preload("res://marks/second_wind.gd"),
 	3: preload("res://marks/pneuma_horizon.gd"),
+	4: preload("res://marks/built.gd"),
 }
+## The ship you build yourself, room by room (marks/built.gd and design.gd). A new voyage starts in one. The first three
+## have fixed shapes; older saves are still flown in them.
+const BUILT := 4
 ## The ship the robot's checks were written in, and the one a missing mark falls back to.
 const FIRST := 3
 ## The ship a player's new voyage starts in.
-const NEW_VOYAGE := 1
+const NEW_VOYAGE := BUILT
 ## What it takes to grow into each ship. You build her round a wreck's hull, so you must be alongside one of the
 ## voyage's wrecks, no earlier than the one numbered "from". What she "needs" comes out of the stores ("heat" would
 ## come out of the tank). The second asks only for scrap, because the little First Gasp spends her whole tank
@@ -65,6 +69,7 @@ static func next(mark: int) -> int:
 static func fit(mark: int) -> void:
 	var which: int = mark if SHIPS.has(mark) else FIRST
 	# Only a ship that has room slots sets them.
+	Ship.BUILT = null
 	Ship.ROOM_SLOTS = []
 	Ship.ROOM_START = []
 	Ship.BEST_CLASS = ""
@@ -77,4 +82,6 @@ static func fit(mark: int) -> void:
 	fitted_open = preload("res://world.gd").open
 	# She's built to fly with the rooms she comes with. Heavier ones put in later weigh her down.
 	Flight.ROOMS_BASE = preload("res://modules.gd").weight_all(Ship.ROOM_START)
+	if which == BUILT:
+		Flight.ROOMS_BASE = SHIPS[BUILT].easy_weight()
 	fitted = which

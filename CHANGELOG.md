@@ -4,6 +4,17 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet: build your own ship
+
+A voyage saved in an earlier version still loads, in the ship it was saved in.
+
+- **The ship is yours to build.** A new voyage starts in a small ship with two rooms under a little balloon. Every room
+  you cut out of a wreck can go wherever you like: beside the others, below them, or up on deck. The hull closes round it.
+- **The yard works on her.** Move her rooms about, hang bigger balloons, and put a workbench, a scoop reel or a telescope
+  on deck. The more rooms she has, the more lift she needs.
+- **Learn to cut better rooms.** The shipwright teaches you class C, B and A, for a price.
+- **Fixed:** crates of apples, bottles, fish and pumpkins on a passing wreck didn't show from a distance.
+
 ## v0.0.6, 2026-12-11: a full hold, better parts, and a sky that pushes back
 
 A voyage saved in 0.0.5 still loads.

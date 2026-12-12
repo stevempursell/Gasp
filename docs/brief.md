@@ -4,10 +4,10 @@
 > [Steve's new direction](direction/2026-11-30-godot-direction.md). This page is kept as a record.
 
 > **Newest direction (Steve, 2026-12-10): the open-sky progression plan.** A new game starts in a floating city
-> (Ember Reach in the current build). The First Gasp is bought on credit, jobs come from the city's board and pay
-> money, and many places sit in the sky at once: job wrecks, random wrecks that sink, and a few landmarks. Ship plans
-> found at wrecks are built at the city shipyard, so a ship is never built round a wreck's hull. The Second Wind is the
-> first ship with room slots below deck, and modules classed D to A are cut free from wrecks. Everything carried goes
+> (Ember Reach in the current build). The first ship is bought on credit, jobs come from the city's board and pay
+> money, and many places sit in the sky at once: job wrecks, random wrecks that sink, and a few landmarks. **Since
+> 2026-12-12 the ship is fully modular:** she starts with two rooms, and rooms cut free from wrecks are built into her
+> wherever the player likes. Rooms are classed D to A, and more of them need more balloons. Everything carried goes
 > in one hold. The full plan, its build order and Steve's open decisions are in
 > [the progression proposal](progression-proposal.md), and that page wins over anything below.
 

@@ -8,10 +8,12 @@ extends RefCounted
 
 ## What the money is called. A stand-in until the setting is chosen.
 const MONEY := "crowns"
-## What the First Gasp cost, on credit from the shipwright.
+## What your first ship cost, on credit from the shipwright.
 const DEBT := 300
 ## What a repair part costs in the city.
 const PART_PRICE := 15
+## What the shipwright asks to teach you to cut out each class of room, D first. A new voyage knows the first already.
+const LESSONS: Array[int] = [0, 80, 180, 350]
 ## What the shipwright charges to mend one break.
 const MEND_PRICE := 25
 ## How many jobs the board shows at once, besides the ones you've taken.
@@ -53,7 +55,7 @@ const STORY: Array[Dictionary] = [
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 2,
 		"thanks": "The shipwright's already got the plans. Bring them ashore when you're tied up, and the scrap for her frame, and she'll build the Second Wind for you."},
 	{"key": "first_room", "after": 0, "mark": 2, "type": "module", "room": ["cargo", "d"], "from": "the shipwright", "title": "A hold of her own",
-		"ask": "The Second Wind has two empty bays below deck, and a ship's no good without a hold. There's a coal barge down past the safe clouds with a patched-up hold still bolted into her. Cut it free, carry it home in your arms, and fit it in one of your bays. I've shown you how to cut a class D room loose.",
+		"ask": "A ship's no good without a hold. There's a coal barge down past the safe clouds with a patched-up hold still bolted into her. Cut it free, carry it aboard in your arms, and build it in wherever you like. I've shown you how to cut a class D room loose.",
 		"pay": 25, "wreck": {"name": "the Coal Pigeon", "at": [400.0, 66.0], "found": "She's a coal barge, and her hold is still bolted to her deck aft of the wheelhouse.",
 			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
 		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],

@@ -183,6 +183,7 @@ func _ready() -> void:
 	set_steady(settings.steady)
 	hud.restart_chosen.connect(new_voyage)
 	hud.yard_chosen.connect(_on_yard)
+	hud.ship_changed.connect(_on_ship_changed)
 	hud.continue_chosen.connect(_on_continue)
 	hud.new_voyage_chosen.connect(_on_new_voyage)
 	hud.title_chosen.connect(_on_title)
@@ -362,7 +363,59 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Starts again in a particular ship. The save uses this when it holds a different one from the one that's fitted.
 func refit(mark: int) -> void:
 	start_mark = mark
+	_keep_design = true
 	restart()
+
+
+## Set while a saved layout is being put back, so starting again doesn't lay out a new ship.
+var _keep_design: bool = false
+## Which layout a new voyage starts with (design.gd). The robot tries bigger ones.
+var start_design: int = 0
+const Built := preload("res://marks/built.gd")
+
+
+## Her layout has changed: everything about her is worked out again, and whoever and whatever is aboard stays where it
+## was on her. Anything ashore stays where it was on the quay.
+func relayout(layout: RefCounted) -> void:
+	hands.let_go()
+	var was_shift: float = Built.shift()
+	var was_end: float = Ship.DECK_RIGHT
+	Built.design = layout
+	Marks.fit(World.mark)
+	ship.rebuild()
+	ship.refresh_built()
+	flight.rooms.assign(Built.design.room_list())
+	flight._fit_holds()
+	var aboard: float = Built.shift() - was_shift
+	var ashore: float = Ship.DECK_RIGHT - was_end
+	for c: Crate in crates:
+		if c.gone():
+			continue
+		c.position.x += ashore if c.position.x > was_end + 30.0 else aboard
+		if c.position.x <= Ship.DECK_RIGHT + 30.0:
+			c.position = _stands_on(c.position, 14.0)
+		c.linear_velocity = Vector2.ZERO
+		c.reset_physics_interpolation()
+	var was_ashore: bool = player.position.x > was_end + 30.0
+	player.position.x += ashore if was_ashore else aboard
+	if not was_ashore:
+		var feet: Vector2 = _stands_on(player.feet(), 2.0)
+		player.wake_at(feet)
+		player.in_hold = feet.y > 12.0
+	player.leave_ladder()
+	player.reset_physics_interpolation()
+	if at_city and docked:
+		_moor()
+
+
+## The same place aboard if there's still a floor there, or else on deck over it, if the room it was in has gone.
+func _stands_on(at: Vector2, up: float) -> Vector2:
+	at.x = clampf(at.x, Ship.DECK_LEFT + 20.0, Ship.DECK_RIGHT - 20.0)
+	var line: int = ceili((at.y - 8.0) / Built.ROOM.y)
+	for run: Vector2 in Built.runs(line):
+		if at.x >= run.x + 16.0 and at.x <= run.y - 16.0:
+			return at
+	return Vector2(at.x, -up)
 
 
 func restart() -> void:
@@ -371,7 +424,10 @@ func restart() -> void:
 	World.reset()
 	World.open = open_sky
 	World.mark = start_mark
-	if Marks.fitted != World.mark or Marks.fitted_open != World.open:
+	if World.mark == Marks.BUILT and not _keep_design:
+		Built.begin(start_design)
+	_keep_design = false
+	if Marks.fitted != World.mark or Marks.fitted_open != World.open or World.mark == Marks.BUILT:
 		# A different ship from the one that's built: fit her and build her solid parts again.
 		Marks.fit(World.mark)
 		ship.rebuild()
@@ -397,6 +453,8 @@ func restart() -> void:
 	flight.rooms.assign(Ship.ROOM_START.duplicate(true))
 	flight.air_tank = flight.air_holds()
 	flight.fittings = Ship.start_fittings()
+	if World.mark == Marks.BUILT:
+		flight.cut_rank = 1   # The shipwright shows you how to cut a room loose before you leave.
 	ship.flight = flight
 	ship.home_glow = 0.0
 	ship.refresh_built()
@@ -2962,8 +3020,17 @@ func _show_yard(note: String = "") -> void:
 	rows.append({"title": "Have her mended", "do": "mend", "ready": broken > 0 and flight.money >= OpenSky.MEND_PRICE,
 		"words": ("Nothing's broken." if broken == 0 else "%d %s, at %s each." % [broken, "break" if broken == 1 else "breaks", OpenSky.money(OpenSky.MEND_PRICE)]),
 		"why": "She's sound." if broken == 0 else "That's more than you have."})
+	if World.mark == Marks.BUILT:
+		rows.push_front({"title": "Work on your ship", "do": "ship", "ready": true,
+			"words": "Move her rooms about, and buy balloons and things for the deck. A bigger balloon lifts more rooms."})
+		if flight.cut_rank < OpenSky.LESSONS.size():
+			var lesson: int = OpenSky.LESSONS[flight.cut_rank]
+			var next: String = Modules.class_word(Modules.CLASSES[flight.cut_rank])
+			rows.append({"title": "Learn to cut class %s rooms" % next, "do": "lesson", "ready": flight.money >= lesson,
+				"words": "She'll show you for %s, and then you can bring home any class %s room you find on a wreck." % [OpenSky.money(lesson), next],
+				"why": "You can't afford the lesson yet."})
 	var to: int = _plans_aboard()
-	if to > 0:
+	if to > 0 and World.mark != Marks.BUILT:
 		rows.append({"title": "Build the %s" % Marks.name_of(to), "do": "plans", "ready": true,
 			"words": "Show her the plans you brought home, and she'll tell you what the %s needs." % Marks.name_of(to)})
 	var line: String = "The shipwright wipes her hands. \"What can I do for you?\""
@@ -2995,6 +3062,16 @@ func _on_yard(what: String) -> void:
 					mended += 1
 			_sounds.play("clang", 0.6, 1.2)
 			note = "The yard's arms were over her before you'd finished asking. %s mended." % ("One break is" if mended == 1 else "%d breaks are" % mended)
+		"ship":
+			hud.close_yard()
+			_fitting_room = null
+			hud.show_fitter(Built.design)
+			return
+		"lesson":
+			flight.money -= OpenSky.LESSONS[flight.cut_rank]
+			flight.cut_rank += 1
+			_sounds.play("clang", 0.5, 1.1)
+			note = "You can cut class %s rooms loose now." % Modules.class_word(Modules.CLASSES[flight.cut_rank - 1])
 		"plans":
 			_show_plans(_plans_aboard())
 			return
@@ -3094,6 +3171,8 @@ func _module_step() -> String:
 	if what == "fitting":
 		return "Hold %s on the %s to fit it in place of her own." % [hud.word_for("grab"), String(Modules.info(fit[0])["name"]).to_lower()]
 	if not player.in_hold and not Ship.in_hold(c.position):
+		if World.mark == Marks.BUILT:
+			return "Hold %s on the room to choose where it goes on your ship." % hud.word_for("grab")
 		return "Carry the room down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
 	return "Hold %s on the room to fit it in one of her bays." % hud.word_for("grab")
 
@@ -3125,6 +3204,8 @@ func _cut_free(c: Crate) -> void:
 	_bump(0.25)
 	if Modules.is_fitting(m[0]):
 		hud.say("The %s is free. Carry it aboard and hold %s on it to fit it in place of her own." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
+	elif World.mark == Marks.BUILT:
+		hud.say("The %s is free. Carry it aboard, cast off, and hold %s on it to build it into your ship." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
 	else:
 		hud.say("The %s is free. Carry it home and fit it in one of your bays below deck." % Modules.named(m[0], m[1]), 6.0)
 
@@ -3136,6 +3217,15 @@ func _show_install(c: Crate) -> void:
 		return
 	if Modules.is_fitting(m[0]):
 		_show_fitting(c, m)
+		return
+	if World.mark == Marks.BUILT:
+		if c.position.x > Ship.DECK_RIGHT + 30.0:
+			hud.say("Carry it aboard first.", 4.0)
+		elif (grappled or docked) and not at_city:
+			hud.say("Cast off from the wreck first. She can't be opened up while you're tied to it.", 5.0)
+		else:
+			_fitting_room = c
+			hud.show_fitter(Built.design, "%s_%s" % [m[0], m[1]])
 		return
 	if Ship.ROOM_SLOTS.is_empty():
 		hud.say("The %s has no bays below deck to fit a room in." % Marks.name_of(World.mark), 5.0)
@@ -3161,6 +3251,37 @@ func _show_install(c: Crate) -> void:
 	hud.yard.title = "Fit a room"
 	# Start on an empty bay, so a quick press never scraps a room by mistake.
 	hud.yard.pick = maxi(0, flight.rooms.find({}))
+
+
+## The building screen is done: she's changed to the new layout, and it's paid for. If there was a room to fit, it's
+## part of her now.
+func _on_ship_changed(layout: RefCounted, bill: Dictionary) -> void:
+	var c: Crate = _fitting_room
+	_fitting_room = null
+	var fitted: Array = []
+	if c != null and is_instance_valid(c) and not c.gone():
+		fitted = Modules.from_tag(c.tag)
+		if player.held == c:
+			hands.let_go()
+		crates.erase(c)
+		_wreck_crates.erase(c)
+		c.queue_free()
+	flight.money -= int(bill["crowns"])
+	var cost: int = int(bill["scrap"])
+	if cost > 0:
+		flight.stores.count["scrap"] -= cost
+	relayout(layout)
+	if cost < 0:
+		flight.stores.add("scrap", -cost)
+	_sounds.play("clang", 0.8, 0.7)
+	_sounds.play("thump", 0.6, 0.8)
+	_bump(0.35)
+	ship.queue_redraw()
+	if fitted.is_empty():
+		hud.say("The yard's finished with her.", 4.0)
+	else:
+		hud.say("The %s is part of her now. %s%s" % [Modules.named(fitted[0], fitted[1]), Modules.info(fitted[0])["does"], " The old room came out as %d scrap." % -cost if cost < 0 else ""], 7.0)
+	save_now()
 
 
 ## Fits the room you're carrying into a bay. Whatever was there is broken up for scrap.

@@ -24,8 +24,9 @@ Code, art, specs, `main`.
 Steve approved [the progression proposal](../progression-proposal.md). When a build has the new start, play it as a new
 player and note, with times:
 - whether you know what to do in the city, at the board and at the shipyard;
-- whether the first job, the first repair and the first 30 minutes follow the proposal's pacing (ship plans found by about
-  minute 18, the Second Wind built by about minute 24), and where it drags or jumps;
+- whether the first job, the first repair and the first 30 minutes follow the proposal's pacing (the first room built in
+  by about minute 12, a bigger balloon by about minute 30), and where it drags or jumps;
+- whether building a room into your ship is clear, and whether you want the next one;
 - whether jobs feel the same, whether a random wreck is worth turning aside for, and whether the hold forces a real choice;
 - whether the money and the materials are readable without sums, and whether the debt feels like a punishment.
 

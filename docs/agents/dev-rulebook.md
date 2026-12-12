@@ -14,9 +14,9 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Source:** PM, 2026-12-10.
 
 ### Keep ships, rooms, classes, missions and places as swappable data
-- **Why:** the plan adds about 10 more hulls, 7 rooms in four classes, new mission types and random wrecks. Hard-coding
-  the Second Wind or a fixed list of places leads to a rewrite.
-- **How to apply:** describe hulls, slot layouts, modules, classes, mission types and wreck layouts as data that checks
+- **Why:** the player's ship can be any shape (since 2026-12-12), with 7 rooms in four classes, new mission types and
+  random wrecks. Hard-coding one ship or a fixed list of places leads to a rewrite.
+- **How to apply:** describe ship layouts, modules, classes, mission types and wreck layouts as data that checks
   can feed with the game's own values. Don't tie the code to one ship or a fixed route.
 - **Source:** PM, 2026-12-10.
 

@@ -122,6 +122,7 @@ static func pack(game: Node) -> Dictionary:
 		"version": VERSION,
 		"when": Time.get_datetime_string_from_system(false, true).left(16),
 		"world": World.to_save(),
+		"design": game.Built.design.to_save() if World.mark == Marks.BUILT else {},
 		"flight": flight,
 		"crates": crates,
 		"player": {"at": _v(game.player.position), "well_fed": game.player.well_fed},
@@ -181,7 +182,16 @@ static func load_into(game: Node, file: String = FILE) -> bool:
 static func unpack(game: Node, d: Dictionary) -> bool:
 	# A voyage saved in a different ship: start fresh in that one first, so everything's built to her shape.
 	var mark: int = int((d["world"] as Dictionary).get("mark", 3))
-	if World.mark != mark:
+	if mark == Marks.BUILT:
+		# The ship you built comes back as you laid her out.
+		var layout: Dictionary = d.get("design", {})
+		var was: RefCounted = game.Built.design
+		game.Built.design = game.Built.Design.new()
+		if not game.Built.design.from_save(layout):
+			game.Built.design.begin(0)
+		if World.mark != mark or was == null or was.to_save() != game.Built.design.to_save():
+			game.refit(mark)
+	elif World.mark != mark:
 		game.refit(mark)
 	World.from_save(d["world"])
 	if Marks.fitted_open != World.open:

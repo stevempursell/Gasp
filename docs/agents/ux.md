@@ -31,13 +31,10 @@ Deliver specs with exact numbers and finished frames, on your own worktree and b
 Steve approved [the progression proposal](../progression-proposal.md). Specify these when asked, by what the player sees
 and does first:
 - **The city board:** three or four jobs, refreshed when the player comes home, where the player picks what to take.
-- **The shipyard's build menu** for ship plans: a picture of the finished ship, the materials it needs against what the
-  player has, its stats, a Build button greyed out until the materials are there, and the plain warning "This will scrap
-  your current ship" with what scrapping returns and which modules can be kept.
 - **The hold:** one hold for everything, with a short cargo summary always on screen; sorting and dumping in the cargo
   hold room.
-- **Modules:** installing and swapping rooms and fittings, empty slots shown as bare hull, and what the cutting skill can
-  take.
+- **Modules:** the building screen (`fitter.gd`), where every place a room fits is outlined and the ship is shown with it
+  built in; the yard, where rooms move and balloons are bought; and what the cutting skill can take.
 - **Money and materials** told apart, so prices read without sums.
 
 ## Owns

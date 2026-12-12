@@ -4,55 +4,36 @@ Dec 10, 2026 · @Steve Pursell
 
 ## Summary
 
-A new game starts in a floating city, where the player buys the First Gasp on credit and learns to fly, dive and salvage with no shipbuilding at all. Within the first 30 minutes they find the Second Wind's ship plans at a wreck and build her in the city. She's the first ship that takes modules: rooms below deck and fittings on deck, cut free from wrecks. After that, the player earns a living from the city's mission boards, upgrades modules, and later builds the Pneuma Horizon. They own one ship at a time.
+**Changed by Steve, 2026-12-12: ships are fully modular.** His words: "fully modular ships like FTL and No Man's Sky freighters, but structured and hand painted." There are no fixed ships with slots any more. This page was rewritten to match that day; where an older passage disagrees, this wins.
+
+A new game starts in a floating city, where the player buys a small ship on credit: two rooms, a wheelhouse, a heat tank and a little balloon. From the first trip on they cut rooms out of wrecks and build them into her wherever they like, beside, below or up on deck, and the hull closes round them. More rooms weigh more, so she needs more balloons, which the shipwright sells. The player earns a living from the city's mission boards, and the ship they end up with is their own shape.
 
 The dive-for-heat loop stays the core of every trip. What changes is why you go: jobs you choose, wrecks you find and modules you want, not the next stop on a fixed route.
 
 ## The first 30 minutes
 
-**Decided by Steve (2026-12-10).** The First Gasp stays as she is, with no modules. She teaches flying, diving and salvage before the game teaches shipbuilding. The Second Wind, found as ship plans and built in the city, is the first ship the player can customise.
+The numbers here are guesses for Steve to play and change. Only the first job has been flown from end to end by the robot (check "firstroom").
 
 | Time | What happens | What the player learns |
 | --- | --- | --- |
-| 0 to 8 min | Arrive in the city. The shipwright sells you the First Gasp on credit. Take the first board job: fetch a named crate for a patron from a nearby wreck. Bring the wreck alongside with the hand line and carry the crate aboard. On the way back something breaks, and you mend it with one of her few repair parts | The burner, diving for heat, climbing, the hand line, hold F to repair |
-| 8 to 18 min | Two or three more jobs, each a little deeper or further out. One crosses an oxygen band. Lightning starts as far-off flashes, then the odd strike that breaks something, with no way to stop it yet. Crates are tied down on deck and space is tight, so you choose what to carry. An off-route wreck turns up with loose scrap. Back in the city, you buy more repair parts | The oxygen lever, steering round storm cells, choosing what to carry, that the open sky pays |
-| 18 to 24 min | A job wreck holds the Second Wind's ship plans, in a crate. Carry it home and open it while docked in the city. With the materials you've gathered, she's built in a short cutscene. The First Gasp is scrapped for materials. The debt is paid off separately, with money | Ship plans, the shipyard, that ships are earned |
-| 24 to 30 min | The Second Wind has a bow crane for crates, a boiler room below deck and two empty slots. The shipwright teaches you to cut modules free, at rank D. The board points to a wreck with a guaranteed class D cargo hold room, so your rank D cutting can take it. Cut it free and install it in an empty slot | Cutting a module free and installing it, walking below deck |
+| 0 to 8 min | Arrive in the city. The shipwright sells you a two-room ship on credit and shows you how to cut a class D room loose. Her first job: a barge with a cargo hold still bolted to its deck. Dive for heat, climb to it and haul it alongside | The burner, diving for heat, climbing, the hand line |
+| 8 to 12 min | Cut the hold free, carry it aboard, cast off and choose where it goes on your ship. Fly home heavier than you left | Cutting a room free, building it in, that weight costs heat |
+| 12 to 24 min | More jobs, each a little deeper or further out. Goods and scrap fill the new hold. The next room you find may be more than the little balloon can lift | Oxygen, steering round storms, choosing what to carry |
+| 24 to 30 min | Back in the yard, a bigger balloon costs about as much as two or three jobs pay. With it there's lift for three or four more rooms | The yard, and that lift is what lets her grow |
 
-The hook at 30 minutes: you owe less, you have a bigger ship with a hold below deck, there's one empty slot left, and there are better modules out there to find.
+The hook at 30 minutes: you owe less, your ship is a shape you chose, she has lift to spare, and there are better rooms out there to find.
 
-The Second Wind comes fast on purpose, as the tutorial's big step. After her, a major upgrade comes roughly every 8 to 10 missions.
+## The ship you build
 
-## Ships and ship plans
+There's one ship and it's yours for the whole voyage. She's a layout on a grid, not a hull with slots (`design.gd`).
 
-The player owns one ship at a time. Each ship has a fixed layout: a set number of room slots below deck, a set of fittings on deck, and a highest module class it can take. Ships are built at the city shipyard from ship plans found at wrecks, never out at the wreck itself.
+- **Rooms go anywhere that joins on:** beside a room, below one, or up on deck, where they stack into a tower. At most 11 long, 4 deep and 3 up for now. The bow, stern, keel, deck, rails and ladders shape themselves round the rooms.
+- **On deck or on a roof:** the wheelhouse and heat tank she can't do without, a workbench, a scoop reel, and things that are only for looks (telescope, funnel, lantern, crates, rope).
+- **Balloons hold her up.** Three sizes, as many as fit over her. What they lift against what she weighs is the limit on growing: past four fifths of it she flies lower, and she can't be built heavier than all of it.
+- **Out on a voyage** you can build in a room you've brought aboard, or swap one out for scrap, once you've cast off from the wreck.
+- **At the shipwright's yard** you can move any room, part or balloon, buy balloons and deck parts with crowns and scrap, sell them back for half, and learn to cut better classes of room.
 
-| Ship | How you get her | Room slots below deck | Highest class |
-| --- | --- | --- | --- |
-| First Gasp | Bought on credit at the start | None. No modules at all | None |
-| Second Wind | Ship plans on a story job wreck | Boiler room installed, plus 2 empty slots | B |
-| Pneuma Horizon | Ship plans on a later story or mission wreck | Boiler room installed, plus about 4 empty slots (to set) | A |
-| About 10 more hulls | Ship plans dropped at random wrecks across the world | Varies by hull | Varies by hull |
-
-**Decided by Steve (2026-12-10):** the Second Wind and the Pneuma Horizon come through the story and missions. About 10 more hulls come from random drops, so exploring can turn up a ship that suits how you play. Their damaged versions also serve as random wreck layouts.
-
-**Ship plans.** Ship plans come in a crate found at a wreck. The crate is cargo: on the First Gasp it's tied down on deck like any crate, and on later ships it goes in the hold. Docked at the city, press E on it to open the build menu:
-
-- a picture of the finished ship;
-- the materials it needs, against what you have;
-- its stats: lift, speed, toughness, room slots and highest class;
-- a **Build** button, greyed out until you have the materials;
-- a warning, **"This will scrap your current ship,"** with the materials scrapping returns and the modules you can keep.
-
-Choose Cancel and it stays a crate until you come back with the materials. A crate lost to the storm or destroyed reappears at the wreck it came from.
-
-**What's kept when you change ships.** Class D and C modules are built into the old hull and are scrapped for materials with it. Class B and A modules come across:
-
-- a room goes into a free slot on the new ship;
-- a fitting replaces the new ship's matching fitting (a class B balloon replaces her class D one);
-- any the new ship can't take, because there's no free slot or the module is above her highest class, are scrapped.
-
-The Second Wind can take class B, so the move to the Pneuma Horizon can keep something. A loose module in the hold follows the same rule.
+**What happened to the fixed ships.** The First Gasp, the Second Wind and the Pneuma Horizon are still in the code so older saves load, but new voyages don't use them, and jobs for ship plans don't come up. The 10 or so random-drop hulls are dropped.
 
 ## Modules
 
@@ -60,9 +41,9 @@ The Second Wind can take class B, so the move to the Pneuma Horizon can keep som
 
 **Rules:**
 
-- **Fixed slots (decided by Steve).** Installing a room fills a slot. A better room fits the same slot with its own art, so a class C boiler room looks different from a class D one. Ships never stretch or get redrawn.
+- **No slots.** A room goes anywhere that joins onto her. A better room of the same kind has its own art, so a class C boiler room looks different from a class D one.
 - **The deck stays (decided by Steve).** The helm, burner, balloons and scoop are on deck, where most of the play is. Rooms below deck are walked to and used.
-- **Cutting free.** Most wrecks give scrap and goods, and now and then one intact module. Cutting it free is a skill the player learns, not a module. Its rank, D to A, sets the highest class you can cut: rank C takes class D or C, not B. The shipwright teaches rank D when the Second Wind is built.
+- **Cutting free.** Most wrecks give scrap and goods, and now and then one intact module. Cutting it free is a skill the player learns, not a module. Its rank, D to A, sets the highest class you can cut: rank C takes class D or C, not B. You start knowing rank D, and the shipwright teaches C, B and A for crowns (80, 180 and 350 as a first guess).
 - **Coming back for it.** With a map room, a module you can't cut yet is marked if it's on a job wreck or a landmark. Random wrecks sink, so those finds are now or never.
 - **One loose module** can ride in the hold, to install later.
 - **Swapping.** The module you replace is scrapped for materials.
@@ -73,23 +54,23 @@ The Second Wind can take class B, so the move to the Pneuma Horizon can keep som
 - Every room has a standard doorway on each side and space for a ladder or hatch, so any set of rooms can be walked.
 - The ship holds her course while you're below deck, so leaving the helm in a storm is a choice, not a mistake.
 - You use a room by interacting: see the map in the map room, sort and dump cargo in the hold, ping for wrecks in the sonar room. A short cargo summary is always on screen.
-- Empty slots show as bare hull, so the player can see what's left to fill.
+- While you choose where a room goes, every place it fits is outlined, and the ship is shown with it built in.
 
 **Rooms below deck** (first draft; the development work confirms the list and sets each class's numbers):
 
-| Room | What you do there | What a higher class gives | Second Wind at the start |
+| Room | What you do there | What a higher class gives | At the start |
 | --- | --- | --- | --- |
 | Boiler room | Keeps the ship warm from the heat tank | Uses less heat | Class D |
-| Cargo hold | Sort and dump cargo | More space, more weight | Empty slot. The first module cut free fills it |
-| Map room | Shows wrecks further out, marks modules you've seen. The helm has a basic map without it | Wider view | None |
+| Cargo hold | Sort and dump cargo | More space, more weight | None. The first job brings one home |
+| Map room | Shows wrecks further out, marks modules you've seen. The helm has a basic map without it | Wider view | Class D |
 | Sonar room | Ping for wrecks and gas pockets | Longer range, rarer wrecks | None |
 | Tank room | Holds heat and oxygen | Longer dives, more air | None. Small tanks on deck |
 | Forge | Makes repair parts from scrap. Until then, parts are bought in the city | Faster, more recipes | None |
 | Storm battery | Stores lightning as power, with a lightning rod on deck | Holds more | None. Mid-game |
 
-**Fittings on deck**, swapped in place from the Second Wind on. Better ones come from wrecks, like rooms:
+**Fittings on deck**, swapped in place. Better ones come from wrecks, like rooms:
 
-| Fitting | What it does | What a higher class gives | Second Wind at the start |
+| Fitting | What it does | What a higher class gives | At the start |
 | --- | --- | --- | --- |
 | Balloon | Lift | Carries more weight | Class D |
 | Burner | Heats the balloons | Faster climb | Class D |
@@ -109,9 +90,9 @@ The Second Wind can take class B, so the move to the Pneuma Horizon can keep som
 
 Better burners and plating are heavier, so they eat into what the balloon can carry. When you change ships, class B and A fittings come across and the rest are scrapped, as with rooms. If Steve would rather they were all looks, it's one list in the code to empty, and no fitting changes anything after that.
 
-The Second Wind's bow crane winches crates aboard. It's part of the ship, not a module.
+There's no crane on the ship you build. Crates and rooms are carried across by hand.
 
-**Variety.** Two players' ships differ by which hull they own and which modules they've pushed up:
+**Variety.** Two players' ships differ in shape, and in which rooms they've pushed up:
 
 | Kind of ship | Pushed up | Gives up |
 | --- | --- | --- |
@@ -126,7 +107,7 @@ An option for more to find without more classes: modules of the same class in a 
 
 The city's board always shows three or four jobs and refreshes each time the player comes home. The player picks what to take, so no two runs need to go the same way.
 
-Most jobs are built from a small set of mission types. A few hand-written jobs from named patrons are mixed in to carry the characters and the story, the way Bess Holloway's search for the Tin Canary does today. Some jobs are the safety net for progress: the Second Wind's ship plans and the first cargo hold are guaranteed on job wrecks.
+Most jobs are built from a small set of mission types. A few hand-written jobs from named patrons are mixed in to carry the characters and the story, the way Bess Holloway's search for the Tin Canary does today. Some jobs are the safety net for progress: the first cargo hold and the first filter room are guaranteed on job wrecks.
 
 | Mission type | What the player does | Why it sends them into the storm | Needs |
 | --- | --- | --- | --- |
@@ -141,7 +122,7 @@ Most jobs are built from a small set of mission types. A few hand-written jobs f
 
 ## The hold and the economy
 
-**Decided by Steve (2026-12-10): one hold for everything, and no warehouse.** The ship is the player's home and only storage. Everything carried goes in the hold and counts toward its space and its weight: goods, crates, ship plans, a loose module, materials and repair parts. The First Gasp has no hold room, so her hold is the crates tied down on her deck, and there's little of it. From the Second Wind on, the cargo hold room is the hold. Carrying more means finding a bigger cargo hold.
+**Decided by Steve (2026-12-10): one hold for everything, and no warehouse.** The ship is the player's home and only storage. Everything carried goes in the hold and counts toward its space and its weight: goods, crates, a loose module, materials and repair parts. Until she has a cargo room, she only has space for a few crates tied down on deck, so every trip is a choice about what to carry.
 
 Two kinds of thing go in the hold, and one rule says what each is for:
 
@@ -168,9 +149,9 @@ The city sits in the middle of the map, and the sky opens out on both sides. **T
 - **Landmarks stay put:** the story wrecks, raft stations and outposts. They give the map a shape the player learns.
 - **The ship's range is the edge, not a wall.** Heat, oxygen and what the ship can carry home decide how far the player can go. Bigger ships reach further.
 
-**How a random wreck is made.** A wreck uses one of the known hull layouts, the story ships or the 10 or so random-drop hulls, with random rooms in its slots, random cargo, a hazard and damage. Most rooms come out wrecked, and now and then one is intact enough to cut free. Because slots are fixed, no hull has to be generated.
+**How a random wreck is made.** Today every wreck is one painted hull with random cargo, and now and then a room bolted to the deck that's whole enough to cut free. Wrecks could be laid out from the same rooms and parts as your ship, so each one is a different shape. That isn't built yet.
 
-What a wreck can hold: salvage to sell, materials, goods for patron jobs, logbook pages, now and then an intact module and, rarely, ship plans for one of the random-drop hulls.
+What a wreck can hold: salvage to sell, materials, goods for patron jobs, logbook pages and now and then an intact module.
 
 Build 0.0.3 only tracks the next place and the one after it, so the game needs to hold many places at once. That's a real code change.
 
@@ -216,15 +197,14 @@ Gemini as pixel art and cut into pieces (method in `art/blender/README.md`). All
 one room at a time inside the painted hold, with classes C to A painted from class D. Ships that already have a
 painting keep it. The template-sheet method below is how it was first planned, kept for reference.
 
-Fixed slots keep the art bounded. Each ship is painted once, and rooms are separate pieces that drop into slots. No hull is ever generated or redrawn.
+**Update, 2026-12-12:** the ship is put together from painted pieces (hull planks, beams, deck, rails, ladders, bow and stern parts, balloons, deck parts) at the rooms' own scale, so any layout looks painted without painting a hull. How the pieces were made and cut is in `prototypes/ship-builder/README.md`.
 
-| Art | What's needed | Notes |
-| --- | --- | --- |
-| First Gasp | Nothing new | Keeps her current painted art |
-| Second Wind, Pneuma Horizon and about 10 random-drop hulls | Each hull repainted with walkable room slots below deck, ladders and hatches | In build 0.0.3 the Second Wind has no hold or rooms below |
-| Rooms | 7 rooms, each in classes D to A, clean and damaged: up to 56 pieces | All slots one standard size for now. Classes could share a base drawing with changes, to cut the count |
-| Ship fittings | 6 ship fittings, each in classes D to A | Swapped in place on deck |
-| Wrecks | A damaged version of each hull layout | Rooms and damage are added on top in code |
+| Art | State |
+| --- | --- |
+| Rooms, classes D to A | Done, all 28 |
+| Hull pieces, deck parts, three balloons | Done as a first set, one class each; the three balloons are one painting at three sizes |
+| Better classes of hull, balloon and deck part | Wanted, so a richer ship looks richer |
+| Wrecks in different shapes | Wanted |
 
 **Keeping the style from drifting.** No prompt will reliably produce a whole set of pieces in one image that line up exactly. Drift is better controlled by the process round the prompt. The current pipeline already keys out magenta, snaps to the pixel grid and maps colours to a fixed palette.
 
@@ -264,9 +244,8 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 | Today's piece | In this plan |
 | --- | --- |
 | Dive for heat, climb to a wreck, bring crates aboard | Unchanged. Every mission's core |
-| The First Gasp | Kept as she is: the starter ship, with no modules |
-| The Second Wind and the Pneuma Horizon | Kept as story ships. Built from ship plans at the city shipyard, with room slots below deck |
-| Building the next ship round a wreck's hull | Replaced by ship plans found at wrecks and built in the city |
+| The First Gasp, the Second Wind and the Pneuma Horizon | Only for older saves. A new voyage has one ship, built room by room |
+| Building the next ship round a wreck's hull | Gone. You build rooms cut from wrecks into your own ship |
 | Jobs board with Bess and Old Tam's jobs | Becomes the city board. Their jobs become patron jobs |
 | Stores, and the weight they add | Becomes the hold: everything carried counts toward its space and weight. No warehouse |
 | Oxygen pockets, lightning, depth bands | Kept as the dangers that make jobs hard |
@@ -276,8 +255,8 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 **Build order**, each step playable before the next:
 
 1. **The first 30 minutes' foundation:** the city, the board, the currency, holding many places at once, and ship plans with the shipyard.
-2. **Rooms and modules on the Second Wind:** fixed slots, modules as walkable rooms and ship fittings, classes, and the cutting skill.
-3. **Random wrecks,** using the story hulls and the 10 or so random-drop hulls.
+2. **Rooms and modules:** walkable rooms, fittings, classes and the cutting skill. Then, from 2026-12-12, the ship built from them room by room.
+3. **Random wrecks.**
 4. **Air on a coarse grid,** with deep gas harvesting.
 5. **Trade runs.**
 6. **Floating islands,** once the art pipeline is proven.
@@ -285,8 +264,8 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 ## Risks and pushback
 
 - **Generated jobs can feel the same.** "Fetch a crate from a wreck" wears out fast. Each job needs something to vary: a storm front, scarce oxygen, a deeper wreck, a crate too heavy for one trip.
-- **Progress needs pacing.** A lucky module could jump the player ahead, or bad luck could leave them stuck. How often intact modules turn up, at what class and how far out all need tuning. Guaranteed finds on job wrecks, like the Second Wind's ship plans and the first cargo hold, are the safety net.
-- **The First Gasp phase could drag.** She has no upgrades, so if her successor's ship plans come too late, the start feels flat. The ship plans should be found by about minute 18 and built by minute 24.
+- **Progress needs pacing.** A lucky module could jump the player ahead, or bad luck could leave them stuck. How often intact modules turn up, at what class and how far out all need tuning. Guaranteed finds on job wrecks, like the first cargo hold, are the safety net.
+- **Lift could stall the player.** If a balloon costs too much, good rooms pile up with nowhere to go. Watch how long it takes to buy the first bigger one.
 - **The city is a lot of art.** A small city keeps the cost down: one screen with the dock, the board and the shipyard.
 - **The return trip doubles the flying.** If every job ends in the city, the trip home can become dead time. Outposts that take hand-ins, or carrying two jobs at once, would help.
 - **Money plus materials is two economies.** The split rule keeps it readable, but prices still need to work without sums, in line with how-it-plays.
@@ -296,13 +275,13 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 
 - [ ] The city: its name, and how it fits the convoy and raft lore
 - [ ] The currency: what it's called
-- [ ] The debt: its size, and what it's for after the Second Wind (balance later)
+- [ ] The debt: its size, and what paying it off gives you (balance later)
 - [x] Fittings: whether they change stats or are mostly cosmetic. Development chose the middle way (balloon, burner and plating count; scoop and propeller are looks), written up above for Steve to look over
 - [ ] Modules: confirm the room and fitting lists, and what each class gives
-- [ ] Cutting free: how higher ranks are learned
+- [ ] Cutting free: higher ranks are lessons at the yard for crowns, as a first guess
 - [ ] The research wall at the forge in 0.0.3: keep it, or drop it now that the lightning rod and storm battery are modules
-- [ ] The Pneuma Horizon's slot count, and when her ship plans turn up (placeholder in the game: four bays, one of them her boiler room, and her plans on the board after eight jobs)
-- [ ] The 10 or so random-drop hulls: their slots, highest classes and how rare their plans are
+- [ ] What balloons lift and cost, and how long, deep and tall she can grow
+- [ ] Her name: the player's ship is only called "the ship" for now
 - [ ] How often intact modules turn up, and at what class
 - [ ] Random wrecks: how often they appear, and how long before they sink
 - [ ] Failure: what's lost from the hold when a trip goes wrong

@@ -131,7 +131,7 @@ static func missing(f: Flight, key: String) -> String:
 	if j.get("type", "") == "plans" and not aboard.has("ship:%d" % int(j.get("plans", 0))):
 		bits.append("the plans from %s" % String(j["wreck"]["name"]))
 	if j.get("type", "") == "module" and not has_room(f, String(j["room"][0])):
-		bits.append("the %s from %s, fitted below deck" % [String(preload("res://modules.gd").ROOMS[j["room"][0]]["name"]).to_lower(), String(j["wreck"]["name"])])
+		bits.append("the %s from %s, fitted on your ship" % [String(preload("res://modules.gd").ROOMS[j["room"][0]]["name"]).to_lower(), String(j["wreck"]["name"])])
 	return " and ".join(bits)
 
 
@@ -201,7 +201,7 @@ static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 			kept.append(key)
 	for s: Dictionary in OpenSky.STORY:
 		var key: String = s["key"]
-		if state(f, key) == NEW and f.standing >= int(s["after"]) and World.mark >= int(s.get("mark", 0)) and not kept.has(key):
+		if state(f, key) == NEW and f.standing >= int(s["after"]) and World.mark >= int(s.get("mark", 0)) and not (s.has("plans") and World.mark == 4) and not kept.has(key):
 			World.made[key] = s.duplicate(true)
 			kept.push_front(key)
 	var fresh: int = 0

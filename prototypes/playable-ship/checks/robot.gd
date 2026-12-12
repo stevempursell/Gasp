@@ -5324,7 +5324,7 @@ func _grow_check() -> void:
 func _growtrip_check() -> void:
 	game.boarding_in_checks = true
 	game.hands.boarding = true
-	game.start_mark = Marks.NEW_VOYAGE
+	game.start_mark = 1
 	game.restart()
 	game.hands.boarding = true
 	await wait(0.5)
@@ -7526,3 +7526,304 @@ func _demo_filter() -> void:
 	game.voyage_in_checks = false
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+
+# --- The ship you build yourself ---
+
+## Starts again in one of design.gd's layouts.
+func _in_built(which: int) -> void:
+	game.start_design = which
+	game.start_mark = game.Marks.BUILT
+	game.restart()
+	await wait(0.6)
+
+
+func _built_check() -> void:
+	const Built := preload("res://marks/built.gd")
+	const ShipOf := preload("res://ship.gd")
+	for which: int in 4:
+		await _in_built(which)
+		var design: RefCounted = Built.design
+		var name: String = "layout %d" % which
+		say(game.flight.rooms.size() == design.rooms.size(), "%s has every room she was laid out with" % name)
+		say(game.player.grounded, "you stand on %s's deck or roof at the start" % name)
+		# Down and up every ladder, really climbing.
+		for l: Vector3 in ShipOf.LADDERS:
+			game.player.wake_at(Vector2(l.x, l.y - 2.0))
+			game.player.in_hold = l.y > 1.0
+			await wait(1.5)
+			say(absf(game.player.feet().y - l.y) < 8.0, "%s: you stand at the top of the ladder at %.0f, %.0f (feet at %.0f)" % [name, l.x, l.y, game.player.feet().y])
+			hold("down", true)
+			await wait(1.6)
+			hold("down", false)
+			await wait(0.5)
+			say(absf(game.player.feet().y - l.z) < 8.0, "%s: it takes you down to %.0f (feet at %.0f)" % [name, l.z, game.player.feet().y])
+			hold("up", true)
+			await wait(1.6)
+			hold("up", false)
+			await wait(0.5)
+			say(absf(game.player.feet().y - l.y) < 8.0, "%s: and back up to %.0f (feet at %.0f)" % [name, l.y, game.player.feet().y])
+		# From end to end of every floor of rooms.
+		for line: int in range(1, Built.Design.DEEPEST + 2):
+			for run: Vector2 in Built.runs(line):
+				game.player.wake_at(Vector2(run.x + 30.0, line * 100.0 - 2.0))
+				game.player.in_hold = true
+				await wait(1.5)
+				hold("right", true)
+				await wait((run.y - run.x) / 150.0 + 0.6)
+				hold("right", false)
+				say(game.player.position.x > run.y - 40.0 and game.player.position.x < run.y and absf(game.player.feet().y - line * 100.0) < 8.0,
+					"%s: you walk the whole of floor %d (to %.0f of %.0f)" % [name, line, game.player.position.x, run.y])
+		# She flies: crank the burner and she rises, let her cool and she sinks.
+		game.flight.tank = game.flight.tank_holds()
+		var from: float = game.flight.height
+		game.flight.set_left = 60.0
+		game.flight.set_right = 60.0
+		await wait(8.0)
+		say(is_finite(game.flight.height) and game.flight.height != from, "%s flies (%.1f to %.1f)" % [name, from, game.flight.height])
+	# Saved and loaded, she's the same ship.
+	await _in_built(1)
+	var packed: Dictionary = JSON.parse_string(JSON.stringify(game.Save.pack(game)))
+	var was: Dictionary = Built.design.to_save()
+	await _in_built(0)
+	say(Built.design.to_save() != was, "a new voyage starts in a small ship")
+	say(game.Save.unpack(game, packed), "a built ship's save loads")
+	say(JSON.stringify(Built.design.to_save()) == JSON.stringify(was) and game.flight.rooms.size() == 6, "and she comes back as she was laid out")
+	game.start_design = 0
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## The building screen, worked the way you would: with a click, and with keys.
+func _builder_check() -> void:
+	const Built := preload("res://marks/built.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = game.Marks.BUILT
+	game.new_voyage()
+	await wait(1.0)
+	var f: Flight = game.flight
+	say(game.World.mark == game.Marks.BUILT and f.rooms.size() == 2, "a new voyage starts in a two-room ship you can build on")
+	say(f.cut_rank == 1, "and you can cut a class D room loose already")
+	# A cargo hold on the deck, brought home.
+	var hold_room: Crate = game._add_crate(Crate.Kind.MODULE, Vector2(Ship.DECK_LEFT + 40.0, -20.0))
+	hold_room.tag = "room:cargo:d"
+	await wait(0.8)
+	game._on_sealed(hold_room)
+	await wait(0.3)
+	var screen: Control = game.hud.fitter
+	say(screen != null and screen.visible and not screen.yard, "using the room opens the building screen")
+	say(screen.spots.size() >= 6, "with places all round her to put it (%d)" % screen.spots.size())
+	await shot("built-fit")
+	# Back out: nothing has changed.
+	await tap("grab")
+	await wait(0.2)
+	say(not screen.visible and f.rooms.size() == 2 and not hold_room.gone(), "backing out leaves the room and the ship as they were")
+	game._on_sealed(hold_room)
+	await wait(0.2)
+	var crate_at: Vector2 = game.player.position
+	var want: int = -1
+	for k: int in screen.spots.size():
+		if screen.spots[k]["at"] == Vector2i(0, 1):
+			want = k
+	say(want >= 0, "you can put it under the boiler room")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (screen.spots[want]["rect"] as Rect2).get_center()
+	screen.take(click)
+	await wait(0.6)
+	say(Built.design.rooms.get(Vector2i(0, 1), "") == "cargo_d" and f.rooms.size() == 3, "a click builds it in there")
+	say(not is_instance_valid(hold_room) or hold_room.gone(), "and the loose one is gone")
+	say(game.player.position.distance_to(crate_at) < 4.0, "you're still standing where you were")
+	say(Ship.HOLD.end.y > 190.0 and Ship.LADDERS.size() == 2, "she has a second floor down, and a ladder to it")
+	# Too much for a small balloon.
+	screen.crowns = 0
+	game.hud.show_fitter(Built.design, "boiler_a")
+	var tried: bool = false
+	for k: int in screen.spots.size():
+		if not screen.spots[k].get("swap", false) and not tried:
+			tried = true
+			screen.pick = k
+			screen.choose()
+	say(tried and screen.visible and screen.note.contains("lift"), "she won't take more than her balloon can lift (%s)" % screen.note)
+	game.hud.close_fitter()
+	# The yard.
+	f.money = 400
+	f.stores.count["scrap"] = 20
+	game._show_yard()
+	await wait(0.2)
+	say(game.hud.yard.rows[0]["do"] == "ship", "the shipwright offers to work on your ship")
+	await shot("built-yard-list")
+	game._on_yard("lesson")
+	say(f.cut_rank == 2 and f.money == 320, "she teaches you to cut class C rooms, for crowns")
+	game._on_yard("ship")
+	await wait(0.2)
+	await shot("built-yard-shelf")
+	say(screen.visible and screen.yard, "working on her opens the building screen at the yard")
+	# Take the small balloon down, sell it, and hang a bigger one.
+	screen.pick = _spot(screen, "take_balloon")
+	screen.choose()
+	say(screen.hand.get("id", "") == "small", "you can take her balloon down")
+	screen.pick = _spot(screen, "off")
+	screen.choose()
+	screen.pick = _spot(screen, "done")
+	screen.choose()
+	say(screen.visible and screen.note == "She needs a balloon.", "you can't leave without one")
+	for k: int in screen.spots.size():
+		if screen.spots[k].get("id", "") == "medium":
+			screen.pick = k
+	screen.choose()
+	say(screen.hand.get("id", "") == "medium", "buying one puts it in your hand")
+	await shot("built-yard")
+	await tap("jump")
+	await wait(0.2)
+	say(Built.design.balloons[0]["size"] == "small", "nothing has really changed until you're done")
+	# Move the map room to the other end of her.
+	for k: int in screen.spots.size():
+		if screen.spots[k]["do"] == "take_room" and screen.spots[k]["at"] == Vector2i(1, 0):
+			screen.pick = k
+	screen.choose()
+	for k: int in screen.spots.size():
+		if screen.spots[k]["do"] == "room" and screen.spots[k]["at"] == Vector2i(-1, 0):
+			screen.pick = k
+	screen.choose()
+	say(screen.hand.is_empty() and screen.base.rooms.has(Vector2i(-1, 0)), "a room can be moved to her other end")
+	say(screen.base.parts.values().has("tank") and screen.base.parts.values().has("wheelhouse"), "what stood on deck over it finds a new place")
+	screen.pick = _spot(screen, "done")
+	screen.choose()
+	await wait(0.6)
+	say(not screen.visible and Built.design.balloons[0]["size"] == "medium" and Built.design.first() == -1, "done, and she's changed")
+	say(f.money == 320 - 120 + 30 and f.stores.count["scrap"] == 10, "the balloon's paid for, less half the old one (%d crowns, %d scrap)" % [f.money, f.stores.count["scrap"]])
+	say(game.at_city and game.docked and game._city.position.distance_to(game._city_dock()) < 1.0, "she's still tied up at the pier")
+	var packed: Dictionary = JSON.parse_string(JSON.stringify(game.Save.pack(game)))
+	game.new_voyage()
+	await wait(0.4)
+	say(game.Save.unpack(game, packed) and Built.design.first() == -1 and f.money == 230 and f.rooms.size() == 3, "saved and loaded, she's still the ship you built")
+	await wait(1.5)
+	game.zoom_fixed = 1.0
+	await wait(1.5)
+	await shot("built-after")
+	game.zoom_fixed = 0.0
+	game.open_sky = false
+	game.city_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## The first job in the ship a new voyage starts with, flown for real: out to the barge, her hold cut free, carried
+## across and built in, and home again. Nothing is moved by magic.
+func _firstroom_check() -> void:
+	const City := preload("res://city.gd")
+	const Built := preload("res://marks/built.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
+	Jobs.take(f, "first_room")
+	game.hud.job_taken.emit("first_room")
+	await wait(0.5)
+
+	await run_to(Ship.HELM.x - 20.0, 20.0)
+	game._cast_off()
+	await wait(1.0)
+	var began: float = _time
+	var there: bool = false
+	for trip: int in 3:
+		there = await fly_to_wreck(240.0)
+		if there:
+			break
+		await gather(0, 999.0, true, 120.0)
+	say(there, "she flies to the barge on her own heat (%.0fs, tank %.0f, at %.0f, %.0f)" % [_time - began, f.tank, f.x, f.height])
+	if not there:
+		return
+	say(await _dock_wreck(), "and hauls it alongside")
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and await use_crate(room, "open"), "you cross over and cut the hold free")
+	await wait(0.5)
+	say(room.tag == "room:cargo:d", "it comes loose")
+	say(await carry_crate(room, Ship.LINE_AT.x - 10.0), "you carry it aboard")
+	await put_down()
+	await run_to(Ship.HELM.x, 20.0)
+	game._cast_off()
+	await wait(1.0)
+	say(not game.docked, "you cast off")
+	say(await use_crate(room, "open"), "hold the key on it")
+	await wait(0.3)
+	say(game.hud.fitter != null and game.hud.fitter.visible, "and the building screen opens")
+	await shot("firstroom-fit")
+	await tap("jump")
+	await wait(0.8)
+	say(Built.design.rooms.size() == 3 and f.rooms.size() == 3, "she has a hold now")
+	say(Jobs.missing(f, "first_room") == "", "which is what the job asked for")
+	began = _time
+	var close: bool = false
+	for trip: int in 4:
+		if trip > 0:
+			await gather(0, 999.0, true, 120.0)
+		if not await take_wheel():
+			continue
+		var left_at: float = _time
+		while _time - left_at < 150.0 and not close and not (f.tank < 0.3 and f.height < City.AT.y - 10.0 and f.climb_speed < 0.1):
+			# Her bow comes up to the pier, so she stops that far short of it.
+			var across: float = City.AT.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT - f.x
+			# The pier's on the far side, so she goes under the city first.
+			var under: bool = across < -12.0
+			steer_to(safe_height(City.AT.y - 52.0) if under else City.AT.y, clampf(across * 0.035, -1.0, 1.0) if not under or f.x > City.AT.x + 130.0 or f.height < City.AT.y - 40.0 else 0.0)
+			close = absf(across) < 6.0 and absf(f.height - City.AT.y) < 5.0 and absf(f.speed) < 1.0
+			await wait(0.1)
+		if close:
+			break
+	say(close, "with the hold aboard, she flies home to the city (%.0fs, tank %.0f, %.0f, %.0f)" % [_time - began, f.tank, f.x, f.height])
+	if close:
+		await put_down()
+		if await take("line"):
+			await until(func() -> bool: return game.docked, 30.0)
+		say(game.docked and game.at_city, "and ties up there")
+		var money: int = f.money
+		say(Jobs.state(f, "first_room") == Jobs.TAKEN and Jobs.hand_in(f, "first_room") and f.money > money, "the job's handed in and paid (%d crowns)" % f.money)
+	let_go()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.air_in_checks = false
+	game.voyage_in_checks = false
+	game.boarding_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+func _demo_firstroom() -> void:
+	await _firstroom_check()
+
+
+func _spot(screen: Control, what: String) -> int:
+	for k: int in screen.spots.size():
+		if screen.spots[k]["do"] == what:
+			return k
+	say(false, "there's a \"%s\" to choose" % what)
+	return 0
+
+
+func _demo_builder() -> void:
+	await _builder_check()
+
+
+func _demo_built() -> void:
+	for which: int in 4:
+		await _in_built(which)
+		game.flight.tank = game.flight.tank_holds() * 0.6
+		for z: float in [2.0, 0.8]:
+			game.zoom_fixed = z
+			await wait(1.5)
+			var img: Image = get_viewport().get_texture().get_image()
+			img.save_png("user://built_%d_%s.png" % [which, "near" if z > 1.0 else "far"])
+	print("saved to ", ProjectSettings.globalize_path("user://"))

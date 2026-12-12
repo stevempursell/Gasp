@@ -19,18 +19,19 @@ You report to the PM, not to Steve. Questions go to the PM written out in full w
 
 ## The new plan, in short (2026-12-10)
 These replace how the build worked before. The proposal has the detail.
-- **A new game starts in the floating city** (Ember Reach for now). The First Gasp is bought on credit and has no
-  modules. Jobs come from the city's board and pay money, not findings and repair parts.
+- **A new game starts in the floating city** (Ember Reach for now), in a two-room ship bought on credit. Jobs come from the
+  city's board and pay money, not findings and repair parts.
 - **Many places at once,** not a fixed line with the next place and the one after it: job wrecks (stay until the job is
   done), random wrecks (drift and sink) and landmarks (stay put). This is a real code change, so don't extend the old
   fixed list.
-- **Ship plans, not hulls.** The next ship is never built round a wreck's hull. A crate of ship plans is found at a wreck
-  and built at the city shipyard. The Second Wind comes first, with a boiler room and two empty slots below deck.
-- **Modules** (rooms below deck, fittings on deck) are classed D to A and fit fixed slots. The cutting skill sets the
-  highest class you can cut free.
+- **One ship, built room by room (Steve, 2026-12-12).** "Fully modular ships like FTL and No Man's Sky freighters." No
+  fixed hulls and no slots. `design.gd` is her layout and its rules, `marks/built.gd` works out everything else about her
+  from it, `ship_view.gd` draws her from painted pieces and `fitter.gd` is the building screen. The First Gasp, the Second
+  Wind and the Pneuma Horizon stay only so older saves load.
+- **Modules** are classed D to A. The cutting skill sets the highest class you can cut free.
 - **One hold for everything,** counting toward space and weight. No warehouse and no limitless stores.
 - **Keep what will vary as swappable data:** ships, rooms, classes, mission types, air types and tanks. Don't hard-code
-  the Second Wind or one list of places.
+  one layout or one list of places: a room's place, floor and ladder always come from the layout.
 - **Steve's open decisions stay open.** Where one blocks you, use a placeholder, name it as one, and ask the PM. The
   currency's name is a placeholder.
 

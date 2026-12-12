@@ -14,7 +14,23 @@ other's files and assets.
 
 ---
 
-## Now: the open-sky progression (Steve approved the plan, 2026-12-10)
+## Now: the ship you build (Steve, 2026-12-12)
+
+"Fully modular ships like FTL and No Man's Sky freighters, but structured and hand painted." This comes first, and it
+replaces the fixed ships, slots and ship plans in the items further down (P1.2, P1.8, P2.1, P2.2, P2.4, P3.2).
+
+| # | What | State |
+|---|---|---|
+| M1 | A ship worked out from any layout: floors, ladders, walls, weight, air, weather, docking | done (2026-12-12), check "built" |
+| M2 | Build a room in anywhere; the yard for moving things, balloons, deck parts and cutting lessons | done (2026-12-12), check "builder" |
+| M3 | New voyages start in the two-room ship; the first job flown for real and home | done (2026-12-12), check "firstroom" |
+| M4 | Prices, lift and weights played and tuned, so the next room always feels close | open |
+| M5 | Wrecks in different shapes, laid out from the same pieces | open |
+| M6 | Finer hull, balloon and deck parts, so a richer ship looks richer | open |
+| M7 | Name your ship | open |
+| M8 | Laying your own pipe, parked until now for modular ships | open, for Steve to say |
+
+## The open-sky progression (Steve approved the plan, 2026-12-10)
 
 This section is the live work, and it comes before everything below. The plan is
 [the progression proposal](progression-proposal.md); read it first, because each item here is only a pointer into it.
@@ -76,12 +92,11 @@ limit are all replaced by this plan.
 |---|---|---|---|
 | P6.1 | Land on islands held up by vents or lifting gas; mine ore, gather crystals, find caches | done (2026-12-10): two islands (OpenSky.ISLANDS), ore and crystals that grow back, painted island, ore and crystal art; and a strongbox cache on each that never comes back (money and stores); checks "islands", "caches" | A landmark worth exploring |
 
-**Art that goes with these steps** (see `docs/agents/art.md`): the Second Wind, the Pneuma Horizon and the random-drop hulls
-repainted with room slots below deck; 7 rooms in classes D to A, clean and damaged; 6 deck fittings in classes D to A; a
-damaged version of each hull; the city screen. All slots are one standard size for now.
+**Art that goes with these steps** is in `docs/agents/art.md`: pieces for the ship you build, rooms and fittings in
+classes D to A, and damaged pieces for wrecks.
 
-**Risks to keep watching** (from the proposal): generated jobs feeling the same, pacing of lucky and unlucky finds, a flat
-First Gasp phase, the cost of the city's art, the return trip doubling the flying, money plus materials being two
+**Risks to keep watching** (from the proposal): generated jobs feeling the same, pacing of lucky and unlucky finds, a
+balloon that costs too much to reach, the cost of the city's art, the return trip doubling the flying, money plus materials being two
 economies, and the debt feeling like a punishment.
 
 ---

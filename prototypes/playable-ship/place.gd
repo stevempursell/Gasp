@@ -40,6 +40,8 @@ const OK := ""
 
 ## The floor you're standing on, from where your feet are.
 static func floor_of(feet_y: float) -> float:
+	if Ship.BUILT != null:
+		return roundf(feet_y / 100.0) * 100.0
 	if feet_y > 60.0:
 		return Ship.HOLD_FLOOR
 	if feet_y < -100.0:

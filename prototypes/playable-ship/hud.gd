@@ -445,6 +445,9 @@ func _input(event: InputEvent) -> void:
 	if yard != null and yard.visible:
 		yard.take(event)
 		return
+	if fitter != null and fitter.visible:
+		fitter.take(event)
+		return
 	if _rebinding != "":
 		# The next key pressed is the new one. Esc, or B on a controller, leaves it as it was.
 		var key: InputEventKey = event as InputEventKey
@@ -948,7 +951,7 @@ func _draw() -> void:
 					_draw_grab()
 			_draw_pops()
 			boxes.erase(grab_avoid)
-	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible):
+	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible) and not (fitter != null and fitter.visible):
 		# Stopped with P, or the pause button at the end of the trip.
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
 		var ps: Vector2 = _text_size(words, 22)
@@ -2592,6 +2595,35 @@ func show_yard(line: String, rows: Array[Dictionary], plans: int = 0, needs: Arr
 func close_yard() -> void:
 	if yard != null:
 		yard.visible = false
+	get_tree().paused = false
+
+
+## The building screen: where a room goes on the ship you built, and the yard where you can change all of her.
+const Fitter := preload("res://fitter.gd")
+var fitter: Fitter = null
+signal ship_changed(layout: RefCounted, bill: Dictionary)
+
+
+func show_fitter(design: RefCounted, room: String = "") -> void:
+	if fitter == null:
+		fitter = Fitter.new()
+		add_child(fitter)
+		fitter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fitter.finished.connect(func(layout: RefCounted, bill: Dictionary) -> void:
+			close_fitter()
+			ship_changed.emit(layout, bill))
+		fitter.closed.connect(close_fitter)
+	fitter.crowns = flight.money
+	fitter.scrap = flight.stores.count["scrap"]
+	fitter.ok_word = word_for("jump")
+	fitter.back_word = word_for("grab")
+	fitter.open(design, room)
+	get_tree().paused = true
+
+
+func close_fitter() -> void:
+	if fitter != null:
+		fitter.visible = false
 	get_tree().paused = false
 
 
