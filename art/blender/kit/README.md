@@ -1,5 +1,7 @@
 # The kit test: a whole ship from Blender with no paint-over
 
+> **Superseded 2026-12-12.** Fixed hull frames were never what Steve asked for. See `prototypes/ship-builder` for ships built room by room.
+
 Stage 1 of the "fully modular ships" proposal (2026-12-11). It asks whether a ship assembled from separately
 rendered pieces can look like one of ours without the Gemini pass.
 

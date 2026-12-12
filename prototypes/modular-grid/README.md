@@ -1,5 +1,7 @@
 # Modular grid: a grey-box test
 
+> **Superseded 2026-12-12.** Fixed hull frames were never what Steve asked for. See `prototypes/ship-builder` for ships built room by room.
+
 A throwaway test for the "fully modular ships" proposal (stage 2). It asks one thing: when a ship is rooms on a grid,
 does where you put them matter, and is arranging them fun? It is its own Godot project and shares no code or art with
 the playable ship.
