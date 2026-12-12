@@ -1,0 +1,13 @@
+Repaint the FIRST image as finished hand-painted pixel art, in exactly the style of the SECOND image: the same small crisp pixels, dark plum-brown outlines, weathered brown wood with a few faded green, red and grey odd planks, creamy patched canvas with soft folds, gold brass bands, dark shadows with pools of warm lamplight. The FIRST image is a rough 3D layout of a wooden airship seen from the side. Keep every part exactly where it is in the FIRST image and exactly the same size and shape: the balloon, the tail fins, the ropes, the wheelhouse, the glass tank, the hose, the awning, the curved hull, the propeller, the rudder, and above all the grid of six rooms. Do not zoom, crop, shift or rescale anything.
+
+Paint over the rough parts with real detail:
+- The six rooms sit in openings in the hull, four above and two below. Keep the openings exactly where they are, with straight square edges. Paint the beams and posts between them as the ship's own heavy dark timbers, bolted together with iron plates at the corners, so they clearly belong to the hull. Leave the rooms themselves as they are.
+- The hull: long curved planks that follow her lines from stern to bow, iron patch plates, nail heads, a strong rail along the deck edge, a solid keel and stem.
+- The deck: you look down onto its planks. Along the near edge, posts with a sagging rope between them; along the far edge, a wooden rail. A coil of rope and a few crates toward the bow. The deck's ends join the hull neatly at the stern and the bow.
+- The wheelhouse: a small open shelter with a curved plank roof, braced posts and a ship's wheel.
+- The tank: a tall clear glass tank with brass bands, dark and EMPTY inside, with pale reflections on the glass. No orange liquid.
+- The burner under the balloon: a small copper burner with glowing slots, hung on chains, joined to the ribbed copper hose.
+- The balloon: cream canvas with soft folds and stitched patches, held in a net of brown ropes with knots where they cross.
+- Under the awning: a workbench with an anvil.
+
+The background is flat pure magenta (#FF00FF) everywhere around the ship, including between the ropes and under the balloon, with no sky, no shadow and no glow on it. No text, no people, no frame, no border.

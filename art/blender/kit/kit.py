@@ -363,8 +363,10 @@ def spline(pts, n=10):
 
 
 SHEER = [(-1.45, 0.30), (-0.8, 0.12), (0.0, 0.03), (2.2, 0.0), (4.4, 0.05), (5.3, 0.22), (6.15, 0.62)]
-# Full at the stern, a long flat keel, and a raked stem: a working boat, not a half-moon.
-KEEL = [(-1.45, 0.30), (-1.42, -0.5), (-1.3, -1.15), (-0.85, -1.75), (-0.1, -2.15), (0.8, -2.28), (3.5, -2.28), (4.5, -2.12), (5.2, -1.6), (5.72, -0.75), (6.0, 0.0), (6.15, 0.62)]
+# She wraps close round her rooms: both ends lift, and the belly only drops where the lower deck is.
+KEEL = [(-1.45, 0.30), (-1.4, -0.25), (-1.15, -0.72), (-0.6, -1.12), (0.1, -1.48), (0.65, -1.85), (1.15, -2.12), (2.2, -2.2), (3.25, -2.12), (3.85, -1.86), (4.5, -1.42), (5.15, -0.82), (5.75, -0.05), (6.15, 0.62)]
+DECK = 2.0           # how far back the deck goes, so you look down onto it
+BACK = 0.55          # how far back everything that stands on it is
 
 
 def curve_z(pts, x):
@@ -428,7 +430,7 @@ def build_frame():
         for drop, bend in strakes:
             p = at_height(x, -drop + curve_z(sheer, x) * bend); ball(DARK(), (p[0], p[1] - 0.05, p[2]), 0.02)
     plate = mat("plate", "57535a", tex="iron", scale=1.1, pull=0.35)
-    for x, z, w, h, turn in ((-0.95, -1.25, 0.5, 0.36, 7), (4.62, -1.05, 0.5, 0.38, -5)):
+    for x, z, w, h, turn in ((-0.9, -0.78, 0.5, 0.36, 7), (4.6, -0.85, 0.46, 0.34, -5)):
         o = box(plate, x, x + w, -0.37, -0.34, z, z + h, 0.004); o.rotation_euler = (0, math.radians(turn), 0)
         for px in (0.12, 0.88):
             for pz in (0.15, 0.85):
@@ -436,8 +438,11 @@ def build_frame():
                 ball(DARK(), Vector((x + w / 2, -0.355, z + h / 2)) + q, 0.016)
     # The deck: planks running back from the front edge, and the far rail.
     deck = mat("deck", "94683f", tex="deck", scale=1.5, pull=0.2)
-    box(deck, -1.3, 5.6, 0.0, 0.95, -0.04, 0.0)
-    tube(timber, [(x, 0.98, z + 0.05) for x, z in sheer], 0.037)
+    box(deck, -1.3, 5.6, 0.0, DECK, -0.04, 0.0)
+    tube(timber, [(x, DECK + 0.03, z + 0.05) for x, z in sheer], 0.037)
+    tube(timber, [(x, DECK + 0.03, z + 0.3) for x, z in sheer], 0.026)
+    for x in (-1.2, -0.5, 0.2, 0.9, 1.6, 2.3, 3.0, 3.7, 4.4, 5.1, 5.6):
+        rod(timber, (x, DECK + 0.03, curve_z(sheer, x)), (x, DECK + 0.03, curve_z(sheer, x) + 0.3), 0.022)
     rope = mat("rope", "a08a5c", 0.9)
     posts = [-1.2, -0.6, 0.0, 0.7, 2.9, 3.6, 4.3, 5.0]
     for i, x in enumerate(posts):
@@ -448,11 +453,24 @@ def build_frame():
                 t0, t1 = k / 6, (k + 1) / 6
                 sag = lambda t: 0.27 - 0.07 * math.sin(math.pi * t)
                 rod(rope, (a + (b - a) * t0, 0.02, sag(t0)), (a + (b - a) * t1, 0.02, sag(t1)), 0.012)
-    # The wheelhouse at the stern: posts, a plank roof, and her wheel.
-    for x in (-1.15, -0.25):
-        for y in (0.15, 0.8):
-            rod(wale, (x, y, 0.0), (x, y, 0.95), 0.035)
-    roof = box(WOODT("roof", "6b452f", 2.2), -1.3, -0.1, 0.05, 0.9, 0.95, 1.0, 0.01); roof.rotation_euler = (0, math.radians(-3), 0)
+    before = set(bpy.context.scene.objects)
+    # The wheelhouse at the stern: a small open house with a curved plank roof, braced posts and a low back wall.
+    for x in (-1.2, -0.18):
+        for y in (0.0, 0.95):
+            rod(wale, (x, y, 0.0), (x, y, 1.0), 0.045)
+            k = 1 if x < -0.5 else -1
+            rod(wale, (x, y, 0.74), (x + k * 0.22, y, 0.98), 0.028)
+    for k in range(5):
+        box(WOODT("wall", "5d3d2b", 2.2), -1.2, -0.18, 0.95, 0.99, 0.02 + k * 0.1, 0.11 + k * 0.1, 0.004)
+        if k < 4:
+            box(WOODT("wall", "5d3d2b", 2.2), -1.24, -1.2, 0.0, 0.95, 0.02 + k * 0.1, 0.11 + k * 0.1, 0.004)
+    roofz = lambda u: 1.0 + 0.17 * math.sin(math.pi * min(1, max(0, u))) ** 0.8
+    for k in range(9):
+        u0, u1 = k / 9, (k + 1) / 9
+        x0, x1 = -1.36 + 1.34 * u0, -1.36 + 1.34 * u1
+        o = box(WOODT("roof", "7a5034", 2.2), x0, x1 + 0.012, -0.14, 1.1, roofz(u0 + 0.05) - 0.02, roofz(u0 + 0.05) + 0.025, 0.004)
+        o.rotation_euler = (0, -math.atan2(roofz(u1) - roofz(u0), x1 - x0), 0)
+    tube(wale, [(-1.38 + 1.38 * k / 20, -0.14, roofz(k / 20) - 0.03) for k in range(21)], 0.035)
     cyl(wale, (-0.62, 0.42, 0.25), 0.045, 0.5)
     whl = (-0.62, 0.34, 0.55)
     bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.022, location=whl, rotation=(math.radians(90), 0, 0))
@@ -563,8 +581,10 @@ def build_frame():
     rib = mat("hoserib", "8a4c30")
     one(*[ball(rib, (p[0], 0.45, p[1]), 0.052, (0.5, 1, 1)) for p in hose[1:-1:2]])
     point((bx, 0.1, 1.8), 8.0, (1.0, 0.6, 0.3), 0.2)
+    for o in [o for o in bpy.context.scene.objects if o not in before]:
+        o.location.y += BACK
     # Her propeller and rudder at the stern.
-    hub = (-1.5, -0.12, -0.85)
+    hub = (-1.5, -0.12, -0.5)
     cyl(DARK(), (hub[0] + 0.14, hub[1], hub[2]), 0.07, 0.36, "X"); ball(BRASS(), (hub[0] - 0.08, hub[1], hub[2]), 0.075)
     for k in range(3):                              # turned a little toward you, as in her painting
         a = k * 2.094 + 0.4
@@ -572,8 +592,8 @@ def build_frame():
         o.rotation_euler = (a, 0, math.radians(-40))
         o.location = (hub[0] - 0.06 + math.cos(a) * 0.0 - math.sin(math.radians(40)) * math.sin(a) * -0.0, hub[1], hub[2])
         o.location = Vector(o.location) + o.rotation_euler.to_matrix() @ Vector((0, 0, 0.27))
-    cloth(fin, (-1.12, -0.1, -1.72), (-0.72, -0.1, -1.98), (-0.95, -0.1, -2.62), (-1.38, -0.1, -2.5), 0.02, 0.02, 0.2)
-    rod(wale, (-1.2, -0.12, -1.66), (-0.62, -0.12, -2.04), 0.026); rod(wale, (-1.05, -0.12, -1.7), (-1.0, -0.12, -2.58), 0.02)
+    cloth(fin, (-1.12, -0.1, -0.86), (-0.6, -0.1, -1.18), (-0.85, -0.1, -1.95), (-1.32, -0.1, -1.8), 0.02, 0.02, 0.2)
+    rod(wale, (-1.2, -0.12, -0.8), (-0.5, -0.12, -1.24), 0.03); rod(wale, (-0.95, -0.12, -0.95), (-1.05, -0.12, -1.92), 0.022)
     key(1.9)
 
 

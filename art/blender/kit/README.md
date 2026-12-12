@@ -71,3 +71,23 @@ The weakest shapes were modelled again:
 
 Beside the Second Wind she now reads as the same kind of ship. What's still plainer: the wheelhouse is a flat board
 on two posts, the deck is nearly edge-on and bare, the ropes have no knots, and the boiler's fire door is crude.
+
+## The painted hull, with the game's own rooms (2026-12-12)
+
+Steve pointed out that the rooms are already painted (`prototypes/playable-ship/pictures/rooms/`, each 220 x 200, the
+size of a cell). So the Blender rooms are only stand-ins now, and the kit's job is the hull. How a hull is made:
+
+1. `kit.py` models her. This one is slimmer than before, with a deck you look down onto and a real wheelhouse.
+2. `assemble.py` puts her together, then `paint_hull.py layout` draws a beam grid on her, puts painted rooms in it and
+   lays it all on magenta.
+3. Gemini paints that once (`prompt_hull.txt`, the layout first and the Second Wind second). It kept every part where
+   the layout had it, in both takes.
+4. `paint_hull.py cut` cuts her out, with her slots open, at the rooms' size of pixel. The beams and posts are part of
+   her painting, so a room is only seen through its slot, and any room fits any slot.
+
+`painted/` holds the takes. The ship uses `hull_take2.png` with the glass tank from `hull_take1.png`. The ladder is
+built from one rail and one rung of `ladder.png`, because Gemini drew the ladder far too wide.
+
+Still to fix: the far rail and the thin ropes have a few broken pixels, the deck has an orange patch of light by the
+tank even when the tank is empty, and a ladder hides part of the room behind it. Nothing here is in the game yet, so
+nothing is in `docs/licenses.md` yet.
