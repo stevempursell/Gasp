@@ -8811,9 +8811,24 @@ func _mate_check() -> void:
 	var hud: Control = game.hud
 	var mate: Node2D = game.mate
 	say(hud.settings.TALK[hud.settings.talk] == "only says what matters", "he starts out only saying what matters")
+	# Nobody uses the box until there's character dialogue for it.
 	hud.settings.talk = 0
 	await wait(1.0)
-	say(hud.is_talking(), "it has something to say when you start (%s)" % hud._shown)
+	say(not hud.is_talking() and not hud.said.is_empty(), "nobody talks from the box when you start, and it's in the logbook")
+	hud.say("Some news.")
+	hud.alert("Look out!")
+	await wait(0.3)
+	say(not hud.is_talking() and hud._waiting.is_empty() and hud.said[-1] == "Look out!", "not for news, and not for danger")
+	say(mate.face() in ["alarm", "blink"], "but his eye goes amber for danger")
+	hud.tell("Ping. Nothing out there.")
+	await wait(0.2)
+	say(hud._no_left > 0.0 and hud._no_calm and not hud.is_talking(), "what you've just used answers beside you")
+	await shot("answer")
+	# The rest is how the box works once it's wanted.
+	hud.dialogue = true
+	hud.say("It's good to be aboard.")
+	await wait(0.2)
+	say(hud.is_talking(), "with dialogue on, the box is used")
 	await shot("start")
 	await run_to(Ship.HELM.x + 60.0, 20.0)
 	await wait(1.5)
@@ -8903,11 +8918,9 @@ func _mate_check() -> void:
 	hud.toggle_logbook()
 	hud.show_settings("menu")
 	await wait(0.3)
-	say(hud._settings_panel.visible, "how much it says is in the settings")
+	say(hud._settings_panel.visible and not hud._setting_rows.has("talk"), "there's no setting for how much he says while he says nothing")
 	await shot("settings")
-	hud._change_setting("talk", 1)
-	say(hud.settings.talk == 1, "and choosing there changes it")
-	hud._change_setting("talk", -1)
+	hud.dialogue = false
 
 
 func _demo_mate() -> void:

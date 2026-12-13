@@ -337,11 +337,15 @@ func has_alert() -> bool:
 
 # --- What you're told ---
 #
-# Nothing sits at the bottom of the screen any more. There are four ways of being told something:
+# The box with a face in it is for character dialogue, and none is written yet, so nobody uses it (Steve, 2026-12-13).
+# Until then `dialogue` is off, and what goes through say(...) is kept in the logbook, or shown inside an open menu.
+# Danger shows on the gauges and in the robot's eye. The ways of being told something:
 #   no(...)               You can't do that: a few words beside the thing, and a shake.
+#   tell(...)             The answer to something you just used, like the sonar: the same, without the shake.
 #   say(..., "done")      You just did that. You saw it happen, so it's only kept, not shown.
-#   say(..., "danger")    The robot says it at once, in front of anything else it had to say.
-#   say(...) or "chat"    News, and tips. The robot says them in turn, and "chat" goes first when it's asked to say less.
+# With dialogue on:
+#   say(..., "danger")    Said at once, in front of anything else waiting.
+#   say(...) or "chat"    News, and tips. They're said in turn, and "chat" goes first when it's asked to say less.
 
 ## The robot's about to speak: "calm", "happy" or "alarm", and whether it's been asked not to say this one out loud.
 signal spoke(mood: String, quiet: bool)
@@ -358,6 +362,11 @@ const STALE: Dictionary[String, float] = {"chat": 4.0, "news": 14.0, "danger": 6
 ## He leaves this long between one thing and the next, unless it's danger, so he's never chattering away.
 const HUSH := 5.0
 var _hush: float = 0.0
+## Whether anybody may use the box at the bottom. Off until the characters have something written to say.
+var dialogue: bool = false
+## What an open menu has to say about what you just did in it.
+var _reply: String = ""
+var _reply_left: float = 0.0
 ## You're off the ship and he isn't, so he only shouts if you're in danger. The rest is in the logbook.
 var away: bool = false
 
@@ -372,6 +381,8 @@ var _said_clock: float = 0.0
 var _no: String = ""
 var _no_left: float = 0.0
 var _no_age: float = 0.0
+## It's an answer, not a refusal, so it doesn't shake and isn't red.
+var _no_calm: bool = false
 
 
 func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
@@ -382,7 +393,10 @@ func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
 		said.append(text)
 		if said.size() > KEPT:
 			said.pop_front()
-	var quiet: bool = settings.talk >= (1 if how == "chat" else 2)
+	if not dialogue and panel != null and panel.is_open():
+		_reply = text
+		_reply_left = clampf(1.4 + text.length() * 0.055, 2.4, 8.0)
+	var quiet: bool = not dialogue or settings.talk >= (1 if how == "chat" else 2)
 	if away and how != "danger":
 		return
 	if quiet:
@@ -420,7 +434,21 @@ func no(text: String) -> void:
 	_no = text
 	_no_left = clampf(1.0 + text.length() * 0.05, 1.8, 4.5)
 	_no_age = 0.0
+	_no_calm = false
 	refused.emit()
+
+
+## The answer to something you just used: a few words by it, for as long as they take to read.
+func tell(text: String) -> void:
+	_message = text
+	_no = text
+	_no_left = clampf(1.4 + text.length() * 0.055, 2.4, 9.0)
+	_no_age = 0.0
+	_no_calm = true
+	if said.is_empty() or said[-1] != text:
+		said.append(text)
+		if said.size() > KEPT:
+			said.pop_front()
 
 
 ## Splits something long where its sentences end.
@@ -456,7 +484,11 @@ func is_talking() -> bool:
 
 ## The words for a menu that's open, which shows them inside itself.
 func _words_now() -> String:
-	return _no if _no_left > 0.0 else (_shown if _message_left > 0.0 else "")
+	if _no_left > 0.0:
+		return _no
+	if _reply_left > 0.0:
+		return _reply
+	return _shown if _message_left > 0.0 else ""
 
 
 ## Who's talking: the robot's picture in a cog, its name, and what it says. The box only comes up while there's
@@ -529,13 +561,16 @@ func _draw_no() -> void:
 	w += SIDE * 2.0
 	var at: Vector2 = grab_at if grab_at != Vector2.INF else Vector2(grab_avoid.get_center().x, grab_avoid.position.y - 8.0)
 	var box: Rect2 = _make_room(Rect2(at.x - w * 0.5, at.y - h - 6.0, w, h))
-	box.position.x += sin(_no_age * 46.0) * 7.0 * exp(-_no_age * 8.0)
-	_round_box(box, Color(0.27, 0.12, 0.11, 0.9 * fade), 6)
+	if _no_calm:
+		_round_box(box, Color(0.10, 0.13, 0.18, 0.92 * fade), 6)
+	else:
+		box.position.x += sin(_no_age * 46.0) * 7.0 * exp(-_no_age * 8.0)
+		_round_box(box, Color(0.27, 0.12, 0.11, 0.9 * fade), 6)
 	texts.append(Rect2(box.position + Vector2(SIDE, TOP), box.size - Vector2(SIDE, TOP) * 2.0))
 	box_of_text.append(box)
 	var y: float = box.position.y + TOP
 	for row: String in rows:
-		draw_string(_font, Vector2(box.get_center().x - _text_width(row, 16) * 0.5, y + _font.get_ascent(16)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd9c9", fade))
+		draw_string(_font, Vector2(box.get_center().x - _text_width(row, 16) * 0.5, y + _font.get_ascent(16)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(PAPER if _no_calm else Color("ffd9c9"), fade))
 		y += line_h + 5.0
 
 
@@ -568,6 +603,7 @@ func new_run() -> void:
 	_shown = ""
 	_message_left = 0.0
 	_no_left = 0.0
+	_reply_left = 0.0
 	_warned.clear()
 	_alert_left = 0.0
 	_end_title = ""
@@ -776,7 +812,7 @@ func _build_settings() -> void:
 	list.add_theme_constant_override("separation", 5)
 	_settings_panel.add_child(list)
 	_label(list, "Settings", 28, Color("e8cf9a"))
-	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"]]]:
+	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"] if dialogue else ["steady"]]]:
 		var head: Label = _label(list, group[0], 17, Color("e9b84e"))
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key: String in group[1]:
@@ -1062,6 +1098,7 @@ func _process(dt: float) -> void:
 			if _message_left <= 0.0:
 				_next_said()
 		_no_left = maxf(0.0, _no_left - real)
+		_reply_left = maxf(0.0, _reply_left - real)
 		for gauge: String in _warned:
 			_warned[gauge] = maxf(0.0, _warned[gauge] - real)
 		_alert_left = maxf(0.0, _alert_left - real)

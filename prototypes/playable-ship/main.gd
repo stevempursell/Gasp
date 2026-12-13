@@ -1087,7 +1087,7 @@ func _update_mate(dt: float) -> void:
 		_same_step = 0.0
 	elif not at_wheel:
 		_same_step += dt
-	if _same_step > T.MATE_HELPS and _helped != step and step != "" and not hud.is_talking():
+	if hud.dialogue and _same_step > T.MATE_HELPS and _helped != step and step != "" and not hud.is_talking():
 		_helped = step
 		hud.say(step, 6.0, "chat")
 
@@ -1643,7 +1643,7 @@ func _on_refit() -> void:
 		return
 	var miss: String = grow_missing()
 	if miss != "":
-		hud.say("These are plans for a bigger ship, built from this wreck. You still need %s." % miss, 6.0)
+		hud.no("These are plans for a bigger ship, built from this wreck. You still need %s." % miss)
 		_sounds.play("knock", 0.4, 0.7)
 		return
 	# Once your hands have finished with the board, so nothing's half-held when the ship changes under you.
@@ -2042,7 +2042,7 @@ func _on_city(key: String) -> void:
 	if s.is_empty():
 		return
 	if not City.is_open(s, World.open):
-		hud.say(String(s["shut"]), 6.0)
+		hud.no(String(s["shut"]))
 		return
 	match key:
 		"chandler", "kettle":
@@ -2062,9 +2062,9 @@ func _on_city(key: String) -> void:
 					mended += 1
 			_sounds.play("clang", 0.6, 1.2)
 			if mended == 0:
-				hud.say("The shipwright looked her over, and there's nothing to mend.", 5.0)
+				hud.no("There's nothing to mend")
 			else:
-				hud.say("%s mended, and the city's paying." % ("One break" if mended == 1 else "%d breaks" % mended), 6.0)
+				hud.tell("%s mended, and the city's paying." % ("One break" if mended == 1 else "%d breaks" % mended))
 		"fuel":
 			var full: bool = flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5)
 			# The station's own tanks go down by what she takes.
@@ -2112,7 +2112,7 @@ func _cast_off(forced: bool = false) -> void:
 		return
 	if not forced and World.open and hold_used() > hold_space() + 0.01:
 		_sounds.play("click", 0.5, 0.8)
-		hud.say("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())], 7.0)
+		hud.no("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())])
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -2700,7 +2700,7 @@ func load_crates(rows: Array) -> void:
 func _on_continue() -> void:
 	restart()
 	if not Save.load_into(self, save_file):
-		hud.say("I couldn't read the saved voyage, so this is a new one.", 6.0)
+		hud.tell("The saved voyage couldn't be read, so this is a new one.")
 	else:
 		hud.say("You're back! The logbook's on %s if you've forgotten where we were." % hud.word_for("logbook"), 5.0)
 	get_tree().paused = false
@@ -3563,7 +3563,7 @@ func _on_room(slot: int) -> void:
 		_ping()
 		return
 	var best: String = "" if String(r["class"]) == Ship.BEST_CLASS else " " + String(room["better"])
-	hud.say("%s. %s%s" % [Modules.words(String(r["room"]), String(r["class"])), room["does"], best], 7.0)
+	hud.tell("%s. %s%s" % [Modules.words(String(r["room"]), String(r["class"])), room["does"], best])
 
 
 ## The room whose screen is open, by its place in her list.
@@ -3794,9 +3794,9 @@ func _ping() -> void:
 		var mins: int = maxi(1, int(round(float(p["life"]) / 60.0)))
 		bits.append("%s, %s and %s, with about %d %s before she's gone" % [p["name"], side, below, mins, "minute" if mins == 1 else "minutes"])
 	if bits.is_empty():
-		hud.say("Ping. Nothing out there yet but weather.", 5.0)
+		hud.tell("Ping. Nothing out there yet but weather.")
 	else:
-		hud.say("Ping. " + _capital("; ".join(bits)) + ".", 9.0)
+		hud.tell("Ping. " + _capital("; ".join(bits)) + ".")
 
 
 # --- Trade: selling goods in the city and at the rafts, and buying the rafts' goods cheap ---

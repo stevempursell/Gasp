@@ -9,17 +9,19 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Source:** Square One lessons, 2026-11.
 
 ### Nothing goes in a block at the bottom of the screen
-- **Why:** Steve doesn't like one always being there (2026-12-12), so the little robot does the talking.
+- **Why:** Steve doesn't like one always being there (2026-12-12), and the box that replaced it is being kept for character dialogue.
 - **How to apply:** in the Godot game, every message is one of these. Something you can't do is `hud.no("The tank's full")`,
   a few words with no full stop, beside the thing. Something you just did is `"done"`, which isn't shown because you saw
-  it happen. Danger is `"danger"`, with `hud.warn()` if there's a gauge for it. News is plain `hud.say()`, and tips are
-  `"chat"`. The robot says the last three, so write them as something it would say to you: "we" and "our", one thought at
-  a time, and short enough to read while you're busy.
-- **He mustn't be a nuisance** (Steve, 2026-12-12: "a little obnoxious"). P4.RR.0T never leaves the ship, starts out only
-  saying what matters, leaves a gap between one thing and the next, and off the ship only shouts if you're in danger.
-  Don't add a line unless the player would miss it.
-- **His words come up in a framed box** (Steve's HUD picture, 2026-12-13) with his face and name, bottom middle. It's only
-  there while he's talking and goes again afterwards, so it never becomes the block Steve didn't want.
+  it happen. The answer to something you just used, like the sonar, is `hud.tell()`, beside the thing. Danger is
+  `"danger"`, with `hud.warn()` if there's a gauge for it. News is plain `hud.say()`, and tips are `"chat"`. The last
+  three only go in the logbook for now, so anything the player can't do without has to show on the ship, a gauge or the
+  "what's next" box as well.
+- **Nobody uses the framed box until there's character dialogue written for it** (Steve, 2026-12-13), P4.RR.0T included.
+  It's `hud.dialogue`, which is off. Don't turn it on to get a message seen.
+- **He mustn't be a nuisance** (Steve, 2026-12-12: "a little obnoxious"). P4.RR.0T never leaves the ship. He says nothing
+  for now: he goes to what's broken and shines his lamp on it, and his eye goes amber for danger.
+- **The framed box** (Steve's HUD picture, 2026-12-13) has the speaker's face and name, bottom middle. It should only be
+  there while somebody's talking, so it never becomes the block Steve didn't want.
 
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.
