@@ -31,6 +31,8 @@ what was uploaded where.
   drop when you fill your ship, then slowly fill up again. Windows go on and off as people come and go, electricity
   crackles along the wires and out of the cracked pipes, and the shipwright's arms throw sparks while they weld. The
   steady view in the settings calms all of it down.
+- **The city's finished at the edges.** The two tallest buildings have proper tops now, and the street carries on past the
+  last building to a railing at the end, where you can walk out and look at the sky.
 - **Fixed:** the last cutting lesson taught you to cut class A rooms, and there weren't any to find. There are now, a long
   way out.
 - **Fixed:** townsfolk could stroll off the far end of the street and stand in mid-air.

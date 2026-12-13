@@ -4590,7 +4590,7 @@ func _demo_cityfx() -> void:
 	await shot("drawn-down")
 	await wait(2.0)
 	# Then along the rest of the town, and back from it.
-	var looks: Array[Array] = [["crystal", Vector2(880.0, -430.0), 1.25], ["east", Vector2(1330.0, -170.0), 1.25], ["west", Vector2(330.0, -230.0), 1.1], ["whole", Vector2(800.0, -120.0), 0.62]]
+	var looks: Array[Array] = [["crystal", Vector2(880.0, -430.0), 1.25], ["east", Vector2(1330.0, -170.0), 1.25], ["west", Vector2(330.0, -230.0), 1.1], ["end", Vector2(1780.0, -250.0), 1.0], ["whole", Vector2(900.0, -330.0), 0.5]]
 	for one: Array in looks:
 		game.look_fixed = dock + (one[1] as Vector2)
 		game.zoom_fixed = float(one[2])

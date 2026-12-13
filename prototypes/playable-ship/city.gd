@@ -15,12 +15,15 @@ const FLUE := "the Deep Flue"
 const AT := Vector2(62.0, 52.0)
 ## How the painting sits round the pier's end, and how far along you can walk.
 const PICTURE := Rect2(-12.9, -648.4, 1761.3, 983.0)
-const QUAY_RIGHT := 1734.0
+const QUAY_RIGHT := 1960.0
+## Painted on afterwards: the tops of the two tall buildings, and the east end of the street. Where each goes, in the
+## painting's own pixels. They sit behind it.
+const MORE: Dictionary[String, Rect2] = {"tops": Rect2(1240, -884, 1900, 1112), "east": Rect2(3480, 380, 1184, 1360)}
 ## The skyline behind: its foot is hidden by the waterfront, and it thins into haze at its edges.
 const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
 const REACH := Vector2(1100.0, 420.0)
-const BUBBLE := Rect2(-480.0, -1050.0, 2700.0, 1700.0)
+const BUBBLE := Rect2(-480.0, -1240.0, 2860.0, 1900.0)
 ## The upper districts, behind the street, put away for now (Steve, 2026-12-09): where each copy of the painting stands, whether it is turned round, and how far back it looks.
 const UPPER: Array[Dictionary] = []
 ## The pale far city behind is put away for now (Steve, 2026-12-09); the painting is kept.
@@ -58,6 +61,7 @@ var docked: bool = false
 ## How close the ship's bow is, for the line drawn to it while you haul in.
 var grappled: bool = false
 var _picture: Texture2D
+var _more: Dictionary[String, Texture2D] = {}
 var _skyline: Texture2D
 var _upper: Texture2D
 var _shaft: Texture2D
@@ -140,6 +144,8 @@ func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	if ResourceLoader.exists("res://pictures/city/city.png"):
 		_picture = load("res://pictures/city/city.png")
+	for key: String in MORE:
+		_more[key] = load("res://pictures/city/%s.png" % key)
 	if ResourceLoader.exists("res://pictures/city/skyline.png"):
 		_skyline = load("res://pictures/city/skyline.png")
 	if ResourceLoader.exists("res://pictures/city/shaft.png"):
@@ -360,6 +366,8 @@ func _draw_behind() -> void:
 	for n: int in 6:
 		var shade: float = pow(0.8, float(n))
 		_behind.draw_texture_rect(_shaft, Rect2(FLUE_AT.x - 98.5, 250.0 + float(n) * 633.0, 197.0, 634.0), false, Color(shade, shade, shade))
+	for key: String in MORE:
+		_behind.draw_texture_rect(_more[key], Rect2(on_page(MORE[key].position), MORE[key].size * PICTURE.size.x / PAGE), false)
 
 
 func _draw() -> void:
