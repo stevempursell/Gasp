@@ -31,6 +31,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M6 | Finer hull, balloon and deck parts, so a richer ship looks richer; burners, scoops and plating in classes on the ship you build | open |
 | M7 | Name your ship | open |
 | M8 | Laying your own pipe, parked until now for modular ships | open, for Steve to say |
+| M9 | The little robot says what used to be in the text block at the bottom, shows you what is broken and what to cut out, and can be told to say less | first version done (2026-12-12), check "mate". Open, for Steve: its name, and whether you start with it or find it broken on your first wreck |
 
 ## The open-sky progression (Steve approved the plan, 2026-12-10)
 

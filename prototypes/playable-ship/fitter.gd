@@ -67,6 +67,7 @@ func open(design: RefCounted, rooms: Array[String] = [], room: String = "") -> v
 	crated = rooms.duplicate()
 	hand = {}
 	note = ""
+	_frame = Rect2()
 	visible = true
 	if room in crated:
 		_unpack(room)
@@ -77,6 +78,7 @@ func open(design: RefCounted, rooms: Array[String] = [], room: String = "") -> v
 func _process(delta: float) -> void:
 	if visible:
 		_t += delta
+		_ease_frame(delta)
 		_over.queue_redraw()
 
 
@@ -104,20 +106,61 @@ func _changed(to: int = 0) -> void:
 	queue_redraw()
 
 
-## Fits all of her on the screen, with space to see the empty places round her while you hold something.
+## The part of the yard that's on screen. It's chosen when you come in, with space left round her for the places you could
+## build, and then it stays put, so picking things up and putting them down never moves her. If you build right up to its
+## edge it eases back a little, and it doesn't come in again until the next time you open the screen.
+var _frame := Rect2()
+var _frame_to := Rect2()
+
+
+## Everywhere she is, and everywhere the next room or a big balloon could go. "spare" is how many rooms' width to leave at
+## each end.
+func _needs_seen(spare: float) -> Rect2:
+	var b: Rect2 = _view.bounds()
+	var top: float = minf(b.position.y, base.top(base.first()) * CELL.y - CELL.y)
+	for at: float in [base.first() as float, base.last() + 1.0]:
+		top = minf(top, _view.balloon_rect("large", at).position.y)
+	var low: float = maxf(b.end.y, minf(_view.deep + CELL.y, (Design.DEEPEST + 1) * CELL.y))
+	var left: float = minf(b.position.x, _view.left - CELL.x * spare)
+	var right: float = maxf(b.end.x, _view.right + CELL.x * spare)
+	return Rect2(left, top, right - left, low - top)
+
+
 func _place() -> void:
 	_view.ship = base
 	_view.measure()
-	var b: Rect2 = _view.bounds()
-	if not hand.is_empty():
-		b = b.merge(Rect2(b.position.x, b.position.y - CELL.y * 0.8, b.size.x, 10.0))
-		b = b.merge(Rect2(_view.left - CELL.x, 0, _view.right - _view.left + CELL.x * 2.0, minf(_view.deep + CELL.y, (Design.DEEPEST + 1) * CELL.y)))
-		if hand["what"] == "balloon":
-			b = b.merge(Rect2(b.position.x, b.position.y - 260.0, b.size.x, 10.0))
+	if not _frame.has_area():
+		_frame = _needs_seen(1.6)
+		_frame_to = _frame
+	elif not _frame_to.encloses(_needs_seen(1.0)):
+		# Room for a couple more while it's at it, so a ship that's growing doesn't keep edging away from you.
+		var more: Rect2 = _needs_seen(2.5)
+		more.size.y = minf(more.size.y + CELL.y, maxf(more.size.y, (Design.DEEPEST + 1) * CELL.y - more.position.y))
+		_frame_to = _frame_to.merge(more)
+	_look_at_frame()
+
+
+func _look_at_frame() -> void:
 	var space := Rect2(30, 92, size.x - 50.0 - SIDE, size.y - 92.0 - SHELF - 20.0)
-	var z: float = minf(0.75, minf(space.size.x / b.size.x, space.size.y / b.size.y))
+	var z: float = minf(0.75, minf(space.size.x / _frame.size.x, space.size.y / _frame.size.y))
 	_view.scale = Vector2.ONE * z
-	_view.position = space.get_center() - b.get_center() * z
+	_view.position = space.get_center() - _frame.get_center() * z
+
+
+## Eases back to the bigger frame. What you can point at moves with her.
+func _ease_frame(delta: float) -> void:
+	if _frame.is_equal_approx(_frame_to):
+		return
+	var k: float = 1.0 - exp(-3.0 * delta)
+	_frame = Rect2(_frame.position.lerp(_frame_to.position, k), _frame.size.lerp(_frame_to.size, k))
+	if _frame.position.distance_to(_frame_to.position) + _frame.size.distance_to(_frame_to.size) < 1.0:
+		_frame = _frame_to
+	_look_at_frame()
+	_view.ship = base
+	_view.measure()
+	_find_spots()
+	_view.ship = _shown
+	_view.measure()
 
 
 func _on_screen(r: Rect2) -> Rect2:

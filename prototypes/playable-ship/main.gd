@@ -214,6 +214,11 @@ func _ready() -> void:
 		get_tree().quit())
 	hud.end_closed.connect(_carry_on)
 	hud.steady_chosen.connect(set_steady)
+	mate = Mate.new()
+	mate.sounds = _sounds
+	add_child(mate)
+	hud.spoke.connect(mate.speak)
+	hud.refused.connect(func() -> void: _sounds.play("knock", 0.22, 1.7))
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
 			checking = true
@@ -501,6 +506,11 @@ func restart() -> void:
 	player.crates = crates
 	_connect_player()
 	add_child(player)
+	mate.you = player.position
+	mate.facing = player.facing
+	mate.come()
+	_same_step = 0.0
+	_helped = ""
 	winch = Winch.new()
 	winch.flight = flight
 	winch.crates = crates
@@ -597,10 +607,12 @@ func set_steady(on: bool) -> void:
 
 
 ## Says something once per trip.
-func _tell(key: String, text: String, seconds: float = 5.0) -> void:
+func _tell(key: String, text: String, seconds: float = 5.0, how: String = "chat") -> void:
 	if not _told.has(key) and choice == "" and not hud.has_alert():
 		_told[key] = true
-		hud.say(text, seconds)
+		hud.say(text, seconds, how)
+		if key.begins_with("oxygen_") and how == "danger":
+			hud.warn("oxygen")
 
 
 func _connect_player() -> void:
@@ -624,7 +636,7 @@ func _connect_player() -> void:
 	player.line_caught.connect(func() -> void:
 		_sounds.play("rope", 0.6, 0.7)
 		_bump(0.3))
-	player.hauled_in.connect(func() -> void: hud.say("Your safety line pulled you back.", 2.2))
+	player.hauled_in.connect(func() -> void: hud.say("Got you! That's what the line's for.", 2.2, "chat"))
 
 
 func _set_gravity(dir: Vector2) -> void:
@@ -644,7 +656,7 @@ func _use_things(dt: float) -> void:
 	hands.step(dt, choice != "")
 	if at_wheel and choice == "":
 		if hands.steering.y > 0.15 and flight.tank < 0.05:
-			_tell("no_heat", "The tank's empty, so there's no heat to send to the balloons.", 4.0)
+			_tell("no_heat", "The tank's empty, so the balloons get nothing.", 4.0, "chat")
 		flight.steer(dt, hands.steering.x, hands.steering.y)
 		_step_choice(dt, hands.steering.x, hands.steering.y)
 	elif choice == "":
@@ -690,7 +702,7 @@ func _choose(what: String) -> void:
 	_choice_time = 0.0
 	_sounds.play("clunk", 0.9)
 	_sounds.play("bell", 0.6)
-	hud.say("You're heading for the new wreck." if what == "go" else "You're diving for more heat first.", 4.0)
+	hud.say("You're heading for the new wreck." if what == "go" else "You're diving for more heat first.", 4.0, "done")
 
 
 func _step_ending(dt: float) -> void:
@@ -757,7 +769,7 @@ func _physics_process(dt: float) -> void:
 			continue
 		if c.trembling():
 			rattle = maxf(rattle, 0.4 + 0.6 * c.strain)
-			_tell("slip", "The cargo's starting to slip, and you can tie it down if you get to it.", 4.0)
+			_tell("slip", "The cargo's slipping! Tie it down if you can get to it.", 4.0, "danger")
 		var fast: float = c.linear_velocity.length()
 		if c.supported:
 			moving += clampf((fast - 15.0) / 300.0, 0.0, 1.0) * sqrt(c.mass)
@@ -832,7 +844,7 @@ func _check_overboard(c: Crate, down: Vector2) -> void:
 			# Not now: this runs while the crates are being gone through.
 			_plans_drift_back.call_deferred(c)
 		elif choice == "":
-			hud.say("The %s went overboard, which at least makes the ship a bit lighter." % Crate.NAMES[c.kind], 3.0)
+			hud.say("There go the %s, over the side." % Crate.NAMES[c.kind], 3.0)
 
 
 ## Short messages when something changes. They say what happened, not what to do next.
@@ -847,7 +859,7 @@ func _step_story(dt: float) -> void:
 		if flight.charge > 0.6:
 			_sounds.play("click", 0.25 + 0.3 * flight.charge, randf_range(1.6, 2.4))
 	if flight.charge > 0.3:
-		_tell("static", "Your hair's standing up. That rough patch is charging the ship, and if you stay this close it'll strike her, so pull away.", 7.0)
+		_tell("static", "My antenna's tingling. Lightning's about to hit us, so get away from that dark cloud!", 7.0, "danger")
 	for hit: Dictionary in flight.just_struck:
 		_view.strike(hit["from"])
 		hud.flash = 1.0
@@ -857,16 +869,16 @@ func _step_story(dt: float) -> void:
 			"battery":
 				_bump(0.3)
 				_fx.sparkle(Vector2(0, -200), 18)
-				hud.say("The storm battery caught the lightning, and that's %d more heat in the tank." % int(hit["heat"]), 4.0)
+				hud.say("The storm battery caught that one! %d more heat in the tank." % int(hit["heat"]), 4.0)
 			"rod":
 				_bump(0.3)
 				_fx.sparkle(Vector2(0, -200), 10)
-				hud.say("Lightning struck the rod and ran off the keel. No harm done.", 3.5)
+				hud.say("That one hit the lightning rod, and no harm done.", 3.5, "chat")
 			_:
 				_bump(1.0)
 				_fx.splinters(Vector2(0, -160), 16, Color("dfe6ff"))
-				hud.alert("Lightning struck her! It knocked %d heat out of the tank, and another like that could break something." % int(T.STRIKE_HEAT), 5.0)
-				_tell("struck", "Lightning comes from the dark knots of cloud when you stay near one. A lightning rod makes it harmless, and a storm battery room turns it into heat.", 8.0)
+				hud.alert("We've been struck! That knocked %d heat out of the tank." % int(T.STRIKE_HEAT), 5.0)
+				_tell("struck", "It comes out of those dark knots of cloud. A lightning rod would stop it hurting us, and a storm battery would turn it into heat.", 8.0, "chat")
 	flight.just_struck.clear()
 	for p: int in flight.just_broke:
 		breaks += 1
@@ -881,43 +893,43 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
-		_tell("broken", "A broken part still works, only badly. Go to it and hold %s to mend it." % hud.word_for("mend"), 6.0)
+		_tell("broken", "I'll show you where. Hold %s beside it to mend it." % hud.word_for("mend"), 6.0, "news")
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
-		hud.alert("The scoop got knocked shut, so reel it all the way in and lower it again.", 4.5)
+		hud.alert("The scoop's been knocked shut! Reel it all the way in, then lower it again.", 4.5)
 	var hit: bool = flight.rough > 0.02
 	if hit and not _was_rough:
 		_sounds.play("boom", 0.5 + 0.4 * flight.rough, 0.7)
 		_bump(0.5)
-		_tell("rough", "You're in a rough patch, and if you stay in it too long something will break.", 5.0)
+		_tell("rough", "This is rough air. Stay in it and something will break.", 5.0, "danger")
 	_was_rough = hit
 	if hit:
 		_bump(flight.rough * dt * 4.0)
 	else:
 		_bump(flight.buffet * dt * 0.9)
 	if flight.flow_scoop > 0.1:
-		_tell("gathering", "The scoop has found a hot current, and flying along with it will fill the tank.", 4.5)
+		_tell("gathering", "There, that's a hot current. Follow it and the tank fills up.", 4.5, "chat")
 		gathered = true
 	elif flight.scoop_out >= 1.0 and not flight.scoop_shut and not gathered and flight.height > T.STORM_TOP:
-		_tell("too_high", "There's no hot air this high up, because the glowing currents are down in the storm.", 5.0)
+		_tell("too_high", "There's no hot air up here. It's all down in the storm.", 5.0, "chat")
 	if flight.flow_vent > 0.05 and flight.tank > flight.tank_holds() - 0.5:
-		_tell("vent", "The tank's full, so the extra heat is going out of the vent.", 4.5)
+		_tell("vent", "The tank's full, so the rest is blowing out of the vent.", 4.5, "chat")
 	if flight.flow_scoop < 0.01 and boiler_on_wreck() and gathered and flight.reach(World.at().x) > World.at().y + 2.0:
-		_tell("enough", "There's enough heat to reach the wreck now.", 5.5)
+		_tell("enough", "That's enough heat to reach the wreck.", 5.5, "news")
 	if boiler_on_wreck() and StormView.boiler_spot(flight).length() < 1900.0:
-		_tell("wreck", "You've found the wreck. Stop beside it and throw the line from the bow.", 6.0)
+		_tell("wreck", "There she is! Stop beside her and throw the line from the bow.", 6.0, "news")
 	if flight.tank < 0.05 and absf(flight.set_speed) > 0.1:
-		_tell("no_power", "The tank's empty, so the propeller has stopped and the ship is coasting.", 4.5)
+		_tell("no_power", "The tank's empty, so the propeller's stopped and we're coasting.", 4.5, "news")
 	if (at_wheel and flight.height > T.STORM_TOP + 4.0 and absf(flight.set_speed) > 0.5
 			and flight.parts.has(Flight.State.BROKEN) and absf(beacon_place().x - flight.x) > 110.0):
-		_tell("time", "The ship keeps going without you, so there's time to fix things.", 5.5)
+		_tell("time", "She'll keep going without you, so there's time to mend things.", 5.5, "chat")
 	if flight.tank < 0.05 and flight.in_storm() > 0.05 and flight.flow_scoop < 0.01:
-		_tell("floor", "The tank is empty, but the glowing clouds at the very bottom always have heat.", 6.0)
+		_tell("floor", "We're out of heat. There's always some right at the bottom, in the glowing clouds.", 6.0, "news")
 	if absf(rad_to_deg(flight.lean)) > 8.0 and flight.rough <= 0.0 and flight.boiler_built:
-		_tell("level", "The ship's tipping, and turning up the burner on the low side will level it.", 6.0)
+		_tell("level", "We're tipping. Turn up the burner on the low side.", 6.0, "chat")
 	if flight.tank < 8.0 and flight.flow_scoop_pipe > 0.05 and flight.flow_propeller > flight.flow_scoop_pipe:
-		_tell("hungry", "The propeller is using more heat than you're gathering, so you may want to stop it at the wheel.", 6.0)
+		_tell("hungry", "The propeller's burning heat faster than we're finding it.", 6.0, "chat")
 	var stock: String = flight.stores.describe()
 	if stock != _stores_was:
 		hud.show_stores(flight.stores)
@@ -931,18 +943,18 @@ func _step_story(dt: float) -> void:
 		_fx.splinters(flight.boiler_at + Vector2(0, -35), 16, Color("ffe9a0"))
 		if not next_seen:
 			if flight.tank > 0.5:
-				hud.say("The boiler's alight, so home is warmer and the ship is lighter and quicker.", 5.0)
+				hud.say("The boiler's alight. She'll be warmer now, and quicker.", 5.0)
 			else:
-				hud.say("The boiler's connected and it'll warm the ship once there's heat in the tank.", 5.0)
+				hud.say("The boiler's connected, so it only wants some heat in the tank.", 5.0)
 	_was_connected = on
 	_connected_for = _connected_for + dt if on else 0.0
 	if on and next_seen and _connected_for > 18.0 and not flight.pipes.pieces.any(func(p: Pipes.Piece) -> bool: return p.valve):
-		_tell("boiler_valve", "The boiler uses a little heat to stay warm, so when heat's short you can shut its door or a valve in its pipe.", 7.0)
+		_tell("boiler_valve", "The boiler burns a little heat all the time. Shut its valve if we run short.", 7.0, "chat")
 	if on and not next_seen and World.index == 0 and (flight.warmth >= flight.boiler_helps() * 0.8 or _connected_for > T.WARM_UP + 3.0):
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
-		hud.say("Another wreck has shown up ahead, and its beacon is on the dial.", 8.0)
+		hud.say("There's another wreck up ahead, and I've put her on the dial.", 8.0)
 
 
 func _step_mood(dt: float, storm: float) -> void:
@@ -1040,6 +1052,59 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("flash", flash)
 	_update_hud()
 	_update_prompts()
+	_update_mate(dt)
+
+
+# --- The little robot: it keeps you company, says what matters, and shows you where things are (mate.gd) ---
+
+const Mate := preload("res://mate.gd")
+var mate: Mate
+## How long you've had the same thing to do, and the last thing it helped with.
+var _same_step: float = 0.0
+var _step_was: String = ""
+var _helped: String = ""
+
+
+func _update_mate(dt: float) -> void:
+	mate.you = player.shown_position()
+	mate.facing = player.facing
+	mate.low_ceiling = player.in_hold
+	mate.look = signf(beacon_place().x - flight.x) if at_wheel and World.target >= 0 else 0.0
+	mate.show_at = Vector2.INF if at_city or choice != "" else _to_show()
+	mate.talking = hud.is_talking()
+	hud.mate_at = _screen(mate.position)
+	# It only tells you what to do if you've had the same thing to do for a good while, and then just the once.
+	var step: String = hud.objective
+	if step != _step_was:
+		_step_was = step
+		_same_step = 0.0
+	elif not at_wheel:
+		_same_step += dt
+	if _same_step > T.MATE_HELPS and _helped != step and step != "" and not hud.is_talking():
+		_helped = step
+		hud.say(step, 6.0, "chat")
+
+
+## What it wants you to see: what's broken on her, or the room worth having on a wreck.
+func _to_show() -> Vector2:
+	if on_wreck():
+		for c: Crate in _wreck_crates:
+			if not is_instance_valid(c) or c.gone() or not c.tag.begins_with("fixed-"):
+				continue
+			var m: Array = Modules.from_tag(c.tag)
+			if m.is_empty() or flight.cut_rank <= Modules.class_index(m[1]):
+				continue
+			if not Ship.in_wreck(c.position) or Ship.in_wreck(player.position):
+				return c.position
+			return Vector2(Ship.extra_ladder.x, -26.0)
+		return Vector2.INF
+	var best: Vector2 = Vector2.INF
+	for p: int in flight.parts.size():
+		if flight.broken(p):
+			var at: Vector2 = ship.part_point(p)
+			if best == Vector2.INF or at.distance_to(player.position) < best.distance_to(player.position):
+				best = at
+	return best
 
 
 ## Shows what's lit up, and what's happening to whatever's being held.
@@ -1181,7 +1246,7 @@ func _update_warnings() -> void:
 				best = to.length()
 				hud.pocket = to
 		if best < 34.0 and flight.height < T.STORM_TOP and not checking:
-			_tell("oxygen_seen", "That pale clearing in the cloud is a pocket of good air. Pull the lever by the tank over to oxygen and fly the scoop through it to fill the oxygen tank, then put the lever back for heat.", 10.0)
+			_tell("oxygen_seen", "See that pale patch in the cloud? That's good air. Pull the lever by the tank over to oxygen and fly the scoop through it, then put it back to heat.", 10.0, "chat")
 	if choice != "":
 		return
 	var screen: Rect2 = Rect2(Vector2.ZERO, get_viewport_rect().size)
@@ -1211,7 +1276,7 @@ func _update_warnings() -> void:
 		if not _warned.has(p):
 			_warned[p] = true
 			_sounds.play("thunder", 0.5, 0.8)
-			_tell("warn", "There's a rough patch ahead, and there's still time to steer around it.", 4.0)
+			_tell("warn", "There's rough air ahead, but there's time to go round it.", 4.0, "chat")
 	hud.warnings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["seconds"] < b["seconds"])
 	if hud.warnings.size() > 2:
 		hud.warnings.resize(2)
@@ -1335,7 +1400,7 @@ func _update_prompts() -> void:
 	hud.pipes_shown = Ship.HAS_BENCH and choice == ""
 	hud.pipes_have = [true, Ship.BAG_COUNT > 1, Ship.HAS_ENGINE, Ship.HAS_BENCH, flight.boiler_built]
 	if hud.pipes_shown and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
-		_tell("pipes_full", "The pipes can only carry so much, and the burners are going short while the %s is drawing heat. Shut its valve when you need to climb fast, and open it again after." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
+		_tell("pipes_full", "The %s is taking heat the burners want. Shut its valve when we need to climb fast." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
 	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()
 	if not spot.is_empty() and choice == "" and not hud.is_menu_open():
@@ -1463,7 +1528,7 @@ func _on_opened(c: Crate) -> void:
 		for k: String in c.contents:
 			bits.append("%d %s" % [c.contents[k], Crate.STORE_WORDS[k]])
 		var said: String = ", ".join(bits.slice(0, bits.size() - 1)) + " and " + bits[bits.size() - 1] if bits.size() > 1 else ("".join(bits) if not bits.is_empty() else "nothing at all")
-		hud.say("Somebody hid that strongbox out here a long time ago, and never came back for it. Inside were %s." % said, 7.0)
+		hud.say("Somebody hid that strongbox out here long ago and never came back for it. It had %s in it." % said, 7.0)
 		return
 	if c.kind >= Crate.Kind.BOILER:
 		# A strongbox belongs to the side wreck you're at, or else the earliest wreck whose page you haven't got yet.
@@ -1478,16 +1543,16 @@ func _on_opened(c: Crate) -> void:
 		Crate.Kind.BOILER:
 			hud.say("The boiler's in the stores now. Press %s when you've decided where it should go." % hud.word_for("build"), 5.0)
 		Crate.Kind.PLANS:
-			hud.say("Those were plans for a store room, and it's on the build list now.", 4.5)
+			hud.say("Plans for a store room! I've put it on the build list.", 4.5)
 		Crate.Kind.JUNK:
-			hud.say("The junk is scrap in the stores now, ready for the forge.", 4.0)
+			hud.say("The junk is scrap in the stores now.", 4.0, "done")
 		Crate.Kind.FINDS:
-			hud.say("The strongbox had papers and instruments in it, and the Blueprints at the forge can make use of them.", 6.0)
+			hud.say("Papers and instruments. The blueprints at the forge can use those.", 6.0)
 			_show_next()
 		Crate.Kind.TANK, Crate.Kind.PROPELLER, Crate.Kind.PLATES:
 			hud.say("You've got the %s now, and you can fit it from the inventory, which opens with %s." % [World.UPGRADES[Crate.NAMES[c.kind]]["name"], hud.word_for("inventory")], 6.0)
 		_:
-			hud.say("The %s are in the stores now, in the middle of the ship." % Crate.NAMES[c.kind], 3.5)
+			hud.say("The %s are in the stores now." % Crate.NAMES[c.kind], 3.5, "done")
 
 
 func _on_built(what: String) -> void:
@@ -1720,7 +1785,7 @@ func _grapple() -> void:
 	_view.hide_wreck = true
 	_sounds.play("clang", 0.5, 0.8)
 	_bump(0.15)
-	hud.say("The line's on and you're hauling the wreck alongside.", 4.0)
+	hud.say("The line's on, and the wreck's coming alongside.", 4.0, "done")
 
 
 ## While there's a line on the wreck, the two hulls move as one: the winch decides where the ship sits.
@@ -1781,30 +1846,33 @@ func _dock() -> void:
 	_sounds.play("thump", 0.5, 0.7)
 	_bump(0.3)
 	if World.open and World.place().get("island", false):
-		hud.say("You've tied up to %s. The lumps of iron ore make scrap for the yard and the amber crystals sell in the city. They're heavy, so mind how much you take." % World.place()["name"], 8.0)
+		hud.say("This is %s. The iron makes scrap and the amber crystals sell, but it's all heavy, so don't be greedy." % World.place()["name"], 8.0)
 		return
 	if World.open:
 		# Her logbook's in the wheelhouse: it goes in yours as soon as you're alongside.
 		_add_page(World.page_id())
 		var job: Dictionary = Jobs.job(String(World.place()["job"]))
 		if job.get("fetch", false):
-			hud.say("She's alongside. The sealed crate with %s's mark is on her deck, so carry it across, and keep an eye on your air while you're out there." % String(job.get("short", job["from"])), 7.0)
+			hud.say("The sealed crate with %s's mark is the one we want. Watch your air over there." % String(job.get("short", job["from"])), 7.0)
 			return
 		if job.get("type", "") == "plans":
-			hud.say("She's alongside, and the plans are in the long crate amidships. Carry them across, and the scrap if you can.", 7.0)
+			hud.say("The plans are in the long crate amidships. Grab the scrap too, if you can.", 7.0)
 			return
 		if job.get("type", "") == "module":
-			hud.say("She's alongside, and the %s is still whole. %s" % [Modules.named(String(job["room"][0]), String(job["room"][1])), _cut_words()], 7.0)
+			if not _wreck_crates.keys().any(func(c: Variant) -> bool: return is_instance_valid(c) and not c.gone() and c.tag.begins_with("fixed-")):
+				hud.say("Our crate's where we left it.", 5.0)
+				return
+			hud.say("The %s is still whole. Come on, I'll show you." % Modules.named(String(job["room"][0]), String(job["room"][1])), 7.0)
 			return
 	if World.open:
 		for row: Variant in World.salvage():
 			if String(row[0]) == "module":
 				var m: Array = [String(row[2]), String(row[3])]
 				var can: bool = flight.cut_rank > Modules.class_index(m[1])
-				hud.say("She's alongside, and there's a %s still whole %s. %s" % [Modules.named(m[0], m[1]), "on her deck" if below.is_empty() else "below deck",
-					_cut_words() if can else "You don't know how to cut one that good loose yet."], 7.0)
+				hud.say("There's a %s still whole %s! %s" % [Modules.named(m[0], m[1]), "on her deck" if below.is_empty() else "below deck",
+					"I'll show you." if can else "It's too good for us to cut loose yet, though."], 7.0)
 				return
-	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
+	hud.say("She's alongside. Help yourself, but watch your air.", 6.0)
 
 
 # --- The hold: everything aboard takes up space, and she can only carry so much ---
@@ -1873,7 +1941,7 @@ func _step_city(dt: float) -> void:
 		hands.city_close = not grappled and bow.x > -200.0 and bow.x < City.REACH.x and absf(bow.y) < City.REACH.y
 		_fend_off_city(off)
 		if hands.city_close and absf(flight.speed) < flight.full_speed() * 0.5:
-			_tell("city", "That's %s. Stop beside its pier and throw the line from the bow, and they'll haul you in." % City.NAME, 7.0)
+			_tell("city", "There's home. Stop beside the pier and throw the line from the bow.", 7.0)
 		return
 	hands.city_close = false
 	# Tied up or hauling in, she's right beside it. Out of reach it was hidden, so it has to be shown again here.
@@ -1919,7 +1987,7 @@ func _fend_off_city(off: Vector2) -> void:
 	else:
 		flight.height -= down / T.UNIT
 		flight.climb_speed = minf(flight.climb_speed, 0.0)
-	_tell("city_fender", "%s's fenders eased you off. Stop beside the pier and throw the line from the bow." % City.NAME, 6.0)
+	_tell("city_fender", "Careful! Stop beside the pier, and throw the line from the bow.", 6.0)
 
 
 func _grapple_city() -> void:
@@ -1931,7 +1999,7 @@ func _grapple_city() -> void:
 	_city.reset_physics_interpolation()
 	_sounds.play("clang", 0.5, 0.8)
 	_bump(0.15)
-	hud.say("The line's on the pier, and you're hauling in to %s." % City.NAME, 4.0)
+	hud.say("The line's on the pier.", 4.0, "done")
 
 
 ## Makes the ship and the pier one floor. Tying up does this, and so does opening a voyage saved at the pier.
@@ -1959,15 +2027,15 @@ func _dock_city() -> void:
 			if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
 				home.append(String(Jobs.job(key)["from"]))
 		if not home.is_empty():
-			hud.say("You're tied up at %s, with what %s asked for. Hand it in at the mission office." % [City.NAME, " and ".join(home)], 7.0)
+			hud.say("We've got what %s wanted. That's money waiting at the mission office." % " and ".join(home), 7.0)
 			save_now()
 			return
 	var crated: Crate = _loose_room()
 	if crated != null and not Modules.is_fitting(Modules.from_tag(crated.tag)[0]):
-		hud.say("You're tied up at %s. See the shipwright at her yard, or hold %s on the crate, to unpack the room you brought home." % [City.NAME, hud.word_for("grab")], 7.0)
+		hud.say("Home again. Take that crate to the shipwright, or hold %s on it, and you can choose where the room goes." % hud.word_for("grab"), 7.0)
 		save_now()
 		return
-	hud.say("You're tied up at %s. The air's good under its bubble, so take your mask off and go ashore." % City.NAME, 7.0)
+	hud.say("Back at %s. The air's good here, so you can take that mask off." % City.NAME, 7.0, "chat")
 	save_now()
 
 
@@ -1997,9 +2065,9 @@ func _on_city(key: String) -> void:
 					mended += 1
 			_sounds.play("clang", 0.6, 1.2)
 			if mended == 0:
-				hud.say("The shipwright walked her from bow to stern and found nothing that wants mending.", 5.0)
+				hud.say("The shipwright looked her over, and there's nothing to mend.", 5.0)
 			else:
-				hud.say("The yard's arms were over her before you'd finished asking. %s mended, and it's on the city's account." % ("One break is" if mended == 1 else "%d breaks are" % mended), 6.0)
+				hud.say("%s mended, and the city's paying." % ("One break" if mended == 1 else "%d breaks" % mended), 6.0)
 		"fuel":
 			var full: bool = flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5)
 			flight.tank = flight.tank_holds()
@@ -2008,11 +2076,11 @@ func _on_city(key: String) -> void:
 				flight.stale = 0.0
 			_sounds.play("clunk", 0.6, 0.9)
 			if full:
-				hud.say("Her tanks are full already.", 3.5)
+				hud.no("Her tanks are full")
 			elif Flight.AIR_HOLDS > 0.0:
-				hud.say("They've filled her heat tank straight from %s, and topped up the oxygen from the bubble." % City.FLUE, 6.0)
+				hud.say("Both tanks filled.", 6.0, "done")
 			else:
-				hud.say("They've filled her heat tank straight from %s. Nobody here will say what burns at the bottom of it." % City.FLUE, 6.0)
+				hud.say("Heat tank filled.", 6.0, "done")
 	save_now()
 
 
@@ -2024,7 +2092,7 @@ func _leave_city() -> void:
 	_city.set_docked(false)
 	_city.grappled = false
 	flight.set_speed = 0.0
-	hud.say("You've cast off from %s." % City.NAME, 3.5)
+	hud.say("You've cast off from %s." % City.NAME, 3.5, "done")
 
 
 ## Lets the wreck go. Anything left on its deck stays with it. She won't go with more aboard than her hold takes,
@@ -2037,8 +2105,7 @@ func _cast_off(forced: bool = false) -> void:
 		return
 	if not forced and World.open and hold_used() > hold_space() + 0.01:
 		_sounds.play("click", 0.5, 0.8)
-		hud.say("She's too full to cast off: there's %s aboard and her hold takes %s. Leave something on %s's deck, or throw some of the stores over the side from your inventory." % [
-			_crates_word(hold_used()), _crates_word(hold_space()), "the island" if World.place().get("island", false) else "the wreck"], 7.0)
+		hud.say("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())], 7.0)
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -2057,7 +2124,7 @@ func _cast_off(forced: bool = false) -> void:
 	_wreck.visible = false
 	_view.hide_wreck = false
 	flight.set_speed = 0.0
-	hud.say("You've cast off and the wreck is drifting free.", 3.5)
+	hud.say("You've cast off.", 3.5, "done")
 
 
 ## Where the boiler went, and what that means.
@@ -2215,7 +2282,7 @@ func _show_next() -> void:
 		next_seen = true
 		_reveal = 9.0
 		_sounds.play("bell", 0.7, 1.2)
-		hud.say("A new beacon has come up for %s. %s" % [World.next_place()["name"], World.next_place()["found"]], 8.0)
+		hud.say("There's a new beacon, for %s. %s" % [World.next_place()["name"], World.next_place()["found"]], 8.0)
 	save_now()
 
 
@@ -2241,15 +2308,15 @@ func _step_air(dt: float) -> void:
 	hud.air_tank = flight.air_tank / flight.air_holds() if Flight.AIR_HOLDS > 0.0 else -1.0
 	hud.air_tank_filling = flight.flow_air > 0.05
 	if flight.flow_filter > 0.05:
-		_tell("filter_room", "The filter room's scrubbing the foul air from its tank into good air for your oxygen. It burns a little heat as it goes.", 8.0)
+		_tell("filter_room", "The filter room's cleaning up that foul air for us to breathe. It burns a little heat to do it.", 8.0, "chat")
 	if flight.flow_foul > 0.05:
-		_tell("foul_tank", "Her foul air tank, the green one in the tank room with the glass down its front, is catching the foul air before it reaches your oxygen. It's heavy stuff, so it weighs her down, but the chemists in the city pay well for it, and a filter room would scrub it into air you can breathe. You can vent it over the side from the inventory.", 10.0)
+		_tell("foul_tank", "The foul air's going into its own tank, the green one. It's heavy, but the chemists in the city pay well for it.", 10.0)
 	if flight.foul_holds() > 0.0 and flight.foul >= flight.foul_holds() - 0.01 and flight.scoop_to == 1 and flight.storm.foul_at(flight.scoop_at().x, flight.scoop_at().y) > 0.05:
-		_tell("foul_full", "Her foul air tank's full, so the foul air's getting into your oxygen now. Get the scoop out of the green, or vent the tank.", 7.0)
+		_tell("foul_full", "The foul air tank's full, and it's getting into our oxygen! Get the scoop out of the green.", 7.0, "danger")
 	if flight.flow_ember > 0.05:
-		_tell("ember_tank", "Ember gas is filling her ember tank, the copper one in the tank room, and you can see it rise in its glass. Crank the burner all the way up and it burns for a hard climb, or sell what you don't use to the chandler.", 9.0)
+		_tell("ember_tank", "That's ember gas going into its own tank. Turn the burner all the way up and it burns for a hard climb, or the chandler will buy it.", 9.0, "chat")
 	if flight.boost > 0.5:
-		_tell("ember_boost", "The burner's roaring rose with ember gas, and she's climbing hard while it lasts.", 6.0)
+		_tell("ember_boost", "Ember gas! Hold on!", 6.0, "chat")
 	_ember_glow(dt)
 	hud.air_stale = flight.stale > T.STALE_FREE
 	hud.scoop_to = flight.scoop_to if Flight.AIR_HOLDS > 0.0 else -1
@@ -2276,15 +2343,15 @@ func _step_air(dt: float) -> void:
 		tanked = false
 		indoors = false
 		from = "Diving helmet" if helmet else "Storm mask"
-		_tell("oxygen_out", "The oxygen tank is empty. There's good air in the pale pockets down in the storm: pull the lever by the tank over to oxygen and fly the scoop through one.", 9.0)
+		_tell("oxygen_out", "The oxygen tank's empty! There's good air in the pale patches down in the storm. Pull the lever by the tank over to oxygen, and fly the scoop through one.", 9.0, "danger")
 	elif tanked:
 		flight.air_tank = maxf(0.0, flight.air_tank - dt * flight.stale_cost())
 		if flight.in_storm() > 0.02 and World.index == 0:
-			_tell("oxygen_start", "You're breathing from her oxygen tank, the pale bar under the heat. Nothing up top refills it, only the pale pockets of good air down here in the storm.", 8.0)
+			_tell("oxygen_start", "We're breathing from her oxygen tank now, the pale bar under the heat. Only those pale patches in the storm will fill it up again.", 8.0, "chat")
 		if flight.air_tank < flight.air_holds() * T.AIR_TANK_LOW:
-			_tell("oxygen_low", "The oxygen tank is getting low. There's good air in the pale pockets down in the storm: pull the lever by the tank over to oxygen and fly the scoop through one.", 9.0)
+			_tell("oxygen_low", "The oxygen's getting low! Pull the lever by the tank over to oxygen, and fly the scoop through a pale patch in the storm.", 9.0, "danger")
 		if flight.stale > 0.6:
-			_tell("oxygen_stale", "The air tastes of smoke. Heat has got into the oxygen tank, and it'll clear if you keep the scoop out of the hot currents while its valve is on oxygen.", 8.0)
+			_tell("oxygen_stale", "The air tastes of smoke. We've scooped heat into the oxygen tank, and it'll clear if you keep out of the hot currents for a bit.", 8.0, "news")
 	hud.air_from = from
 	player.outside = not indoors
 	_blackout = maxf(0.0, _blackout - dt)
@@ -2302,13 +2369,13 @@ func _step_air(dt: float) -> void:
 		player.air = maxf(0.0, player.air - dt / (T.AIR_SECONDS * (T.HELMET_AIR if helmet else 1.0)))
 		if player.air < T.AIR_LOW and not _air_warned:
 			_air_warned = true
-			hud.say("Your %s is running low, so get inside where you can breathe." % ("helmet" if helmet else "mask"), 4.0)
+			hud.say("Your %s is nearly empty! Get back inside!" % ("helmet" if helmet else "mask"), 4.0, "danger")
 		if player.air <= 0.0 and not player.overboard and not player.hauling:
 			# Out of air: everything goes dark, and you come to on the cabin floor.
 			player.wake_at(Ship.WAKE_AT)
 			player.air = T.AIR_WAKE
 			_blackout = 2.5
-			hud.say("You blacked out, and came to inside, gasping.", 5.0)
+			hud.say("You blacked out out there, and I had to drag you in.", 5.0)
 	player.head_kind = 0 if indoors else (2 if helmet else 1)
 	hud.air = player.air
 	hud.air_shown = not indoors or player.air < 0.99
@@ -2408,7 +2475,7 @@ func _turn_aside(side: int) -> void:
 		_jobs_wait = 3.0
 		_sounds.play("bell", 0.5, 1.6)
 		if not _signal(side):
-			hud.say("You've come up beside %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+			hud.say("This is %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
 		save_now()
 		return
 	next_seen = false
@@ -2416,7 +2483,7 @@ func _turn_aside(side: int) -> void:
 	_told.erase("wreck")
 	_told.erase("enough")
 	_sounds.play("bell", 0.5, 1.6)
-	hud.say("You've reached %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+	hud.say("This is %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
 	save_now()
 
 
@@ -2498,7 +2565,7 @@ func _arrive() -> void:
 	_told.erase("wreck")
 	_told.erase("enough")
 	_sounds.play("bell", 0.6, 1.4)
-	hud.say("You've reached %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
+	hud.say("This is %s. %s" % [World.place()["name"], World.place()["found"]], 7.0)
 	save_now()
 
 
@@ -2626,9 +2693,9 @@ func load_crates(rows: Array) -> void:
 func _on_continue() -> void:
 	restart()
 	if not Save.load_into(self, save_file):
-		hud.say("The saved voyage couldn't be read, so this is a new one.", 6.0)
+		hud.say("I couldn't read the saved voyage, so this is a new one.", 6.0)
 	else:
-		hud.say("Welcome back. The logbook is on %s if you want a reminder of where you were." % hud.word_for("logbook"), 5.0)
+		hud.say("You're back! The logbook's on %s if you've forgotten where we were." % hud.word_for("logbook"), 5.0)
 	get_tree().paused = false
 
 
@@ -2644,7 +2711,7 @@ func new_voyage() -> void:
 	if not World.open:
 		return
 	_moor()
-	hud.say("The shipwright has sold you the %s on credit, and you owe her %s. The mission office along the boardwalk has work that pays." % [Marks.name_of(World.mark), OpenSky.money(flight.debt)], 9.0)
+	hud.say("She's ours! Well, once we've paid off the %s. The mission office along the boardwalk has work." % OpenSky.money(flight.debt), 9.0)
 
 
 ## Saves, then goes back to the title screen.
@@ -2775,7 +2842,7 @@ func _job_taken(key: String) -> void:
 	var id: int = World.add_job_place(j)
 	World.target = before
 	_aim(id)
-	hud.say("%s's beacon is on the dial now, %s." % [_capital(String(World.place()["name"])), _bearing(World.at())], 8.0)
+	hud.say("I've put %s on the dial, %s." % [String(World.place()["name"]), _bearing(World.at())], 8.0)
 
 
 func _job_done(key: String) -> void:
@@ -2809,9 +2876,9 @@ func _step_sky(dt: float) -> void:
 	# The first time the scoop's mouth is in foul air or ember gas, say what it is and what to do with it.
 	var mouth: Vector2 = flight.scoop_at()
 	if flight.storm.foul_at(mouth.x, mouth.y) > 0.2:
-		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, so keep the scoop out of it or swing its lever over to heat. A class C tank room or better has a tank of its own to catch it.", 9.0)
+		_tell("foul_air", "That green haze is foul air. Keep the scoop out of it while the lever's on oxygen, unless she has a class C tank room to catch it.", 9.0, "chat")
 	if flight.storm.grid.rich("ember", mouth.x, mouth.y) > 0.2:
-		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and what's left over fills an ember tank, if she has a class B tank room or better. Once you've drawn it all you'll have to come back later.", 9.0)
+		_tell("ember_gas", "That rose glow is ember gas, and it burns hotter than anything. Scoop it with the lever on heat.", 9.0, "chat")
 	# The one you've just finished with doesn't take the beacon back until you've been clear of her.
 	var done: Dictionary = World.live_place(_done_with)
 	if done.is_empty() or absf(done["at"].x - flight.x) > World.SIDE_NEAR + 5.0 or absf(done["at"].y - flight.height) > 30.0:
@@ -2822,13 +2889,13 @@ func _step_sky(dt: float) -> void:
 			var at: Vector2 = p["at"]
 			if int(p["id"]) != World.target and int(p["id"]) != _done_with and absf(at.x - flight.x) < World.SIDE_NEAR and absf(at.y - flight.height) < 25.0:
 				_aim(int(p["id"]))
-				hud.say("You've come up beside %s. %s" % [p["name"], p["found"]], 7.0)
+				hud.say("That's %s. %s" % [p["name"], p["found"]], 7.0)
 				break
 	var here: Dictionary = World.live_place(World.target)
 	if not here.is_empty():
 		var off: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)
 		if absf(off.x) < T.ARRIVE and absf(off.y) < 40.0:
-			_tell("reached_%d" % int(here["id"]), "You've reached %s. %s" % [here["name"], here["found"]], 7.0)
+			_tell("reached_%d" % int(here["id"]), "That's %s. %s" % [here["name"], here["found"]], 7.0, "news")
 		# Once you've what you came for and you're clear of her, the beacon turns for home or the next job.
 		var key: String = String(here["job"])
 		if absf(off.x) < World.SIDE_NEAR:
@@ -2841,7 +2908,7 @@ func _step_sky(dt: float) -> void:
 			if next != World.target:
 				_done_with = World.target
 				_aim(next)
-				hud.say("That's what you came for. The beacon's on %s now." % (City.NAME if next == 0 else String(World.place()["name"])), 6.0)
+				hud.say("That's what we came for. %s" % ("Home, then?" if next == 0 else "Next is %s." % String(World.place()["name"])), 6.0)
 	_save_wait -= dt
 	if _save_wait <= 0.0 and can_save():
 		save_now()
@@ -2864,43 +2931,43 @@ func _sky_objective() -> String:
 		return _module_step()
 	if at_city and docked:
 		if not ready.is_empty():
-			return "You've brought home what %s asked for. Hand it in at the mission office along the boardwalk." % " and ".join(ready)
+			return "Hand in what %s asked for at the mission office." % " and ".join(ready)
 		if plans > 0:
-			return "You've brought the %s's plans home. Show them to the shipwright at her yard, or hold %s on the crate, to see what she needs." % [Marks.name_of(plans), hud.word_for("grab")]
+			return "Show the %s's plans to the shipwright at her yard." % Marks.name_of(plans)
 		if waiting.is_empty():
-			return "Take a job from the mission office's board along the boardwalk, then cast off from the wheel."
-		return "You've promised %s. Cast off from the wheel when you're ready, and follow the beacon." % ", ".join(waiting)
+			return "Take a job at the mission office."
+		return "You've promised %s. Cast off from the wheel." % ", ".join(waiting)
 	if World.target == 0:
 		if not ready.is_empty() or plans > 0 or loose != null:
-			return "Head home to %s with what you've got. The beacon's pointing the way." % City.NAME
-		return "Head home to %s, where the mission office has work. The beacon's pointing the way." % City.NAME
+			return "Head home to %s with what you've got." % City.NAME
+		return "Head home to %s for more work." % City.NAME
 	var p: Dictionary = World.place()
 	var job: Dictionary = Jobs.job(String(p["job"]))
 	if p.get("random", false):
 		if docked:
-			return "Take what you can from %s before she sinks, keeping an eye on your air, then cast off at the bow." % p["name"]
+			return "Take what you can from %s, then cast off at the bow." % p["name"]
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
-		return "%s is sinking. Stop beside her and throw the line from the bow, or fly on." % _capital(String(p["name"]))
+		return "%s is sinking. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
 	if p.get("island", false):
 		if docked:
-			return "Carry the ore and crystals you want off %s, keeping an eye on your air and her weight, then cast off at the bow." % p["name"]
+			return "Carry what you want off %s, then cast off at the bow." % p["name"]
 		if grappled:
 			return "Hauling in to %s." % p["name"]
-		return "Stop beside %s and throw the line from the bow, or fly on." % p["name"]
+		return "Stop beside %s and throw the line, or fly on." % p["name"]
 	# A crate you've cut free, still over on the wreck.
 	if docked and loose != null and loose.position.x > Ship.DECK_RIGHT + 30.0:
 		return _module_step()
 	if docked:
 		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
-			return "Cross to %s and carry the sealed crate back aboard your ship, keeping an eye on your air." % p["name"]
+			return "Carry the sealed crate back from %s." % p["name"]
 		if job.get("type", "") == "plans" and plans == 0:
-			return "Cross over and carry the long crate of ship plans back aboard, keeping an eye on your air."
+			return "Carry the long crate of ship plans back aboard."
 		if job.get("type", "") == "module" and Jobs.to_fetch(flight, String(p["job"])):
 			return _module_step()
 		if job.get("type", "") == "bulk" and Jobs.missing(flight, String(p["job"])) != "":
-			return "Carry her junk crates aboard and hold %s on them to open them for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
-		return "You've what you came for. Cast off at the bow and head home to %s." % City.NAME
+			return "Carry her junk aboard and hold %s on it for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
+		return "Cast off at the bow and head home to %s." % City.NAME
 	if grappled:
 		return "Hauling %s alongside." % p["name"]
 	var short: bool = flight.reach(World.at().x) < World.at().y
@@ -2909,8 +2976,8 @@ func _sky_objective() -> String:
 		if step != "":
 			return step
 	if short:
-		return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
-	return "Follow the beacon to %s, then stop beside her and throw the line from the bow." % p["name"]
+		return "Dive into the storm for enough heat to reach %s." % p["name"]
+	return "Follow the beacon to %s, stop beside her and throw the line." % p["name"]
 
 
 ## Held on a crate that's kept whole.
@@ -2926,10 +2993,10 @@ func _on_sealed(c: Crate) -> void:
 		if at_city and docked:
 			_show_plans(to)
 			return
-		hud.say("They're the plans for the %s. She can only be built on the shipwright's slip, so bring them home to %s." % [Marks.name_of(to), City.NAME], 6.0)
+		hud.say("Plans for the %s! Only the shipwright can build her, so let's get them home." % Marks.name_of(to), 6.0)
 		return
 	var job: Dictionary = Jobs.job(c.tag.get_slice(":", 1))
-	hud.say("It's sealed with %s's mark, and it isn't yours to open. Carry it home and hand it in at the mission office." % String(job.get("short", job.get("from", "its owner"))), 6.0)
+	hud.no("It's sealed, and it belongs to %s" % String(job.get("short", job.get("from", "its owner"))))
 
 
 var _ember_wait: float = 0.0
@@ -2988,7 +3055,7 @@ func _plans_drift_back(c: Crate) -> void:
 			winch.salvage_left.append(i)
 	elif not (p["left"] as Array).has(i):
 		(p["left"] as Array).append(i)
-	hud.say("The plans went over the side, but the long crate's sealed tight and it floats. It'll drift back to %s, so you can fetch it again." % p["name"], 7.0)
+	hud.say("The plans went over the side! The crate floats, though, so it'll drift back to %s." % p["name"], 7.0, "danger")
 
 
 ## The ship plans you've brought with you, by the ship they're for, or 0.
@@ -3208,8 +3275,8 @@ func _cut_words() -> String:
 	if not Ship.extra_hold.has_area():
 		return "Hold %s on it to cut it free, then carry it across." % hud.word_for("grab")
 	if Ship.in_wreck(player.position):
-		return "Hold %s on the room that's still whole to cut it free, then carry the crate up the ladder." % hud.word_for("grab")
-	return "Climb down the ladder on her deck, hold %s on the room to cut it free, then carry its crate up and across." % hud.word_for("grab")
+		return "Hold %s on the lit room to cut it free." % hud.word_for("grab")
+	return "Climb down her ladder and hold %s on the lit room to cut it free." % hud.word_for("grab")
 
 
 ## What to do next with a room: cut it free, bring its crate home, or unpack it at the yard.
@@ -3223,13 +3290,13 @@ func _module_step() -> String:
 	var fit: Array = Modules.from_tag(c.tag)
 	var what: String = "fitting" if not fit.is_empty() and Modules.is_fitting(fit[0]) else "room"
 	if c.position.x > Ship.DECK_RIGHT + 30.0 and docked and not at_city:
-		return "Carry %s across to your ship, keeping an eye on your air." % ("the fitting" if what == "fitting" else "the crate")
+		return "Carry %s across to your ship." % ("the fitting" if what == "fitting" else "the crate")
 	if what == "fitting":
 		return "Hold %s on the %s to fit it in place of her own." % [hud.word_for("grab"), String(Modules.info(fit[0])["name"]).to_lower()]
 	if not at_yard():
-		return "The room's crated up until you reach a shipyard. Cast off at the bow and take it home to %s." % City.NAME
+		return "Cast off at the bow and take the room home to %s." % City.NAME
 	if World.mark == Marks.BUILT:
-		return "See the shipwright at her yard, or hold %s on the crate, to unpack the room and choose where it goes." % hud.word_for("grab")
+		return "Hold %s on the crate to unpack the room, or see the shipwright." % hud.word_for("grab")
 	if not player.in_hold and not Ship.in_hold(c.position):
 		return "Carry the crate down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
 	return "Hold %s on the crate to fit the room in one of her bays." % hud.word_for("grab")
@@ -3242,7 +3309,7 @@ func _cut_free(c: Crate) -> void:
 		return
 	var need: int = Modules.class_index(m[1]) + 1
 	if flight.cut_rank < need:
-		hud.say("That's a class %s room, and you don't know how to cut one that good loose without wrecking it yet." % Modules.class_word(m[1]), 6.0)
+		hud.no("You can't cut a class %s room loose yet" % Modules.class_word(m[1]))
 		return
 	c.tag = Modules.tag(m[0], m[1])
 	c.freeze = false
@@ -3261,9 +3328,9 @@ func _cut_free(c: Crate) -> void:
 	_fx.splinters(c.position, 10, Color("e0a060"))
 	_bump(0.25)
 	if Modules.is_fitting(m[0]):
-		hud.say("The %s is free. Carry it aboard and hold %s on it to fit it in place of her own." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
+		hud.say("That's the %s free. Get it aboard and hold %s on it to fit it." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
 	else:
-		hud.say("The %s is free and crated up. Carry it aboard and take it home, because only a shipyard can unpack it." % Modules.named(m[0], m[1]), 6.0)
+		hud.say("It's loose, and all crated up! Get it aboard, and the shipyard can unpack it.", 6.0)
 
 
 ## The fitting menu: which bay the room goes in.
@@ -3275,20 +3342,20 @@ func _show_install(c: Crate) -> void:
 		_show_fitting(c, m)
 		return
 	if not at_yard():
-		hud.say("There's a %s in there, and it can't be unpacked until you're at a shipyard. Take it home to %s." % [Modules.named(m[0], m[1]), City.NAME], 5.0)
+		hud.no("Only a shipyard can unpack this")
 		return
 	if World.mark == Marks.BUILT:
 		hands.let_go()
 		hud.show_fitter(Built.design, _crated_rooms(), "%s_%s" % [m[0], m[1]])
 		return
 	if Ship.ROOM_SLOTS.is_empty():
-		hud.say("The %s has no bays below deck to fit a room in." % Marks.name_of(World.mark), 5.0)
+		hud.no("She has no bays for a room")
 		return
 	if not Ship.in_hold(c.position):
-		hud.say("Carry it down the ladder below deck first, then set it down by the bay you want it in.", 5.0)
+		hud.no("Take it below deck first")
 		return
 	if Modules.class_index(m[1]) > Modules.class_index(Ship.BEST_CLASS):
-		hud.say("That's a class %s room, and the %s can only take up to class %s." % [Modules.class_word(m[1]), Marks.name_of(World.mark), Modules.class_word(Ship.BEST_CLASS)], 6.0)
+		hud.no("She can only take up to class %s" % Modules.class_word(Ship.BEST_CLASS))
 		return
 	_fitting_room = c
 	var rows: Array[Dictionary] = []
@@ -3333,9 +3400,9 @@ func _on_ship_changed(layout: RefCounted, bill: Dictionary) -> void:
 	_bump(0.35)
 	ship.queue_redraw()
 	if fitted.is_empty():
-		hud.say("The yard's finished with her.", 4.0)
+		hud.say("The yard's finished with her.", 4.0, "done")
 	else:
-		hud.say("The %s is part of her now. %s%s" % [Modules.named(fitted[0], fitted[1]), Modules.info(fitted[0])["does"], " The old room came out as %d scrap." % -cost if cost < 0 else ""], 7.0)
+		hud.say("She has a %s now. %s" % [Modules.named(fitted[0], fitted[1]), Modules.info(fitted[0])["does"]], 7.0)
 	_count_aboard()
 	save_now()
 
@@ -3379,13 +3446,13 @@ func _show_fitting(c: Crate, m: Array) -> void:
 	var kind: String = m[0]
 	var cls: String = m[1]
 	if not flight.fittings.has(kind):
-		hud.say("The %s has nowhere to fit a %s." % [Marks.name_of(World.mark), String(Modules.info(kind)["name"]).to_lower()], 5.0)
+		hud.no("There's nowhere on her for a %s" % String(Modules.info(kind)["name"]).to_lower())
 		return
 	if not Ship.aboard(c.position) or c.position.x > Ship.DECK_RIGHT + 30.0:
-		hud.say("Carry it aboard first.", 4.0)
+		hud.no("Carry it aboard first")
 		return
 	if Modules.class_index(cls) > Modules.class_index(Ship.BEST_CLASS):
-		hud.say("That's a class %s fitting, and the %s can only take up to class %s." % [Modules.class_word(cls), Marks.name_of(World.mark), Modules.class_word(Ship.BEST_CLASS)], 6.0)
+		hud.no("She can only take up to class %s" % Modules.class_word(Ship.BEST_CLASS))
 		return
 	_fitting_room = c
 	var old: String = String(flight.fittings[kind])
@@ -3422,9 +3489,7 @@ func _install_fitting() -> void:
 	_bump(0.3)
 	_fx.sparkle(c.position + Vector2(0, -30), 12)
 	ship.queue_redraw()
-	var info: Dictionary = Modules.info(m[0])
-	hud.say("The %s is on, and her old one came off as %d scrap. %s" % [Modules.named(m[0], m[1]), scrap,
-		info["better"] if Modules.FITTINGS_THAT_COUNT.has(m[0]) else "She looks the finer for it."], 7.0)
+	hud.say("That's the %s fitted, and %d scrap from the old one." % [Modules.named(m[0], m[1]), scrap], 5.0)
 	save_now()
 
 
@@ -3613,7 +3678,7 @@ func _step_random(dt: float) -> void:
 		else:
 			World.remove_place(int(p["id"]))
 		if near:
-			hud.say("%s has gone down into the storm, and whatever was aboard her went with her." % _capital(String(p["name"])), 6.0)
+			hud.say("%s has gone down, and everything aboard went with her." % _capital(String(p["name"])), 6.0)
 	if at_city or grappled or docked:
 		return
 	_random_wait -= dt
@@ -3632,7 +3697,7 @@ func _step_random(dt: float) -> void:
 	var h: float = clampf(flight.height + _rng.randf_range(-25.0, 10.0), T.STORM_TOP + 6.0, 95.0)
 	last_random = World.add_random_place(OpenSky.make_random(x, h, _rng))
 	if _has_room("sonar"):
-		hud.say("The sonar's picked up a wreck ahead, and she's going down.", 6.0)
+		hud.say("I can hear a wreck up ahead, and she's sinking. Quick, if we're going.", 6.0)
 
 
 ## The last wreck with no job that turned up, by its id.
@@ -3720,7 +3785,7 @@ func _step_trade(dt: float) -> void:
 			var r: Dictionary = OpenSky.RAFTS[i]
 			_raft = i
 			hands.raft_trade = "Trade with %s" % r["folk"]
-			hud.say("You've stopped beside %s. %s You can trade with them from your bow." % [r["name"], r["found"]], 8.0)
+			hud.say("These are %s. %s You can trade with them from the bow." % [r["name"], r["found"]], 8.0)
 			break
 
 
@@ -3820,7 +3885,7 @@ func _show_market(where: String, note: String = "") -> void:
 	hud.show_yard(line, rows)
 	hud.yard.title = _market_name(where)
 	hud.yard.note = note
-	_tell("trade_first", "Goods are bought and sold by the crate. They weigh her down while you carry them, so a full hold needs more heat to climb.", 7.0)
+	_tell("trade_first", "They buy and sell by the crate here. It's all heavy, so a full hold takes more heat to lift.", 7.0, "chat")
 
 
 func _first_up(text: String) -> String:
@@ -3893,15 +3958,17 @@ func _step_home(dt: float) -> void:
 	if _home_need <= 0.0 and _home_need != -1.0:
 		return
 	if _home_need > 0.0 and flight.far > 0.2:
-		_tell("home_heat", "The pale mark on her heat bar is what it'd take to get her home to %s from here. The further out you go, the more it is, and the rougher the weather gets." % City.NAME, 9.0)
+		_tell("home_heat", "See the pale mark on the heat bar? That's how much it takes to get home from here.", 9.0)
 	var short: bool = _home_need < 0.0 or flight.tank < _home_need
 	if short and _home_warned < 2 and flight.flow_scoop < 0.01:
 		_home_warned = 2
-		hud.say("She hasn't the heat left to get home to %s from here. Find a current and scoop it before you go any further." % City.NAME, 8.0)
+		hud.say("She hasn't the heat left to get home! Find a current and scoop it.", 8.0, "danger")
+		hud.warn("heat")
 		_sounds.play("bell", 0.4, 0.7)
 	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25:
 		_home_warned = 1
-		hud.say("She's getting near the heat it'd take to get home. Turn back soon, or scoop a current.", 7.0)
+		hud.say("She's getting near the heat it'd take to get home, so don't go much further.", 7.0, "danger")
+		hud.warn("heat", 5.0)
 	elif not short and flight.tank > _home_need * 1.6:
 		_home_warned = 0
 

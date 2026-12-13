@@ -33,6 +33,7 @@ func _ready() -> void:
 	_bank["unrope"] = _wav(_zip(0.18, 1400.0, 500.0))
 	_bank["whoosh"] = _wav(_noise_swell(0.5, 0.12))
 	_bank["pop"] = _wav(_zip(0.1, 700.0, 260.0))
+	_bank["chirp"] = _wav(_chirp(0.085, 760.0, 1350.0))
 	_find_recordings()
 	preload("res://settings.gd").make_buses()
 	for i: int in 14:
@@ -192,6 +193,17 @@ func _zip(seconds: float, from_hz: float, to_hz: float) -> PackedFloat32Array:
 		var k: float = float(i) / float(a.size())
 		phase += TAU * lerpf(from_hz, to_hz, k) / RATE
 		a[i] = (sin(phase) * 0.5 + _rng.randf_range(-1, 1) * 0.5) * sin(k * PI)
+	return a
+
+
+## A little whistle that slides up: the robot's voice.
+func _chirp(seconds: float, from_hz: float, to_hz: float) -> PackedFloat32Array:
+	var a: PackedFloat32Array = _blank(seconds)
+	var phase: float = 0.0
+	for i: int in a.size():
+		var k: float = float(i) / float(a.size())
+		phase += TAU * lerpf(from_hz, to_hz, k * k) / RATE
+		a[i] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.2 + sin(phase * 3.0) * 0.08) * sin(k * PI)
 	return a
 
 

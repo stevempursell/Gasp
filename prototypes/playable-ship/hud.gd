@@ -386,7 +386,7 @@ func pop(at: Vector2, words: Array[String]) -> void:
 
 ## For something that needs a reaction now. Tips wait until it's gone.
 func alert(text: String, seconds: float = 5.0) -> void:
-	say(text, seconds)
+	say(text, seconds, "danger")
 	_alert_left = seconds - 1.0
 
 
@@ -394,15 +394,211 @@ func has_alert() -> bool:
 	return _alert_left > 0.0
 
 
-func say(text: String, seconds: float = 4.0) -> void:
+# --- What you're told ---
+#
+# Nothing sits at the bottom of the screen any more. There are four ways of being told something:
+#   no(...)               You can't do that: a few words beside the thing, and a shake.
+#   say(..., "done")      You just did that. You saw it happen, so it's only kept, not shown.
+#   say(..., "danger")    The robot says it at once, in front of anything else it had to say.
+#   say(...) or "chat"    News, and tips. The robot says them in turn, and "chat" goes first when it's asked to say less.
+
+## The robot's about to speak: "calm", "happy" or "alarm", and whether it's been asked not to say this one out loud.
+signal spoke(mood: String, quiet: bool)
+## You tried something that can't be done.
+signal refused
+
+const TALK_PX := 17
+const TALK_WIDE := 300.0
+## About how much it says at once. Longer things are said a sentence or two at a time.
+const TALK_LONG := 110
+const KEPT := 12
+## How long something can wait to be said before it's old news. It's in the logbook all the same.
+const STALE: Dictionary[String, float] = {"chat": 4.0, "news": 9.0, "danger": 6.0}
+
+## Where the robot is on the screen.
+var mate_at: Vector2 = Vector2.INF
+## What it has said lately, newest last, for the logbook.
+var said: Array[String] = []
+var _shown: String = ""
+var _shown_how: String = ""
+var _waiting: Array[Dictionary] = []
+var _said_clock: float = 0.0
+var _no: String = ""
+var _no_left: float = 0.0
+var _no_age: float = 0.0
+
+
+func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
 	_message = text
-	_message_left = seconds
+	if how == "done" or text == "":
+		return
+	if said.is_empty() or said[-1] != text:
+		said.append(text)
+		if said.size() > KEPT:
+			said.pop_front()
+	var quiet: bool = settings.talk >= (1 if how == "chat" else 2)
+	if quiet:
+		# Muted, it still looks up, and its eye still goes amber for danger.
+		if how == "danger":
+			spoke.emit("alarm", true)
+		return
+	var parts: Array[Dictionary] = []
+	var after: float = 0.0
+	for part: String in _in_parts(text):
+		var left: float = clampf(1.4 + part.length() * 0.055, 2.4, 8.0)
+		parts.append({"text": part, "how": how, "left": left, "by": _said_clock + after + float(STALE[how])})
+		after += left
+	if how == "danger":
+		_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w["how"] == "news")
+		_waiting = parts + _waiting
+		_next_said()
+		return
+	_waiting.append_array(parts)
+	# It doesn't go on and on: the oldest tips are forgotten first, then the oldest news.
+	while _waiting.size() > 5:
+		var tip: int = 0
+		for i: int in _waiting.size():
+			if _waiting[i]["how"] == "chat":
+				tip = i
+				break
+		_waiting.remove_at(tip)
+	if _message_left <= 0.0 and _christen_age >= CHRISTEN_TIME:
+		_next_said()
+
+
+## You can't do that: a few words by the thing you tried, or over your head.
+func no(text: String) -> void:
+	_message = text
+	_no = text
+	_no_left = clampf(1.0 + text.length() * 0.05, 1.8, 4.5)
+	_no_age = 0.0
+	refused.emit()
+
+
+## Splits something long where its sentences end.
+static func _in_parts(text: String) -> Array[String]:
+	var out: Array[String] = []
+	for bit: String in text.replace("! ", "!|").replace("? ", "?|").replace(". ", ".|").split("|", false):
+		if not out.is_empty() and out[-1].length() + bit.length() < TALK_LONG:
+			out[-1] += " " + bit
+		else:
+			out.append(bit)
+	return out
+
+
+func _next_said() -> void:
+	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return float(w["by"]) >= _said_clock)
+	if _waiting.is_empty():
+		_shown = ""
+		return
+	var next: Dictionary = _waiting.pop_front()
+	var same: bool = _shown != "" and next["how"] == _shown_how
+	_shown = next["text"]
+	_shown_how = next["how"]
+	_message_left = next["left"]
 	_message_age = 0.0
+	if not same:
+		spoke.emit("alarm" if _shown_how == "danger" else "calm", false)
+
+
+func is_talking() -> bool:
+	return _message_left > 0.0 and _shown != ""
+
+
+## The words for a menu that's open, which shows them inside itself.
+func _words_now() -> String:
+	return _no if _no_left > 0.0 else (_shown if _message_left > 0.0 else "")
+
+
+## A bubble beside the robot. It keeps clear of you and of everything else on the screen.
+func _draw_talk() -> void:
+	if not is_talking() or mate_at == Vector2.INF:
+		return
+	var fade: float = minf(1.0, _message_left * 4.0) * (1.0 - exp(-_message_age * 14.0))
+	var rows: Array[String] = _lines(_shown, TALK_PX, TALK_WIDE)
+	var w: float = 0.0
+	for row: String in rows:
+		w = maxf(w, _text_width(row, TALK_PX))
+	var line_h: float = _text_size("A", TALK_PX).y
+	var h: float = (line_h + 1.0) * float(rows.size()) - 1.0 + TOP * 2.0
+	w += SIDE * 2.0
+	var from: Vector2 = mate_at.clamp(Vector2(20, 20), size - Vector2(20, 20)).round()
+	var box: Rect2 = _make_room(Rect2(from.x - w * 0.5, from.y - 34.0 - h, w, h))
+	var edge: Color = Color("ffa13d") if _shown_how == "danger" else Color(0.61, 0.54, 0.42)
+	# The tail, down or up to the robot.
+	var below: bool = from.y > box.get_center().y
+	var foot: Vector2 = Vector2(clampf(from.x, box.position.x + 22.0, box.end.x - 22.0), box.end.y - 1.0 if below else box.position.y + 1.0)
+	var tip: Vector2 = foot + (from - foot).limit_length(16.0)
+	if absf(from.y - foot.y) > 14.0:
+		draw_colored_polygon(PackedVector2Array([foot + Vector2(-11, 0), tip + (tip - foot).normalized() * 4.0, foot + Vector2(11, 0)]), Color(edge, 0.94 * fade))
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = Color(0.11, 0.13, 0.19, 0.94 * fade)
+	s.border_color = Color(edge, 0.94 * fade)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(9)
+	draw_style_box(s, box)
+	if absf(from.y - foot.y) > 14.0:
+		# The same navy as the bubble, over its brass edge, so the tail's part of it.
+		var back: Vector2 = Vector2(0, -2.0 if below else 2.0)
+		draw_colored_polygon(PackedVector2Array([foot + back + Vector2(-8, 0), tip, foot + back + Vector2(8, 0)]), Color(s.bg_color, fade))
+	var y: float = box.position.y + TOP
+	# The whole bubble is one piece of text, as far as keeping things apart goes.
+	texts.append(Rect2(box.position + Vector2(SIDE, TOP), box.size - Vector2(SIDE, TOP) * 2.0))
+	box_of_text.append(box)
+	for row: String in rows:
+		draw_string(_font, Vector2(box.position.x + SIDE, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
+		y += line_h + 1.0
+
+
+## "The tank's full": beside what you tried, with a shake of the head.
+func _draw_no() -> void:
+	if _no_left <= 0.0:
+		return
+	var fade: float = minf(1.0, _no_left * 4.0)
+	var rows: Array[String] = _lines(_no, 16, 320.0)
+	var w: float = 0.0
+	for row: String in rows:
+		w = maxf(w, _text_width(row, 16))
+	var line_h: float = _text_size("A", 16).y
+	var h: float = (line_h + 5.0) * float(rows.size()) - 5.0 + TOP * 2.0
+	w += SIDE * 2.0
+	var at: Vector2 = grab_at if grab_at != Vector2.INF else Vector2(grab_avoid.get_center().x, grab_avoid.position.y - 8.0)
+	var box: Rect2 = _make_room(Rect2(at.x - w * 0.5, at.y - h - 6.0, w, h))
+	box.position.x += sin(_no_age * 46.0) * 7.0 * exp(-_no_age * 8.0)
+	_round_box(box, Color(0.27, 0.12, 0.11, 0.9 * fade), 6)
+	texts.append(Rect2(box.position + Vector2(SIDE, TOP), box.size - Vector2(SIDE, TOP) * 2.0))
+	box_of_text.append(box)
+	var y: float = box.position.y + TOP
+	for row: String in rows:
+		draw_string(_font, Vector2(box.get_center().x - _text_width(row, 16) * 0.5, y + _font.get_ascent(16)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd9c9", fade))
+		y += line_h + 5.0
+
+
+## Which gauges to draw the eye to, and for how much longer: "heat", "oxygen" or "hull".
+var _warned: Dictionary[String, float] = {}
+
+
+func warn(gauge: String, seconds: float = 8.0) -> void:
+	_warned[gauge] = seconds
+
+
+func _draw_warned() -> void:
+	const WHERE: Dictionary[String, Rect2] = {"heat": Rect2(46, 20, 186, 16), "oxygen": Rect2(46, 42, 186, 6), "hull": Rect2(46, 54, 186, 6)}
+	for gauge: String in _warned:
+		if _warned[gauge] > 0.0 and (gauge != "oxygen" or air_tank >= 0.0):
+			var beat: float = 0.5 + 0.5 * sin(_t * 9.0)
+			draw_rect(WHERE[gauge].grow(4.0 + 2.0 * beat), Color(1.0, 0.45, 0.3, (0.35 + 0.65 * beat) * minf(1.0, _warned[gauge])), false, 3.0)
 
 
 func new_run() -> void:
 	_flash = 1.0
 	pops.clear()
+	_waiting.clear()
+	said.clear()
+	_shown = ""
+	_message_left = 0.0
+	_no_left = 0.0
+	_warned.clear()
 	_alert_left = 0.0
 	_end_title = ""
 
@@ -589,7 +785,7 @@ var _settings_from: String = ""
 var _setting_rows: Dictionary[String, Button] = {}
 const SETTING_NAMES: Dictionary[String, String] = {
 	"window_mode": "Window", "size": "Window size", "vsync": "VSync", "fps": "Frame rate limit",
-	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view"}
+	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view", "talk": "The robot"}
 
 
 func _menu_box() -> PanelContainer:
@@ -610,7 +806,7 @@ func _build_settings() -> void:
 	list.add_theme_constant_override("separation", 5)
 	_settings_panel.add_child(list)
 	_label(list, "Settings", 28, Color("e8cf9a"))
-	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady"]]]:
+	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"]]]:
 		var head: Label = _label(list, group[0], 17, Color("e9b84e"))
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key: String in group[1]:
@@ -667,7 +863,8 @@ func _fill_settings() -> void:
 		"vsync": "on" if settings.vsync else "off",
 		"fps": "%d a second" % settings.fps if settings.fps > 0 else "no limit",
 		"master": _bar(settings.master), "music": _bar(settings.music), "effects": _bar(settings.effects), "ambience": _bar(settings.ambience),
-		"steady": "on (the sky tips, not the ship)" if settings.steady else "off (the ship tips)"}
+		"steady": "on (the sky tips, not the ship)" if settings.steady else "off (the ship tips)",
+		"talk": Settings.TALK[settings.talk]}
 	for key: String in _setting_rows:
 		_setting_rows[key].text = "  %s:   ‹ %s ›" % [SETTING_NAMES[key], words[key]]
 	_setting_rows["size"].disabled = settings.window_mode != 0
@@ -687,6 +884,8 @@ func _change_setting(key: String, way: int) -> void:
 			settings.set(key, clampf(round((float(settings.get(key)) + 0.1 * float(way)) * 10.0) / 10.0, 0.0, 1.0))
 		"steady":
 			steady_chosen.emit(not settings.steady)
+		"talk":
+			settings.talk = wrapi(settings.talk + way, 0, Settings.TALK.size())
 	if key in ["window_mode", "size", "vsync", "fps"]:
 		settings.apply_display()
 	else:
@@ -879,10 +1078,17 @@ func _process(dt: float) -> void:
 	if not get_tree().paused:
 		# A message that arrives while a new ship's name is up waits its turn.
 		if _christen_age >= CHRISTEN_TIME:
+			_said_clock += real
 			_message_left = maxf(0.0, _message_left - real)
+			if _message_left <= 0.0:
+				_next_said()
+		_no_left = maxf(0.0, _no_left - real)
+		for gauge: String in _warned:
+			_warned[gauge] = maxf(0.0, _warned[gauge] - real)
 		_alert_left = maxf(0.0, _alert_left - real)
 		_stores_left = maxf(0.0, _stores_left - real)
 	_message_age += real
+	_no_age += real
 	_end_age += real
 	_process_logbook(real)
 	if _title.visible:
@@ -925,8 +1131,6 @@ func _draw() -> void:
 			else:
 				if not tidy or not labels.is_empty():
 					_draw_bar()
-				if _christen_age >= CHRISTEN_TIME:
-					_draw_message()
 				if _stores_left > 0.0 and stores != null and _christen_age >= CHRISTEN_TIME:
 					draw_stores(stores, Vector2(232, size.y - 170.0))
 			_draw_choice()
@@ -953,6 +1157,11 @@ func _draw() -> void:
 				else:
 					_draw_grab()
 			_draw_pops()
+			if not panel.is_open():
+				_draw_no()
+				if _christen_age >= CHRISTEN_TIME:
+					_draw_talk()
+			_draw_warned()
 			boxes.erase(grab_avoid)
 	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible) and not (fitter != null and fitter.visible) and not (room_screen != null and room_screen.visible):
 		# Stopped with P, or the pause button at the end of the trip.
@@ -1701,28 +1910,6 @@ func _draw_pops() -> void:
 			y += line_h + APART
 
 
-func _draw_message() -> void:
-	if _message_left <= 0.0:
-		return
-	var fade: float = minf(1.0, _message_left * 3.0)
-	var pop: float = 1.0 - exp(-_message_age * 12.0)
-	# The job cards sit bottom right, so with them up the words keep to the middle.
-	var rows: Array[String] = _lines(_message, 19, size.x - (740.0 if not cards.is_empty() else 460.0))
-	var w: float = 0.0
-	for row: String in rows:
-		w = maxf(w, _text_width(row, 19))
-	var line_h: float = _text_size("A", 19).y
-	var h: float = line_h * float(rows.size()) + 12.0 * float(rows.size() - 1) + 20.0
-	var box: Rect2 = Rect2(size.x * 0.5 - w * 0.5 - 16.0, size.y - 70.0 - h, w + 32.0, h)
-	boxes.append(box)
-	# A faint dark strip, no frame.
-	draw_rect(box, Color(INK, 0.58 * fade * pop))
-	var y: float = box.position.y + 10.0
-	for row: String in rows:
-		_text(row, Vector2(size.x * 0.5 - _text_width(row, 19) * 0.5, y), 19, Color(PAPER, fade * pop), box)
-		y += line_h + 12.0
-
-
 ## What the controls do for whatever you're holding, in one line at the bottom. It's only there while you're
 ## holding something or building.
 func _draw_bar() -> void:
@@ -1840,8 +2027,8 @@ func _draw_inventory() -> void:
 	var body_h: float = maxf(maxf(line_h, ROW_H * float(rows.size())), hold_h)
 	var top_h: float = maxf(ts.y, 44.0)
 	var message: Array[String] = []
-	if _message_left > 0.0:
-		message = _lines(_message, 16, w - SIDE * 2.0)
+	if _words_now() != "":
+		message = _lines(_words_now(), 16, w - SIDE * 2.0)
 	var msg_h: float = float(message.size()) * (_text_size("A", 16).y + APART)
 	var h: float = TOP + top_h + APART + head_h + APART + body_h + APART + msg_h + 34.0 + TOP
 	var screen: Vector2 = get_viewport_rect().size
@@ -1934,8 +2121,8 @@ func _draw_panel() -> void:
 	var footer_w: float = _hints_width(footer)
 	var message: Array[String] = []
 	var w: float = maxf(maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0, PANEL_W)
-	if _message_left > 0.0:
-		message = _lines(_message, small, w - SIDE * 2.0)
+	if _words_now() != "":
+		message = _lines(_words_now(), small, w - SIDE * 2.0)
 	var msg_h: float = 0.0
 	if not message.is_empty():
 		msg_h = float(message.size()) * _text_size("A", small).y + float(message.size() - 1) * APART + APART
@@ -2712,6 +2899,11 @@ func toggle_logbook() -> void:
 		_chart.ship = Vector2(flight.x, flight.height)
 		_chart.queue_redraw()
 	var text: String = "[b]Now[/b]\n%s\n" % objective
+	if not said.is_empty():
+		# Whatever the robot said, or would have if it weren't muted, newest first.
+		text += "\n[b]What you've been told lately[/b]\n"
+		for i: int in range(said.size() - 1, maxi(-1, said.size() - 7), -1):
+			text += "[color=#e8dcc4]%s[/color]\n" % said[i]
 	if log_pages.is_empty():
 		text += "\n[color=#cfc3b4]Pages you bring home from wrecks are kept here.[/color]"
 	for p: Dictionary in log_pages:

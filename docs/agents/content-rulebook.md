@@ -8,6 +8,14 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   clipped jargon, no "journey". Set the scene before saying what changed.
 - **Source:** Square One lessons, 2026-11.
 
+### Nothing goes in a block at the bottom of the screen
+- **Why:** Steve doesn't like one always being there (2026-12-12), so the little robot does the talking.
+- **How to apply:** in the Godot game, every message is one of these. Something you can't do is `hud.no("The tank's full")`,
+  a few words with no full stop, beside the thing. Something you just did is `"done"`, which isn't shown because you saw
+  it happen. Danger is `"danger"`, with `hud.warn()` if there's a gauge for it. News is plain `hud.say()`, and tips are
+  `"chat"`. The robot says the last three, so write them as something it would say to you: "we" and "our", one thought at
+  a time, and short enough to read while you're busy.
+
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.
 - **How to apply:** never invent Steve's story or reasons. Label any placeholder as invented and ask Steve.

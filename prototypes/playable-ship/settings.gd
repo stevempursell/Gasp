@@ -27,6 +27,9 @@ var music: float = 0.7
 var effects: float = 1.0
 var ambience: float = 1.0
 var steady: bool = false
+## How much the robot says: 0 everything, 1 only what matters, 2 nothing. What it would have said is in the logbook.
+const TALK: Array[String] = ["chatty", "only says what matters", "silent (it still points things out)"]
+var talk: int = 0
 var keys: Dictionary[String, int] = DEFAULT_KEYS.duplicate()
 ## Off while the robot checks the game: nothing is read from or written to the player's file, and the window is
 ## left alone.
@@ -50,6 +53,7 @@ func load_file() -> void:
 	effects = clampf(float(f.get_value("sound", "effects", effects)), 0.0, 1.0)
 	ambience = clampf(float(f.get_value("sound", "ambience", ambience)), 0.0, 1.0)
 	steady = bool(f.get_value("game", "steady", steady))
+	talk = clampi(int(f.get_value("game", "talk", talk)), 0, TALK.size() - 1)
 	for action: String in KEY_ACTIONS:
 		var code: int = int(f.get_value("keys", action, keys[action]))
 		if code > 0 and not KEPT_KEYS.has(code):
@@ -69,6 +73,7 @@ func save_file() -> void:
 	f.set_value("sound", "effects", effects)
 	f.set_value("sound", "ambience", ambience)
 	f.set_value("game", "steady", steady)
+	f.set_value("game", "talk", talk)
 	for action: String in KEY_ACTIONS:
 		f.set_value("keys", action, keys[action])
 	f.save(FILE)

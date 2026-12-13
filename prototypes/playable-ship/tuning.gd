@@ -314,3 +314,7 @@ const BUBBLE_AT := Vector2(-40, -140)
 const BUBBLE_STORM := 0.5
 const BUBBLE_ROUGH := 0.15
 const BUBBLE_HEAT := 0.03           # How much air you come to with after blacking out.
+
+
+# --- The little robot ---
+const MATE_HELPS := 90.0            # Seconds with the same thing to do, away from the wheel, before it tells you what it is.

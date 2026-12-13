@@ -490,9 +490,9 @@ func _step_mend(dt: float, down: bool) -> void:
 		if not _mend_told:
 			_mend_told = true
 			if spot["needs"] == "part":
-				hud.say("It needs a repair part, and the forge makes those from scrap.", 3.5)
+				hud.no("That needs a repair part")
 			else:
-				hud.say("It needs a piece of pipe, and the forge makes that from scrap.", 3.5)
+				hud.no("That needs a piece of pipe")
 		return
 	if absf((spot["at"] as Vector2).x - player.position.x) > 4.0:
 		player.facing = signf((spot["at"] as Vector2).x - player.position.x)
@@ -676,7 +676,7 @@ func _tap(t: Thing) -> void:
 	if t.crate != null:
 		if t.crate.tag.begins_with("fixed-"):
 			# Bolted into the wreck: it has to be cut free first.
-			tip.emit("bolted", "It's bolted into the wreck. Hold %s on it to cut it free." % hud.word_for("grab"), 5.0)
+			tip.emit("bolted", "That's bolted in. Hold %s on it to cut it free." % hud.word_for("grab"), 5.0)
 			sounds.play("knock", 0.4, 0.8)
 			return
 		_carry(t.crate)
@@ -710,7 +710,7 @@ func _puff(t: Thing) -> void:
 func _say_why_not() -> void:
 	for p: int in Flight.Part.size():
 		if flight.broken(p) and near(ship.part_stand(p)):
-			hud.say("To fix it, hold %s beside it." % hud.word_for("mend"), 3.5)
+			hud.no("Hold %s to mend it" % hud.word_for("mend"))
 			return
 
 
@@ -747,7 +747,7 @@ func let_go() -> void:
 	if held == null:
 		return
 	if held.key == "wheel" and absf(flight.set_speed) > 0.1:
-		tip.emit("keeps_going", "The ship keeps its speed while you're away.", 4.0)
+		tip.emit("keeps_going", "She'll keep going while you're away from the wheel.", 4.0)
 	if held.key == "menu":
 		var m: Thing = held
 		held = null
@@ -835,7 +835,7 @@ func _crank(dt: float, side: int, up: float) -> void:
 	flight.crank(side, up * T.CRANK_SPEED * dt)
 	_click()
 	if up > 0.0 and flight.tank < 0.05:
-		tip.emit("crank_empty", "The tank's empty, so try turning the other side down instead.", 5.0)
+		tip.emit("crank_empty", "The tank's empty, so turn the other side down instead.", 5.0)
 
 
 ## A tap lowers the scoop all the way, or reels it all the way in. You fly the ship to the heat, not the scoop.
@@ -854,17 +854,17 @@ func _use_scoop() -> void:
 func _forge(what: int) -> void:
 	var scrap: int = T.FORGE[what][0]
 	if flight.queue.size() >= T.MOST_QUEUED:
-		hud.say("The forge has plenty to make already.", 2.5)
+		hud.no("Plenty on the go already")
 		return
 	if not flight.stores.take("scrap", scrap):
-		hud.say("There isn't enough scrap for that, but junk from wrecks will give you more.", 3.5)
+		hud.no("Not enough scrap")
 		return
 	flight.add_to_queue(what)
 	sounds.play("clunk", 0.6, 1.5)
 	if not flight.open_workshop:
-		hud.say("The forge won't start until you open its valve, which is by the tank.", 3.5)
+		hud.no("Its valve's shut")
 	elif flight.tank < 0.5:
-		hud.say("The forge will start once there's some heat in the tank.", 3.5)
+		hud.no("No heat in the tank")
 
 
 # --- Panels: the forge and the stores each open a small one beside them, and so does the build button ---
@@ -1040,7 +1040,7 @@ func _throw_out(k: String) -> void:
 	if n <= 0 or not flight.stores.take(k, n):
 		return
 	sounds.play("whoosh", 0.6, 0.9)
-	hud.say("Over the side it goes: %d %s. There's more room in the hold, and she's a little lighter." % [n, String(ITEM_NAMES.get(k, k)).to_lower()], 3.5)
+	hud.say("%d %s over the side." % [n, String(ITEM_NAMES.get(k, k)).to_lower()], 3.5, "done")
 
 
 ## What you're carrying, and what's in the hold, for the screen's other two columns.
@@ -1082,20 +1082,20 @@ func _use_item(k: String) -> void:
 		return
 	if T.FOOD.has(k):
 		if player.well_fed > T.FOOD[k] * 0.5:
-			hud.say("You're still well fed, so save it until that's wearing off.", 2.5)
+			hud.no("You're still well fed")
 			sounds.play("click", 0.4, 0.9)
 			return
 		flight.stores.take(k)
 		player.well_fed = T.FOOD[k]
-		hud.say("You eat the %s, and you'll be well fed for a while." % _one_of(k), 3.0)
+		hud.say("You ate the %s." % _one_of(k), 3.0, "done")
 		sounds.play("clink", 0.6, 0.8)
 	elif k == "bottles":
 		if flight.pour_oil() <= 0.0:
-			hud.say("The tank's already full, so keep the lamp oil for when you're short of heat.", 2.5)
+			hud.no("The heat tank's full")
 			sounds.play("click", 0.4, 0.9)
 			return
 		flight.stores.take(k)
-		hud.say("You pour a bottle of lamp oil into the tank and it gives a burst of heat.", 2.5)
+		hud.say("The lamp oil went in the tank.", 2.5, "done")
 		sounds.play("whoosh", 0.7, 0.8)
 
 
@@ -1121,7 +1121,7 @@ func _on_chosen(kind: String, key: String) -> void:
 		elif key == "vent_foul":
 			flight.foul = 0.0
 			sounds.play("whoosh", 0.7, 0.6)
-			hud.say("The foul air hisses out of its tank and sinks away below her, and she's lighter for it.", 4.0)
+			hud.say("The foul air's gone over the side.", 4.0, "done")
 			panel.open("inventory", _inventory_title(), _inventory_rows())
 		elif key == "throwing" or key == "back":
 			_throwing = key == "throwing"
@@ -1210,7 +1210,7 @@ func _toggle_build() -> void:
 	if player.hauling or player.overboard or player.ladder >= 0:
 		return
 	if carrying() != null:
-		hud.say("Put the crate down first.", 2.5)
+		hud.no("Put the crate down first")
 		return
 	var t: Thing = _thing("build", player.position, player.position, Vector2.ZERO)
 	_open_menu(t)
@@ -1219,7 +1219,7 @@ func _toggle_build() -> void:
 ## Closes the build list and starts building what you chose: its outline follows you until you confirm.
 func _start_building(what: String) -> void:
 	if not can_build(what):
-		hud.say(_still_needs(what), 3.5)
+		hud.no(_still_needs(what))
 		return
 	if what == "bubble":
 		# The Breath Bubble machine has its own place in the cabin, so there's nothing to line up.
@@ -1269,16 +1269,16 @@ func _start_building(what: String) -> void:
 func _still_needs(what: String) -> String:
 	match what:
 		"pipe":
-			return "There's no pipe in the stores, but the forge can make some from scrap."
+			return "No pipe left. The forge can make some"
 		"part":
-			return "There's no new part in the stores, but the forge can make one from scrap."
+			return "No repair parts left. The forge can make one"
 		"valve":
-			return "A valve takes %d pipe, and the forge can make some from scrap." % int(T.BUILD_NEEDS["valve"]["pipe"])
+			return "A valve takes %d pipe" % int(T.BUILD_NEEDS["valve"]["pipe"])
 		"boiler":
-			return "The boiler's still on the wreck, so bring its crate aboard and open it."
+			return "The boiler's still on the wreck"
 	if what == "bubble":
-		return "The Breath Bubble takes %d repair parts and %d pipe, which the forge can make from scrap." % [int(T.BUILD_NEEDS[what]["part"]), int(T.BUILD_NEEDS[what]["pipe"])]
-	return "It needs %d repair parts, which the forge can make from scrap." % int(T.BUILD_NEEDS[what]["part"])
+		return "That takes %d repair parts and %d pipe" % [int(T.BUILD_NEEDS[what]["part"]), int(T.BUILD_NEEDS[what]["pipe"])]
+	return "That takes %d repair parts" % int(T.BUILD_NEEDS[what]["part"])
 
 
 ## Where the boiler or the store room would go: in front of you, on the floor you're on, lined up with the pipe.
@@ -1331,10 +1331,10 @@ func _use_place(confirm: bool) -> void:
 	if not confirm:
 		return
 	if place_spot["why"] != Place.OK:
-		hud.say(place_spot["why"], 2.5)
+		hud.no(place_spot["why"])
 		return
 	if not can_build(placing):
-		hud.say(_still_needs(placing), 3.5)
+		hud.no(_still_needs(placing))
 		let_go()
 		return
 	var needs: Dictionary = T.BUILD_NEEDS[placing]
@@ -1385,10 +1385,10 @@ func _use_valve(confirm: bool) -> void:
 	if not confirm:
 		return
 	if valve_on == null:
-		hud.say("Walk to some pipe you've laid that you can reach, then build the valve into it.", 3.0)
+		hud.no("That has to go in a pipe you've laid")
 		return
 	if not can_build("valve"):
-		hud.say(_still_needs("valve"), 3.0)
+		hud.no(_still_needs("valve"))
 		let_go()
 		return
 	flight.stores.take("pipe", T.BUILD_NEEDS["valve"]["pipe"])
@@ -1416,7 +1416,7 @@ func _use_mend(confirm: bool) -> void:
 	if not confirm:
 		return
 	if mending < 0:
-		hud.say("Walk to something that's broken, then fit the new part.", 3.0)
+		hud.no("Nothing here to mend")
 		return
 	_fit(mending)
 	let_go()
@@ -1429,7 +1429,7 @@ func _fit(part: int) -> void:
 	replaced += 1
 	sounds.play("clang", 0.5, 1.3)
 	fx.sparkle(ship.part_point(part))
-	hud.say("That's as good as new.", 2.5)
+	hud.say("That's as good as new.", 2.5, "done")
 
 
 # --- Laying pipe: start from the tank, the boiler or the end of a pipe, then lay a piece at a time ---
@@ -1495,7 +1495,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 		if not confirm:
 			return
 		if starts.is_empty():
-			hud.say("Pipe has to start from the tank, the boiler or the end of another pipe.", 3.0)
+			hud.no("Pipe starts from the tank, the boiler or another pipe")
 			return
 		var s: Dictionary = starts[0]
 		if s.has("node"):
@@ -1508,9 +1508,9 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 			sounds.play("clunk", 0.5, 1.2)
 			starts.clear()
 		elif not s.has("piece"):
-			hud.say("That's the ship's own pipe, so hold %s beside it to mend it with a repair part." % hud.word_for("mend"), 3.5)
+			hud.no("That's her own pipe. Hold %s to mend it" % hud.word_for("mend"))
 		elif not flight.stores.has("pipe", 1):
-			hud.say(_still_needs("pipe"), 3.0)
+			hud.no(_still_needs("pipe"))
 		else:
 			_mend_piece(s["piece"])
 		return
@@ -1544,7 +1544,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 		return
 	if next["why"] != "":
 		if confirm:
-			hud.say(next["why"], 2.5)
+			hud.no(next["why"])
 		return
 	var was_joined: bool = flight.connected()
 	net.lay(pipe_end, next["next"])
@@ -1585,7 +1585,7 @@ func _mend_piece(p: Pipes.Piece) -> void:
 	_check_broken_pipe()
 	sounds.play("clang", 0.5, 1.3)
 	fx.sparkle((Pipes.at(p.a) + Pipes.at(p.b)) * 0.5)
-	hud.say("That's as good as new.", 2.5)
+	hud.say("That's as good as new.", 2.5, "done")
 	let_go()
 
 
@@ -1694,20 +1694,20 @@ func slow_enough() -> bool:
 ## With no crane, you throw a grappling line from the bow and haul the wreck in by hand.
 func _throw_line() -> void:
 	if docked and city_docked:
-		hud.say("You're tied up at the pier, and you can cast off from the wheel when you're done.", 3.5)
+		hud.no("You're tied up already")
 	elif docked:
-		hud.say("The wreck's alongside, and you can cast off from the wheel when you're done.", 3.5)
+		hud.no("She's alongside already")
 	elif grappled:
 		return
 	elif city_close and not wreck_close():
 		if slow_enough():
 			grapple_city.emit()
 		else:
-			hud.say("You're going too fast to get a line on the pier.", 3.5)
+			hud.no("Too fast for the line")
 	elif not wreck_close():
-		hud.say("There's nothing near enough to get a line on.", 3.0)
+		hud.no("Nothing near enough")
 	elif not slow_enough():
-		hud.say("You're going too fast to get a line on the wreck.", 3.5)
+		hud.no("Too fast for the line")
 	else:
 		grapple.emit()
 
@@ -1720,28 +1720,28 @@ func _use_winch(confirm: bool) -> void:
 		return
 	if boarding and winch.crate == null and winch.can_hook == null:
 		if docked:
-			hud.say("The wreck's alongside, and you can cast off from the wheel when you're done.", 3.5)
+			hud.no("She's alongside already")
 		elif not grappled and wreck_close():
 			if slow_enough():
 				grapple.emit()
 			else:
-				hud.say("You're going too fast to get a line on the wreck.", 3.5)
+				hud.no("Too fast for the line")
 		return
 	if winch.crate != null:
 		if winch.is_resting():
 			winch.let_go()
 			sounds.play("unrope", 0.5, 1.2)
 		else:
-			hud.say("Lower the crate onto something first.", 2.5)
+			hud.no("Lower the crate onto something first")
 	elif winch.can_hook == null:
 		if boiler_close() and winch.salvage_left.has(World.key_crate()):
-			hud.say("Move the hook down to a crate.", 3.0)
+			hud.no("Nothing under the hook")
 	elif winch.can_hook.on_wreck and not slow_enough():
-		hud.say("You're going too fast to hook anything on the wreck.", 3.5)
+		hud.no("Too fast for the hook")
 	else:
 		var heavy: bool = winch.can_hook.on_wreck and winch.can_hook.salvage == World.key_crate()
 		winch.hook_it()
 		sounds.play("clang", 0.5, 0.7 if heavy else 1.1)
 		bumped.emit(0.3 if heavy else 0.08)
 		if heavy:
-			tip.emit("heavy", "That's the boiler's crate, and it's heavy. Put it down on deck before you open it.", 5.0)
+			tip.emit("heavy", "That's the boiler, and it's heavy. Put it down on deck before you open it.", 5.0)

@@ -11,7 +11,7 @@ A game about keeping a home aloft.
 
 Designed and directed by stevemp.
 
-The code was written with Claude, from Anthropic. The ship, the sailor and the painted skies were made with Gemini, from Google, after the designer's concept art. The music was made with Lyria, from Google.
+The code was written with Claude, from Anthropic. The ship, the sailor, the little robot and the painted skies were made with Gemini, from Google, after the designer's concept art. The music was made with Lyria, from Google.
 
 Thank you for playing."
 
