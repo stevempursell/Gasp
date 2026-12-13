@@ -5,7 +5,7 @@ how the cards work in the logbook is in [logbook-who-is-who.md](logbook-who-is-w
 the end of this page.
 
 There are nine people and one robot. Six were already in the game with a name, one was there without a name (the
-shipwright), one comes from Steve's character card (Elias Thorne), and one comes from Steve's HUD picture (the Navigator).
+shipwright), one comes from Steve's character card (Elias Thorne), and one comes from Steve's HUD picture (the Navigator, who now runs the Watchtower).
 Everybody is there because they do a job the player needs done.
 
 Two words used below: **already in the game** means the code says so today, and I've kept it. **Made up here** means I
@@ -16,7 +16,7 @@ and the game fills it in.
 | Who | Job | Where you meet them | What they teach |
 |---|---|---|---|
 | Greta Hobb | Shipwright | Her yard, and at the gangway when you start | Cutting rooms, crates, building, balloons, mending, the debt |
-| Josie Tuck | Navigator | The pier, then aboard your ship | Everything you meet in the sky |
+| Josie Tuck | The Watchtower | Over the radio, from the tallest tower | Everything you meet in the sky |
 | Elias Thorne | Chief engineer | The Flue station | Filling up, where heat comes from, lightning |
 | Marlow | Harbourmaster | The mission office | Jobs and getting paid |
 | Pell | Chandler | His shop | Selling things, ember gas |
@@ -81,58 +81,65 @@ one of her crew.
 
 ---
 
-## Josie Tuck, the Navigator
+## Josie Tuck, the Watchtower
 
-**Already in the game:** nobody's said who the Navigator in Steve's HUD picture is. There is a shut chart room in the city,
-though, with a card on the shutter saying the cartographer is away sounding the lower bands.
-**Made up here:** all the rest, and that those two are the same person. I chose "she" because of the picture.
+**Already in the game:** nobody's said who the Navigator in Steve's HUD picture is.
+**From Steve (2026-12-13):** she isn't on your ship. She runs a watchtower, like air traffic control, and talks to the ships
+over the radio.
+**Made up here:** her name, and what she's like. I chose "she" because of the picture.
 
-**Why she should be the Navigator.** Somebody has to explain currents, oxygen patches and lightning while you're looking at
-them, and nobody in the city can. Josie needs to get down into the storm to finish her chart and she doesn't have a ship.
-You have a ship with a map room in it from the first minute. So she comes along, sits below with her charts, and shouts up
-the speaking tube. That gives your map room a reason to be there, explains why the chart room's shut, and gives us one
-friendly voice in the air.
+**Where she is.** The tallest tower in the city, with the railed balcony and the mast on top. The masts and aerials are
+already painted all over the rooftops. She has a telescope, a radio and a big chart with a marker on it for every ship that's
+out. You hear her on your ship's radio, and her face comes up in the big box. You never need to climb up there, but her light
+could be on in the top window when you come home.
 
-Two things keep her from being a nuisance. She explains things once, the first time they matter. And she and the robot
-never do the same job: he shouts when there's danger right now, and she tells you what it was once it's over. She can't
-be heard when you're across on a wreck, so wrecks stay quiet.
+**What she can and can't know.** She can see where you are, how high you are, what the weather's doing and what other wrecks are
+about. She can't see inside your ship, so she asks, or she goes by what she hears. This is what makes her sound like
+somebody on a radio and not like the game talking.
 
-**What she's like.** She's young, quick and very cheerful about weather that would worry anybody sensible. She starts a
-sentence, finds a better one and swaps. She's serious about exactly one thing, which is the chart.
+**Keeping her from being a nuisance.** She explains things once, the first time they matter. She and the robot never do the same
+job: he shouts when there's danger right now, and she tells you what it was once it's over. The radio's on the ship, so it's
+quiet when you're across on a wreck.
 
-**How she talks.** Fast and friendly, with a lot of "look" and "that's the". She corrects herself out loud and admits it when
-she's done something daft.
-- "That's it! That's a hot current! Stay in it and watch the heat bar. I love this bit."
-- "Did I say left? I meant the other left. Sorry! We'll come round again."
-- "That bit of the chart's blank because the last person ran out of ink. I hope it was ink."
+**What she's like.** She's young, quick and very cheerful about weather that would worry anybody sensible. She's on her own up there
+most of the day, so she's pleased to have somebody to talk to. She's serious about exactly one thing, which is getting the
+ships home.
 
-**Wants:** to fill in the bottom of the chart, where it's still blank.
-**Afraid of:** being asked if she's sure.
+**How she talks.** Fast and friendly. She corrects herself out loud and admits it when she's done something daft. She says "you" and
+never "we", because she isn't aboard.
+- "That's it! You're in a hot current! Stay in it and watch your heat bar. I love this bit."
+- "Did I say left? I meant the other left. Sorry!"
+- "I had you and then a cloud got in the way. Say something."
+
+**Wants:** to fill in the bottom of her chart. She can't see down there from the tower, so she's going by what you tell her.
+**Afraid of:** sending somebody the wrong way. A ship that trusts her goes where she says.
 
 **How she feels about you, and how it changes**
-1. At first you're a lift.
-2. After the first wreck it's "we" and "us".
+1. At first you're a new marker on the chart.
+2. After a few trips she says hello before you've asked her anything.
 3. When you reach the second band, and again at the third, she gets to draw a piece nobody's drawn. She names the first
-   bit after you, or would, but she's spelled it wrong. (An idea for later, not written yet.)
+   bit after you and spells it wrong. (An idea for later, not written yet.)
 
-**Object to sketch:** her chart, rolled up, with a big white space at the bottom and a ring from a teacup on it.
+**An idea for later, not in the game:** the radio could get crackly the deeper you go, so in the third band you're on your own. A
+better aerial would then be something worth finding or buying.
+
+**Object to sketch:** her chart, with a big white space at the bottom and a ring from a teacup on it.
 **Teaches:** hot currents, oxygen patches and the lever, rough air, lightning, the mask, weight, the heat to get home, foul
-air and ember gas when you first see them.
-**Painted person:** person_9 (goggles on a leather cap, cream jacket, satchel) could have been painted for her. The hair's
-brown, and Steve's picture has it red, so the portrait should make it red and the little figure can be tinted to match.
-There's nothing painted of her sitting in the map room. Until there is, she's only a voice from below.
+air and ember gas when you first meet them.
+**Painted person:** person_9 (goggles on a leather cap, cream jacket, satchel) is close, but you don't meet her in the street, so
+she only needs the portrait.
 
 **Card**
 
 > **Josie Tuck**
-> Navigator
+> The Watchtower
 >
-> Josie draws the charts, which means somebody has to take her down there to look. She hasn't got a ship, so she's moved into
-> your map room with her own pencils and shouts directions up the speaking tube. She's cheerful about storms and cross
-> about smudges. There's still a blank bit at the bottom of her chart, and she can't leave it alone.
+> Josie watches the sky from the top of the tallest tower and talks to every ship that's out in it. She has a telescope, a
+> radio and a chart she's drawn herself. She's cheerful about storms and cross about smudges. The bottom of the chart is still
+> blank because nobody can see that far down. She'd love you to tell her what's there.
 >
-> **Good at:** Reading weather, and finding the way home
-> **Afraid of:** Being asked if she's sure
+> **Good at:** Reading weather, and getting ships home
+> **Afraid of:** Sending somebody the wrong way
 
 ---
 
@@ -146,7 +153,7 @@ salvage, afraid of static storms and hulls giving way, and the claw called the I
 **Why he should be at the Flue station.** I looked at three places for him.
 - *The shipwright* doesn't work. She's "she" all through the game, she already does the teaching about rooms, and he'd
   push out somebody we've got.
-- *Your own engineer, living aboard*, would be a third voice on the ship along with Josie and the robot. That's too many.
+- *Your own engineer, living aboard*, would be one voice too many on the ship, on top of the robot and the radio.
 - *The Flue station* fits nearly everything on the card. It's the hottest, noisiest engine room in the city and he'd rather
   be in there than out on deck. He knows about heat and gas, so he's the right person to explain them. And the player goes
   back there before every trip, so a man who hardly speaks gets plenty of chances to say one useful thing.
@@ -472,10 +479,7 @@ ever want a tenth character, the lamplighter's the one I'd pick, because he has 
 
 ## For Steve to decide
 
-1. **Does the Navigator fly with you?** I'd say yes. She sits in your map room and talks up the speaking tube, so there's a voice
-   in the air the way your picture shows. The other way is to leave her at the pier and have her explain things before
-   you go, which is quieter but means she tells you about lightning when there isn't any. If it's yes, she wants a small
-   painted figure in the map room at some point.
+1. **Does the Navigator fly with you?** Settled by Steve, 2026-12-13: no. She runs the Watchtower and talks to you over the radio.
 2. **Is Elias the man at the Flue station, and does he keep his name?** I'd put him there for the reasons above. I'd also
    think about changing the surname, because "Elias Thorne" is a name AI tools hand out very often and players may have seen it
    before. "Elias Budd" would do, and the lines only ever say "Elias", so nothing else changes.

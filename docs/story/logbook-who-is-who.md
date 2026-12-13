@@ -78,4 +78,4 @@ With the first four done, everybody who speaks before you leave, and everything 
 9. Old Tam: the height gauge with the stuck needle
 10. P4.RR.0T: his lamp
 
-**Later:** Josie sitting in the map room, and Bess and Tam on the raft.
+**Later:** a light in the Watchtower's top window, and Bess and Tam on the raft.

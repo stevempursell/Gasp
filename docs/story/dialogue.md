@@ -16,9 +16,10 @@ the first room, and the first time each danger or system matters. The people are
   ignore the gap, because they're no use later.
 - **The robot comes first.** Nobody talks in the big box while P4.RR.0T's bubble is up or a red warning is on screen, or
   while you're inside rough air. He warns you, and Josie explains it afterwards.
-- **Nobody talks while you're across on a wreck.** Josie's on the ship, and the speaking tube doesn't reach.
+- **Nobody talks while you're across on a wreck.** The radio's on the ship.
 - **Everything said is kept** on that person's card in the logbook, so skipping a talk never loses anything.
-- Josie's talks depend on Steve saying yes to her being aboard (question 1 in characters.md).
+- **Josie's in the Watchtower, not on your ship** (Steve, 2026-12-13). She can see where you are and what the weather's doing.
+  She can't see inside your ship, so she asks or goes by what she hears, and she says "you" and never "we".
 
 `{debt}` is the sum you owe, with the money's name, filled in by the game (`OpenSky.money(flight.debt)`). No line says the
 name of the city, the money or the robot, so all of those can still change.
@@ -81,58 +82,57 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 2. Elias: "It won't last you. There's more down in the storm. Look for the streaks that glow."
 3. Elias: "Your scoop's under the bow. Put the bow in the streak. Then get out again."
 
-### josie_aboard
-- **Who and where:** Josie, on the pier by your ship
-- **When:** you come near her on your way back with any job taken, before your first casting off (`_leave_city()`).
-  **Needs:** her standing at the pier until then. If you walk straight past, she comes aboard anyway
-- **Teaches:** who'll be talking to you out there
-- **Replaces:** nothing
-
-1. Josie: "You've got a map room with nobody in it! I draw the charts and I really need a lift down there."
-2. Josie: "You do the flying and I'll shout up the speaking tube. I'm no trouble. I've brought my own pencils."
-
 ---
 
 ## Part 2: the first trip
 
+### josie_hello
+- **Who and where:** Josie, over the radio
+- **When:** you take the wheel for the first time after casting off from the city (`_leave_city()` has run, then `at_wheel`)
+- **Teaches:** who'll be talking to you out there
+- **Replaces:** nothing
+
+1. Josie: "Hello! This is the Watchtower. That's me. I can see the whole sky from up here and now I can see you."
+2. Josie: "I'll tell you what's coming. You do the flying. Wave if you can hear me! I can't see you waving."
+
 ### josie_current
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `gathering` (`flight.flow_scoop > 0.1`). **Now**
 - **Teaches:** you've found a hot current, and what it fills
 - **Replaces:** `gathering`
 
-1. Josie: "That's it! That's a hot current! Stay in it and watch the heat bar. I love this bit."
+1. Josie: "That's it! You're in a hot current! Stay in it and watch your heat bar. I love this bit."
 
 ### josie_vent
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `vent` (the tank's full and the vent's blowing). **Can wait**
 - **Teaches:** the tank's full, so there's no reason to stay down
 - **Replaces:** `vent`
 
-1. Josie: "The tank's full and the rest is just blowing out of the vent. Shall we get up out of this?"
+1. Josie: "You're blowing heat out of your vent. Your tank must be full! You can come up out of there."
 
 ### josie_rough
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `warn` (a rough patch is coming and isn't on the screen yet, in
   `_update_warnings()`), which gives up to 14 seconds. **Now**
 - **Teaches:** what the dark patches do, and to go over or under
 - **Replaces:** `warn`, `rough`
 
-1. Josie: "Dark cloud coming up! It's rough in there and it breaks things. Go over it or under it!"
+1. Josie: "Dark cloud ahead of you! It's rough in there and it breaks things. Go over it or under it!"
 
 ### josie_oxygen
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `oxygen_seen` (an oxygen patch is near and you're in the storm), but only once
   there's some room in the oxygen tank, so you're never sent to fill a full one. **Can wait**
 - **Teaches:** pale patches are the only air you can breathe, and how the lever works
 - **Replaces:** `oxygen_seen`, `oxygen_start`, and `scoop_valve` in hands.gd
 
-1. Josie: "See that pale patch? That's air we can breathe. There isn't any other sort out here."
+1. Josie: "See that pale patch near you? That's air you can breathe. There isn't any other sort out there."
 2. Josie: "Pull the lever by the heat tank over to oxygen and then fly the scoop through it."
 3. Josie: "Put the lever back to heat when you're done. I've forgotten that twice."
 
 ### josie_wheel
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `keeps_going` in hands.gd (you let go of the wheel while she's under way).
   **Can wait**
 - **Teaches:** the ship flies on without you
@@ -141,40 +141,40 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 1. Josie: "You can let go of the wheel if you need to. She'll carry on the way she's going."
 
 ### josie_wreck
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the first time one of the tips `reached_<number>` would show (you've come near the wreck the beacon's on, in
   `_step_sky()`). **Now**
 - **Teaches:** how to tie up to a wreck
 - **Replaces:** `wreck`, and `city` as well, because it's done the same way at the pier
 
-1. Josie: "That's her! Slow right down beside her and then throw the line across from the bow."
+1. Josie: "That's her! Slow right down beside her and then throw your line across from the bow."
 
 ### josie_mask
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the first wreck comes alongside (`_dock()`), while you're still on your own ship. **Now**
 - **Teaches:** your mask runs down outside and fills up again indoors
 - **Replaces:** no tip. It explains the "watch your air" in the messages in `_dock()`
 
-1. Josie: "Your mask's good for about a minute out in the open. It fills up again in any of our rooms."
-2. Josie: "So pop back when it's low. I'd come with you but somebody has to mind the pencils."
+1. Josie: "Your mask's good for about a minute out in the open. It fills up again in any of your rooms."
+2. Josie: "So pop back when it's low. I can't hear you over there and I do worry."
 
 ### josie_heavy
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** you've cast off from a wreck for the first time (`_cast_off()`) with more aboard than when you tied up.
   **Needs:** `hold_used()` remembered from when you tied up. **Can wait**
 - **Teaches:** weight costs heat
 - **Replaces:** `trade_first`
 
-1. Josie: "Can you feel how heavy we are now? It'll take more heat to climb than it did on the way here."
+1. Josie: "You're sitting lower than you were. It'll take more heat to climb with all that aboard."
 
 ### josie_home_heat
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `home_heat` (you're a fair way out, in `_step_home()`). **Can wait**
 - **Teaches:** the pale mark on the heat bar
 - **Replaces:** `home_heat`
 
-1. Josie: "See the pale mark on the heat bar? That's how much it takes to get us home from here."
-2. Josie: "It moves when we do. If we ever get down near it we drop everything and find a current."
+1. Josie: "See the pale mark on your heat bar? That's how much it takes to get home from where you are."
+2. Josie: "It moves when you do. If you ever get down near it you drop everything and find a current."
 
 ---
 
@@ -244,14 +244,14 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 These can happen on the first trip or the tenth.
 
 ### josie_struck
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** after the first lightning strike that did harm (the tip `struck`), once `flight.charge` is back under 0.05 and
   you're out of rough air. **Can wait**
 - **Teaches:** why it struck, and how to stop it happening again
 - **Replaces:** `struck`, `static` (the robot still shouts the warning himself)
 
-1. Josie: "That was lightning! I've drawn a line right across the chart. I'm calling it a river."
-2. Josie: "It builds up when we hang about near a dark cloud. Get away when the rigging sparks and it'll die down."
+1. Josie: "I saw that from here! That was lightning! Are you all right?"
+2. Josie: "It builds up when you hang about near a dark cloud. Get away when the rigging sparks and it'll die down."
 
 ### elias_struck
 - **Who and where:** Elias, at the Flue station
@@ -263,41 +263,41 @@ These can happen on the first trip or the tenth.
 2. Elias: "Look for a storm battery that's still whole on a wreck and cut it out. It turns a strike into heat."
 
 ### josie_sinking
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the tank's empty for the first time while you're flying (`flight.tank < 0.05`). **Now**
 - **Teaches:** you can always get out of it
 - **Replaces:** `floor`, `no_power`, `no_heat`, `hungry`
 
-1. Josie: "The tank's empty and we're going down. It's all right! There's loads of heat where the clouds glow."
-2. Josie: "That's right at the bottom. Point us at it and we'll come back up. Everybody does this once."
+1. Josie: "You're dropping. Is your tank empty? It's all right! There's loads of heat where the clouds glow."
+2. Josie: "That's right at the bottom. Point yourself at it and you'll come back up. Everybody does this once."
 
 ### josie_random
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the first time you can see a wreck nobody's sent you to (`_random_seen()` stops being `Vector2.INF`). **Now**,
   because the wreck won't wait
 - **Teaches:** other wrecks turn up, they sink, and you can turn aside
 - **Replaces:** nothing
 
-1. Josie: "There's a wreck out there that isn't on Marlow's board and she's sinking. Shall we? Say yes."
+1. Josie: "There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes."
 
 ### josie_too_full
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the first time the ship won't cast off because she's too full (the branch in `_cast_off()` that calls
   `hud.no`). **Now**
 - **Teaches:** something has to stay behind, and a hold gives you more space
 - **Replaces:** nothing. The few words beside you stay as they are
 - **Note:** box 2 only shows if she has no cargo hold
 
-1. Josie: "We've got too much aboard to leave. Put something back on the wreck or drop it over the side."
+1. Josie: "Why aren't you moving? Too much aboard? Put something back on the wreck or drop it over the side."
 2. Josie: "A proper cargo hold would fix it. I'm not nagging. I'm just saying it out loud."
 
 ### josie_slip
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `slip` (a crate's about to slide). **Now**
 - **Teaches:** tie things down
 - **Replaces:** `slip`
 
-1. Josie: "That crate's on the move! Tie it down before it leaves without us."
+1. Josie: "What's that scraping? Is that your cargo? Tie it down before it leaves without you!"
 
 ### greta_broken
 - **Who and where:** Greta, at her yard
@@ -310,22 +310,22 @@ These can happen on the first trip or the tenth.
 2. Greta: "I'll mend it if you pay me. It's cheaper to buy a part and do it yourself. Keep a few aboard."
 
 ### josie_smoke
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `oxygen_stale` (`flight.stale > 0.6`). **Can wait**
 - **Teaches:** something's got in with the oxygen, and it clears
 - **Replaces:** `oxygen_stale`
 
-1. Josie: "Does the air taste funny to you? We've scooped something in with it. Lever back to heat and it'll clear."
+1. Josie: "You're coughing. Did you scoop something in with your oxygen? Lever back to heat and it'll clear."
 
 ### josie_foul
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `foul_air` (the scoop's mouth is in the green), and she has no foul air tank yet
   (`flight.foul_holds()` is 0). **Now**
 - **Teaches:** the green haze spoils your oxygen
 - **Replaces:** `foul_air`
 
-1. Josie: "Green haze is foul air! If the lever's on oxygen it's going straight in with ours."
-2. Josie: "Put the lever back to heat or get us out of the green. Either's fine. Quickly's better."
+1. Josie: "You're in the green! That's foul air! If your lever's on oxygen it's going straight in with yours."
+2. Josie: "Put the lever back to heat or get out of the green. Either's fine. Quickly's better."
 
 ### sen_foul
 - **Who and where:** Doctor Sen, beside the shut chart room
@@ -338,12 +338,12 @@ These can happen on the first trip or the tenth.
 3. Sen: "Then bring back all you can. Pell will pay you for it and my chemists will take it off him."
 
 ### josie_ember
-- **Who and where:** Josie, up the speaking tube
+- **Who and where:** Josie, over the radio
 - **When:** the same moment as the tip `ember_gas` (the scoop's mouth is in the pink glow). **Now**
 - **Teaches:** what it is, and to scoop it as heat
 - **Replaces:** `ember_gas`
 
-1. Josie: "That pink glow's ember gas! It's hotter than any current. Lever on heat and straight through it!"
+1. Josie: "You've found ember gas! It's hotter than any current. Lever on heat and straight through the pink!"
 
 ### pell_ember
 - **Who and where:** Pell, at his shop
@@ -431,8 +431,8 @@ and `crank_empty`, which can stay as they are.
 
 ## What a normal first trip sounds like
 
-Before you leave you hear from Greta, Marlow twice, Greta again, Elias and Josie. That's thirteen boxes, and you can skip
-any of them. In the air you'll usually hear josie_current, josie_rough, josie_wreck, josie_mask, josie_heavy and
+Before you leave you hear from Greta, Marlow twice, Greta again and Elias. That's eleven boxes, and you can skip
+any of them. In the air Josie says hello, and then you'll usually hear josie_current, josie_rough, josie_wreck, josie_mask, josie_heavy and
 josie_home_heat, then one or two of josie_vent, josie_oxygen and josie_wheel depending on what you do. At home it's Greta
 twice and Marlow once. If that's too much before the first cast off, marlow_fill is the first one to drop, because Greta
 could say it instead.
