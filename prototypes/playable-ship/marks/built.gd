@@ -286,6 +286,8 @@ static func runs(line: int) -> Array[Vector2]:
 
 ## The ends of the stretch of rooms someone below deck is in, so what they carry doesn't go through the hull.
 static func span_at(p: Vector2) -> Vector2:
+	if Ship.in_wreck(p - Vector2(0, 10)):
+		return Vector2(Ship.extra_hold.position.x, Ship.extra_hold.end.x)
 	for run: Vector2 in runs(ceili((p.y - 1.0) / ROOM.y)):
 		if p.x >= run.x - 2.0 and p.x <= run.y + 2.0:
 			return run

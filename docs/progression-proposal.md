@@ -16,7 +16,7 @@ The numbers here are guesses for Steve to play and change. Only the first job ha
 
 | Time | What happens | What the player learns |
 | --- | --- | --- |
-| 0 to 8 min | Arrive in the city. The shipwright sells you a two-room ship on credit and shows you how to cut a class D room loose. Her first job: a barge with a cargo hold still bolted to its deck. Dive for heat, climb to it and haul it alongside | The burner, diving for heat, climbing, the hand line |
+| 0 to 8 min | Arrive in the city. The shipwright sells you a two-room ship on credit and shows you how to cut a class D room loose. Her first job: a barge with a cargo hold still whole below deck. Dive for heat, climb to it and haul it alongside | The burner, diving for heat, climbing, the hand line |
 | 8 to 12 min | Cut the hold free, which packs it in a crate. Carry the crate aboard and fly home heavier than you left. At the yard, unpack it and choose where it goes | Cutting a room free, that weight costs heat, unpacking it at the yard |
 | 12 to 24 min | More jobs, each a little deeper or further out. Goods and scrap fill the new hold. The next room you find may be more than the little balloon can lift | Oxygen, steering round storms, choosing what to carry |
 | 24 to 30 min | Back in the yard, a bigger balloon costs about as much as two or three jobs pay. With it there's lift for three or four more rooms | The yard, and that lift is what lets her grow |
@@ -154,7 +154,7 @@ The city sits in the middle of the map, and the sky opens out on both sides. **T
 - **Landmarks stay put:** the story wrecks, raft stations and outposts. They give the map a shape the player learns.
 - **The ship's range is the edge, not a wall.** Heat, oxygen and what the ship can carry home decide how far the player can go. Bigger ships reach further.
 
-**How a random wreck is made.** Today every wreck is one painted hull with random cargo, and now and then a room bolted to the deck that's whole enough to cut free. Wrecks could be laid out from the same rooms and parts as your ship, so each one is a different shape. That isn't built yet.
+**How a random wreck is made.** Each wreck is laid out from the same rooms and parts as your ship, so each one is a different shape, longer and better loaded further out. Now and then one of her rooms is still whole, and you climb down into her and cut it out. Both were built on 2026-12-12.
 
 What a wreck can hold: salvage to sell, materials, goods for patron jobs, logbook pages and now and then an intact module.
 

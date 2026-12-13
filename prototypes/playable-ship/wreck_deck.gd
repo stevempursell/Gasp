@@ -36,8 +36,8 @@ var island: bool = false:
 
 var docked: bool = false
 var _picture: Texture2D
-var _body: StaticBody2D
-var _shape: CollisionShape2D
+var _floors: Array[StaticBody2D] = []
+var _mat: PhysicsMaterial = PhysicsMaterial.new()
 var _t: float = 0.0
 
 
@@ -45,17 +45,7 @@ func _ready() -> void:
 	z_index = -4
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_picture = load("res://pictures/wreck.png")
-	_body = StaticBody2D.new()
-	_body.collision_layer = Ship.L_WALL
-	_body.collision_mask = 0
-	var mat: PhysicsMaterial = PhysicsMaterial.new()
-	mat.friction = 1.0
-	_body.physics_material_override = mat
-	_shape = CollisionShape2D.new()
-	_shape.shape = RectangleShape2D.new()
-	_shape.disabled = true
-	_body.add_child(_shape)
-	add_child(_body)
+	_mat.friction = 1.0
 	visible = false
 
 
@@ -75,13 +65,43 @@ func _process(dt: float) -> void:
 ## Alongside: the plank and the wreck's deck become one floor, level with the ship's deck.
 func set_docked(on: bool) -> void:
 	docked = on
-	if on:
-		var left: float = Ship.DECK_RIGHT - 4.0 - position.x
-		var floor_rect: Rect2 = Rect2(left, -14.0, deck_right() - left, 16.0)
-		(_shape.shape as RectangleShape2D).size = floor_rect.size
-		_body.position = floor_rect.get_center()
-	_shape.set_deferred("disabled", not on)
+	for b: StaticBody2D in _floors:
+		b.queue_free()
+	_floors.clear()
+	Ship.open_below()
 	queue_redraw()
+	if not on:
+		return
+	var left: float = Ship.DECK_RIGHT - 4.0 - position.x
+	var right: float = deck_right()
+	var down: Dictionary = {} if place.is_empty() else Wrecks.below(place)
+	if down.is_empty():
+		_solid(Rect2(left, -14.0, right - left, 16.0), Ship.L_WALL)
+		return
+	# Her deck has a covered way down in it, and under that is a run of rooms you can walk the length of.
+	var x: float = down["ladder"]
+	_solid(Rect2(left, -14.0, x - 17.0 - left, 16.0), Ship.L_WALL)
+	_solid(Rect2(x - 19.0, -14.0, 38.0, 8.0), Ship.L_PLANK | Ship.L_GRATING)
+	_solid(Rect2(x + 17.0, -14.0, right - x - 17.0, 16.0), Ship.L_WALL)
+	var rooms: Rect2 = Rect2(Wrecks.START, 2.0, Wrecks.ROOM * (Wrecks.layout(place).last() + 1), Wrecks.FLOOR_BELOW - 2.0)
+	_solid(Rect2(rooms.position.x - 12.0, rooms.end.y, rooms.size.x + 24.0, 16.0), Ship.L_WALL)
+	for side: float in [rooms.position.x - 10.0, rooms.end.x - 2.0]:
+		_solid(Rect2(side, rooms.position.y, 12.0, rooms.size.y), Ship.L_WALL)
+	Ship.open_below(Rect2(rooms.position + position, rooms.size), Vector3(x + position.x, 0.0, rooms.end.y + position.y))
+
+
+func _solid(r: Rect2, layer: int) -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_layer = layer
+	body.collision_mask = 0
+	body.physics_material_override = _mat
+	body.position = r.get_center()
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	(shape.shape as RectangleShape2D).size = r.size
+	body.add_child(shape)
+	add_child(body)
+	_floors.append(body)
 
 
 func _draw() -> void:

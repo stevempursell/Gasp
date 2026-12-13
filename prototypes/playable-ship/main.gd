@@ -1131,7 +1131,8 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	var close: float = clampf((_zoom - 0.8) / 0.8, 0.0, 1.0)
 	var want: Vector2 = Vector2(Ship.VIEW_REST.x + at.x * T.LOOK_AHEAD, Ship.VIEW_REST.y).lerp(Vector2(at.x, at.y - 50.0), close)
 	if on_wreck():
-		want = Vector2(at.x - 60.0, -90.0)
+		# Down inside her, the view comes down with you, so what's said on screen isn't over the room you're in.
+		want = Vector2(at.x - 60.0, 100.0 if Ship.in_wreck(player.position) else -90.0)
 	elif at_wheel or choice != "":
 		want = Vector2(flight.speed / T.FULL_SPEED * 520.0, -110.0 - flight.climb_speed * 32.0 + 160.0 * flight.scoop_out)
 	elif hands.is_holding("winch"):
@@ -1763,9 +1764,15 @@ func _dock() -> void:
 	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + _wreck.deck_right() - Ship.DECK_RIGHT + 10.0, 930.0)
+	var below: Dictionary = _wreck.Wrecks.below(World.place()) if World.open else {}
 	for i: int in winch.salvage_left.duplicate():
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.tag = _tag_for(i)
+		if below.get("i", -1) == i:
+			# It's one of her rooms until it's cut out, and then it's a crate standing in the empty bay.
+			c.position += Vector2(float(below["x"]) - float(World.salvage()[i][1]), _wreck.Wrecks.FLOOR_BELOW - _wreck.Wrecks.FLOOR)
+			c.visible = below["cut"]
+			c.collision_layer = 4 if below["cut"] else 0
 		_fill_cache(c)
 		c.reset_physics_interpolation()
 		_bolt(c)
@@ -1787,15 +1794,15 @@ func _dock() -> void:
 			hud.say("She's alongside, and the plans are in the long crate amidships. Carry them across, and the scrap if you can.", 7.0)
 			return
 		if job.get("type", "") == "module":
-			hud.say("She's alongside, and her hold's still bolted to her deck. Hold %s on it to cut it free, then carry it across." % hud.word_for("grab"), 7.0)
+			hud.say("She's alongside, and the %s is still whole. %s" % [Modules.named(String(job["room"][0]), String(job["room"][1])), _cut_words()], 7.0)
 			return
 	if World.open:
 		for row: Variant in World.salvage():
 			if String(row[0]) == "module":
 				var m: Array = [String(row[2]), String(row[3])]
 				var can: bool = flight.cut_rank > Modules.class_index(m[1])
-				hud.say("She's alongside, and there's a %s still whole on her deck. %s" % [Modules.named(m[0], m[1]),
-					"Hold %s on it to cut it free." % hud.word_for("grab") if can else "You don't know how to cut one that good loose yet."], 7.0)
+				hud.say("She's alongside, and there's a %s still whole %s. %s" % [Modules.named(m[0], m[1]), "on her deck" if below.is_empty() else "below deck",
+					_cut_words() if can else "You don't know how to cut one that good loose yet."], 7.0)
 				return
 	hud.say("The wreck is alongside, so you can cross over and take what you can. Keep an eye on your air while you're out there.", 6.0)
 
@@ -2042,6 +2049,10 @@ func _cast_off(forced: bool = false) -> void:
 	Ship.extra_deck = Rect2()
 	grappled = false
 	docked = false
+	if Ship.in_wreck(player.position) or player.ladder >= 0 and player.position.x > Ship.DECK_RIGHT:
+		# She's gone from round you, so you're out in the open on the end of your line.
+		player.leave_ladder()
+		player.in_hold = false
 	_wreck.set_docked(false)
 	_wreck.visible = false
 	_view.hide_wreck = false
@@ -3192,13 +3203,22 @@ func _loose_room() -> Crate:
 	return null
 
 
+## How to get at the room on the wreck alongside.
+func _cut_words() -> String:
+	if not Ship.extra_hold.has_area():
+		return "Hold %s on it to cut it free, then carry it across." % hud.word_for("grab")
+	if Ship.in_wreck(player.position):
+		return "Hold %s on the room that's still whole to cut it free, then carry the crate up the ladder." % hud.word_for("grab")
+	return "Climb down the ladder on her deck, hold %s on the room to cut it free, then carry its crate up and across." % hud.word_for("grab")
+
+
 ## What to do next with a room: cut it free, bring its crate home, or unpack it at the yard.
 func _module_step() -> String:
 	var c: Crate = _loose_room()
 	if c == null:
 		for w: Crate in _wreck_crates:
 			if is_instance_valid(w) and not w.gone() and w.tag.begins_with("fixed-"):
-				return "Hold %s on the bolted room on her deck to cut it free, then carry it across." % hud.word_for("grab")
+				return _cut_words()
 		return "Cross over to her and cut the room free."
 	var fit: Array = Modules.from_tag(c.tag)
 	var what: String = "fitting" if not fit.is_empty() and Modules.is_fitting(fit[0]) else "room"
@@ -3232,6 +3252,10 @@ func _cut_free(c: Crate) -> void:
 		while row.size() < 5:
 			row.append("")
 		row[4] = "cut"
+		if not c.visible:
+			c.visible = true
+			c.collision_layer = 4
+			_wreck.place = World.place()
 	_sounds.play("clang", 0.7, 0.8)
 	_sounds.play("scrape", 0.5, 1.1)
 	_fx.splinters(c.position, 10, Color("e0a060"))

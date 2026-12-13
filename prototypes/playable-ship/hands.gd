@@ -1051,7 +1051,7 @@ func _fill_inventory() -> void:
 		if k.gone() or k.carried or k.hung or k.over_edge or k.tag.begins_with("fixed-"):
 			continue
 		# Everything aboard is in the hold, crates lashed on deck too, but not what's still on a wreck or the quay.
-		if Ship.in_hold(k.position) or (Ship.aboard(k.position) and k.position.x < Ship.DECK_RIGHT + 30.0):
+		if Ship.aboard(k.position) and k.position.x < Ship.DECK_RIGHT + 30.0:
 			hold.append(k.describe())
 	panel.info = {"hands": c.describe() if c != null else "Nothing", "hold": hold}
 

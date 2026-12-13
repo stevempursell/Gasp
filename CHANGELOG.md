@@ -20,6 +20,8 @@ A voyage saved in an earlier version still loads, in the ship it was saved in.
   in the forge, look in the hold, or let the foul air out of the tank room. A storm battery turns lightning into heat.
 - **Wrecks come in all shapes,** from little packets to long haulers two rooms deep, and they're bigger and better loaded
   the further out you go.
+- **Go below on a wreck.** A room worth having is still part of her now, lit up among the wrecked ones. Climb down, cut it
+  out, and carry its crate up the ladder and home.
 - **The inventory and logbook** look and work like the other screens now.
 - **Learn to cut better rooms.** The shipwright teaches you class C, B and A, for a price.
 - **Fixed:** crates of apples, bottles, fish and pumpkins on a passing wreck didn't show from a distance.

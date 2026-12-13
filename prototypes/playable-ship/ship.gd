@@ -515,14 +515,32 @@ func room_box() -> Rect2:
 ## On the ship, above it, or in the hold.
 ## A wreck lashed alongside: its deck and the plank across count as aboard.
 static var extra_deck: Rect2 = Rect2()
+## The rooms you can go down into on her, and the ladder down to them. The ladder's in LADDERS too while she's alongside.
+static var extra_hold: Rect2 = Rect2()
+static var extra_ladder: Vector3 = Vector3.ZERO
+
+
+## Opens the way below on a wreck, or shuts it again with no rect.
+static func open_below(rooms: Rect2 = Rect2(), ladder: Vector3 = Vector3.ZERO) -> void:
+	if extra_hold.has_area():
+		LADDERS.erase(extra_ladder)
+	extra_hold = rooms
+	extra_ladder = ladder
+	if rooms.has_area():
+		LADDERS.append(ladder)
+
+
+## Whether something's down inside the wreck alongside.
+static func in_wreck(p: Vector2) -> bool:
+	return extra_hold.has_area() and p.y > 14.0 and extra_hold.grow(14.0).has_point(p)
 
 
 static func aboard(p: Vector2) -> bool:
-	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p) or extra_deck.has_point(p)
+	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p) or extra_deck.has_point(p) or in_wreck(p)
 
 
 static func in_hold(p: Vector2) -> bool:
-	return p.y > 14.0 and HOLD.grow(14.0).has_point(p)
+	return p.y > 14.0 and HOLD.grow(14.0).has_point(p) or in_wreck(p)
 
 
 ## You can't tie a crate over the top of the ladder, so the way up can't be blocked for good.

@@ -102,8 +102,13 @@ func _place_wrecks() -> void:
 			if p.get("island", false) or absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
 				continue
 			seen[id] = true
+			var cut: bool = Wrecks.below(p).get("cut", false)
+			if _wrecks.has(id) and _wrecks[id].get_meta("cut") != cut:
+				_wrecks[id].queue_free()
+				_wrecks.erase(id)
 			if not _wrecks.has(id):
 				_wrecks[id] = Wrecks.view(p)
+				_wrecks[id].set_meta("cut", cut)
 				add_child(_wrecks[id])
 			var mine: bool = id == World.target
 			var off: float = 0.0 if mine else float(id)
@@ -313,10 +318,20 @@ func _draw_winch_reach() -> void:
 
 ## The same crates you bring aboard.
 func _draw_salvage(i: int) -> void:
-	var row: Array = World.salvage()[i]
+	_draw_left(World.place() if World.open else {}, World.salvage()[i], i, offset_to(flight, World.at()))
+
+
+## One thing left on a wreck whose middle is at "at". A room that's still part of her is drawn with her instead.
+func _draw_left(p: Dictionary, row: Array, i: int, at: Vector2) -> void:
+	var spot: Vector2 = at + Vector2(float(row[1]), -14.0)
+	var below: Dictionary = Wrecks.below(p)
+	if below.get("i", -1) == i:
+		if not below["cut"]:
+			return
+		spot = at + Vector2(float(below["x"]), Wrecks.FLOOR_BELOW)
 	var kind: int = Crate.Kind.get(String(row[0]).to_upper())
 	var size: Vector2 = Crate.size_for(kind, _module_tag(row))
-	Crate.draw_box(self, kind, int(Crate.INSIDE.get(kind, {}).get("scrap", 0)), salvage_spot(flight, i) - Vector2(0, size.y * 0.5), 0.0, false, false, _module_tag(row))
+	Crate.draw_box(self, kind, int(Crate.INSIDE.get(kind, {}).get("scrap", 0)), spot - Vector2(0, size.y * 0.5), 0.0, false, false, _module_tag(row))
 
 
 ## A module's tag from its row on a wreck: ["module", where, room, class], bolted in until it's been cut.
@@ -445,9 +460,7 @@ func _draw_other_wrecks() -> void:
 		_draw_wreck(p.get("island", false))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for i: Variant in p["left"]:
-			var kind: int = Crate.Kind.get(String(p["salvage"][int(i)][0]).to_upper())
-			var size: Vector2 = Crate.size_for(kind, _module_tag(p["salvage"][int(i)]))
-			Crate.draw_box(self, kind, int(Crate.INSIDE.get(kind, {}).get("scrap", 0)), at + Vector2(float(p["salvage"][int(i)][1]), -14.0 - size.y * 0.5), 0.0, false, false, _module_tag(p["salvage"][int(i)]))
+			_draw_left(p, p["salvage"][int(i)], int(i), at)
 
 
 func _draw_wreck(island: bool = false) -> void:

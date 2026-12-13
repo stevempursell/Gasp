@@ -15,6 +15,9 @@ const DARK := Color("2f1c25")
 
 var ship: Design
 var ruin: int = 0                  # Over 0 and she's a wreck: which damage she has.
+var whole: Vector2i = Design.NOWHERE # On a wreck, the one room that's still good,
+var cut_out: bool = false           # whether it's been cut out of her,
+var way_down: float = NAN           # and where the ladder down to it is.
 var front_z: int = 0               # How far forward the near rope, hoses and balloons are drawn.
 var left: float = 0.0              # Where her rooms end.
 var right: float = 0.0
@@ -288,7 +291,14 @@ func _draw_rooms(n: Node2D) -> void:
 	var bolts: Dictionary[Vector2i, bool] = {}
 	for c: Vector2i in ship.rooms:
 		var seen := Rect2(10, 20, 200, 174)
-		n.draw_texture_rect_region(picture("rooms/" + ship.rooms[c] + ("_damaged" if ruin > 0 else "")), Rect2(Vector2(c) * CELL + seen.position, seen.size), seen)
+		var into := Rect2(Vector2(c) * CELL + seen.position, seen.size)
+		if c == whole and cut_out:
+			n.draw_texture_rect_region(picture("rooms/empty"), into, seen)
+		elif c == whole:
+			# Brighter than the rest of her, so you can see from outside that it's worth going down for.
+			n.draw_texture_rect_region(picture("rooms/" + ship.rooms[c]), into, seen, Color(1.3, 1.26, 1.1))
+		else:
+			n.draw_texture_rect_region(picture("rooms/" + ship.rooms[c] + ("_damaged" if ruin > 0 else "")), into, seen)
 		posts[c] = true
 		posts[c + Vector2i.RIGHT] = true
 		beams[c] = true
@@ -305,6 +315,8 @@ func _draw_rooms(n: Node2D) -> void:
 		n.draw_texture_rect_region(wood, r, Rect2(posmod(k.x * 131 + k.y * 83, 280), 0, r.size.x, 36))
 	for k: Vector2i in bolts:
 		n.draw_texture_rect(part_picture("bolt"), Rect2(Vector2(k) * CELL + Vector2(-17, -7), Vector2(34, 34)), false)
+	if not is_nan(way_down):
+		n.draw_texture(part_picture("ladder"), Vector2(way_down - part_picture("ladder").get_width() * 0.5, -12))
 	if ruin > 0:
 		return
 	for c: Vector2i in ship.ladders():
@@ -375,6 +387,10 @@ func _draw_fallen(n: Node2D) -> void:
 
 ## In front: broken rail here and there, and what hangs over her side.
 func _draw_wreckage(n: Node2D) -> void:
+	if not is_nan(way_down):
+		# The ladder's head stands up through her deck, so you can see there's a way below.
+		var ladder: Texture2D = part_picture("ladder")
+		n.draw_texture_rect_region(ladder, Rect2(way_down - ladder.get_width() * 0.5, -STAND - 62.0, ladder.get_width(), 80.0), Rect2(0, 0, ladder.get_width(), 80.0), Color(1.2, 1.18, 1.08))
 	var rail: Texture2D = part_picture("wreck_rail")
 	for col: int in range(ship.first(), ship.last() + 1):
 		if (ruin + col * 5) % 3 != 0:

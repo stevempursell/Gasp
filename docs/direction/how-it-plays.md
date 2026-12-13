@@ -83,8 +83,8 @@ side by side under the deck. Every room after that is one you cut out of a wreck
 class A, and you choose where it goes: beside the others, below them, or up on deck, where rooms stack into a tower. The
 hull closes round whatever shape you make, and the ladders put themselves in.
 
-Here's how a room comes aboard. The shipwright's first job is for a barge with her hold still bolted to her deck. You
-hold the use key on the bolted room to cut it loose, and it's packed in a crate with HOLD on the front. You carry that
+Here's how a room comes aboard. The shipwright's first job is for a barge with her hold still whole below deck. You
+climb down, hold the use key on the room to cut it loose, and it's packed in a crate with HOLD on the front. You carry that
 across like any other crate, as heavy as the room inside it. It stays shut until you're at a shipyard, so you take it
 home. At the yard you unpack it and see your ship with every place it could go outlined. Point at one and the ship is
 shown with the room built in there; choose it and it's done. Put it where another room is and you're holding the old one
@@ -106,6 +106,10 @@ buy bigger balloons or more of them, add propellers to make up the speed, put a 
 No two wrecks are much alike. Each was a ship built of rooms like yours, so you see a little packet with three dead
 rooms, or a long hauler two rows deep with her mast snapped and her balloon in a heap on deck. The further from the
 city, the bigger they get and the more is left on them.
+
+If one of her rooms came through whole, you can see it from outside, still lit among the dead ones. Climb down the
+ladder on her deck and cut it out, which leaves an empty bay and a crate to carry up and across. If she goes down while
+you're inside, your line hauls you home without it.
 
 Wrecks with no job turn up as you fly, somewhere ahead of you. You spot one by eye when you're close, or on the scope,
 and from much further off with a sonar room, whose ping tells you which way she lies and how long she has. She's

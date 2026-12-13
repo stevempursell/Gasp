@@ -5,6 +5,8 @@ extends RefCounted
 
 const Design := preload("res://design.gd")
 const View := preload("res://ship_view.gd")
+const Modules := preload("res://modules.gd")
+const Ship := preload("res://ship.gd")
 
 ## The game draws ships at half the size their pieces are painted.
 const SCALE := 0.5
@@ -19,6 +21,29 @@ const TRADES: Array[Array] = [
 	["sonar", "map", "tank", "boiler"],
 	["forge", "cargo", "boiler", "storm"],
 ]
+
+
+## The floor of her first row of rooms, from her middle.
+const FLOOR_BELOW := FLOOR + (View.CELL.y + View.STAND) * SCALE
+
+
+## The room on her that's still whole, if there is one: you go down to it by a ladder and cut it out of her. It has
+## "i" (its place in her salvage), "ladder" and "x" (from her middle), "col", "id" and whether it's been "cut".
+## Fittings stand on deck instead, and so does everything on the older ships, which can't send anyone below on a wreck.
+static func below(p: Dictionary) -> Dictionary:
+	if Ship.BUILT == null or p.is_empty() or p.get("island", false):
+		return {}
+	var salvage: Array = p["salvage"]
+	for i: int in salvage.size():
+		var row: Array = salvage[i]
+		if String(row[0]) != "module" or Modules.is_fitting(String(row[2])):
+			continue
+		# The ladder's where you come aboard, and the room's next door to it.
+		var col: int = floori((float(row[1]) - START) / ROOM)
+		col = col - 1 if col > 0 else col + 1
+		return {"i": i, "ladder": float(row[1]), "col": col, "x": START + (col + 0.5) * ROOM,
+			"id": "%s_%s" % [row[2], row[3]], "cut": row.size() > 4 and String(row[4]) == "cut"}
+	return {}
 
 
 ## How far along her deck the last thing stands.
@@ -54,6 +79,9 @@ static func layout(p: Dictionary) -> Design:
 	# And some have a room up on deck at the far end, where there's nothing in the way of it.
 	if far < START + ROOM * (wide - 1) - 10.0 and rng.randf() < 0.6:
 		d.rooms[Vector2i(wide - 1, -1)] = _room(trade, rng)
+	var whole: Dictionary = below(p)
+	if not whole.is_empty():
+		d.rooms[Vector2i(int(whole["col"]), 0)] = String(whole["id"])
 	return d
 
 
@@ -71,6 +99,11 @@ static func view(p: Dictionary) -> Node2D:
 	var v := View.new()
 	v.ship = layout(p)
 	v.ruin = 1 + absi(hash(String(p["name"])) + int(p.get("id", 0))) % 1000
+	var whole: Dictionary = below(p)
+	if not whole.is_empty():
+		v.whole = Vector2i(int(whole["col"]), 0)
+		v.cut_out = whole["cut"]
+		v.way_down = (float(whole["ladder"]) - START) / SCALE
 	v.scale = Vector2.ONE * SCALE
 	v.position = Vector2(START, FLOOR + View.STAND * SCALE)
 	var holder := Node2D.new()

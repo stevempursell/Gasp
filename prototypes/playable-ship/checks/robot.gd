@@ -347,7 +347,9 @@ func get_to(place: Vector2) -> bool:
 			if await run_to(place.x):
 				break
 		return game.hands.near(place)
-	if game.player.in_hold and Ship.HOLD_LADDER >= 0:
+	if Ship.in_wreck(game.player.position):
+		await climb(Ship.LADDERS.find(Ship.extra_ladder), true)
+	elif game.player.in_hold and Ship.HOLD_LADDER >= 0:
 		await climb(Ship.HOLD_LADDER, true)
 	if want_roof != on_roof():
 		await climb(0, want_roof)
@@ -1031,11 +1033,25 @@ func lid(c: Crate) -> Callable:
 
 
 ## Picks a crate up, carries it along and puts it down. Returns whether it's down near there.
+## Up the ladder out of a wreck, keeping hold of what you're carrying.
+func up_from_wreck() -> bool:
+	if not Ship.in_wreck(game.player.position):
+		return true
+	await run_to(Ship.extra_ladder.x, 5.0)
+	press("up", true)
+	await until(func() -> bool: return game.player.feet().y < 4.0 and game.player.ladder < 0 and game.player.grounded, 5.0)
+	press("up", false)
+	await wait(0.2)
+	return not game.player.in_hold
+
+
 func carry_crate(c: Crate, to_x: float) -> bool:
 	await put_down()
 	for attempt: int in 3:
 		if not await pick_up(c):
 			continue
+		if to_x < Ship.DECK_RIGHT:
+			await up_from_wreck()
 		# Face the way it's going, so it's carried in front, and stop where it'll be in the right place.
 		var way: float = signf(to_x - c.position.x) if absf(to_x - c.position.x) > 4.0 else float(game.player.facing)
 		var stand: float = to_x - way * (float(game.player.RADIUS) + c.size.x * 0.5 + 3.0)
@@ -1078,7 +1094,9 @@ func use_crate(c: Crate, key: String) -> bool:
 	# It may be on the other deck.
 	if not Ship.in_hold(c.position) and (c.position.y < -100.0) != on_roof() or game.player.in_hold and not Ship.in_hold(c.position):
 		await get_to(Vector2(game.player.position.x, Ship.UPPER_Y if c.position.y < -100.0 else 0.0))
-	if Ship.in_hold(c.position) and not game.player.in_hold:
+	if Ship.in_wreck(c.position) and not game.player.in_hold:
+		await climb(Ship.LADDERS.find(Ship.extra_ladder), false)
+	elif Ship.in_hold(c.position) and not game.player.in_hold:
 		await get_to(Vector2(Ship.LADDERS[Ship.HOLD_LADDER].x + 60.0, 0.0))
 		await climb(Ship.HOLD_LADDER, false)
 	await run_to(c.position.x - signf(c.position.x - float(game.player.position.x)) * (c.size.x * 0.5 + 20.0))
@@ -7985,6 +8003,78 @@ func _wreckshapes_check() -> void:
 	await shot("wreck-shapes")
 
 
+## Going below on a wreck: the room's part of her until you climb down and cut it out, and if she goes while you're
+## down there your line brings you home.
+func _belowdeck_check() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	await wait(1.0)
+	var ladders: int = Ship.LADDERS.size()
+	Jobs.take(game.flight, "first_room")
+	game.hud.job_taken.emit("first_room")
+	await run_to(Ship.HELM.x - 20.0, 20.0)
+	game._cast_off()
+	await wait(0.5)
+	await _beside_wreck()
+	await fly_to_wreck(120.0)
+	say(await _dock_wreck(), "alongside")
+	game.zoom_fixed = 1.6
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and Ship.in_wreck(room.position) and not room.visible, "the hold's one of her rooms, below deck")
+	say(Ship.LADDERS.size() == ladders + 1, "and there's a ladder down to it")
+	if room == null:
+		return
+	await run_to(Ship.extra_ladder.x + 60.0, 20.0)
+	await wait(1.5)
+	await shot("way-down")
+	say(not game.player.in_hold and game.player.feet().y < 4.0, "you can walk over the way down without falling in")
+	say(await climb(Ship.LADDERS.find(Ship.extra_ladder), false) and Ship.in_wreck(game.player.position), "down the ladder")
+	say(not game.player.overboard, "you're not overboard down there")
+	await run_to(room.position.x - 30.0, 10.0)
+	await wait(2.0)
+	await shot("whole")
+	say(await use_crate(room, "open"), "hold the key on the room")
+	await wait(0.5)
+	say(room.visible and Crate.is_packed(room.tag), "it's cut out of her, and it's a crate now")
+	say(absf(room.position.y + room.size.y * 0.5 - Ship.extra_hold.end.y) < 4.0, "standing on the floor of the empty bay")
+	await wait(1.0)
+	await shot("cut")
+	await run_to(Ship.extra_hold.end.x - 30.0, 20.0)
+	say(game.player.position.x < Ship.extra_hold.end.x and game.player.in_hold, "her hull stops you at the far end")
+	# Let her go with the crate still aboard, and tie up again.
+	await get_to(Vector2(Ship.DECK_RIGHT - 80.0, 0.0))
+	game._cast_off()
+	await wait(1.0)
+	say(Ship.LADDERS.size() == ladders and not Ship.extra_hold.has_area(), "cast off, and the way below has gone with her")
+	await fly_to_wreck(120.0)
+	say(await _dock_wreck(), "alongside again")
+	room = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and room.visible and Crate.is_packed(room.tag) and Ship.in_wreck(room.position), "the crate's where you left it")
+	say(await carry_crate(room, Ship.DECK_RIGHT - 60.0), "up the ladder with it and across to your ship")
+	await put_down()
+	say(Jobs.aboard.has("room:cargo:d") or room.position.x < Ship.DECK_RIGHT, "and it counts as aboard")
+	# She goes down with you in her.
+	await climb(Ship.LADDERS.find(Ship.extra_ladder), false)
+	say(Ship.in_wreck(game.player.position), "back down below")
+	game._cast_off(true)
+	await until(func() -> bool: return game.player.hauling, 6.0)
+	say(game.player.hauling, "she's gone from round you, and your line takes the strain")
+	await until(func() -> bool: return not game.player.hauling and game.player.grounded, 10.0)
+	say(game.player.position.x < Ship.DECK_RIGHT and not game.player.in_hold and not game.player.overboard, "and you're hauled home to your own deck")
+
+
+func _demo_belowdeck() -> void:
+	await _belowdeck_check()
+
+
 func _demo_wreckshapes() -> void:
 	await _wreckshapes_check()
 	game.zoom_fixed = 0.0
@@ -8065,7 +8155,10 @@ func _demo_carryroom() -> void:
 	await wait(0.5)
 	say(await pick_up(room), "picked up")
 	game.zoom_fixed = 2.0
-	await wait(6.0)
+	await wait(3.0)
+	await shot("below")
+	say(await up_from_wreck(), "up the ladder with it")
+	await wait(3.0)
 	await shot("on-the-wreck")
 	for stop: Array in [[Ship.DECK_RIGHT + 60.0, "crossing"], [Ship.DECK_RIGHT - 60.0, "aboard"]]:
 		hold("left", true)
