@@ -33,11 +33,13 @@ and the game fills it in.
 **Already in the game:** she sold you the ship on credit and you still owe her for it. She taught you to cut a class D room
 before you left. She's "she" everywhere. She wipes her hands before she asks what you want, weighs scrap twice, has
 chalked a price on your crate before you've finished talking, and helped build a big ship as an apprentice.
-**Made up here:** her name, and that she's scared of flying.
+**Made up here:** her name, and the two ships of hers that never came back. (The first draft had her scared of flying. Steve
+asked why a shipwright in a flying city would be, and there was no good answer, so it's gone.)
 
 **What she's like.** She's blunt and funny, and she cares about ships a good deal more than about manners. She's rude about
 your ship in the way people are rude about their own family. She'll never say she's proud of you, but she'll come out of
-her yard to see what you've brought back.
+her yard whenever you tie up. She says it's to see what you've broken. Really she's checking you're back. Two of her ships went
+out and never came home, and she doesn't bring them up.
 
 **How she talks.** Short, dry and teasing. She answers questions before you ask them, and she says sorry to ships and not
 to people.
@@ -46,15 +48,17 @@ to people.
 - "You can put the boiler up on the roof if you like. I'll build it, but I won't look at it."
 
 **Wants:** to see one of her ships end up bigger than anything she could've planned. She can't do that on her own, because
-she can't go and get the rooms.
-**Afraid of:** flying. She's got very good at finding reasons to stay on the pier.
+she has a yard to run and somebody has to go out and get the rooms.
+**Afraid of:** one of her ships not coming back. It's why she fusses over the state of yours, and why she'd sooner teach you to cut
+better rooms than see you go out in a weak ship.
 
 **How she feels about you, and how it changes**
 1. At the start you're a customer who owes her money.
 2. After the first room goes in, she starts having opinions about what you should find next.
 3. When the debt's paid she treats you as a friend, and the yard's a fifth cheaper (that discount is already in the game).
 4. Later on, something to look forward to: once the ship's big enough she asks, crossly, if she could come out for one
-   flight. This is only an idea and isn't written yet.
+   flight, to see how her ship handles. Finding one of the two lost ships could be a story too. These are only ideas and
+   aren't written yet.
 
 **Object to sketch:** her folding rule, which has a different ship's name scratched on every section and one left blank.
 **Teaches:** cutting rooms loose, crates and the yard, where rooms can go, balloons and lift, mending, paying off the ship.
@@ -68,11 +72,12 @@ one of her crew.
 > Shipwright
 >
 > Greta sold you your ship, and she'd quite like to be paid for it. She can tell what's wrong with a boat from the noise it
-> makes coming in, and she'll say so before you've tied up. She's built more ships than she can remember and hasn't flown
-> in one for years. If you ask why, she'll remember something she has to do at the other end of the yard.
+> makes coming in, and she'll say so before you've tied up. She's built more ships than she can remember, and she can tell
+> you where every one of them is now, apart from two. She doesn't bring those up, but she'll always come out to look when
+> you tie up.
 >
 > **Good at:** Knowing where a room ought to go
-> **Afraid of:** Flying
+> **Afraid of:** A ship that's late
 
 ---
 
