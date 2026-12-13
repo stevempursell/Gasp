@@ -24,6 +24,17 @@ const SHELF := 178.0
 const SIDE := 290.0
 
 var crowns: int = 0
+## What's still owed on the ship: the yard charges less once there's nothing.
+var debt: int = 1
+const Purse := preload("res://purse.gd")
+const OpenSky := preload("res://open_sky.gd")
+
+
+## What one of something on the shelf costs you today, in crowns.
+func _asks(id: String) -> int:
+	return OpenSky.at_yard(int(Design.PRICES[id][0]), debt)
+
+
 var scrap: int = 0
 var ok_word: String = "Enter"
 var back_word: String = "Esc"
@@ -300,7 +311,7 @@ func bill_for(d: RefCounted) -> Dictionary:
 			if n < 0:
 				out["scrap"] += n * Modules.scrap_of(id.get_slice("_", 0), id.get_slice("_", 1))
 		elif Design.PRICES.has(id):
-			out["crowns"] += n * int(Design.PRICES[id][0]) if n > 0 else floori(n * int(Design.PRICES[id][0]) * 0.5)
+			out["crowns"] += n * _asks(id) if n > 0 else floori(n * int(Design.PRICES[id][0]) * 0.5)
 			out["scrap"] += n * int(Design.PRICES[id][1]) if n > 0 else 0
 	return out
 
@@ -400,7 +411,7 @@ func _buy(id: String) -> void:
 		note = "She has one already."
 		return
 	var b: Dictionary = bill_for(base)
-	if int(b["crowns"]) + int(Design.PRICES[id][0]) > crowns or int(b["scrap"]) + int(Design.PRICES[id][1]) > scrap:
+	if int(b["crowns"]) + _asks(id) > crowns or int(b["scrap"]) + int(Design.PRICES[id][1]) > scrap:
 		note = "You can't afford that yet."
 		return
 	if id == "propeller":
@@ -503,7 +514,7 @@ func _words(text: String, at: Vector2, px: int, colour: Color, wide: float = -1.
 
 func _price(id: String) -> String:
 	var p: Array = Design.PRICES[id]
-	return "%d crowns" % p[0] + (", %d scrap" % p[1] if int(p[1]) > 0 else "")
+	return "%d crowns" % _asks(id) + (", %d scrap" % p[1] if int(p[1]) > 0 else "")
 
 
 ## What something is and what it does for her: "Class D boiler room. Weight +6, Speed +17%, Heat kept +60%."
@@ -616,7 +627,15 @@ func _draw_shelf() -> void:
 	var b: Dictionary = bill_for(all)
 	var left_c: int = crowns - int(b["crowns"])
 	var left_s: int = scrap - int(b["scrap"])
-	_words("You'll have %d crowns and %d scrap left." % [left_c, left_s], Vector2(30, size.y - SHELF + 10.0), 15, PAPER)
+	# What you'll have left once this is paid for, with the coin and the cog the prices use.
+	var y: float = size.y - SHELF + 19.0
+	var x: float = 30.0
+	for bit: Array in [["You'll have", 0], [str(left_c), 1, left_c], [str(left_s), 2, left_s], ["left", 0]]:
+		if int(bit[1]) == 0:
+			_words(bit[0], Vector2(x, y - 10.0), 15, Color(PAPER, 0.85))
+			x += _font.get_string_size(bit[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 10.0
+		else:
+			x += _sum(bit[0], Vector2(x, y), 24, Purse.CREAM if int(bit[2]) >= 0 else Purse.RED, int(bit[1]) == 2) + 14.0
 	_words("%s: %s     %s: %s" % [ok_word, "pick up" if hand.is_empty() else "put down", back_word, "leave her as she was" if hand.is_empty() else "put it back"], Vector2(size.x - 430.0, size.y - SHELF + 10.0), 15, Color(PAPER, 0.8), 400.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not hand.is_empty():
 		var shelf: Array[String] = _on_shelf()
@@ -630,8 +649,8 @@ func _draw_shelf() -> void:
 		if i == pick:
 			_over.draw_rect(r.grow(3.0), GOLD if int(_t * 2.0) % 2 == 0 else Color("c08a55"))
 		if s["do"] == "buy":
-			var can: bool = left_c >= int(Design.PRICES[s["id"]][0]) and left_s >= int(Design.PRICES[s["id"]][1])
-			_draw_card(s["id"], r, 1.0 if can else 0.5)
+			var can: bool = left_c >= _asks(s["id"]) and left_s >= int(Design.PRICES[s["id"]][1])
+			_draw_card(s["id"], r, 1.0 if can else 0.5, left_c, left_s)
 		elif s["do"] == "unpack":
 			_draw_card(s["id"], r, 1.0)
 		else:
@@ -640,7 +659,35 @@ func _draw_shelf() -> void:
 			_words(what, r.position + Vector2(0, r.size.y * 0.5 - 14.0), 20, PAPER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _draw_card(id: String, r: Rect2, strong: float) -> void:
+## A coin or a cog, and a number, from its left-hand end. Gives back how wide it is.
+func _sum(text: String, at: Vector2, px: int, colour: Color, scrapped: bool = false) -> float:
+	if not scrapped:
+		return Purse.sum(_over, _font, text, at, px, colour, true)
+	var high: float = px * 1.1
+	_over.draw_texture_rect(preload("res://pictures/hud/gear.png"), Rect2(at - Vector2(0, high * 0.5), Vector2(high, high)), false, Color(1, 1, 1, colour.a))
+	_over.draw_string(_font, at + Vector2(high + 5.0, (_font.get_ascent(px) - _font.get_descent(px)) * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
+	return high + 5.0 + _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+
+## What a card costs, along its bottom: crowns, and scrap if it takes any, in red for whichever you haven't enough of.
+func _draw_cost(id: String, r: Rect2, y: float, strong: float, have_c: int, have_s: int) -> void:
+	var sums: Array = [[_asks(id), have_c, false]]
+	if int(Design.PRICES[id][1]) > 0:
+		sums.append([int(Design.PRICES[id][1]), have_s, true])
+	var px: int = 15 if r.size.x >= 84.0 else 13
+	var wide: float = 8.0 * (sums.size() - 1)
+	for s: Array in sums:
+		wide += px * 1.1 + 5.0 + _font.get_string_size(str(s[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var stacked: bool = wide > r.size.x - 4.0
+	var x: float = r.position.x + (r.size.x - wide) * 0.5
+	for i: int in sums.size():
+		var s: Array = sums[i]
+		var short: bool = int(s[0]) > int(s[1])
+		var at: Vector2 = Vector2(r.position.x + 12.0, y + 17.0 * i - 8.0 * (sums.size() - 1)) if stacked else Vector2(x, y)
+		x += _sum(str(s[0]), at, px, Purse.RED if short else Color(GOLD, strong), s[2]) + 8.0
+
+
+func _draw_card(id: String, r: Rect2, strong: float, have_c: int = 99999, have_s: int = 99999) -> void:
 	_over.draw_rect(r, Color("3a3346"))
 	var room: bool = _kind(id) == "room"
 	var pic: Texture2D = View.picture("rooms/" + id) if room else View.part_picture(("balloon_" if _kind(id) == "balloon" else "") + id)
@@ -650,7 +697,13 @@ func _draw_card(id: String, r: Rect2, strong: float) -> void:
 	_over.draw_texture_rect(pic, Rect2(space.get_center() - drawn * 0.5, drawn), false, Color(1, 1, 1, strong))
 	if r.size.x < 84.0:
 		# On a crowded shelf there's no space for names, and pointing at something tells you what it is up top.
-		_words("Class\n%s" % id.get_slice("_", 1).to_upper() if room else "%d\ncrowns" % Design.PRICES[id][0], r.position + Vector2(0, 66), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		if room:
+			_words("Class\n%s" % id.get_slice("_", 1).to_upper(), r.position + Vector2(0, 66), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_draw_cost(id, r, r.position.y + 84.0, strong, have_c, have_s)
 		return
 	_words(String(Modules.info(id.get_slice("_", 0))["name"]) if room else _name(id), r.position + Vector2(0, 64), 13, Color(PAPER, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words("Class %s" % id.get_slice("_", 1).to_upper() if room else "%d crowns" % Design.PRICES[id][0], r.position + Vector2(0, 84), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	if room:
+		_words("Class %s" % id.get_slice("_", 1).to_upper(), r.position + Vector2(0, 84), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_draw_cost(id, r, r.position.y + 93.0, strong, have_c, have_s)

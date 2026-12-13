@@ -6,6 +6,10 @@ extends Control
 const Jobs := preload("res://jobs.gd")
 const Flight := preload("res://flight.gd")
 
+const Purse := preload("res://purse.gd")
+## Your crowns, shared with the HUD.
+var wallet: Purse = null
+
 signal handed_in(key: String)
 signal taken(key: String)
 signal closed
@@ -100,6 +104,8 @@ func _draw() -> void:
 	draw_set_transform(origin, 0.0, Vector2.ONE * s)
 	draw_style_box(preload("res://hud.gd").plate(), Rect2(Vector2.ZERO, board).grow(14.0))
 	_words("Jobs for the rafts" if raft == "" else "Jobs at %s" % raft, Vector2(GAP, 8.0), 26, GOLD)
+	if wallet != null and wallet.shown >= 0.0:
+		wallet.draw(self, _font, Vector2(board.x - GAP - 4.0 - wallet.size(_font).x, 8.0), true)
 	var known: String = "Nobody up here knows you yet." if flight.standing == 0 else ("You've done one job so far." if flight.standing == 1 else "You've done %d jobs, and people talk about you." % flight.standing)
 	_words(known, Vector2(GAP, 40.0), 15, Color(PAPER, 0.8))
 	_rects.clear()
@@ -112,9 +118,14 @@ func _draw() -> void:
 			draw_rect(r.grow(4.0), GOLD if int(_t * 2.0) % 2 == 0 else BRASS)
 		draw_rect(r.grow(1.5), INK)
 		draw_rect(r, Color("3b5540") if st == Jobs.DONE else (Color("5a4a2e") if st == Jobs.TAKEN else Color("3a3346")))
-		_words("%s, from %s" % [j["title"], j["from"]], r.position + Vector2(12, 6), 18, GOLD)
-		_words("\"%s\"" % j["ask"], r.position + Vector2(12, 30), 14, PAPER, r.size.x - 24.0)
-		var foot: String = "Done." if st == Jobs.DONE else "They'll give you %s." % Jobs.reward_words(j)
+		_words(String(j["title"]) if String(j["title"]).contains(String(j.get("short", "?"))) else "%s, from %s" % [j["title"], j["from"]], r.position + Vector2(12, 6), 18, GOLD)
+		_words("\"%s\"" % j["ask"], r.position + Vector2(12, 34), 14, PAPER, r.size.x - 24.0)
+		var pay: int = int(j.get("pay", 0))
+		if pay > 0:
+			Purse.sum(self, _font, str(pay), r.position + Vector2(r.size.x - 14.0, 19.0), 23, Color(Purse.CREAM, 0.5) if st == Jobs.DONE else Purse.GOLD)
+		# The money's up by the title, so this is only for anything else they're giving.
+		var gifts: String = Jobs.reward_words(j, false)
+		var foot: String = "Done." if st == Jobs.DONE else "They'll give you %s%s." % [gifts, " as well" if pay > 0 else ""] if gifts != "" else ""
 		if st == Jobs.TAKEN:
 			var need: String = Jobs.missing(flight, j["key"])
 			foot = ("You have what they asked for. " if need == "" else "You still need %s. " % need) + foot

@@ -4,6 +4,21 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet: crowns you can see
+
+- **Your crowns are easy to see now.** There's a big coin and a number under the bars, and it counts up when you're paid
+  and down when you spend. The same purse is on every counter, so you always know what you have while you're choosing.
+- **Every price is a coin and a number.** You don't have to read a sentence to find out what something costs, and if you
+  can't afford it, it tells you how much you're short. The shipyard's shelf shows the scrap each thing takes as well.
+- **You can sell a room you don't want.** The yard buys any room that's still in its crate, and better ones are worth more.
+- **Paying off the ship is worth doing.** You pay 50 at a time instead of handing over everything you have, and once it's
+  all paid the yard does everything for you a fifth cheaper.
+- **Going further pays better.** Jobs further out pay more, and the jobs that send you for a room pay properly too. Buying
+  and selling between the rafts still makes money, but it doesn't beat diving any more.
+- **Fixed:** the last cutting lesson taught you to cut class A rooms, and there weren't any to find. There are now, a long
+  way out.
+- **Fixed:** two jobs on the board could send you to two wrecks with the same name.
+
 ## v0.0.7, 2026-12-12: build your own ship
 
 A voyage saved in an earlier version still loads, in the ship it was saved in.

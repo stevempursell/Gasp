@@ -187,35 +187,25 @@ func _draw_goal() -> void:
 	draw_string(_font, box.position + Vector2(27.0, 4.0 + _font.get_ascent(13)), goal_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 
 
-## Your money, with a coin, beside the bars at the top: what you have, and what you still owe on the ship.
+## Your crowns, under the bars at the top: a coin, what you have, and what you still owe on the ship.
+const Purse := preload("res://purse.gd")
+var wallet: Purse = Purse.new()
+
+
 func _purse_box() -> Rect2:
 	var y: float = (_goal_box().end.y + 6.0) if goal_line != "" else _bars_end()
-	return Rect2(16.0, y, _text_width(_purse_words(), 14) + 40.0, 26.0)
-
-
-func _purse_words() -> String:
-	var have: String = "%d %s" % [int(purse[0]), OpenSky.MONEY]
-	return have if int(purse[1]) <= 0 else "%s  ·  %d owed" % [have, int(purse[1])]
+	return Rect2(Vector2(16.0, y), wallet.size(_font))
 
 
 func _draw_purse() -> void:
-	var box: Rect2 = _purse_box()
-	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
-	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5)
-	if ResourceLoader.exists("res://pictures/hud/coin.png"):
-		draw_texture_rect(_pic("coin"), Rect2(c - Vector2(9, 9), Vector2(18, 18)), false)
-	else:
-		draw_circle(c, 7.5, INK)
-		draw_circle(c, 6.0, Color("d9a441"))
-		draw_circle(c + Vector2(-1.5, -1.5), 2.5, Color("f5d58a"))
-	draw_string(_font, box.position + Vector2(28.0, 4.0 + _font.get_ascent(14)), _purse_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CREAM)
+	wallet.draw(self, _font, _purse_box().position)
 
 
 ## The hold, with a crate, beside the money: how many crates' worth is aboard, of how many she carries. It turns
 ## amber when she's full, and red when she's too full to cast off.
 func _hold_box() -> Rect2:
 	var p: Rect2 = _purse_box()
-	return Rect2(p.end.x + 6.0, p.position.y, _text_width(_hold_words(), 14) + 40.0, 26.0)
+	return Rect2(p.end.x + 6.0, p.position.y + 7.0, _text_width(_hold_words(), 14) + 40.0, 26.0)
 
 
 func _hold_words() -> String:
@@ -601,6 +591,7 @@ func _draw_warned() -> void:
 func new_run() -> void:
 	_flash = 1.0
 	pops.clear()
+	wallet.forget()
 	_waiting.clear()
 	_hush = 0.0
 	said.clear()
@@ -1084,6 +1075,9 @@ func _process(dt: float) -> void:
 			if not _objective_pinned:
 				_objective_open = 0.0
 	_t += real
+	if not purse.is_empty() and flight != null:
+		# The game's stopped behind the counters, so this is kept up to date here.
+		wallet.follow(flight.money, flight.debt, real)
 	if not get_tree().paused:
 		# A message that arrives while a new ship's name is up waits its turn.
 		if _christen_age >= CHRISTEN_TIME:
@@ -2757,6 +2751,7 @@ signal job_taken(key: String)
 func show_jobs(at_raft: bool, raft: String = "") -> void:
 	if board == null:
 		board = Board.new()
+		board.wallet = wallet
 		add_child(board)
 		board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		board.handed_in.connect(func(key: String) -> void: job_handed_in.emit(key))
@@ -2788,16 +2783,19 @@ signal yard_chosen(what: String)
 func show_yard(line: String, rows: Array[Dictionary], plans: int = 0, needs: Array = []) -> void:
 	if yard == null:
 		yard = Yard.new()
+		yard.wallet = wallet
 		add_child(yard)
 		yard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		yard.chosen.connect(func(what: String) -> void: yard_chosen.emit(what))
 		yard.closed.connect(close_yard)
+	# Once you've done something at a counter you're still pointing at it, so you can do it again.
+	var on: String = String(yard.rows[yard.pick]["do"]) if yard.visible and yard.pick < yard.rows.size() else ""
 	yard.flight = flight
 	yard.line = line
 	yard.rows = rows
 	yard.plans = 0
 	yard.note = ""
-	yard.pick = 0
+	yard.pick = maxi(0, rows.find_custom(func(row: Dictionary) -> bool: return row["do"] == on))
 	if plans > 0:
 		yard.show_plans(plans, needs)
 	yard.ok_word = word_for("jump")
@@ -2828,6 +2826,7 @@ func show_fitter(design: RefCounted, crated: Array[String] = [], room: String = 
 			ship_changed.emit(layout, bill))
 		fitter.closed.connect(close_fitter)
 	fitter.crowns = flight.money
+	fitter.debt = flight.debt
 	fitter.scrap = flight.stores.count["scrap"]
 	fitter.ok_word = word_for("jump")
 	fitter.back_word = word_for("grab")

@@ -184,9 +184,9 @@ static func hand_in(f: Flight, key: String) -> bool:
 	return true
 
 
-static func reward_words(j: Dictionary) -> String:
+static func reward_words(j: Dictionary, with_pay: bool = true) -> String:
 	var bits: PackedStringArray = PackedStringArray()
-	if int(j.get("pay", 0)) > 0:
+	if with_pay and int(j.get("pay", 0)) > 0:
 		bits.append(OpenSky.money(int(j["pay"])))
 	for k: String in j.get("reward", {}):
 		var n: int = int(j["reward"][k])
@@ -226,6 +226,10 @@ static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 		World.made_count += 1
 		var ring: int = clampi(f.standing - i, 0, OpenSky.RINGS.size() - 1)
 		var j: Dictionary = OpenSky.make_job(World.made_count, ring, rng)
+		# No two jobs on the board send you to a wreck of the same name.
+		var names: Array = kept.map(func(k: String) -> String: return String(job(k).get("wreck", {}).get("name", "")))
+		while String(j["wreck"]["name"]) in names:
+			j = OpenSky.make_job(World.made_count, ring, rng)
 		World.made[j["key"]] = j
 		kept.append(j["key"])
 		fresh += 1

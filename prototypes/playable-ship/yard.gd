@@ -24,7 +24,11 @@ const GAP := 12.0
 var flight: Flight
 var title: String = "Shipwright's yard"
 var line: String = ""
-## Each row: {"title", "words", "ready", "do"}.
+const Purse := preload("res://purse.gd")
+## Your crowns, shared with the HUD.
+var wallet: Purse = null
+## Each row: {"title", "words", "ready", "do"}, and if there's money in it "price": what it costs you, or less than
+## nothing for what you're paid. "per" goes under the price, such as "a crate".
 var rows: Array[Dictionary] = []
 ## The ship the build menu is for, or 0 for the list.
 var plans: int = 0
@@ -139,12 +143,14 @@ func _draw_rows() -> void:
 	var n: int = rows.size()
 	# A longer opening line pushes the rows down, so it's never cut off.
 	var said: float = _font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, ROW.x, 15).y if line != "" else 0.0
-	var head: float = 70.0 + maxf(0.0, said - 22.0)
+	var head: float = 75.0 + maxf(0.0, said - 22.0)
 	var board: Vector2 = Vector2(ROW.x + GAP * 2.0, head + float(n) * (ROW.y + GAP) + 70.0)
 	var s: float = minf(1.0, minf(size.x / (board.x + 40.0), size.y / (board.y + 40.0)))
 	var origin: Vector2 = _fit(board)
-	_words(title, Vector2(GAP, 8.0), 26, GOLD)
-	_words(line, Vector2(GAP, 42.0), 15, Color(PAPER, 0.85), board.x - GAP * 2.0)
+	_words(title, Vector2(GAP, 4.0), 26, GOLD)
+	if wallet != null and wallet.shown >= 0.0:
+		wallet.draw(self, _font, Vector2(board.x - GAP - 4.0 - wallet.size(_font).x, 3.0), true)
+	_words(line, Vector2(GAP, 47.0), 15, Color(PAPER, 0.85), board.x - GAP * 2.0)
 	for i: int in n:
 		var r: Dictionary = rows[i]
 		var box: Rect2 = Rect2(Vector2(GAP, head + float(i) * (ROW.y + GAP)), ROW)
@@ -155,10 +161,30 @@ func _draw_rows() -> void:
 		var ready: bool = bool(r["ready"])
 		draw_rect(box, Color("3a3346") if ready else Color("2a2632"))
 		_words(String(r["title"]), box.position + Vector2(12, 6), 18, GOLD if ready else Color(GOLD, 0.45))
-		_words(String(r["words"]), box.position + Vector2(12, 32), 14, Color(PAPER, 0.9 if ready else 0.5), box.size.x - 24.0)
+		_words(String(r["words"]), box.position + Vector2(12, 32), 14, Color(PAPER, 0.9 if ready else 0.5), box.size.x - (150.0 if r.has("price") else 24.0))
+		if r.has("price"):
+			_price(r, box, ready)
 	var hint: String = "%s: choose     %s: close" % [ok_word, back_word]
 	_words(note if note != "" else hint, Vector2(GAP, board.y - 56.0), 16, GOLD if note != "" else PAPER, board.x - GAP * 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## What a row costs or pays, at its right-hand end: a coin and the number. Red with what you're short by if you can't
+## pay it, and green with a plus for money coming to you.
+func _price(r: Dictionary, box: Rect2, ready: bool) -> void:
+	var n: int = int(r["price"])
+	var short: int = n - (wallet.have if wallet != null else n)
+	var under: String = String(r.get("per", ""))
+	var colour: Color = Color(Purse.GREEN, 1.0 if ready else 0.5) if n < 0 else Purse.CREAM
+	if n > 0 and short > 0:
+		colour = RED
+		under = "%d short" % short
+	elif n > 0 and not ready:
+		colour.a = 0.5
+	var x: float = box.end.x - 14.0
+	Purse.sum(self, _font, ("+%d" % -n) if n < 0 else str(n), Vector2(x, box.get_center().y - (9.0 if under != "" else 0.0)), 23, colour)
+	if under != "":
+		_words(under, Vector2(x - 130.0, box.get_center().y + 8.0), 13, Color(colour, minf(colour.a, 0.85)), 130.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_plans() -> void:

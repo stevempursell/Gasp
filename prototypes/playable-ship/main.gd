@@ -3102,24 +3102,42 @@ func _show_yard(note: String = "") -> void:
 		if flight.parts[part] == Flight.State.BROKEN:
 			broken += 1
 	var rows: Array[Dictionary] = []
-	rows.append({"title": "Pay off what you owe", "do": "pay", "ready": flight.debt > 0 and flight.money > 0,
-		"words": "You owe her %s, and you have %s." % [OpenSky.money(flight.debt), OpenSky.money(flight.money)] if flight.debt > 0 else "The %s is yours outright." % Marks.name_of(World.mark),
-		"why": "You don't owe her anything." if flight.debt <= 0 else "You've nothing to pay her with yet. The mission office has work."})
-	rows.append({"title": "Buy a repair part", "do": "part", "ready": flight.money >= OpenSky.PART_PRICE,
-		"words": "%s each, and you have %d. Hold %s on a break to mend it with one." % [OpenSky.money(OpenSky.PART_PRICE), flight.stores.count["part"], hud.word_for("mend")],
+	var off: int = mini(OpenSky.PAYS_OFF, mini(flight.money, flight.debt))
+	if flight.debt > 0:
+		rows.append({"title": "Pay some of what you owe", "do": "pay", "ready": off > 0, "price": off if off > 0 else mini(OpenSky.PAYS_OFF, flight.debt),
+			"words": "You owe her %d. Once it's all paid, she'll do everything for you a fifth cheaper." % flight.debt,
+			"why": "You've nothing to pay her with yet. The mission office has work."})
+	var part_price: int = OpenSky.at_yard(OpenSky.PART_PRICE, flight.debt)
+	var mend_price: int = OpenSky.at_yard(OpenSky.MEND_PRICE, flight.debt)
+	rows.append({"title": "Buy a repair part", "do": "part", "ready": flight.money >= part_price, "price": part_price,
+		"words": "You have %d. Hold %s on a break to mend it with one." % [flight.stores.count["part"], hud.word_for("mend")],
 		"why": "You can't afford one yet."})
-	rows.append({"title": "Have her mended", "do": "mend", "ready": broken > 0 and flight.money >= OpenSky.MEND_PRICE,
-		"words": ("Nothing's broken." if broken == 0 else "%d %s, at %s each." % [broken, "break" if broken == 1 else "breaks", OpenSky.money(OpenSky.MEND_PRICE)]),
+	var mends: int = clampi(flight.money / mend_price, 1, maxi(1, broken))
+	rows.append({"title": "Have her mended", "do": "mend", "ready": broken > 0 and flight.money >= mend_price,
+		"words": ("Nothing's broken." if broken == 0 else "One thing's broken." if broken == 1 else "%d things are broken." % broken if mends >= broken else "%d things are broken, and you can pay for %d of them." % [broken, mends]),
 		"why": "She's sound." if broken == 0 else "That's more than you have."})
+	if broken > 0:
+		rows[-1]["price"] = mends * mend_price
 	if World.mark == Marks.BUILT:
 		rows.push_front({"title": "Work on your ship", "do": "ship", "ready": true,
 			"words": "Move her rooms about, and buy balloons and things for the deck. A bigger balloon lifts more rooms."})
 		if flight.cut_rank < OpenSky.LESSONS.size():
-			var lesson: int = OpenSky.LESSONS[flight.cut_rank]
+			var lesson: int = OpenSky.at_yard(OpenSky.LESSONS[flight.cut_rank], flight.debt)
 			var next: String = Modules.class_word(Modules.CLASSES[flight.cut_rank])
-			rows.append({"title": "Learn to cut class %s rooms" % next, "do": "lesson", "ready": flight.money >= lesson,
-				"words": "She'll show you for %s, and then you can bring home any class %s room you find on a wreck." % [OpenSky.money(lesson), next],
+			rows.append({"title": "Learn to cut class %s rooms" % next, "do": "lesson", "ready": flight.money >= lesson, "price": lesson,
+				"words": "Then you can bring home any class %s room you find on a wreck." % next,
 				"why": "You can't afford the lesson yet."})
+		# A room you've no use for is worth money, and every one you cut free is worth bringing home.
+		var seen: Array[String] = []
+		for id: String in _crated_rooms():
+			if id in seen:
+				continue
+			seen.append(id)
+			var kind: String = id.get_slice("_", 0)
+			var wanted: bool = _job_wants(kind)
+			rows.append({"title": "Sell your crated %s" % Modules.named(kind, id.get_slice("_", 1)), "do": "sellroom:" + id, "ready": not wanted, "price": -_room_worth(id),
+				"words": "You've promised to fit this one for a job." if wanted else "She'll find somebody who wants it, if you don't.",
+				"why": "That one's for a job. Fit it on your ship, then hand the job in."})
 	var to: int = _plans_aboard()
 	if to > 0 and World.mark != Marks.BUILT:
 		rows.append({"title": "Build the %s" % Marks.name_of(to), "do": "plans", "ready": true,
@@ -3130,26 +3148,42 @@ func _show_yard(note: String = "") -> void:
 	hud.yard.note = note
 
 
+func _room_worth(id: String) -> int:
+	return OpenSky.ROOM_WORTH[maxi(0, Modules.class_index(id.get_slice("_", 1)))]
+
+
+## Whether a job you've taken is waiting for this kind of room to be fitted.
+func _job_wants(kind: String) -> bool:
+	for key: String in flight.jobs:
+		var j: Dictionary = Jobs.job(key)
+		if Jobs.state(flight, key) == Jobs.TAKEN and j.get("type", "") == "module" and String(j["room"][0]) == kind and not Jobs.has_room(flight, kind):
+			return true
+	return false
+
+
 func _on_yard(what: String) -> void:
 	var note: String = ""
 	match what:
 		"pay":
-			var n: int = mini(flight.money, flight.debt)
+			var n: int = mini(OpenSky.PAYS_OFF, mini(flight.money, flight.debt))
 			flight.money -= n
 			flight.debt -= n
 			_sounds.play("clink", 0.6, 1.1)
-			note = "You've paid her %s. %s" % [OpenSky.money(n), "The %s is yours outright now." % Marks.name_of(World.mark) if flight.debt == 0 else "You still owe %s." % OpenSky.money(flight.debt)]
+			note = "You've paid her %s. %s" % [OpenSky.money(n), "She's yours outright now, and the yard's a fifth cheaper for you from here on." if flight.debt == 0 else "You still owe %s." % OpenSky.money(flight.debt)]
+			if n > 0 and flight.debt == 0:
+				_sounds.play("clang", 0.5, 1.3)
+				hud.say("She's all paid off! She really is ours now.", 6.0)
 		"part":
-			flight.money -= OpenSky.PART_PRICE
+			flight.money -= OpenSky.at_yard(OpenSky.PART_PRICE, flight.debt)
 			flight.stores.add("part", 1)
 			_sounds.play("clink", 0.5, 1.3)
 			note = "That's a repair part in your stores."
 		"mend":
 			var mended: int = 0
 			for part: int in flight.parts.size():
-				if flight.parts[part] == Flight.State.BROKEN and flight.money >= OpenSky.MEND_PRICE:
+				if flight.parts[part] == Flight.State.BROKEN and flight.money >= OpenSky.at_yard(OpenSky.MEND_PRICE, flight.debt):
 					flight.fit_new(part)
-					flight.money -= OpenSky.MEND_PRICE
+					flight.money -= OpenSky.at_yard(OpenSky.MEND_PRICE, flight.debt)
 					mended += 1
 			_sounds.play("clang", 0.6, 1.2)
 			note = "The yard's arms were over her before you'd finished asking. %s mended." % ("One break is" if mended == 1 else "%d breaks are" % mended)
@@ -3158,7 +3192,7 @@ func _on_yard(what: String) -> void:
 			hud.show_fitter(Built.design, _crated_rooms())
 			return
 		"lesson":
-			flight.money -= OpenSky.LESSONS[flight.cut_rank]
+			flight.money -= OpenSky.at_yard(OpenSky.LESSONS[flight.cut_rank], flight.debt)
 			flight.cut_rank += 1
 			_sounds.play("clang", 0.5, 1.1)
 			note = "You can cut class %s rooms loose now." % Modules.class_word(Modules.CLASSES[flight.cut_rank - 1])
@@ -3170,6 +3204,19 @@ func _on_yard(what: String) -> void:
 			hud.close_yard()
 			build_ship.call_deferred(to)
 			return
+		var old when old.begins_with("sellroom:"):
+			var id: String = old.get_slice(":", 1)
+			for c: Crate in crates:
+				if not c.gone() and Crate.is_packed(c.tag) and "%s_%s" % [Modules.from_tag(c.tag)[0], Modules.from_tag(c.tag)[1]] == id:
+					if player.held == c:
+						hands.let_go()
+					crates.erase(c)
+					_wreck_crates.erase(c)
+					c.queue_free()
+					flight.money += _room_worth(id)
+					_sounds.play("clink", 0.6, 1.1)
+					note = "She's chalked a price on the crate already, and paid you %s." % OpenSky.money(_room_worth(id))
+					break
 		var slot when slot.begins_with("slot:"):
 			hud.close_yard()
 			_install(int(slot.get_slice(":", 1)))
@@ -3844,17 +3891,18 @@ func _show_market(where: String, note: String = "") -> void:
 		var best: Array = OpenSky.best_buyer(good, where)
 		var word: String = "Word is %s pays more." % best[0] if not best.is_empty() and int(best[1]) > price else "Nobody pays better."
 		rows.append({"title": "Sell your %s" % OpenSky.goods_word(good), "do": "sell:" + good, "ready": n > 0,
-			"words": _first_up("%s for %s. %s" % [OpenSky.goods(good, n), OpenSky.money(n * price), word]) if n > 0 else "They'd give you %s a crate. %s" % [OpenSky.money(price * int(OpenSky.CRATE_OF[good])), word],
+			"price": -price * (n if n > 0 else int(OpenSky.CRATE_OF[good])), "per": "for the lot" if n > 0 else "a crate",
+			"words": ("You have %s. %s" % [OpenSky.goods(good, n), word]) if n > 0 else word,
 			"why": "You've no %s aboard." % OpenSky.goods_word(good)})
 	if where == "city" and flight.ember_holds() > 0.0:
 		var gas: int = int(flight.ember)
-		rows.append({"title": "Sell your ember gas", "do": "sell:ember", "ready": gas > 0,
-			"words": "Her ember tank's %d%% full, and he'll give you %s for it." % [int(round(100.0 * flight.ember / flight.ember_holds())), OpenSky.money(gas * OpenSky.EMBER_PRICE)],
+		rows.append({"title": "Sell your ember gas", "do": "sell:ember", "ready": gas > 0, "price": -(gas if gas > 0 else int(flight.ember_holds())) * OpenSky.EMBER_PRICE, "per": "" if gas > 0 else "a full tank",
+			"words": "Her ember tank's %d%% full." % int(round(100.0 * flight.ember / flight.ember_holds())),
 			"why": "Her ember tank's empty. Scoop ember gas off the cloud tops, with the lever on heat."})
 	if where == "city" and flight.foul_holds() > 0.0:
 		var bad: int = int(flight.foul)
-		rows.append({"title": "Sell your foul air", "do": "sell:foul", "ready": bad > 0,
-			"words": "Her foul air tank's %d%% full, and the chemists will give you %s for it." % [int(round(100.0 * flight.foul / flight.foul_holds())), OpenSky.money(bad * OpenSky.FOUL_PRICE)],
+		rows.append({"title": "Sell your foul air", "do": "sell:foul", "ready": bad > 0, "price": -(bad if bad > 0 else int(flight.foul_holds())) * OpenSky.FOUL_PRICE, "per": "" if bad > 0 else "a full tank",
+			"words": "Her foul air tank's %d%% full, and the chemists want it." % int(round(100.0 * flight.foul / flight.foul_holds())),
 			"why": "Her foul air tank's empty. Scoop the green haze down in the deep, with the lever on oxygen."})
 	var sells: Dictionary = _market_sells(where)
 	for good: String in sells:
@@ -3866,8 +3914,8 @@ func _show_market(where: String, note: String = "") -> void:
 			var more: String = OpenSky.times(int(best[1]), int(sells[good]))
 			word = " Word is %s pays %s as much." % [best[0], more] if more != "" else ""
 		var room: bool = hold_fits(1.0)
-		rows.append({"title": "Buy a crate of %s" % OpenSky.goods_word(good), "do": "buy:" + good, "ready": left > 0 and flight.money >= cost and room,
-			"words": "%s a crate, and %s left.%s" % [OpenSky.money(cost), "%d crates" % left if left != 1 else "one crate", word] if left > 0 else "They've none to spare just now, and more will come in.%s" % word,
+		rows.append({"title": "Buy a crate of %s" % OpenSky.goods_word(good), "do": "buy:" + good, "ready": left > 0 and flight.money >= cost and room, "price": cost, "per": "a crate",
+			"words": "They have %s left.%s" % ["%d crates" % left if left != 1 else "one crate", word] if left > 0 else "They've none to spare just now, and more will come in.%s" % word,
 			"why": "They've none left. Come back later." if left <= 0 else ("You can't afford it yet." if flight.money < cost else "Your hold's full. Sell something first, or throw something out.")})
 	var line: String = ""
 	match where:
@@ -3881,10 +3929,6 @@ func _show_market(where: String, note: String = "") -> void:
 	hud.yard.title = _market_name(where)
 	hud.yard.note = note
 	_tell("trade_first", "They buy and sell by the crate here. It's all heavy, so a full hold takes more heat to lift.", 7.0, "chat")
-
-
-func _first_up(text: String) -> String:
-	return text.left(1).to_upper() + text.substr(1)
 
 
 func _sell(good: String) -> String:

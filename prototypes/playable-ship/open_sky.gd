@@ -16,6 +16,13 @@ const PART_PRICE := 15
 const LESSONS: Array[int] = [0, 80, 180, 350]
 ## What the shipwright charges to mend one break.
 const MEND_PRICE := 25
+## How much you pay off at a time.
+const PAYS_OFF := 50
+## Once you owe her nothing, the yard does everything for you at this much of the price. A first guess.
+const FRIEND := 0.8
+## What the yard gives you for a room still in its crate, class D first, so every room you cut free is worth bringing
+## home even if your ship has no use for it.
+const ROOM_WORTH: Array[int] = [25, 55, 110, 200]
 ## How many jobs the board shows at once, besides the ones you've taken.
 const BOARD_SIZE := 3
 
@@ -40,9 +47,9 @@ const WRECK_NAMES: Array[String] = [
 ## deeper and pays more. Each job done unlocks the next ring.
 const RINGS: Array[Dictionary] = [
 	{"across": [200.0, 300.0], "high": [78.0, 88.0], "pay": [40, 55]},
-	{"across": [320.0, 520.0], "high": [55.0, 80.0], "pay": [55, 75]},
-	{"across": [520.0, 820.0], "high": [30.0, 60.0], "pay": [75, 100]},
-	{"across": [800.0, 1200.0], "high": [5.0, 40.0], "pay": [100, 140]},
+	{"across": [320.0, 520.0], "high": [55.0, 80.0], "pay": [60, 80]},
+	{"across": [520.0, 820.0], "high": [30.0, 60.0], "pay": [85, 115]},
+	{"across": [800.0, 1200.0], "high": [5.0, 40.0], "pay": [130, 180]},
 ]
 
 ## The jobs that are always there in time, because the game's growth hangs on them. "after" is how many jobs must be
@@ -50,26 +57,26 @@ const RINGS: Array[Dictionary] = [
 const STORY: Array[Dictionary] = [
 	{"key": "yard_plans", "after": 2, "type": "plans", "from": "the shipwright", "title": "Plans for a bigger ship",
 		"ask": "A yard tender called the Long Shot went down below the safe clouds with the plans for a ship I've always wanted to build. She's called the Second Wind. Bring the plans home, and scrap enough for her frame, and I'll build her for you on my slip.",
-		"pay": 30, "wreck": {"name": "the Long Shot", "at": [610.0, 58.0], "found": "She's a yard tender, and there's a long crate of plans lashed amidships.",
+		"pay": 85, "wreck": {"name": "the Long Shot", "at": [610.0, 58.0], "found": "She's a yard tender, and there's a long crate of plans lashed amidships.",
 			"log": "Yard tender Long Shot. We were taking the Second Wind's plans down to the convoy's yard when the gas went. If you're from Ember Reach, the shipwright will know what to do with them."},
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 2,
 		"thanks": "The shipwright's already got the plans. Bring them ashore when you're tied up, and the scrap for her frame, and she'll build the Second Wind for you."},
 	{"key": "first_room", "after": 0, "mark": 2, "type": "module", "room": ["cargo", "d"], "from": "the shipwright", "title": "A hold of her own",
 		"ask": "A ship's no good without a hold. There's a coal barge down past the safe clouds with a patched-up hold still bolted into her. Cut it free, crate it up and bring it home to my yard. We'll unpack it there, and you can have it wherever you like on her. I've shown you how to cut a class D room loose.",
-		"pay": 25, "wreck": {"name": "the Coal Pigeon", "at": [400.0, 66.0], "found": "She's a coal barge, and her hold is about the only room on her that's still whole.",
+		"pay": 60, "wreck": {"name": "the Coal Pigeon", "at": [400.0, 66.0], "found": "She's a coal barge, and her hold is about the only room on her that's still whole.",
 			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
 		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
 		"thanks": "She's got a hold now, so anything you carry down there stays put in a storm."},
 	{"key": "first_filter", "after": 4, "mark": 2, "type": "module", "room": ["filter", "d"], "from": "Doctor Sen", "title": "Breathing the bad air",
 		"ask": "Your foul air tank catches the green stuff, but it's only good for selling. A survey ship called the Patient Ember went down with a filter room aboard that scrubs it into air you can breathe. Cut it free, bring the crate home and have it built in at the yard, and the deep's yours for as long as your heat lasts.",
-		"pay": 45, "wreck": {"name": "the Patient Ember", "at": [760.0, 40.0], "found": "She's a survey ship, low in the weather, and her filter room has come through it in one piece.",
+		"pay": 90, "wreck": {"name": "the Patient Ember", "at": [760.0, 40.0], "found": "She's a survey ship, low in the weather, and her filter room has come through it in one piece.",
 			"log": "Survey ship Patient Ember. We were sampling the vents when the gas took the burner. The filter room's sound, and it kept us breathing to the end."},
 		"salvage": [["module", -150.0, "filter", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
 		"thanks": "With the filter room fitted, foul air's as good as oxygen, once it's scrubbed."},
 	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
 	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",
 		"ask": "When I was an apprentice I helped build a ship called the Pneuma Horizon, and her plans went down with the Gallant Reach, far out to the west and deep in the weather. Bring them home with thirty-six scrap for her frame, and I'll build her for you. She takes the best rooms there are.",
-		"pay": 60, "wreck": {"name": "the Gallant Reach", "at": [-800.0, 26.0], "found": "She's a big yard ship, sitting deep in the weather, and her plans are in a long crate amidships.",
+		"pay": 150, "wreck": {"name": "the Gallant Reach", "at": [-800.0, 26.0], "found": "She's a big yard ship, sitting deep in the weather, and her plans are in a long crate amidships.",
 			"log": "Yard ship Gallant Reach. We've the Horizon's plans aboard, and the storm's got us. If Ember Reach's yard still stands, take them there."},
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 3,
 		"thanks": "The shipwright unrolled the plans on her bench and didn't say anything for a long while. Bring them ashore with the scrap, and she'll build the Pneuma Horizon for you."},
@@ -81,12 +88,12 @@ const STORY: Array[Dictionary] = [
 ## Prices are for one of a thing (one apple, one pumpkin); the game always shows the whole sum, so nobody has to work
 ## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
 const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9}
-const KETTLE_BUYS: Dictionary[String, int] = {"fish": 5}
+const KETTLE_BUYS: Dictionary[String, int] = {"fish": 4}
 ## What the chandler pays for ember gas, for each of the measures her ember tank holds (a full Second Wind's is 40).
 const EMBER_PRICE := 1
 ## And for foul air, which the city's chemists want: it's harder to come by, deep down.
 const FOUL_PRICE := 2
-const RAFT_STOCK := 3
+const RAFT_STOCK := 2
 ## Seconds for a raft to get another crate in, of each thing it sells.
 const RAFT_RESTOCK := 90.0
 ## The rafts: families of the old convoy who stayed up here, moored together. Each floats where it is, and you trade
@@ -96,11 +103,11 @@ const RAFTS: Array[Dictionary] = [
 	{"key": "holloway", "name": "the Holloway raft", "folk": "the Holloways", "at": [-300.0, 80.0],
 		"found": "Three small ships are lashed together here with washing strung between them, and somebody is waving.",
 		"hello": "The Holloways grow apples and pumpkins in tubs on their decks, more than they can eat, and they're short of fish and glass.",
-		"sells": {"apples": 1, "pumpkin": 5}, "buys": {"fish": 5, "bottles": 5}},
+		"sells": {"apples": 1, "pumpkin": 5}, "buys": {"fish": 4, "bottles": 4}},
 	{"key": "long_table", "name": "the Long Table", "folk": "the Long Table", "at": [820.0, 44.0], "flip": true,
 		"found": "A raft of old barges is moored low here, with one long table set out on the biggest deck.",
 		"hello": "The Long Table feeds everybody who passes, and they net more fish than they can cook, but nothing grows down here.",
-		"sells": {"fish": 1, "bottles": 1}, "buys": {"apples": 4, "pumpkin": 22}},
+		"sells": {"fish": 1, "bottles": 1}, "buys": {"apples": 3, "pumpkin": 14}},
 ]
 # --- Floating islands: rock held up by the heat rising under it, with iron ore and amber crystals to dig ---
 
@@ -244,7 +251,9 @@ static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> 
 		if i == 0 and room:
 			var cls: String = "d"
 			var roll: float = rng.randf()
-			if ring >= 3 and roll < 0.2:
+			if ring >= 3 and roll < 0.06:
+				cls = "a"
+			elif ring >= 3 and roll < 0.26:
 				cls = "b"
 			elif ring >= 2 and roll < 0.5:
 				cls = "c"
@@ -258,6 +267,11 @@ static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> 
 	return {"name": name, "at": Vector2(x, height), "found": FOUND[rng.randi() % FOUND.size()],
 		"log": LOGS[rng.randi() % LOGS.size()] % name.trim_prefix("the "), "salvage": salvage,
 		"life": rng.randf_range(RANDOM_LIFE[0], RANDOM_LIFE[1])}
+
+
+## What the yard charges you for something, now that you owe this much.
+static func at_yard(price: int, debt: int) -> int:
+	return price if debt > 0 else roundi(price * FRIEND)
 
 
 static func money(n: int) -> String:

@@ -136,7 +136,7 @@ Two kinds of thing go in the hold, and one rule says what each is for:
 | Goods | Things to sell or hand in: bottles, fish, a patron's crate | Wrecks and jobs | Sold for money, or handed in for patron jobs |
 | Materials | Things to build with: scrap, plates, repair parts | Wrecks | Building ships from ship plans, installing modules, repairs |
 
-Money isn't carried. It comes from job wages and selling goods in the city, and pays off the debt and buys repair parts until you have a forge.
+Money isn't carried. It comes from job wages, selling goods, and selling the yard any crated room you don't want, and pays off the debt and buys repair parts until you have a forge.
 
 Why the hold matters:
 
@@ -280,7 +280,7 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 
 - [ ] The city: its name, and how it fits the convoy and raft lore
 - [ ] The currency: what it's called
-- [ ] The debt: its size, and what paying it off gives you (balance later)
+- [ ] The debt: its size, and what paying it off gives you (balance later). In the game since 2026-12-12 as a first guess: you owe 300, pay 50 at a time, and once it's paid the yard charges a fifth less
 - [x] Fittings: whether they change stats or are mostly cosmetic. Development chose the middle way (balloon, burner and plating count; scoop and propeller are looks), written up above for Steve to look over
 - [ ] Modules: confirm the room and fitting lists, and what each class gives
 - [ ] Cutting free: higher ranks are lessons at the yard for crowns, as a first guess

@@ -6025,7 +6025,8 @@ func _demo_opensky() -> void:
 	await shot("yard")
 	await tap("jump")
 	await wait(0.3)
-	say(f.debt == OpenSky.DEBT - pay and f.money == 0, "paid what there was off the debt (%d owed)" % f.debt)
+	var off: int = mini(OpenSky.PAYS_OFF, pay)
+	say(f.debt == OpenSky.DEBT - off and f.money == pay - off, "paid some of it off, and kept the rest (%d owed, %d left)" % [f.debt, f.money])
 	await shot("paid-debt")
 	await tap("grab")
 	await wait(0.4)
@@ -6628,13 +6629,13 @@ func _demo_trade() -> void:
 	game._on_yard("buy:apples")
 	game._on_yard("buy:apples")
 	game._on_yard("buy:apples")
-	game._on_yard("buy:apples")
-	say(f.stores.count["apples"] == 18 and f.money == 30 - 18, "bought three crates of apples, and no more than they had (%d apples, %d left)" % [f.stores.count["apples"], f.money])
+	var crates: int = OpenSky.RAFT_STOCK
+	say(f.stores.count["apples"] == 6 * crates and f.money == 30 - 6 * crates, "bought all the crates of apples, and no more than they had (%d apples, %d left)" % [f.stores.count["apples"], f.money])
 	game.hud.close_yard()
 	await wait(0.2)
 	say(f.extra_weight() > weight + 0.5, "the apples weigh her down (%.1f to %.1f)" % [weight, f.extra_weight()])
 	await shot("raft")
-	# Out to the Long Table, far off and low, which pays four times as much.
+	# Out to the Long Table, far off and low, which pays three times as much.
 	at = OpenSky.RAFTS[1]["at"]
 	f.x = float(at[0])
 	f.height = float(at[1])
@@ -6648,9 +6649,161 @@ func _demo_trade() -> void:
 	await shot("long-table")
 	var apples: int = game._goods_aboard("apples")
 	game._on_yard("sell:apples")
-	say(apples >= 18 and f.money == 12 + apples * 4, "sold %d apples there for four times what they cost (%d)" % [apples, f.money])
+	say(apples >= 6 * crates and f.money == 30 - 6 * crates + apples * 3, "sold %d apples there for three times what they cost (%d)" % [apples, f.money])
 	game.hud.close_yard()
 	game.start_mark = 3
+
+
+## The numbers behind the crowns: what a trip earns, and how long it takes to pay for things.
+func _economy_check() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	const City := preload("res://city.gd")
+	const Design := preload("res://design.gd")
+	const Modules := preload("res://modules.gd")
+	Marks.fit(1)
+	var cruise: float = T.FULL_SPEED * (1.0 + T.CLEAR_AIR) * 0.75
+	var minutes: Callable = func(across: float, high: float) -> float:
+		return (2.0 * across / cruise + 2.0 * absf(high - City.AT.y) / T.TOP_SPEED + 220.0) / 60.0
+	var pays: Array[float] = []
+	var takes: Array[float] = []
+	var rates: Array[float] = []
+	for ring: Dictionary in OpenSky.RINGS:
+		pays.append((float(ring["pay"][0]) + float(ring["pay"][1])) * 0.5)
+		takes.append(minutes.call((float(ring["across"][0]) + float(ring["across"][1])) * 0.5, (float(ring["high"][0]) + float(ring["high"][1])) * 0.5))
+		rates.append(pays[-1] / takes[-1])
+	var better: bool = true
+	for i: int in range(1, rates.size()):
+		better = better and rates[i] > rates[i - 1]
+	say(better, "the further out a job is, the better it pays for your time (%s crowns a minute)" % ", ".join(rates.map(func(v: float) -> String: return "%.0f" % v)))
+	for s: Dictionary in OpenSky.STORY:
+		var at: Array = s["wreck"]["at"]
+		var ring: int = OpenSky.ring_at(float(at[0]))
+		say(int(s["pay"]) >= int(OpenSky.RINGS[ring]["pay"][0]), "\"%s\" pays as well as any crate from out there (%d)" % [s["title"], s["pay"]])
+	# A round between the two rafts with everything they'll sell you.
+	var gain: int = 0
+	for pair: Array in [[0, 1], [1, 0]]:
+		for good: String in OpenSky.RAFTS[pair[0]]["sells"]:
+			var buys: Dictionary = OpenSky.RAFTS[pair[1]]["buys"]
+			if buys.has(good):
+				gain += OpenSky.RAFT_STOCK * int(OpenSky.CRATE_OF[good]) * (int(buys[good]) - int(OpenSky.RAFTS[pair[0]]["sells"][good]))
+	var apart: float = absf(float(OpenSky.RAFTS[0]["at"][0]) - float(OpenSky.RAFTS[1]["at"][0]))
+	var round_takes: float = (2.0 * apart / cruise + 120.0) / 60.0
+	say(gain > 0 and gain / round_takes < rates[2], "trading between the rafts pays, but not as well as diving deep (%.0f crowns a minute)" % (gain / round_takes))
+	# Every class she teaches you to cut can be found.
+	var found: Dictionary = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i: int in 3000:
+		for row: Array in OpenSky.make_random(1000.0, 30.0, rng)["salvage"]:
+			if row[0] == "module":
+				found[row[3]] = int(found.get(row[3], 0)) + 1
+	say(found.size() == Modules.CLASSES.size(), "every class of room she teaches you to cut is out there to find (%s)" % found)
+	var paid: bool = true
+	for i: int in range(1, OpenSky.ROOM_WORTH.size()):
+		paid = paid and OpenSky.ROOM_WORTH[i] > OpenSky.ROOM_WORTH[i - 1]
+	say(paid and OpenSky.ROOM_WORTH[0] < pays[0], "a better room sells for more, and a plain one for less than a job")
+	# Play it through: a job a trip, a crate of goods every other trip, and a spare room sold every third.
+	var wants: Array[Array] = [["a second small balloon", Design.PRICES["small"][0]], ["the class C lesson", OpenSky.LESSONS[1]], ["a bigger balloon", Design.PRICES["medium"][0]],
+		["half of what you owe", OpenSky.DEBT / 2], ["the class B lesson", OpenSky.LESSONS[2]], ["the rest of what you owe", OpenSky.DEBT / 2], ["a big balloon", 0], ["the class A lesson", 0]]
+	wants[6][1] = OpenSky.at_yard(Design.PRICES["large"][0], 0)
+	wants[7][1] = OpenSky.at_yard(OpenSky.LESSONS[3], 0)
+	var purse: float = 0.0
+	var clock: float = 3.0
+	var trips: int = 0
+	var since: int = 0
+	var longest: int = 0
+	var first: int = 0
+	while not wants.is_empty() and trips < 100:
+		# The first job is the room out past the first ring; after that you go a ring further every three trips.
+		var ring: int = 1 if trips == 0 else clampi(trips / 3, 0, 3)
+		trips += 1
+		since += 1
+		purse += pays[ring] + (6.0 if ring > 0 else 0.0) + (OpenSky.ROOM_WORTH[clampi(ring - 1, 0, 2)] / 3.0 if ring > 0 else 0.0)
+		clock += takes[ring] + 1.0
+		while not wants.is_empty() and purse >= float(wants[0][1]):
+			purse -= float(wants[0][1])
+			print("  %3.0f minutes, trip %2d: %s (%d)" % [clock, trips, wants[0][0], wants[0][1]])
+			if first == 0:
+				first = trips
+			longest = maxi(longest, since)
+			since = 0
+			wants.pop_front()
+	say(first <= 2, "you can buy your second balloon after the first or second trip (%d)" % first)
+	say(longest <= 3, "and there's never more than three trips between one thing and the next (%d)" % longest)
+	say(clock > 75.0 and clock < 180.0, "everything's paid for after %.0f minutes" % clock)
+	await _demo_economy()
+	game.open_sky = false
+	game.city_in_checks = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## Crowns on every screen that has them.
+func _demo_economy() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 4
+	game.new_voyage()
+	await wait(1.5)
+	var f: Flight = game.flight
+	var wallet: RefCounted = game.hud.wallet
+	say(wallet.have == 0 and wallet.owed == OpenSky.DEBT and wallet.change == 0, "a new voyage's purse is empty, and shows what you owe")
+	f.money += 140
+	await wait(0.25)
+	say(wallet.change == 140 and wallet.shown > 0.0 and wallet.shown < 140.0, "being paid counts up (%d on its way to 140)" % wallet.shown)
+	await shot("paid")
+	await wait(3.0)
+	say(roundi(wallet.shown) == 140, "to what you have")
+	await shot("purse")
+	game.hud.show_jobs(true, "Ember Reach")
+	await wait(0.3)
+	await shot("board")
+	game.hud.close_jobs()
+	# A spare room in its crate can be sold.
+	var spare: Crate = game._add_crate(Crate.Kind.MODULE, Vector2(Ship.DECK_LEFT + 40.0, -20.0))
+	spare.tag = "room:sonar:c"
+	await wait(0.6)
+	game._show_yard()
+	await wait(0.3)
+	await shot("yard")
+	var rows: Array = game.hud.yard.rows
+	say(rows.any(func(row: Dictionary) -> bool: return row["do"] == "sellroom:sonar_c" and row["ready"] and row["price"] == -OpenSky.ROOM_WORTH[1]), "the yard will buy a room you've no use for")
+	game._on_yard("pay")
+	say(f.money == 90 and f.debt == OpenSky.DEBT - OpenSky.PAYS_OFF, "you pay off %d at a time, and keep the rest" % OpenSky.PAYS_OFF)
+	game._on_yard("sellroom:sonar_c")
+	await wait(0.1)
+	say(f.money == 90 + OpenSky.ROOM_WORTH[1] and not is_instance_valid(spare), "selling the crated room pays you (%d)" % f.money)
+	say(absf(wallet.shown - f.money) > 0.5, "the purse counts while the counter's open, too")
+	await shot("sold")
+	# A room a job's waiting for can't be sold by mistake.
+	Jobs.take(f, "first_room")
+	var wanted: Crate = game._add_crate(Crate.Kind.MODULE, Vector2(Ship.DECK_LEFT + 40.0, -20.0))
+	wanted.tag = "room:cargo:d"
+	await wait(0.2)
+	game._show_yard()
+	rows = game.hud.yard.rows
+	say(rows.any(func(row: Dictionary) -> bool: return row["do"] == "sellroom:cargo_d" and not row["ready"]), "but not one you've promised to fit for a job")
+	f.debt = 40
+	f.money = 340
+	game._on_yard("pay")
+	say(f.debt == 0 and f.money == 300, "the last of it's paid off")
+	rows = game.hud.yard.rows
+	say(rows.any(func(row: Dictionary) -> bool: return row["do"] == "part" and row["price"] == 12) and not rows.any(func(row: Dictionary) -> bool: return row["do"] == "pay"), "and the yard's a fifth cheaper from then on")
+	await wait(0.4)
+	await shot("paid-off")
+	game._on_yard("ship")
+	await wait(0.4)
+	say(game.hud.fitter._asks("small") == 48, "for what you build with, too")
+	await shot("shipyard")
+	await tap("grab")
+	await wait(0.3)
+	game._show_market("city")
+	await wait(0.3)
+	await shot("chandler")
+	game.hud.close_yard()
 
 
 func _trade_check() -> void:
