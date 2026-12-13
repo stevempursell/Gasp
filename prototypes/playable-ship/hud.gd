@@ -116,8 +116,9 @@ func _draw_pipes_strip() -> void:
 	var busy: float = 0.0
 	for i: int in cols:
 		busy += flight.branch_load[i]
-	var box: Rect2 = Rect2(16.0, size.y - 196.0, 14.0 + 34.0 * float(cols.size()), 58.0)
-	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
+	var box: Rect2 = Rect2(254.0, size.y - 72.0, 14.0 + 34.0 * float(cols.size()), 58.0)
+	_frame(box.grow(4.0), 0.28)
+	boxes.append(box)
 	# The line across the top is how full the pipes are altogether.
 	draw_rect(Rect2(box.position + Vector2(7, 5), Vector2(box.size.x - 14.0, 3.0)), Color("26303c"))
 	draw_rect(Rect2(box.position + Vector2(7, 5), Vector2((box.size.x - 14.0) * clampf(busy, 0.0, 1.0), 3.0)), Color("ff8f7a") if busy > 0.97 else AMBER)
@@ -125,69 +126,51 @@ func _draw_pipes_strip() -> void:
 		var i: int = cols[n]
 		var x: float = box.position.x + 9.0 + 34.0 * float(n)
 		var well: Rect2 = Rect2(x + 9.0, box.position.y + 12.0, 12.0, 28.0)
-		draw_rect(well, Color("26303c"))
+		draw_rect(well.grow(1.0), Color(BRASS, 0.55))
+		draw_rect(well, Color("120f14"))
 		var tall: float = well.size.y * clampf(flight.branch_load[i] * 2.0, 0.0, 1.0)
 		draw_rect(Rect2(well.position.x, well.end.y - tall, well.size.x, tall), AMBER)
 		var short: bool = flight.branch_short[i] > 0.1
 		if short:
 			draw_rect(well.grow(2.0), Color("ff8f7a", 0.55 + 0.45 * sin(_t * 7.0)), false, 2.0)
-		draw_string(_font, Vector2(x - 2.0, box.end.y - 5.0), "Burner" if i == 0 and not pipes_have[1] else NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, 34.0, 9, Color("ff8f7a") if short else Color(CREAM, 0.8))
+		draw_string(_font, Vector2(x - 4.0, box.end.y - 5.0), "Burner" if i == 0 and not pipes_have[1] else NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, 38.0, 10, Color("ff8f7a") if short else Color(CREAM, 0.8))
 
 
-## The oxygen tank: a pale bar tucked under the heat bar, with a dot at whichever one the scoop is feeding.
+## The oxygen tank: the blue bar under the heat, with a dot at whichever one the scoop is feeding.
 func _draw_air_tank() -> void:
-	var bar: Rect2 = Rect2(46.0, 42.0, 186.0, 6.0)
-	draw_rect(bar.grow(2.0), Color(INK, 0.85))
-	draw_rect(bar, Color("26303c"))
-	var col: Color = Color("9fe6ff") if not air_stale else Color("b9c7a0")
+	var col: Color = Color("5fa8d8") if not air_stale else Color("b9c7a0")
 	if air_tank < 0.3:
 		col = col.lerp(Color("ff8f7a"), 0.5 + 0.5 * sin(_t * 6.0))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(air_tank, 0.0, 1.0), bar.size.y)), col)
+	_fill_gauge(OXYGEN, air_tank, col)
 	if air_tank_filling:
-		draw_rect(bar.grow(2.0), Color(col, 0.5 + 0.4 * sin(_t * 8.0)), false, 1.5)
-	draw_string(_font, Vector2(20.0, 50.0), "O2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
+		draw_rect(OXYGEN.grow(-4.0), Color(Color("d8f4ff"), 0.4 + 0.4 * sin(_t * 8.0)), false, 1.5)
 	if scoop_to >= 0:
-		var dot: Vector2 = Vector2(240.0, 45.0) if scoop_to == 1 else Vector2(240.0, 28.0)
+		var dot: Vector2 = Vector2(OXYGEN.end.x + 7.0, (OXYGEN if scoop_to == 1 else _heat_bar()).get_center().y)
 		draw_circle(dot, 4.5, INK)
 		draw_circle(dot, 3.0, Color("9fe6ff") if scoop_to == 1 else AMBER)
 
 
-## The hull: a third bar with the ship's own supplies, top left. It drops as parts break.
-func _draw_hull_bar() -> void:
-	var y: float = 54.0 if air_tank >= 0.0 else 42.0
-	var bar: Rect2 = Rect2(46.0, y, 186.0, 6.0)
-	draw_rect(bar.grow(2.0), Color(INK, 0.85))
-	draw_rect(bar, Color("2e2a26"))
-	var col: Color = Color("dba54e") if integrity > 0.5 else Color("d2603f").lerp(CREAM, 0.25 + 0.25 * sin(_t * 6.0))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(integrity, 0.0, 1.0), bar.size.y)), col)
-	# With no oxygen bar above it, the word sits lower so it clears the flame.
-	draw_string(_font, Vector2(16.0, y + (8.0 if air_tank >= 0.0 else 11.0)), "Hull", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CREAM, 0.9))
-
-
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
 func _goal_box() -> Rect2:
-	var ws: Vector2 = _text_size(goal_line, 13)
-	return Rect2(16.0, _bars_end(), ws.x + 34.0, ws.y + 8.0)
+	var ws: Vector2 = _text_size(goal_line, 15)
+	return Rect2(SUPPLIES.position.x + 18.0, SUPPLIES.end.y - 4.0, ws.x + 50.0, 32.0)
 
 
-## Where the bars at the top left end, so what goes under them clears them.
+## Where the panel at the top left ends, so what goes under it clears it.
 func _bars_end() -> float:
-	return 70.0 if air_tank >= 0.0 else 58.0
+	return SUPPLIES.end.y + 4.0
 
 
 func _draw_goal() -> void:
 	var box: Rect2 = _goal_box()
-	_round_box(box, Color(0.09, 0.085, 0.11, 0.62), 4)
-	var col: Color = AMBER if goal_ready else Color(CREAM, 0.86)
-	# A little hull with an arrow over it: she grows.
-	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5 + 2.0)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(7, 0), c + Vector2(4, 5), c + Vector2(-5, 5)]), col)
+	_frame(box, 0.28)
+	var col: Color = AMBER if goal_ready else CREAM
 	var lift: float = (sin(_t * 4.0) * 1.2) if goal_ready else 0.0
-	draw_polyline(PackedVector2Array([c + Vector2(-4, -4 + lift), c + Vector2(0, -9 + lift), c + Vector2(4, -4 + lift)]), col, 1.8)
-	draw_string(_font, box.position + Vector2(27.0, 4.0 + _font.get_ascent(13)), goal_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+	_piece("diamond", Vector2(box.position.x + 20.0, box.get_center().y + lift), 19.0)
+	draw_string(_font, Vector2(box.position.x + 36.0, _base(box.get_center().y, 15)), goal_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 
 
-## Your crowns, under the bars at the top: a coin, what you have, and what you still owe on the ship.
+## Your crowns, under the panel at the top: a coin, what you have, and what you still owe on the ship.
 const Purse := preload("res://purse.gd")
 var wallet: Purse = Purse.new()
 
@@ -205,7 +188,7 @@ func _draw_purse() -> void:
 ## amber when she's full, and red when she's too full to cast off.
 func _hold_box() -> Rect2:
 	var p: Rect2 = _purse_box()
-	return Rect2(p.end.x + 6.0, p.position.y + 7.0, _text_width(_hold_words(), 14) + 40.0, 26.0)
+	return Rect2(p.end.x + 6.0, p.position.y + 4.0, _text_width(_hold_words(), 15) + 50.0, 32.0)
 
 
 func _hold_words() -> String:
@@ -226,12 +209,14 @@ func _draw_hold() -> void:
 	var space: float = float(hold[1])
 	var over: bool = used > space + 0.01
 	var full: bool = used >= space - 0.24
-	_round_box(box, Color(0.24, 0.07, 0.07, 0.72) if over else Color(0.09, 0.085, 0.11, 0.62), 4)
-	var c: Vector2 = box.position + Vector2(14.0, box.size.y * 0.5)
+	_frame(box, 0.28)
+	if over:
+		draw_rect(box.grow(-5.0), Color(0.5, 0.1, 0.08, 0.5))
+	var c: Vector2 = box.position + Vector2(20.0, box.size.y * 0.5)
 	if ResourceLoader.exists("res://pictures/props/crate.png"):
 		draw_texture_rect(_crate_icon(), Rect2(c - Vector2(9, 8), Vector2(18, 16)), false)
 	var col: Color = Color("e8a39a") if over else (AMBER if full else CREAM)
-	draw_string(_font, box.position + Vector2(28.0, 4.0 + _font.get_ascent(14)), _hold_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+	draw_string(_font, Vector2(box.position.x + 35.0, _base(box.get_center().y, 15)), _hold_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 
 
 var _crate_tex: Texture2D = null
@@ -397,8 +382,8 @@ signal spoke(mood: String, quiet: bool)
 ## You tried something that can't be done.
 signal refused
 
-const TALK_PX := 17
-const TALK_WIDE := 300.0
+const TALK_PX := 18
+const TALK_WIDE := 440.0
 ## About how much it says at once. Longer things are said a sentence or two at a time.
 const TALK_LONG := 110
 const KEPT := 12
@@ -508,44 +493,60 @@ func _words_now() -> String:
 	return _no if _no_left > 0.0 else (_shown if _message_left > 0.0 else "")
 
 
-## A bubble beside the robot. It keeps clear of you and of everything else on the screen.
+## Who's talking: the robot's picture in a cog, its name, and what it says. The box only comes up while there's
+## something being said, and goes again afterwards.
+const SPEAKER := "P4.RR.0T"
+const TALK_BOX := Vector2(600.0, 104.0)
+
+
 func _draw_talk() -> void:
-	if not is_talking() or mate_at == Vector2.INF:
+	if not is_talking():
 		return
 	var fade: float = minf(1.0, _message_left * 4.0) * (1.0 - exp(-_message_age * 14.0))
 	var rows: Array[String] = _lines(_shown, TALK_PX, TALK_WIDE)
-	var w: float = 0.0
-	for row: String in rows:
-		w = maxf(w, _text_width(row, TALK_PX))
 	var line_h: float = _text_size("A", TALK_PX).y
-	var h: float = (line_h + 1.0) * float(rows.size()) - 1.0 + TOP * 2.0
-	w += SIDE * 2.0
-	var from: Vector2 = mate_at.clamp(Vector2(20, 20), size - Vector2(20, 20)).round()
-	var box: Rect2 = _make_room(Rect2(from.x - w * 0.5, from.y - 34.0 - h, w, h))
-	var edge: Color = Color("ffa13d") if _shown_how == "danger" else Color(0.61, 0.54, 0.42)
-	# The tail, down or up to the robot.
-	var below: bool = from.y > box.get_center().y
-	var foot: Vector2 = Vector2(clampf(from.x, box.position.x + 22.0, box.end.x - 22.0), box.end.y - 1.0 if below else box.position.y + 1.0)
-	var tip: Vector2 = foot + (from - foot).limit_length(16.0)
-	if absf(from.y - foot.y) > 14.0:
-		draw_colored_polygon(PackedVector2Array([foot + Vector2(-11, 0), tip + (tip - foot).normalized() * 4.0, foot + Vector2(11, 0)]), Color(edge, 0.94 * fade))
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = Color(0.11, 0.13, 0.19, 0.94 * fade)
-	s.border_color = Color(edge, 0.94 * fade)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(9)
-	draw_style_box(s, box)
-	if absf(from.y - foot.y) > 14.0:
-		# The same navy as the bubble, over its brass edge, so the tail's part of it.
-		var back: Vector2 = Vector2(0, -2.0 if below else 2.0)
-		draw_colored_polygon(PackedVector2Array([foot + back + Vector2(-8, 0), tip, foot + back + Vector2(8, 0)]), Color(s.bg_color, fade))
-	var y: float = box.position.y + TOP
-	# The whole bubble is one piece of text, as far as keeping things apart goes.
-	texts.append(Rect2(box.position + Vector2(SIDE, TOP), box.size - Vector2(SIDE, TOP) * 2.0))
+	var name_h: float = _text_size("A", 19).y
+	var tall: float = maxf(TALK_BOX.y, 30.0 + name_h + 2.0 + line_h * float(rows.size()))
+	# It stands over the controls line when that's up, and over everything else along the bottom.
+	var foot: float = size.y - (68.0 if not prompts.is_empty() else 14.0)
+	var box: Rect2 = _make_room(Rect2(size.x * 0.5 - TALK_BOX.x * 0.5 + 24.0, foot - tall, TALK_BOX.x, tall))
+	box.position.y += 12.0 * (1.0 - fade)
+	_frame(box, 0.45, fade)
+	if _shown_how == "danger":
+		draw_rect(box.grow(-7.0), Color(1.0, 0.5, 0.2, (0.35 + 0.35 * sin(_t * 7.0)) * fade), false, 2.0)
+	# The face looks out of a cog that sits across the left end of the box.
+	var c: Vector2 = Vector2(box.position.x + 58.0, box.get_center().y)
+	_piece("cog", c, 112.0, Color(1, 1, 1, fade))
+	var look: String = "alarm" if _shown_how == "danger" else "calm"
+	if fmod(_message_age, 3.4) > 3.25:
+		look = "blink"
+	var face: Texture2D = _face(look)
+	var high: float = 64.0
+	var wide: float = high * float(face.get_width()) / float(face.get_height())
+	draw_texture_rect(face, Rect2(c - Vector2(wide, high) * 0.5 + Vector2(0, 1.0 + sin(_t * 2.4)), Vector2(wide, high)), false, Color(1, 1, 1, fade))
+	var x: float = box.position.x + 126.0
+	var y: float = box.get_center().y - (name_h + 2.0 + line_h * float(rows.size())) * 0.5
+	# The whole box is one piece of text, as far as keeping things apart goes.
+	texts.append(Rect2(Vector2(x, y), Vector2(box.end.x - 20.0 - x, box.end.y - 14.0 - y)))
 	box_of_text.append(box)
+	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), SPEAKER, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(AMBER, fade))
+	y += name_h + 2.0
 	for row: String in rows:
-		draw_string(_font, Vector2(box.position.x + SIDE, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
-		y += line_h + 1.0
+		draw_string(_font, Vector2(x, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
+		y += line_h
+	if not _waiting.is_empty():
+		# There's more to come.
+		var m: Vector2 = box.end + Vector2(-24.0, -20.0 + 1.5 * sin(_t * 5.0))
+		draw_colored_polygon(PackedVector2Array([m + Vector2(-6, -4), m + Vector2(6, -4), m + Vector2(0, 4)]), Color(AMBER, fade))
+
+
+var _faces: Dictionary[String, Texture2D] = {}
+
+
+func _face(look: String) -> Texture2D:
+	if not _faces.has(look):
+		_faces[look] = load("res://pictures/mate/%s.png" % look)
+	return _faces[look]
 
 
 ## "The tank's full": beside what you tried, with a shake of the head.
@@ -581,11 +582,14 @@ func warn(gauge: String, seconds: float = 8.0) -> void:
 
 
 func _draw_warned() -> void:
-	const WHERE: Dictionary[String, Rect2] = {"heat": Rect2(46, 20, 186, 16), "oxygen": Rect2(46, 42, 186, 6), "hull": Rect2(46, 54, 186, 6)}
 	for gauge: String in _warned:
 		if _warned[gauge] > 0.0 and (gauge != "oxygen" or air_tank >= 0.0):
 			var beat: float = 0.5 + 0.5 * sin(_t * 9.0)
-			draw_rect(WHERE[gauge].grow(4.0 + 2.0 * beat), Color(1.0, 0.45, 0.3, (0.35 + 0.65 * beat) * minf(1.0, _warned[gauge])), false, 3.0)
+			var col: Color = Color(1.0, 0.45, 0.3, (0.35 + 0.65 * beat) * minf(1.0, _warned[gauge]))
+			if gauge == "hull":
+				draw_arc(_hull_at(), DIAL * 0.5 + 3.0 + 2.0 * beat, 0.0, TAU, 56, col, 3.0)
+			else:
+				draw_rect((OXYGEN if gauge == "oxygen" else _heat_bar()).grow(1.0 + 2.0 * beat), col, false, 3.0)
 
 
 func new_run() -> void:
@@ -1318,6 +1322,36 @@ func _stretched(what: String, r: Rect2, left: float, right: float) -> void:
 	draw_texture_rect_region(tex, Rect2(r.end.x - right * k, r.position.y, right * k, r.size.y), Rect2(w - right, 0, right, h))
 
 
+## The brass frame with the dark glass in it that everything on the screen sits in. "k" is how big its corners are.
+func _frame(r: Rect2, k: float = 0.4, fade: float = 1.0) -> void:
+	if _frame_style == null:
+		_frame_style = StyleBoxTexture.new()
+		_frame_style.texture = _pic("frame")
+		_frame_style.set_texture_margin_all(58.0)
+	_frame_style.modulate_color = Color(1, 1, 1, fade)
+	draw_set_transform(r.position, 0.0, Vector2(k, k))
+	draw_style_box(_frame_style, Rect2(Vector2.ZERO, r.size / k))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+var _frame_style: StyleBoxTexture = null
+
+
+## Where text of this size sits, so it's level with a line through its middle.
+func _base(mid: float, font_size: int) -> float:
+	return mid + (_font.get_ascent(font_size) - _font.get_descent(font_size)) * 0.5
+
+
+## A brass tube lying on its side, filled this far.
+func _fill_gauge(r: Rect2, full: float, col: Color) -> void:
+	_stretched("gauge", r, 34.0, 34.0)
+	var bar: Rect2 = r.grow_individual(-r.size.y * 0.56, -r.size.y * 0.25, -r.size.y * 0.56, -r.size.y * 0.25)
+	var w: float = bar.size.x * clampf(full, 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(w, bar.size.y)), col)
+	draw_rect(Rect2(bar.position, Vector2(w, bar.size.y * 0.32)), Color(1, 1, 1, 0.22))
+	draw_rect(Rect2(bar.position + Vector2(0, bar.size.y * 0.75), Vector2(w, bar.size.y * 0.25)), Color(0, 0, 0, 0.2))
+
+
 ## The space a piece of frameless text keeps to itself.
 func _own_room(text: String, p: Vector2, font_size: int) -> Rect2:
 	return Rect2(p, _text_size(text, font_size)).grow_individual(16, 10, 16, 10).intersection(Rect2(Vector2.ZERO, size).grow(1.0))
@@ -1331,37 +1365,48 @@ func _sky_text(text: String, p: Vector2, font_size: int, color: Color, box: Rect
 	_text(text, p, font_size, color, _own_room(text, p, font_size))
 
 
-## Air and hull, bottom left, as two filled brass dials. Air shows where your air comes from, and Hull drops as
-## parts break. They're solid so the storm's colours behind never change how they read.
+## Your own air and the ship's hull, bottom left, as two big brass dials. The first one's name plate says where your
+## air is coming from.
+const DIAL := 116.0
+
+
+func _air_at() -> Vector2:
+	return Vector2(74.0, size.y - 90.0)
+
+
+func _hull_at() -> Vector2:
+	return Vector2(192.0, size.y - 90.0)
+
+
 func _draw_vitals() -> void:
+	boxes.append(Rect2(12.0, size.y - 152.0, 242.0, 144.0))
 	var low: bool = air_shown and air < 0.3
-	var air_col: Color = Color("8fcbbd") if not low else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
-	_draw_hull_bar()
-	# Your own breath only comes up when it's in question: on the mask or helmet, or once it's dropping.
-	if not air_shown:
-		return
-	var y: float = size.y - 86.0
-	boxes.append(Rect2(12, y - 44.0, 100, 124))
-	_dial(Vector2(56, y), air, air_col, "Breath", air_from, 13)
+	var air_col: Color = Color("5cc0c4") if not low else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
+	_dial(_air_at(), air, air_col, "O₂", air_from)
+	var hull_col: Color = Color("e08a35") if integrity > 0.5 else Color("d2603f").lerp(CREAM, 0.25 + 0.25 * sin(_t * 6.0))
+	_dial(_hull_at(), integrity, hull_col, "%d%%" % roundi(clampf(integrity, 0.0, 1.0) * 100.0), "Hull")
 
 
-func _dial(c: Vector2, full: float, col: Color, inside: String, under: String, font_size: int = 17) -> void:
-	var box: Rect2 = Rect2(c - Vector2(40, 40), Vector2(80, 104))
-	_piece("dial", c, 82.0)
+func _dial(c: Vector2, full: float, col: Color, inside: String, under: String) -> void:
+	_piece("ring", c, DIAL)
 	var k: float = clampf(full, 0.0, 1.0)
+	var mid: float = DIAL * 0.332
+	var wide: float = DIAL * 0.076
 	if k > 0.005:
-		draw_arc(c, 27.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, col, 7.5)
-		draw_arc(c, 30.3, -PI * 0.5, -PI * 0.5 + TAU * k, 48, Color(1, 1, 1, 0.22), 1.5)
-	var ts: Vector2 = _text_size(inside, font_size)
-	_text(inside, c - ts * 0.5, font_size, INK, _own_room(inside, c - ts * 0.5, font_size))
-	if under != "":
-		var us: Vector2 = _text_size(under, 14)
-		_sky_text(under, Vector2(maxf(17.0, c.x - us.x * 0.5), c.y + 43.0), 14, CREAM, box)
+		draw_arc(c, mid, -PI * 0.5, -PI * 0.5 + TAU * k, 64, col, wide)
+		draw_arc(c, mid + wide * 0.3, -PI * 0.5, -PI * 0.5 + TAU * k, 64, Color(1, 1, 1, 0.22), 2.0)
+	_centered(inside, c, 22, INK)
+	var w: float = _text_width(under, 15) + 30.0
+	var plate_box: Rect2 = Rect2(maxf(6.0, c.x - w * 0.5), c.y + DIAL * 0.5 - 8.0, w, 27.0)
+	_stretched("nameplate", plate_box, 40.0, 40.0)
+	_centered(under, plate_box.get_center(), 15, CREAM)
 
 
 # --- The depth tube: blue is clear sky, red is deep in the storm ---
 
-const CHART := Rect2(25, 150, 11, 400)
+const CHART := Rect2(45, 262, 14, 330)
+## One step of height in feet, counted up from the deepest the storm goes.
+const FEET := 20.0
 const CHART_TOP := 122.0
 const CHART_BOTTOM := -96.0
 
@@ -1381,24 +1426,34 @@ func _depth_colour(height: float) -> Color:
 
 
 func _draw_height() -> void:
-	boxes.append(Rect2(CHART.position - Vector2(8, 10), Vector2(52, CHART.size.y + 20.0)))
+	boxes.append(Rect2(CHART.position - Vector2(33, 104), Vector2(80, CHART.size.y + 122.0)))
 	# The bars and the goal line are drawn later, and the labels beside the tube must keep clear of them.
-	boxes.append(Rect2(12, 10, 380, 56))
+	boxes.append(SUPPLIES.grow(2.0))
 	if goal_line != "":
 		boxes.append(_goal_box().grow(3.0))
 	if not purse.is_empty():
 		boxes.append(_purse_box().grow(3.0))
 		if not hold.is_empty():
 			boxes.append(_hold_box().grow(3.0))
-	# The painted tube: its caps keep their shape and the glass between them stretches.
-	var tube: Texture2D = _pic("tube")
-	var tw: float = 20.0
-	var k: float = tw / float(tube.get_width())
-	var cap: float = 44.0
-	var tx: float = CHART.get_center().x - tw * 0.5
-	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - cap * k, tw, cap * k), Rect2(0, 0, tube.get_width(), cap))
-	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y, tw, CHART.size.y), Rect2(0, cap, tube.get_width(), tube.get_height() - cap * 2.0))
-	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y, tw, cap * k), Rect2(0, tube.get_height() - cap, tube.get_width(), cap))
+	# The glass, coloured by how deep it is, then the brass tube over it.
+	for i: int in 33:
+		var at_y: float = CHART.position.y + 10.0 * float(i)
+		draw_rect(Rect2(CHART.position.x, at_y, CHART.size.x, 10.5), _depth_colour(lerpf(CHART_TOP, CHART_BOTTOM, (float(i) + 0.5) / 33.0)))
+	draw_rect(Rect2(CHART.position, Vector2(4.0, CHART.size.y)), Color(1, 1, 1, 0.22))
+	var tube: Texture2D = _pic("depth_tube")
+	var k: float = 27.0 / float(tube.get_width())
+	var cap: float = 70.0
+	var tx: float = CHART.get_center().x - 13.5
+	var tall: float = float(tube.get_height())
+	var around: float = float(tube.get_width())
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0, 27.0, cap * k), Rect2(0, 0, around, cap))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0 + cap * k, 27.0, CHART.size.y + 12.0 - cap * k * 2.0 + 6.0), Rect2(0, cap, around, tall - cap * 2.0 - 20.0))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y + 10.0 - cap * k, 27.0, (cap + 20.0) * k), Rect2(0, tall - cap - 20.0, around, cap + 20.0))
+	# How high you are, on the plate at the top.
+	var head: Rect2 = _piece("depth_head", Vector2(CHART.get_center().x, CHART.position.y - 48.0), 108.0)
+	var feet: float = maxf(0.0, (flight.height - CHART_BOTTOM) * FEET)
+	_centered("%.1fk" % (feet / 1000.0), head.position + Vector2(head.size.x * 0.5, 56.0), 18, CREAM)
+	_centered("ft", head.position + Vector2(head.size.x * 0.5, 77.0), 13, CREAM)
 	var right: float = CHART.end.x + 5.0
 	var now_y: float = _chart_y(flight.height)
 	if show_beacon:
@@ -1442,17 +1497,24 @@ func _draw_height() -> void:
 
 # --- Heat and stores, top left ---
 
+## The panel at the top left: the heat, the oxygen, and what's in the hold that you reach for most.
+const SUPPLIES := Rect2(40, 14, 440, 62)
+const OXYGEN := Rect2(80, 45, 204, 24)
+
+
+func _heat_bar() -> Rect2:
+	return Rect2(80, 21, 204, 24) if air_tank >= 0.0 else Rect2(80, 31, 204, 28)
+
+
 func _draw_fed() -> void:
-	var box: Rect2 = Rect2(12, 10, 380, 52)
+	var box: Rect2 = SUPPLIES
 	boxes.append(box)
-	# A flame, then the heat in the tank as a thin bar.
-	_piece("flame", Vector2(26, 29), 28.0)
-	var frame: Rect2 = Rect2(42, 15, 192, 28)
-	draw_texture_rect(_pic("bar"), frame, false)
-	var bar: Rect2 = Rect2(frame.position + Vector2(7, 7), frame.size - Vector2(14, 14))
+	_frame(box, 0.36)
+	_piece("flame_medal", Vector2(47, 45), 70.0)
+	var gauge: Rect2 = _heat_bar()
 	var k: float = clampf(flight.tank / maxf(flight.tank_holds(), 0.001), 0.0, 1.0)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), Color("e09a3c"))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 3.0)), Color("ffd98a", 0.7))
+	_fill_gauge(gauge, k, Color("e88a2c"))
+	var bar: Rect2 = gauge.grow_individual(-gauge.size.y * 0.56, -gauge.size.y * 0.25, -gauge.size.y * 0.56, -gauge.size.y * 0.25)
 	if home_heat > 0.0:
 		# The heat she needs to get home: below it the bar goes red.
 		var hx: float = bar.position.x + bar.size.x * clampf(home_heat, 0.0, 1.0)
@@ -1465,16 +1527,18 @@ func _draw_fed() -> void:
 	# What's in the hold that you reach for most: scrap, food and jars of air.
 	var st: Stores = flight.stores
 	var food: int = st.count["apples"] + st.count["fish"] + st.count["pumpkin"]
-	var x: float = 252.0
-	for item: Array in [["gear", st.count["scrap"], 27.0], ["tin", food, 29.0], ["canister", air_samples, 31.0]]:
-		var got: Rect2 = _piece(String(item[0]), Vector2(x + 10.0, 29.0), float(item[2]))
-		var words: String = str(item[1])
-		_sky_text(words, Vector2(got.end.x + 6.0, 29.0 - _text_size(words, 17).y * 0.5), 17, CREAM, box)
-		x = got.end.x + 6.0 + _text_width(words, 17) + 18.0
+	var x: float = 296.0
+	for item: Array in [["gear", st.count["scrap"], 27.0], ["tin", food, 27.0], ["canister", air_samples, 29.0]]:
+		# A thin line between one and the next.
+		draw_line(Vector2(x, 25.0), Vector2(x, 65.0), Color(INK, 0.9), 3.0)
+		draw_line(Vector2(x, 25.0), Vector2(x, 65.0), Color(BRASS, 0.7), 1.0)
+		var got: Rect2 = _piece(String(item[0]), Vector2(x + 20.0, 45.0), float(item[2]))
+		draw_string(_font, Vector2(got.end.x + 5.0, _base(45.0, 19)), str(item[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, CREAM)
+		x += 60.0
 	if fed > 0.0:
 		var fading: bool = fed < 10.0 and fmod(_t, 0.8) < 0.3
 		var fed_words: String = "Well fed  %d:%02d" % [int(fed) / 60, int(fed) % 60]
-		_sky_text(fed_words, Vector2(46, 46), 14, Color(CREAM, 0.5 if fading else 1.0), box)
+		_sky_text(fed_words, Vector2(SUPPLIES.end.x + 14.0, 35.0), 15, Color(CREAM, 0.5 if fading else 1.0), box)
 
 
 # --- Speed: a slim slot. The fill is how fast you're going, and the handle is the speed you've set ---
@@ -1490,9 +1554,9 @@ func _draw_speed() -> void:
 	var mid: Vector2 = Vector2(size.x * 0.5, 28.0)
 	var half: float = 76.0
 	var s: Vector2 = _text_size(words, 15)
-	var box: Rect2 = Rect2(mid.x - half - 24.0, 12, half * 2.0 + 48.0, 30.0 + s.y + 6.0)
+	var box: Rect2 = Rect2(mid.x - half - 24.0, 12, half * 2.0 + 48.0, 60.0)
 	boxes.append(box)
-	draw_texture_rect(_pic("slot"), Rect2(mid - Vector2(96, 14.5), Vector2(192, 29)), false)
+	_stretched("gauge", Rect2(mid - Vector2(98, 14.5), Vector2(196, 29)), 34.0, 34.0)
 	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED) * (1.0 + T.CLEAR_AIR)), -1.0, 1.0)
 	if absf(end) > 2.0:
 		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -6), Vector2(absf(end), 12)), Color(AMBER, 0.9))
@@ -1501,7 +1565,9 @@ func _draw_speed() -> void:
 		var lit: bool = signf(flight.set_speed) == way and absf(flight.set_speed) > 0.01
 		_piece("left" if way < 0.0 else "right", mid + Vector2(way * 109.0, 0), 16.0, Color(1.35, 1.25, 0.9) if lit else Color.WHITE)
 	_piece("handle", Vector2(mid.x + half * flight.set_speed, mid.y), 30.0)
-	_sky_text(words, Vector2(mid.x - s.x * 0.5, 46.0), 15, CREAM, box)
+	var plate_box: Rect2 = Rect2(mid.x - s.x * 0.5 - 15.0, 44.0, s.x + 30.0, 26.0)
+	_stretched("nameplate", plate_box, 40.0, 40.0)
+	_centered(words, plate_box.get_center(), 15, CREAM)
 
 
 # --- What's broken: small rust tags, bottom right ---
@@ -1549,14 +1615,15 @@ func _arrow(tip: Vector2, way: Vector2, s: float, color: Color) -> void:
 ## the faster you go. The amber dot is the wreck, with a marker on the rim so you can steer by it at a glance.
 ## Pale dots are rough patches coming. Under it, one line says what you're doing.
 func _draw_beacon() -> void:
-	var c: Vector2 = Vector2(size.x - 78.0, 72.0)
-	var r: float = 48.0
+	var c: Vector2 = Vector2(size.x - 90.0, 88.0)
+	var r: float = 62.0
 	var line_y: float = 14.0
 	if scope_unlocked:
-		line_y = c.y + r + 12.0
-		var box: Rect2 = Rect2(c - Vector2(r + 6.0, r + 6.0), Vector2(r * 2.0 + 30.0, r * 2.0 + 12.0))
+		line_y = c.y + 84.0
+		var box: Rect2 = Rect2(c - Vector2(80.0, 80.0), Vector2(162.0, 160.0))
 		boxes.append(box)
-		_piece("scope", c, 116.0)
+		_piece("compass", c, 156.0)
+		_centered("N", c + Vector2(0.0, -64.5), 15, INK)
 		# The sweep goes round, trailing a fading wedge.
 		var sweep: float = _t * 1.6
 		for k: int in 10:
@@ -1632,7 +1699,7 @@ func _draw_beacon() -> void:
 			for k: int in 4:
 				var tall: float = 5.0 + 4.0 * float(k)
 				var on: bool = beacon_strength > 0.04 + 0.24 * float(k)
-				var bar: Rect2 = Rect2(size.x - 30.0 + 6.0 * float(k), 30.0 - tall, 4, tall)
+				var bar: Rect2 = Rect2(size.x - 34.0 + 6.0 * float(k), 28.0 - tall, 4, tall)
 				draw_rect(bar.grow(1.0), Color(INK, 0.7))
 				draw_rect(bar, AMBER if on else Color(CREAM, 0.35))
 	# One line of what you're doing, or what the scope has found.
@@ -1651,16 +1718,12 @@ func _draw_beacon() -> void:
 	if key != _objective_key:
 		_objective_key = key
 		_objective_open = OBJECTIVE_TIME
-	if _objective_open <= 0.0 and not _objective_pinned and pin == "":
-		var card: Rect2 = Rect2(size.x - 16.0 - 96.0, line_y, 96.0, 44.0)
+	if panel.is_open() or (_objective_open <= 0.0 and not _objective_pinned and pin == ""):
+		var card: Rect2 = Rect2(size.x - 12.0 - 76.0, line_y, 76.0, 38.0)
 		boxes.append(card)
-		if ResourceLoader.exists("res://pictures/hud/note.png"):
-			# The painted wooden card, with its "!" in the middle.
-			draw_texture_rect(_pic("note"), card, false)
-		else:
-			_round_box(card, Color(0.09, 0.085, 0.11, 0.72), 6)
-			draw_circle(card.position + Vector2(48, 22), 14.0, AMBER)
-			draw_string(_font, card.position + Vector2(43.0, 31.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+		_frame(card, 0.3)
+		_piece("diamond", card.position + Vector2(24.0, 19.0), 20.0)
+		_centered("!", card.position + Vector2(50.0, 19.0), 22, CREAM)
 		if not scope_unlocked and show_beacon:
 			# With no scope, the way to the wreck's light stays up in a few words.
 			var off2: Vector2 = Vector2(goal.x - flight.x, goal.y - flight.height)
@@ -1674,27 +1737,46 @@ func _draw_beacon() -> void:
 			var sp: Vector2 = Vector2(card.position.x - 10.0 - sw, line_y + 13.0)
 			_sky_text(short, sp, 14, CREAM, Rect2(sp, Vector2(sw, 18.0)))
 		return
-	var rows: Array[String] = _lines(words, 15, 330.0)
+	# The first sentence says what's up, beside a diamond. The rest says what to do about it, beside the key to press.
+	var split: int = words.find(". ")
+	var parts: Array[Dictionary] = []
+	if split > 0:
+		parts.append({"text": words.substr(0, split + 1), "key": ""})
+		words = words.substr(split + 2)
+	parts.append({"text": words, "key": "grab" if not parts.is_empty() and (words.to_lower().contains("press %s" % word_for("grab").to_lower()) or words.to_lower().contains("tap %s" % word_for("grab").to_lower())) else ""})
 	if pin != "":
-		rows.append_array(_lines(pin, 15, 330.0))
-	var line_h: float = _text_size("A", 15).y
+		parts.append({"text": pin, "key": ""})
+	const PX := 16
+	var line_h: float = _text_size("A", PX).y
+	var tall: float = 22.0
 	var widest: float = 0.0
-	for row: String in rows:
-		widest = maxf(widest, _text_width(row, 15))
-	# One paragraph, right up against the edge, counted as one piece of text.
-	var para: Rect2 = Rect2(size.x - 18.0 - widest, line_y, widest, (line_h + 3.0) * float(rows.size()) - 3.0)
-	var room: Rect2 = para.grow_individual(16, 10, 16, 10).intersection(Rect2(Vector2.ZERO, size).grow(1.0))
-	boxes.append(room)
-	texts.append(para)
-	box_of_text.append(room)
-	# A soft shade behind it, so it reads over a bright town as well as over sky.
-	_round_box(para.grow_individual(12, 7, 12, 7), Color(0.07, 0.07, 0.11, 0.46), 8)
-	for row: String in rows:
-		var base: Vector2 = Vector2(size.x - 18.0 - _text_width(row, 15), line_y + _font.get_ascent(15))
-		draw_string_outline(_font, base, row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(INK, 0.8))
-		draw_string(_font, base, row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, CREAM)
-		line_y += line_h + 3.0
-
+	for part: Dictionary in parts:
+		part["rows"] = _lines(part["text"], PX, 250.0)
+		for row: String in part["rows"]:
+			widest = maxf(widest, _text_width(row, PX))
+		part["tall"] = maxf(line_h * float(part["rows"].size()), 32.0 if part["key"] != "" else 0.0)
+		tall += float(part["tall"])
+	tall += 12.0 * float(parts.size() - 1)
+	var card: Rect2 = Rect2(size.x - 12.0 - widest - 74.0, line_y, widest + 74.0, tall)
+	boxes.append(card)
+	texts.append(Rect2(card.position + Vector2(SIDE, TOP), card.size - Vector2(SIDE, TOP) * 2.0))
+	box_of_text.append(card)
+	_frame(card, 0.34)
+	var y: float = card.position.y + 11.0
+	for i: int in parts.size():
+		var part: Dictionary = parts[i]
+		var mid: float = y + float(part["tall"]) * 0.5
+		if part["key"] != "":
+			_draw_icon(part["key"], Vector2(card.position.x + 30.0 - _icon_width(part["key"]) * 0.5, mid))
+		else:
+			_piece("diamond", Vector2(card.position.x + 30.0, y + line_h * 0.5), 20.0)
+		var row_y: float = mid - line_h * float(part["rows"].size()) * 0.5
+		for row: String in part["rows"]:
+			draw_string(_font, Vector2(card.position.x + 54.0, row_y + _font.get_ascent(PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, PX, CREAM)
+			row_y += line_h
+		y += float(part["tall"]) + 12.0
+		if i < parts.size() - 1:
+			draw_line(Vector2(card.position.x + 18.0, y - 6.0), Vector2(card.end.x - 18.0, y - 6.0), Color(BRASS, 0.35), 1.0)
 
 
 func _draw_choice() -> void:

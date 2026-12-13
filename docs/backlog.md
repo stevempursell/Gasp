@@ -32,6 +32,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M7 | Name your ship | open |
 | M8 | Laying your own pipe, parked until now for modular ships | open, for Steve to say |
 | M9 | The little robot, P4.RR.0T for now (Steve, 2026-12-12), says what used to be in the text block at the bottom and shows you what is broken. He never leaves the ship (Steve), and starts out only saying what matters | first version done (2026-12-12), check "mate". Open, for Steve: whether you start with him or find him broken on your first wreck |
+| M10 | The HUD cleaned up to match Steve's picture (2026-12-13): one brass-and-slate look, heat and oxygen top left with what's next under them, height in feet, a bigger scope, two dials bottom left, and a framed box with a face for whoever's talking | first version done (2026-12-13), pictures from the demo "hudfull". Open, for Steve: who the Navigator in the picture is, and whether the second dial is the hull |
 
 ## The open-sky progression (Steve approved the plan, 2026-12-10)
 

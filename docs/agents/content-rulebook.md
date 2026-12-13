@@ -18,6 +18,8 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **He mustn't be a nuisance** (Steve, 2026-12-12: "a little obnoxious"). P4.RR.0T never leaves the ship, starts out only
   saying what matters, leaves a gap between one thing and the next, and off the ship only shouts if you're in danger.
   Don't add a line unless the player would miss it.
+- **His words come up in a framed box** (Steve's HUD picture, 2026-12-13) with his face and name, bottom middle. It's only
+  there while he's talking and goes again afterwards, so it never becomes the block Steve didn't want.
 
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.

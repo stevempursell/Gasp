@@ -3824,6 +3824,24 @@ func _demo_wreckclean() -> void:
 
 
 ## The instruments: beside the wreck, then under way with something broken and a message up.
+## The HUD at its fullest: what's next, the key to press, something said, and then danger.
+func _demo_hudfull() -> void:
+	await _beside_wreck()
+	var hud: Control = game.hud
+	game.zoom_fixed = 0.8
+	game.set_process(false)
+	hud.goal_line = "The Second Wind needs the hull of The Marrow. (8 / 10)"
+	hud.objective = "You don't have the heat to reach The Marrow yet. Go to the wheel under the awning and press %s to take it." % hud.word_for("grab")
+	hud.say("This will give us a much bigger ship to work with.", 6.0)
+	await wait(0.6)
+	await shot("next")
+	hud.warn("hull")
+	hud.warn("oxygen")
+	hud.say("The oxygen's nearly gone! Find a pocket, quickly!", 6.0, "danger")
+	await wait(0.6)
+	await shot("danger")
+
+
 func _demo_hud() -> void:
 	game.air_in_checks = true
 	await _beside_wreck()

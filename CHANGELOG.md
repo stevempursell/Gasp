@@ -4,8 +4,16 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet: crowns you can see
+## Not released yet: a new look on the screen, and crowns you can see
 
+- **Everything round the edge of the screen has been redone** in worn brass and dark slate, so it all looks like it came off
+  the same ship. Heat and oxygen are together at the top left with what your next ship needs under them, and your own air and
+  the hull are two big dials at the bottom left.
+- **You can read how high you are.** The tube on the left has your height in feet at the top, counted from the bottom of the
+  storm, so the number drops as you dive.
+- **P4.RR.0T talks from a box with his face in it.** It only comes up while he's talking.
+- **What to do next is easier to follow.** It says what's up first, then what to do about it, beside the key to press.
+- **New lettering** all through the game, menus included.
 - **Your crowns are easy to see now.** There's a big coin and a number under the bars, and it counts up when you're paid
   and down when you spend. The same purse is on every counter, so you always know what you have while you're choosing.
 - **Every price is a coin and a number.** You don't have to read a sentence to find out what something costs, and if you

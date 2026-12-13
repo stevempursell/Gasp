@@ -3,6 +3,7 @@ extends RefCounted
 ## what you still owe, and "+55" or "-60" for a moment afterwards. One purse is shared by the HUD and every counter,
 ## so it always says the same thing.
 
+const FRAME: Texture2D = preload("res://pictures/hud/frame_small.png")
 const COIN: Texture2D = preload("res://pictures/hud/coin.png")
 const INK := Color("1d1722")
 const CREAM := Color("f6ead0")
@@ -16,6 +17,7 @@ var owed: int = 0
 var shown: float = -1.0          ## The number on show, on its way to what you have. Less than 0 is not known yet.
 var change: int = 0
 var age: float = 99.0
+var _plate: StyleBoxTexture = null
 
 
 ## A new voyage or a loaded one: whatever's in it now was always there.
@@ -69,12 +71,14 @@ func size(font: Font) -> Vector2:
 ## The whole purse on its plate, with its top left corner at "at". The change shows under it, or to its left.
 func draw(ci: CanvasItem, font: Font, at: Vector2, beside: bool = false) -> void:
 	var box := Rect2(at, size(font))
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.09, 0.085, 0.11, 0.86)
-	plate.border_color = Color("c08a55").lerp(GOLD, clampf(1.0 - age, 0.0, 1.0))
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(6)
-	ci.draw_style_box(plate, box)
+	# The same brass frame as the rest of the HUD, lit up for a moment when the number changes.
+	if _plate == null:
+		_plate = StyleBoxTexture.new()
+		_plate.texture = FRAME
+		_plate.set_texture_margin_all(16.0)
+	var lit: float = 1.0 + 0.5 * clampf(1.0 - age, 0.0, 1.0)
+	_plate.modulate_color = Color(lit, lit, lit)
+	ci.draw_style_box(_plate, box)
 	var bump: float = 1.0 + 0.22 * exp(-age * 4.0) * absf(cos(age * 11.0))
 	coin(ci, box.position + Vector2(22, 20), 14.0 * bump)
 	var colour: Color = CREAM if age > 1.0 else (GOLD if change > 0 else RED)
