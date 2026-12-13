@@ -35,6 +35,12 @@ and does first:
   hold room.
 - **Modules:** the building screen (`fitter.gd`), where every place a room fits is outlined and the ship is shown with it
   built in; the yard, where rooms move and balloons are bought; and what the cutting skill can take.
+- **The ship's numbers** (`stats.gd`): one list, drawn the same way everywhere, with what would change beside it in green
+  (better for her) or red (worse).
+- **Every full screen works the same way** (Steve, 2026-12-12: "making the menus and interactions all consistent and
+  clean"). Brass-framed board, title top left in gold, rows with a gold outline on the one you're at, what the keys do
+  in plain words along the bottom ("Space: choose     E: close"), and the same two keys everywhere. A new room uses
+  `room_screen.gd`, and only adds rows to it.
 - **Money and materials** told apart, so prices read without sums.
 
 ## Owns

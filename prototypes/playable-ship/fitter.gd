@@ -8,6 +8,7 @@ const Design := preload("res://design.gd")
 const View := preload("res://ship_view.gd")
 const Modules := preload("res://modules.gd")
 const Hud := preload("res://hud.gd")
+const Stats := preload("res://stats.gd")
 const CELL := View.CELL
 
 ## Her new layout (a Design), and what it costs: {"crowns", "scrap"}. Less than nothing is paid back to you.
@@ -20,6 +21,7 @@ const GOLD := Color("ffd98a")
 const RED := Color("e8907a")
 const GREEN := Color("b8e6b0")
 const SHELF := 178.0
+const SIDE := 290.0
 
 var crowns: int = 0
 var scrap: int = 0
@@ -112,7 +114,7 @@ func _place() -> void:
 		b = b.merge(Rect2(_view.left - CELL.x, 0, _view.right - _view.left + CELL.x * 2.0, minf(_view.deep + CELL.y, (Design.DEEPEST + 1) * CELL.y)))
 		if hand["what"] == "balloon":
 			b = b.merge(Rect2(b.position.x, b.position.y - 260.0, b.size.x, 10.0))
-	var space := Rect2(30, 92, size.x - 60.0, size.y - 92.0 - SHELF - 20.0)
+	var space := Rect2(30, 92, size.x - 50.0 - SIDE, size.y - 92.0 - SHELF - 20.0)
 	var z: float = minf(0.75, minf(space.size.x / b.size.x, space.size.y / b.size.y))
 	_view.scale = Vector2.ONE * z
 	_view.position = space.get_center() - b.get_center() * z
@@ -159,6 +161,9 @@ func _find_spots() -> void:
 				spots.append({"rect": _cell(c), "do": "take_room", "at": c})
 			for col: int in base.parts:
 				spots.append({"rect": _over_column(col), "do": "take_part", "at": col})
+			if base.propellers > 1:
+				for p: Vector2 in _view.propellers_at():
+					spots.append({"rect": _on_screen(Rect2(p - Vector2(90, 70), Vector2(80, 140))), "do": "take_propeller"})
 			for i: int in base.balloons.size():
 				spots.append({"rect": _on_screen(_view.balloon_rect(base.balloons[i]["size"], base.balloons[i]["at"])), "do": "take_balloon", "at": i})
 	_find_shelf()
@@ -190,7 +195,7 @@ func _on_shelf() -> Array[String]:
 
 
 static func _kind(id: String) -> String:
-	return "balloon" if Design.BALLOONS.has(id) else ("part" if Design.PARTS.has(id) else "room")
+	return "propeller" if id == "propeller" else "balloon" if Design.BALLOONS.has(id) else ("part" if Design.PARTS.has(id) else "room")
 
 
 static func _name(id: String) -> String:
@@ -199,6 +204,8 @@ static func _name(id: String) -> String:
 			return String(Design.BALLOONS[id]["name"])
 		"part":
 			return String(Design.PARTS[id]["name"])
+		"propeller":
+			return "Propeller"
 	return _upper(Modules.named(id.get_slice("_", 0), id.get_slice("_", 1)))
 
 
@@ -243,6 +250,7 @@ func bill_for(d: RefCounted) -> Dictionary:
 			count[id] = int(count.get(id, 0)) + int(pair[1])
 		for b: Dictionary in pair[0].balloons:
 			count[b["size"]] = int(count.get(b["size"], 0)) + int(pair[1])
+		count["propeller"] = int(count.get("propeller", 0)) + pair[0].propellers * int(pair[1])
 	for id: String in count:
 		var n: int = count[id]
 		if _kind(id) == "room":
@@ -313,6 +321,10 @@ func choose() -> void:
 			_take("balloon", base.balloons[s["at"]]["size"])
 			base.balloons.remove_at(s["at"])
 			_changed()
+		"take_propeller":
+			_take("propeller", "propeller")
+			base.propellers -= 1
+			_changed()
 		"buy":
 			_buy(String(s["id"]))
 		"unpack":
@@ -347,6 +359,14 @@ func _buy(id: String) -> void:
 	var b: Dictionary = bill_for(base)
 	if int(b["crowns"]) + int(Design.PRICES[id][0]) > crowns or int(b["scrap"]) + int(Design.PRICES[id][1]) > scrap:
 		note = "You can't afford that yet."
+		return
+	if id == "propeller":
+		# There's only one place for it, so on it goes.
+		if base.propellers >= base.most_propellers():
+			note = "She has as many as her stern has space for. Another row of rooms below would make space for one more."
+			return
+		base.propellers += 1
+		_changed(pick)
 		return
 	_take(_kind(id), id, true)
 	_changed()
@@ -443,6 +463,12 @@ func _price(id: String) -> String:
 	return "%d crowns" % p[0] + (", %d scrap" % p[1] if int(p[1]) > 0 else "")
 
 
+## What something is and what it does for her: "Class D boiler room. Weight +6, Speed +17%, Heat kept +60%."
+func _tell(id: String) -> String:
+	var worth: String = String(Design.WORTH.get(id, ""))
+	return "%s. %s.%s" % [_name(id), Stats.words(id), " " + worth if worth != "" else ""]
+
+
 ## A line about what you're pointing at.
 func _about() -> String:
 	if note != "":
@@ -462,16 +488,18 @@ func _about() -> String:
 			return "Hang it here."
 		"take_room":
 			var id: String = base.rooms[s["at"]]
-			return "%s. %s" % [_name(id), Modules.info(id.get_slice("_", 0))["does"]]
+			return _tell(id)
 		"take_part":
-			return "%s. Pick it up to move it." % _name(base.parts[s["at"]])
+			return _tell(base.parts[s["at"]])
+		"take_propeller":
+			return _tell("propeller")
 		"take_balloon":
-			return "%s. Pick it up to move it or sell it." % _name(base.balloons[s["at"]]["size"])
+			return _tell(base.balloons[s["at"]]["size"])
 		"buy":
-			return "%s, for %s. %s" % [_name(s["id"]), _price(s["id"]), Design.WORTH.get(s["id"], "It's only for looks.")]
+			return "%s It costs %s." % [_tell(s["id"]), _price(s["id"])]
 		"unpack":
 			var r: String = s["id"]
-			return "The %s you brought home. Unpack it and choose where it goes. %s" % [Modules.named(r.get_slice("_", 0), r.get_slice("_", 1)), Modules.info(r.get_slice("_", 0))["does"]]
+			return _tell(r) + " Unpack it to choose where it goes."
 		"off":
 			if hand.get("crate", false):
 				return "Leave it in its crate for now."
@@ -488,8 +516,16 @@ func _draw_over() -> void:
 		return
 	var title: String = "Shipwright's yard" if hand.get("what", "") != "room" else "Where should the %s go?" % Modules.named(String(hand["id"]).get_slice("_", 0), String(hand["id"]).get_slice("_", 1))
 	_words(title, Vector2(28, 14), 26, GOLD)
-	_words(_about(), Vector2(28, 50), 17, RED if note != "" else PAPER, size.x - 360.0)
-	_draw_weight(Vector2(size.x - 300.0, 20))
+	_words(_about(), Vector2(28, 50), 17, RED if note != "" else PAPER, size.x - SIDE - 60.0)
+	_draw_weight(Vector2(size.x - SIDE, 20))
+	# Her numbers as she'd be, with what's changed since you came in.
+	var now: Dictionary = Stats.total(_shown)
+	var then: Dictionary = Stats.total(was)
+	var change: Dictionary = {}
+	for k: String in now:
+		change[k] = now[k] - then[k]
+	_over.draw_rect(Rect2(size.x - SIDE - 16.0, 84, SIDE + 16.0, size.y - SHELF - 90.0), Color(0.05, 0.05, 0.1, 0.55))
+	Stats.draw(_over, _font, Vector2(size.x - SIDE, 98), SIDE - 24.0, now, change, minf(30.0, (size.y - SHELF - 120.0) / 13.0))
 	for i: int in spots.size():
 		var s: Dictionary = spots[i]
 		if s["do"] in ["buy", "unpack", "done", "off"]:
@@ -528,6 +564,8 @@ func _draw_shelf() -> void:
 		all.become(base.copy())
 		if hand["what"] == "balloon":
 			all.balloons.append({"size": hand["id"], "at": 0.0})
+		elif hand["what"] == "propeller":
+			all.propellers += 1
 		elif hand["what"] == "part":
 			all.parts[999] = hand["id"]
 		else:

@@ -24,9 +24,10 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M1 | A ship worked out from any layout: floors, ladders, walls, weight, air, weather, docking | done (2026-12-12), check "built" |
 | M2 | Cut rooms come home as crates and are unpacked at the yard, anywhere on her; the yard for moving things, balloons, deck parts and cutting lessons | done (2026-12-12), check "builder" |
 | M3 | New voyages start in the two-room ship; the first job flown for real and home | done (2026-12-12), check "firstroom" |
+| M3b | One set of numbers for the ship that every room, balloon, propeller and deck part adds to or takes from; every room does something; one screen for using any room; the yard shows what would change | done (2026-12-12), check "shipstats" |
 | M4 | Prices, lift and weights played and tuned, so the next room always feels close | open |
 | M5 | Wrecks in different shapes, laid out from the same pieces | open |
-| M6 | Finer hull, balloon and deck parts, so a richer ship looks richer | open |
+| M6 | Finer hull, balloon and deck parts, so a richer ship looks richer; burners, scoops and plating in classes on the ship you build | open |
 | M7 | Name your ship | open |
 | M8 | Laying your own pipe, parked until now for modular ships | open, for Steve to say |
 

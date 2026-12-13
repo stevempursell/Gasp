@@ -31,6 +31,8 @@ static var SCOOP_ANCHOR := Vector2(470, 110)
 static var ONE_BAG := false
 ## What the rooms she was built with weigh (modules.gd). Rooms heavier than those weigh her down.
 static var ROOMS_BASE := 0.0
+## What the ship you built has over a bare one (stats.gd), or empty for the older ships.
+static var STATS: Dictionary = {}
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
 static var SCOOP_FIXED := false
 ## Whether rough patches throw lightning at the ship. The robot's older checks were written before they did.
@@ -219,6 +221,8 @@ func foul_holds() -> float:
 
 
 func _room_holds(gas: String) -> float:
+	if not STATS.is_empty():
+		return float(STATS[gas])
 	return preload("res://modules.gd").tank_room_holds(rooms, gas) if not rooms.is_empty() else 0.0
 
 
@@ -234,9 +238,14 @@ func tank_weight() -> float:
 	return T.TANKS[tank_kind]["weight"] + T.TANKS[tank_kind]["gas_weight"] * tank
 
 
+## How quick the ship you built is, as a multiple of a bare one.
+func _swift() -> float:
+	return 1.0 + float(STATS.get("speed", 0.0)) / 100.0
+
+
 ## How fast the ship goes at full speed. The brass propeller is quicker.
 func full_speed() -> float:
-	return T.FULL_SPEED * (T.BRASS_SPEED if fitted.has("propeller") else 1.0)
+	return T.FULL_SPEED * _swift() * (T.BRASS_SPEED if fitted.has("propeller") else 1.0)
 
 
 ## What the propeller burns at full speed. The brass one needs less.
@@ -246,7 +255,7 @@ func propeller_use() -> float:
 
 ## How much of a beating it takes to break something. Iron plates take much more.
 func breaks_at() -> float:
-	return T.BREAKS_AT * (T.PLATES_HOLD if fitted.has("plates") else 1.0) * fitting("plating")
+	return T.BREAKS_AT * (T.PLATES_HOLD if fitted.has("plates") else 1.0) * fitting("plating") * (1.0 + float(STATS.get("tough", 0.0)) / 100.0)
 
 
 ## What one of her fittings does for her, as a multiple of a class D one (modules.gd). 1 if she hasn't got it.
@@ -282,7 +291,7 @@ func _filter(dt: float) -> void:
 	flow_filter = 0.0
 	if rooms.is_empty() or foul <= 0.0 or AIR_HOLDS <= 0.0 or air_tank >= air_holds() - 0.5 or tank <= 0.5:
 		return
-	var rate: float = preload("res://modules.gd").filter_rate(rooms)
+	var rate: float = float(STATS["rate"]) if not STATS.is_empty() else preload("res://modules.gd").filter_rate(rooms)
 	if rate <= 0.0:
 		return
 	var done: float = minf(minf(rate * dt, foul), (air_holds() - air_tank) / T.FILTER_AIR)
@@ -544,8 +553,10 @@ func _step_scoop(dt: float) -> void:
 
 
 func _fly(dt: float) -> void:
-	var quick: float = (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_DULLS * scoop_out)
-	var top: float = full_speed() * (T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0) * (1.0 + T.WARM_SPEED * warmth) * (1.0 - T.SCOOP_SLOWS * scoop_out)
+	# On the ship you built, what the boiler gives is in her speed already.
+	var warm: float = T.WARM_SPEED * warmth if STATS.is_empty() else 0.0
+	var quick: float = (1.0 + warm) * _swift() * (1.0 - T.SCOOP_DULLS * scoop_out)
+	var top: float = full_speed() * (T.BROKEN_PROPELLER if broken(Part.PROPELLER) else 1.0) * (1.0 + warm) * (1.0 - T.SCOOP_SLOWS * scoop_out)
 	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
 	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
@@ -816,10 +827,11 @@ func _feel_lightning(dt: float) -> void:
 	charge = 0.0
 	strikes += 1
 	var kind: String = "hit"
-	if fitted.has("battery") and fitted.has("rod"):
+	var keeps: float = float(STATS.get("strike", 0.0)) + (T.STRIKE_GAIN if fitted.has("battery") and fitted.has("rod") else 0.0)
+	if keeps > 0.0:
 		kind = "battery"
 		caught += 1
-		tank = minf(tank_holds(), tank + T.STRIKE_GAIN)
+		tank = minf(tank_holds(), tank + keeps)
 	elif fitted.has("rod"):
 		kind = "rod"
 	else:
@@ -827,7 +839,7 @@ func _feel_lightning(dt: float) -> void:
 		beating += breaks_at() * T.STRIKE_BEATING
 		if beating > breaks_at() and safe_left <= 0.0:
 			_break_something(randi() % ZONES.size())
-	just_struck.append({"from": from, "kind": kind})
+	just_struck.append({"from": from, "kind": kind, "heat": keeps})
 
 
 ## Breaks the first thing in this part of the ship that isn't already broken.

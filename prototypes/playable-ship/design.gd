@@ -10,12 +10,14 @@ const PARTS: Dictionary[String, Dictionary] = {
 	"tank": {"name": "Heat tank", "weight": 2.0},
 	"bench": {"name": "Workbench", "weight": 1.5},
 	"winch": {"name": "Scoop reel", "weight": 1.0},
-	"telescope": {"name": "Telescope", "weight": 0.5},
-	"funnel": {"name": "Funnel", "weight": 1.0},
-	"lantern": {"name": "Lantern", "weight": 0.5},
-	"crates": {"name": "Crates", "weight": 1.0},
-	"coil": {"name": "Rope", "weight": 0.5},
+	"telescope": {"name": "Telescope", "weight": 0.5, "sight": 15.0},
+	"funnel": {"name": "Funnel", "weight": 1.0, "warm": 8.0},
+	"lantern": {"name": "Lantern", "weight": 0.5, "sight": 5.0},
+	"crates": {"name": "Crates", "weight": 1.0, "space": 2.0},
+	"coil": {"name": "Rope", "weight": 0.5, "tough": 5.0},
 }
+## Every ship has one propeller. More go under it at the stern, one for each row of rooms below deck.
+const PROPELLER: Dictionary = {"name": "Propeller", "weight": 2.0, "speed": 18.0}
 ## Balloons: how much each lifts, and how wide it is in cells.
 const BALLOONS: Dictionary[String, Dictionary] = {
 	"small": {"name": "Small balloon", "lift": 18.0, "wide": 2.36},
@@ -25,12 +27,11 @@ const BALLOONS: Dictionary[String, Dictionary] = {
 ## What the shipwright asks for each, in crowns and scrap. She buys them back for half the crowns.
 const PRICES: Dictionary[String, Array] = {
 	"small": [60, 4], "medium": [120, 10], "large": [280, 24],
-	"bench": [40, 4], "winch": [60, 6], "telescope": [30, 0], "funnel": [20, 2], "lantern": [15, 0], "crates": [10, 0], "coil": [8, 0],
+	"propeller": [70, 6], "bench": [40, 4], "winch": [60, 6], "telescope": [30, 0], "funnel": [20, 2], "lantern": [15, 0], "crates": [10, 0], "coil": [8, 0],
 }
-## What the useful ones are for. The rest are only for looks.
+## What you can do with the ones that do more than change her numbers.
 const WORTH: Dictionary[String, String] = {
-	"small": "It lifts a couple of small rooms.", "medium": "It lifts more than twice what the small one does.", "large": "It lifts a great deal.",
-	"bench": "You can make things at it, once she has a boiler to heat it.", "winch": "It lets the scoop down on a long line, so you can reach gas below you.",
+	"bench": "You can make things at it.", "winch": "It lets the scoop down on a long line, so you can reach gas below you.",
 }
 ## What she has one of and can't do without, and what she can only have one of.
 const MUST_HAVE: Array[String] = ["wheelhouse", "tank"]
@@ -52,6 +53,7 @@ const STARTS: Array[Array] = [
 
 var rooms: Dictionary[Vector2i, String] = {}      ## Cell to "boiler_d".
 var parts: Dictionary[int, String] = {}           ## Column to what stands on top of it.
+var propellers: int = 1                           ## How many she has at her stern.
 var balloons: Array[Dictionary] = []              ## {"size", "at"}: "at" is its middle, in cells from column 0's left.
 
 
@@ -149,8 +151,17 @@ func no_balloon(size: String, at: float) -> String:
 	return ""
 
 
+## How many propellers there's space for at the stern.
+func most_propellers() -> int:
+	var deep: int = 0
+	for c: Vector2i in rooms:
+		deep = maxi(deep, c.y)
+	return deep + 1
+
+
 ## After a room goes: deck parts past her ends go too, and balloons move back over her.
 func tidy() -> void:
+	propellers = clampi(propellers, 1, most_propellers())
 	for col: int in parts.keys():
 		if col < first() or col > last():
 			parts.erase(col)
@@ -164,7 +175,7 @@ func weight() -> float:
 		w += weigh(rooms[c])
 	for col: int in parts:
 		w += float(PARTS[parts[col]]["weight"])
-	return w
+	return w + (propellers - 1) * float(PROPELLER["weight"])
 
 
 func lift() -> float:
@@ -311,19 +322,21 @@ func stands(col: int, line: int) -> bool:
 
 
 func copy() -> Dictionary:
-	return {"rooms": rooms.duplicate(), "parts": parts.duplicate(), "balloons": balloons.duplicate(true)}
+	return {"rooms": rooms.duplicate(), "parts": parts.duplicate(), "balloons": balloons.duplicate(true), "propellers": propellers}
 
 
 func become(d: Dictionary) -> void:
 	rooms = d["rooms"].duplicate()
 	parts = d["parts"].duplicate()
 	balloons = d["balloons"].duplicate(true)
+	propellers = int(d.get("propellers", 1))
 
 
 func begin(which: int) -> void:
 	rooms.clear()
 	parts.clear()
 	balloons.clear()
+	propellers = 1
 	var s: Array = STARTS[clampi(which, 0, STARTS.size() - 1)]
 	for up: int in 2:
 		var rows: PackedStringArray = String(s[up]).split("|")
@@ -363,7 +376,7 @@ func column_of(kind: String) -> int:
 
 
 func parts_weight() -> float:
-	var w: float = 0.0
+	var w: float = (propellers - 1) * float(PROPELLER["weight"])
 	for col: int in parts:
 		w += float(PARTS[parts[col]]["weight"])
 	return w
@@ -376,7 +389,7 @@ func to_save() -> Dictionary:
 	var p: Array = []
 	for col: int in parts:
 		p.append([col, parts[col]])
-	return {"rooms": r, "parts": p, "balloons": balloons.duplicate(true)}
+	return {"rooms": r, "parts": p, "balloons": balloons.duplicate(true), "propellers": propellers}
 
 
 ## Reads a saved layout. One that isn't a ship (a damaged save) is refused, and she's left as she was.
@@ -396,5 +409,6 @@ func from_save(d: Dictionary) -> bool:
 	for b: Variant in d.get("balloons", []):
 		if BALLOONS.has(String(b["size"])):
 			balloons.append({"size": String(b["size"]), "at": float(b["at"])})
+	propellers = int(d.get("propellers", 1))
 	tidy()
 	return true

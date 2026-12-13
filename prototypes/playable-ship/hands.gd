@@ -16,6 +16,7 @@ const World := preload("res://world.gd")
 const Flight := preload("res://flight.gd")
 const Ship := preload("res://ship.gd")
 const Crate := preload("res://crate.gd")
+const Modules := preload("res://modules.gd")
 const Player := preload("res://player.gd")
 const Winch := preload("res://winch.gd")
 const City := preload("res://city.gd")
@@ -233,12 +234,13 @@ func things(everything: bool = false) -> Array[Thing]:
 	if player.in_hold or Ship.BUILT != null:
 		for i: int in mini(Ship.ROOM_SLOTS.size(), flight.rooms.size()):
 			# The cargo hold is where the stores board hangs, so using it is checking the stores.
-			if not flight.rooms[i].is_empty() and String(flight.rooms[i]["room"]) != "cargo":
+			if not flight.rooms[i].is_empty() and (Ship.BUILT != null or String(flight.rooms[i]["room"]) != "cargo"):
 				var r: Rect2 = Ship.ROOM_SLOTS[i]
 				var room: Thing = _thing("room", Vector2(r.get_center().x, Ship.HOLD_FLOOR if Ship.BUILT == null else r.end.y), r.get_center() + Vector2(0, 6), Vector2(64, 64))
 				room.menu = str(i)
 				out.append(room)
-	if Ship.HAS_HOLD or flight.room_built:
+	# On the ship you built, the cargo hold is used like any other room, and that shows you the stores.
+	if (Ship.HAS_HOLD or flight.room_built) and not (Ship.BUILT != null and Ship.BUILT.has_room("cargo")):
 		var ledger: Rect2 = ship.stores_spot()
 		var stand_y: float = ship.stores_floor()
 		out.append(_thing("stores", Vector2(ledger.get_center().x, stand_y), ledger.get_center(), ledger.size))
@@ -341,7 +343,7 @@ func action_words(t: Thing) -> String:
 		"line":
 			return "Throw the line"
 		"room":
-			return "Look round the room"
+			return String(Modules.USES.get(String(flight.rooms[int(t.menu)].get("room", "")), "Look round the room")) if Ship.BUILT != null and int(t.menu) < flight.rooms.size() else "Look round the room"
 		var k when k.begins_with("city_"):
 			return City.do_word(City.service(k.substr(5)), World.open)
 		"trade":

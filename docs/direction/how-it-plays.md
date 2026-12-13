@@ -88,12 +88,20 @@ hold the use key on the bolted room to cut it loose, and it's packed in a crate 
 across like any other crate, as heavy as the room inside it. It stays shut until you're at a shipyard, so you take it
 home. At the yard you unpack it and see your ship with every place it could go outlined. Point at one and the ship is
 shown with the room built in there; choose it and it's done. Put it where another room is and you're holding the old one
-instead, to move somewhere else or break up for scrap. Each room is something you walk into and use: the stores board hangs in the cargo hold, and looking
-round any other room tells you what it does and what a better one would do.
+instead, to move somewhere else or break up for scrap.
 
-Rooms are heavy, and the balloon can only lift so much. A little over what's easy and she flies lower; past what it can
+Think of her as a short list: how much she lifts, what she weighs, how fast she is, how much heat and oxygen she
+carries, how much fits in the hold, how far you can see and how much beating she takes. Every room, balloon and
+propeller adds to some of those and takes from others, and the yard shows you what would change, in green and red,
+before you agree to it. Use a room and you get the same screen every time: a picture of it, what it does for her, and
+that list with this room's share picked out. Some rooms give you something to do there as well. The map room has the
+chart, where you can set the beacon on any place. The sonar room pings for sinking wrecks and says how long they have.
+The forge makes scrap into repair parts, the cargo hold shows what's aboard, and the tank room lets foul air out. The
+boiler room, the filter room and the storm battery do their work by themselves.
+
+Rooms are heavy, and each one makes her a little slower and takes a little more heat to lift. The balloon can only lift so much, too. A little over what's easy and she flies lower; past what it can
 lift, you can't build the room in at all. So you go to the shipwright's yard, where you can move anything on her about,
-buy bigger balloons or more of them, put a workbench or a telescope on deck, and pay to learn how to cut better rooms.
+buy bigger balloons or more of them, add propellers to make up the speed, put a workbench or a telescope on deck, and pay to learn how to cut better rooms.
 
 Wrecks with no job turn up as you fly, somewhere ahead of you. You spot one by eye when you're close, or on the scope,
 and from much further off with a sonar room, whose ping tells you which way she lies and how long she has. She's

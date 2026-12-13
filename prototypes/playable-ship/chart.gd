@@ -14,6 +14,8 @@ const HIGH := Vector2(-95.0, 135.0)
 
 ## Where the ship is: how far across, and how high.
 var ship: Vector2 = Vector2.ZERO
+## The place being pointed at on the map room's screen, by its id. 0 is home, -1 none.
+var look: int = -1
 var _font: Font
 ## Kept here, because a picture nobody holds is thrown away before it reaches the screen.
 var _paper: Texture2D
@@ -115,8 +117,12 @@ func _draw_open() -> void:
 	draw_rect(Rect2(home + Vector2(-6, -16), Vector2(4, 10)), INK)
 	draw_rect(Rect2(home + Vector2(2, -20), Vector2(4, 14)), INK)
 	_words(String(World.HOME["name"]), home + Vector2(-34.0, 22.0), 14, AMBER.darkened(0.25) if World.target == 0 else INK)
+	if look == 0:
+		draw_arc(home + Vector2(0, -5), 18.0, 0.0, TAU, 28, Color("b0302a"), 2.5)
 	for p: Dictionary in World.live:
 		var sp: Vector2 = _sky_spot(p["at"])
+		if look == int(p["id"]):
+			draw_arc(sp, 14.0, 0.0, TAU, 28, Color("b0302a"), 2.5)
 		var here: bool = int(p["id"]) == World.target
 		draw_dashed_line(home, sp, Color(INK, 0.35), 1.2, 5.0)
 		if here:

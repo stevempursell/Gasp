@@ -11,6 +11,7 @@ const Place := preload("res://place.gd")
 const Crate := preload("res://crate.gd")
 const Design := preload("res://design.gd")
 const View := preload("res://ship_view.gd")
+const Stats := preload("res://stats.gd")
 
 const NAME := "ship"
 const NOWHERE := 90000.0
@@ -19,8 +20,10 @@ const SCALE := 0.5
 ## How much of what her balloons lift she can weigh before it starts to hold her down. Over that, up to all of it,
 ## she flies lower and lower.
 const EASY := 0.8
-## The most that flying light can help her.
-const LIGHT := 4.0
+## How much flying with hardly any load helps her. It wears off bit by bit as she's loaded up to EASY, so every room
+## costs a little heat to lift.
+const LIGHT := 6.0
+const EMPTY := 0.3
 
 ## Her layout. It belongs to the voyage, so it's saved with it.
 static var design: Design = null
@@ -195,8 +198,9 @@ static func fit() -> void:
 	Flight.SCOOP_ANCHOR = Vector2(bow - 14.0, -20)
 	Flight.WINCH_REACH = Rect2(Ship.DECK_RIGHT + 70.0, -480, 780, 720)
 	Flight.ONE_BAG = true
-	Flight.HULL_WARMTH = 0.6 if design.has_room("boiler") else 0.0
-	Flight.AIR_HOLDS = 300.0
+	Flight.STATS = Stats.adds(design)
+	Flight.HULL_WARMTH = float(Flight.STATS["warm"]) / 100.0
+	Flight.AIR_HOLDS = Stats.base("air")
 	Flight.SCOOP_FIXED = not Ship.HAS_REEL
 	Flight.FIRST_TANK = 2
 	Place.KEEP_CLEAR = [Rect2(helm.x - 50.0, helm.y - 90.0, 110, 90), Rect2(tank.x - 60.0, tank.y - 140.0, 130, 140),
@@ -215,9 +219,13 @@ static func fit() -> void:
 
 
 ## What she's built to weigh, beyond what stands on deck: the rooms her balloons carry easily. She flies lower for each
-## bit over that, and a little higher for being under it.
+## bit over that, and a little higher the further she is under it.
 static func easy_weight() -> float:
-	return minf(design.lift() * EASY, design.weight() + LIGHT) - design.parts_weight()
+	var load_now: float = design.weight() / maxf(design.lift(), 0.1)
+	var over: float = design.weight() - design.lift() * EASY
+	if load_now < EASY:
+		over = -LIGHT * clampf((EASY - load_now) / (EASY - EMPTY), 0.0, 1.0)
+	return design.weight() - over - design.parts_weight()
 
 
 static func _stand(kind: String, otherwise: Vector2) -> Vector2:
@@ -238,7 +246,7 @@ static func _rooms() -> void:
 			below = r if not below.has_area() else below.merge(r)
 	Ship.ROOM_START = design.room_list()
 	Ship.BEST_CLASS = "a"
-	Ship.HOLD_SPACE = 6.0
+	Ship.HOLD_SPACE = Stats.base("space")
 	Ship.FITTINGS = ["balloon", "burner", "scoop", "propeller", "plating"]
 	Ship.HOLD = below
 	Ship.HOLD_FLOOR = ROOM.y

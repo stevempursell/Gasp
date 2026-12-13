@@ -148,17 +148,29 @@ func rebuild() -> void:
 	_layers[-1].z_index = front_z
 
 
+## Where each propeller comes out of her stern, top one first.
+func propellers_at() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i: int in ship.propellers:
+		var y: float = clampf(deep * 0.42, 70.0, 190.0)
+		if ship.propellers > 1:
+			y = lerpf(60.0, deep * 0.82, float(i) / (ship.propellers - 1))
+		var x: float = left - STERN
+		for p: Vector2 in keel:
+			if p.y >= y:
+				x = p.x
+				break
+		out.append(Vector2(x, y))
+	return out
+
+
 ## The propeller and rudder, then her deck and every roof, each with its far rail and what stands on it.
 func _draw_back(n: Node2D) -> void:
 	var prop: Texture2D = part_picture("propeller")
-	var y: float = clampf(deep * 0.42, 70.0, 190.0)
-	var x: float = left - STERN
-	for p: Vector2 in keel:
-		if p.y >= y:
-			x = p.x
-			break
-	n.draw_texture(part_picture("rudder"), Vector2(x - 34.0, y + 26.0))
-	n.draw_texture(prop, Vector2(x - 84.0, y - prop.get_height() * 0.5))
+	var at: Array[Vector2] = propellers_at()
+	n.draw_texture(part_picture("rudder"), at[-1] + Vector2(-34.0, 26.0))
+	for p: Vector2 in at:
+		n.draw_texture(prop, p + Vector2(-84.0, -prop.get_height() * 0.5))
 	_draw_top(n, ship.first(), ship.last(), 0, left - 118.0, right + 128.0)
 	for line: int in range(-1, Design.HIGHEST - 1, -1):
 		var from: int = Design.NOWHERE.x

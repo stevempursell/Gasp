@@ -26,7 +26,8 @@ These replace how the build worked before. The proposal has the detail.
   fixed list.
 - **One ship, built room by room (Steve, 2026-12-12).** "Fully modular ships like FTL and No Man's Sky freighters." No
   fixed hulls and no slots. `design.gd` is her layout and its rules, `marks/built.gd` works out everything else about her
-  from it, `ship_view.gd` draws her from painted pieces and `fitter.gd` is the building screen. A room cut free is a crate until a shipyard
+  from it, `stats.gd` adds up what every room and part gives her or costs her (read `Flight.STATS`, never a room's class),
+  `room_screen.gd` is the screen for using any room, `ship_view.gd` draws her from painted pieces and `fitter.gd` is the building screen. A room cut free is a crate until a shipyard
   unpacks it (`Crate.is_packed`). The First Gasp, the Second
   Wind and the Pneuma Horizon stay only so older saves load.
 - **Modules** are classed D to A. The cutting skill sets the highest class you can cut free.

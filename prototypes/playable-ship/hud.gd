@@ -445,6 +445,9 @@ func _input(event: InputEvent) -> void:
 	if yard != null and yard.visible:
 		yard.take(event)
 		return
+	if room_screen != null and room_screen.visible:
+		room_screen.take(event)
+		return
 	if fitter != null and fitter.visible:
 		fitter.take(event)
 		return
@@ -951,7 +954,7 @@ func _draw() -> void:
 					_draw_grab()
 			_draw_pops()
 			boxes.erase(grab_avoid)
-	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible) and not (fitter != null and fitter.visible):
+	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible) and not (fitter != null and fitter.visible) and not (room_screen != null and room_screen.visible):
 		# Stopped with P, or the pause button at the end of the trip.
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
 		var ps: Vector2 = _text_size(words, 22)
@@ -962,6 +965,8 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.45))
+	if _logbook.visible:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.07, 0.78))
 
 
 ## Every menu sits on the same painted plate: dark navy board in a riveted brass frame, like the rest of the HUD.
@@ -1795,7 +1800,7 @@ const STORE_NAMES: Dictionary[String, String] = {
 ## text for now, so it's easy to restyle later.
 func _draw_inventory() -> void:
 	var rows: Array[Dictionary] = panel.rows
-	var title_size: int = 20
+	var title_size: int = 26
 	var head_size: int = 17
 	var name_size: int = 18
 	var line_size: int = 17
@@ -1828,7 +1833,7 @@ func _draw_inventory() -> void:
 	var hold_w: float = _text_width(heads[2], head_size)
 	for line: String in hold_lines:
 		hold_w = maxf(hold_w, _text_width(line, line_size))
-	var footer: Array[Array] = [["choose", "Choose"], ["jump", "Use"], ["inventory", "Close"]]
+	var footer: Array[Array] = [["jump", "use"], ["inventory", "close"]]
 	var columns_w: float = hands_w + gap + stores_w + gap + hold_w
 	var w: float = maxf(maxf(columns_w, ts.x + APART + _pause_size().x), _hints_width(footer)) + SIDE * 2.0
 	var hold_h: float = float(hold_lines.size()) * (line_h + APART) - APART
@@ -1843,8 +1848,7 @@ func _draw_inventory() -> void:
 	var box: Rect2 = Rect2(((screen - Vector2(w, h)) * 0.5).round(), Vector2(w, h))
 	boxes.append(box)
 	panel.panel_rect = box
-	if panel.paused:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.07, 0.78 if panel.paused else 0.45))
 	_panel_frame(box)
 	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (top_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
 	panel.pause_rect = _draw_pause(Vector2(box.end.x - 8.0, box.position.y + 8.0), box)
@@ -1866,8 +1870,8 @@ func _draw_inventory() -> void:
 		panel.row_rects.append(row)
 		var skip: bool = r.get("skip", false)
 		if i == panel.pick and not skip:
-			_round_box(row, Color("5b4a3a"), 10)
-			draw_rect(row.grow(1.0), Color("e9b84e"), false, 3.0)
+			draw_rect(row, Color("3a3346"))
+			draw_rect(row.grow(1.0), Color("ffd98a"), false, 3.0)
 		var mid: float = row.get_center().y
 		if r.get("picture", "") != "":
 			Crate.draw_thing(self, r["picture"], Vector2(sx + PICTURE * 0.5, mid), 0.85)
@@ -1893,7 +1897,7 @@ func _draw_inventory() -> void:
 	for line: String in message:
 		_text(line, Vector2(hx, my), 16, Color("ffd98a"), box)
 		my += _text_size("A", 16).y + APART
-	_draw_hints(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
+	_draw_keys(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
 	if panel.paused:
 		var words: String = "Paused"
 		var ps: Vector2 = _text_size(words, 22)
@@ -1909,7 +1913,7 @@ func _draw_panel() -> void:
 		_draw_inventory()
 		return
 	var rows: Array[Dictionary] = panel.rows
-	var title_size: int = 20
+	var title_size: int = 26
 	var name_size: int = 18
 	var small: int = 16
 	var ts: Vector2 = _text_size(panel.title, title_size)
@@ -1926,7 +1930,7 @@ func _draw_panel() -> void:
 	var row_w: float = PICTURE + APART + name_w + (24.0 + needs_w if needs_w > 0.0 else 0.0) + (24.0 + note_w if note_w > 0.0 else 0.0)
 	var pause_w: float = _pause_size().x
 	var extra: Vector2 = _panel_extra_size()
-	var footer: Array[Array] = [["choose", "Choose"], ["jump", "OK"], ["grab", "Close"]]
+	var footer: Array[Array] = [["jump", "choose"], ["grab", "close"]]
 	var footer_w: float = _hints_width(footer)
 	var message: Array[String] = []
 	var w: float = maxf(maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0, PANEL_W)
@@ -1940,7 +1944,7 @@ func _draw_panel() -> void:
 	boxes.append(box)
 	panel.panel_rect = box
 	if panel.paused:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.1, 0.4))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.03, 0.07, 0.78))
 	_panel_frame(box)
 	var head_h: float = maxf(ts.y, 44.0)
 	_text(panel.title, Vector2(box.position.x + SIDE, box.position.y + TOP + (head_h - ts.y) * 0.5), title_size, Color("ffd98a"), box)
@@ -1958,8 +1962,8 @@ func _draw_panel() -> void:
 		panel.row_rects.append(row)
 		var ready: bool = r.get("ready", true)
 		if i == panel.pick:
-			_round_box(row, Color("5b4a3a"), 10)
-			draw_rect(row.grow(1.0), Color("e9b84e"), false, 3.0)
+			draw_rect(row, Color("3a3346"))
+			draw_rect(row.grow(1.0), Color("ffd98a"), false, 3.0)
 		var mid: float = row.get_center().y
 		var px: float = box.position.x + SIDE
 		if r.get("picture", "") != "":
@@ -1987,7 +1991,7 @@ func _draw_panel() -> void:
 			_text(line, Vector2(box.position.x + SIDE, ry), small, Color("ffd98a"), box)
 			ry += _text_size("A", small).y + APART
 		ry -= APART
-	_draw_hints(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
+	_draw_keys(footer, Vector2(box.position.x + SIDE, box.end.y - TOP - 17.0), box)
 	if panel.paused:
 		var words: String = "Paused"
 		var ps: Vector2 = _text_size(words, 22)
@@ -2175,6 +2179,14 @@ func _hints_width(hints: Array[Array]) -> float:
 	for hint: Array in hints:
 		w += _icon_width(hint[0]) + 8.0 + _text_width(hint[1], 17) + 22.0
 	return w - 22.0
+
+
+## The same, in the words every full screen uses: "Space: choose     E: close".
+func _draw_keys(hints: Array[Array], left_mid: Vector2, box: Rect2) -> void:
+	var bits: PackedStringArray = PackedStringArray()
+	for hint: Array in hints:
+		bits.append("%s: %s" % [word_for(hint[0]), hint[1]])
+	_text("     ".join(bits), left_mid - Vector2(0.0, _text_size("A", 16).y * 0.5), 16, PAPER, box)
 
 
 func _draw_hints(hints: Array[Array], left_mid: Vector2, box: Rect2) -> void:
@@ -2515,7 +2527,7 @@ func _build_logbook() -> void:
 	var list: VBoxContainer = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
 	_logbook.add_child(list)
-	_label(list, "Logbook", 32, Color("ffd98a"))
+	_label(list, "Logbook", 26, Color("ffd98a")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_chart = Chart.new()
 	_chart.visible = false
 	list.add_child(_chart)
@@ -2624,6 +2636,42 @@ func show_fitter(design: RefCounted, crated: Array[String] = [], room: String = 
 func close_fitter() -> void:
 	if fitter != null:
 		fitter.visible = false
+	get_tree().paused = false
+
+
+## The screen for using a room on the ship you built. The game stops behind it.
+const RoomScreen := preload("res://room_screen.gd")
+var room_screen: RoomScreen = null
+signal room_chosen(what: String)
+
+
+## "room" is such as "map_d", and "rows" are what you can do there, the same as the yard's. "note" is what just happened.
+func show_room(room: String, title: String, line: String, now: Dictionary, rows: Array[Dictionary], note: String = "") -> void:
+	if room_screen == null:
+		room_screen = RoomScreen.new()
+		add_child(room_screen)
+		room_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		room_screen.chosen.connect(func(what: String) -> void: room_chosen.emit(what))
+		room_screen.closed.connect(close_room)
+	var same: bool = room_screen.visible and room_screen.room == room
+	room_screen.pick = clampi(room_screen.pick, 0, maxi(0, rows.size() - 1)) if same else 0
+	room_screen.flight = flight
+	room_screen.room = room
+	room_screen.title = title
+	room_screen.line = line
+	room_screen.now = now
+	room_screen.rows = rows
+	room_screen.note = note
+	room_screen.chart.ship = Vector2(flight.x, flight.height)
+	room_screen.ok_word = word_for("jump")
+	room_screen.back_word = word_for("grab")
+	room_screen.visible = true
+	get_tree().paused = true
+
+
+func close_room() -> void:
+	if room_screen != null:
+		room_screen.visible = false
 	get_tree().paused = false
 
 

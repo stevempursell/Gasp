@@ -7852,6 +7852,129 @@ func _spot(screen: Control, what: String) -> int:
 	return 0
 
 
+## Her numbers: every room, balloon, propeller and deck part adds to them, and she flies by them. Then every room's screen.
+func _shipstats_check() -> void:
+	const Built := preload("res://marks/built.gd")
+	const Stats := preload("res://stats.gd")
+	const Modules := preload("res://modules.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.voyage_in_checks = true
+	await _in_built(1)
+	var f: Flight = game.flight
+	# Nothing only takes up space, and a better class is never worse at what it's for.
+	for kind: String in Modules.ROOMS:
+		for c: int in 4:
+			var id: String = "%s_%s" % [kind, "dcba"[c]]
+			var each: Dictionary = Stats.of(id)
+			var gives: Array = each.keys().filter(func(k: String) -> bool: return k != "weight" and each[k] > 0.0)
+			say(not gives.is_empty(), "a %s gives her something (%s)" % [id, Stats.words(id)])
+			if c > 0:
+				var was: Dictionary = Stats.of("%s_%s" % [kind, "dcba"[c - 1]])
+				say(gives.any(func(k: String) -> bool: return each[k] > float(was.get(k, 0.0))), "and more than the class below it")
+	for id: String in Built.Design.PARTS:
+		if not Built.Design.WORTH.has(id) and not Built.Design.MUST_HAVE.has(id):
+			var part: Dictionary = Stats.of(id)
+			say(part.keys().any(func(k: String) -> bool: return k != "weight" and part[k] > 0.0), "%s does something too (%s)" % [id, Stats.words(id)])
+	# Weight slows her and a propeller speeds her up, in the air and not only on the list.
+	var d: RefCounted = Built.Design.new()
+	d.become(Built.design.copy())
+	var plain: float = f.full_speed()
+	d.propellers = 2
+	game.relayout(d)
+	say(f.full_speed() > plain * 1.1, "a second propeller makes her quicker (%.2f to %.2f)" % [plain, f.full_speed()])
+	var slim: float = f.full_speed()
+	var lift_was: float = f.extra_weight()
+	for cell: Vector2i in d.rooms.keys():
+		if not d.rooms.has(cell + Vector2i(0, 1)) and cell.y >= 0:
+			d.rooms[cell + Vector2i(0, 1)] = "cargo_d"
+			break
+	game.relayout(d)
+	say(f.full_speed() < slim, "and a heavy room makes her slower (%.2f to %.2f)" % [slim, f.full_speed()])
+	say(f.extra_weight() > lift_was, "and takes more heat to lift, even when she's nowhere near full (%.2f to %.2f)" % [lift_was, f.extra_weight()])
+	# Every kind of room opens the same screen.
+	for kind: String in Modules.ROOMS:
+		d.rooms[d.cells()[0]] = kind + "_c"
+		game.relayout(d)
+		game._on_room(0)
+		await wait(0.2)
+		var s: Control = game.hud.room_screen
+		say(s != null and s.visible and get_tree().paused and s.room == kind + "_c", "the %s room opens its screen" % kind)
+		await shot("room-" + kind)
+		await tap("grab")
+		await wait(0.2)
+		say(not s.visible and not get_tree().paused, "and the same key closes it")
+	# The forge, by keys.
+	f.rooms[0] = {"room": "forge", "class": "d"}
+	f.stores.count["scrap"] = 1
+	var parts: int = f.stores.count["part"]
+	game._on_room(0)
+	await wait(0.2)
+	await tap("jump")
+	await wait(0.2)
+	say(f.stores.count["scrap"] == 0 and f.stores.count["part"] == parts + 1, "the forge makes scrap into a repair part")
+	await tap("jump")
+	await wait(0.2)
+	say(f.stores.count["scrap"] == 0 and f.stores.count["part"] == parts + 1 and game.hud.room_screen.note.contains("scrap"), "and says when you haven't enough")
+	await tap("grab")
+	await wait(0.2)
+	# The map room sets the beacon, and it stays where you put it.
+	var id: int = game.World.add_random_place(game.OpenSky.make_random(f.x + 60.0, f.height, game._rng))
+	f.rooms[0] = {"room": "map", "class": "d"}
+	game.docked = false
+	game._on_room(0)
+	await wait(0.2)
+	for k: int in game.hud.room_screen.rows.size():
+		if String(game.hud.room_screen.rows[k]["do"]) == "aim:%d" % id:
+			game.hud.room_screen.pick = k
+	await shot("room-map-wreck")
+	await tap("jump")
+	await wait(0.2)
+	say(game.World.target == id, "you set the beacon on a wreck from the chart")
+	await tap("grab")
+	await wait(3.0)
+	say(game.World.target == id, "and it stays there")
+	# Lightning goes into the storm battery.
+	var storm: RefCounted = Built.Design.new()
+	storm.become(Built.design.copy())
+	storm.rooms[storm.cells()[-1]] = "storm_b"
+	game.relayout(storm)
+	say(float(Flight.STATS["strike"]) >= 20.0, "a storm battery is ready for lightning")
+
+
+func _demo_shipstats() -> void:
+	await _shipstats_check()
+	# The ship's other screens, to see that they all match, and two propellers.
+	game.hud.close_room()
+	game.hud.show_jobs(false)
+	await wait(0.3)
+	await shot("menu-jobs")
+	game.hud.close_jobs()
+	game.hud.show_wall()
+	await wait(0.3)
+	await shot("menu-wall")
+	game.hud.close_wall()
+	game.hands._toggle_inventory()
+	await wait(0.3)
+	await shot("menu-inventory")
+	game.hands._toggle_inventory()
+	game.hud.toggle_logbook()
+	await wait(0.3)
+	await shot("menu-logbook")
+	game.hud.toggle_logbook()
+	var d: RefCounted = preload("res://design.gd").new()
+	d.become(preload("res://marks/built.gd").design.copy())
+	d.propellers = 2
+	game.relayout(d)
+	game.hud.show_fitter(d)
+	await wait(0.3)
+	await shot("two-propellers")
+	game.hud.close_fitter()
+	game.zoom_fixed = 0.8
+	await wait(1.0)
+	await shot("two-flying")
+
+
 func _demo_builder() -> void:
 	await _builder_check()
 

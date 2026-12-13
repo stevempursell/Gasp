@@ -183,6 +183,7 @@ func _ready() -> void:
 	set_steady(settings.steady)
 	hud.restart_chosen.connect(new_voyage)
 	hud.yard_chosen.connect(_on_yard)
+	hud.room_chosen.connect(_on_room_row)
 	hud.ship_changed.connect(_on_ship_changed)
 	hud.continue_chosen.connect(_on_continue)
 	hud.new_voyage_chosen.connect(_on_new_voyage)
@@ -856,7 +857,7 @@ func _step_story(dt: float) -> void:
 			"battery":
 				_bump(0.3)
 				_fx.sparkle(Vector2(0, -200), 18)
-				hud.say("Lightning down the rod and into the battery: that's %d heat in the tank." % int(T.STRIKE_GAIN), 4.0)
+				hud.say("The storm battery caught the lightning, and that's %d more heat in the tank." % int(hit["heat"]), 4.0)
 			"rod":
 				_bump(0.3)
 				_fx.sparkle(Vector2(0, -200), 10)
@@ -865,7 +866,7 @@ func _step_story(dt: float) -> void:
 				_bump(1.0)
 				_fx.splinters(Vector2(0, -160), 16, Color("dfe6ff"))
 				hud.alert("Lightning struck her! It knocked %d heat out of the tank, and another like that could break something." % int(T.STRIKE_HEAT), 5.0)
-				_tell("struck", "Lightning comes from the dark knots of cloud when you stay near one. A lightning rod, from the blueprints at a forge, makes it harmless.", 8.0)
+				_tell("struck", "Lightning comes from the dark knots of cloud when you stay near one. A lightning rod makes it harmless, and a storm battery room turns it into heat.", 8.0)
 	flight.just_struck.clear()
 	for p: int in flight.just_broke:
 		breaks += 1
@@ -1802,7 +1803,7 @@ func _dock() -> void:
 
 ## How many crates' worth she can carry: her own space, and whatever her cargo hold rooms add.
 func hold_space() -> float:
-	return Ship.HOLD_SPACE + Modules.space_all(flight.rooms)
+	return Ship.HOLD_SPACE + (float(Flight.STATS["space"]) if not Flight.STATS.is_empty() else Modules.space_all(flight.rooms))
 
 
 ## How many crates' worth is aboard: the shut crates on her (not on a wreck's deck or the quay), and the stores.
@@ -2818,7 +2819,9 @@ func _step_sky(dt: float) -> void:
 			_tell("reached_%d" % int(here["id"]), "You've reached %s. %s" % [here["name"], here["found"]], 7.0)
 		# Once you've what you came for and you're clear of her, the beacon turns for home or the next job.
 		var key: String = String(here["job"])
-		if key == "" and not grappled and absf(off.x) > World.SIDE_NEAR * 2.0:
+		if absf(off.x) < World.SIDE_NEAR:
+			_chosen = -1
+		if key == "" and World.target != _chosen and not grappled and absf(off.x) > World.SIDE_NEAR * 2.0:
 			# Flying on from a wreck with no job: the beacon goes back to what you were doing.
 			_aim(_next_target())
 		elif not grappled and Jobs.state(flight, key) == Jobs.TAKEN and not Jobs.to_fetch(flight, key):
@@ -3404,6 +3407,12 @@ func _install_fitting() -> void:
 func _on_room(slot: int) -> void:
 	if slot < 0 or slot >= flight.rooms.size() or flight.rooms[slot].is_empty():
 		return
+	if World.mark == Marks.BUILT:
+		_room_open = slot
+		if String(flight.rooms[slot]["room"]) == "sonar":
+			_sounds.play("bell", 0.4, 1.6)
+		_show_room()
+		return
 	var r: Dictionary = flight.rooms[slot]
 	var room: Dictionary = Modules.ROOMS[String(r["room"])]
 	if String(r["room"]) == "sonar":
@@ -3411,6 +3420,102 @@ func _on_room(slot: int) -> void:
 		return
 	var best: String = "" if String(r["class"]) == Ship.BEST_CLASS else " " + String(room["better"])
 	hud.say("%s. %s%s" % [Modules.words(String(r["room"]), String(r["class"])), room["does"], best], 7.0)
+
+
+## The room whose screen is open, by its place in her list.
+var _room_open: int = -1
+## The place you set the beacon on yourself, so it stays there until you've been.
+var _chosen: int = -1
+
+
+func _show_room(note: String = "") -> void:
+	var r: Dictionary = flight.rooms[_room_open]
+	var kind: String = r["room"]
+	var info: Dictionary = Modules.ROOMS[kind]
+	var rows: Array[Dictionary] = []
+	var line: String = info["does"]
+	match kind:
+		"map":
+			rows.append(_aim_row(0, City.NAME, "Home, with the mission office and the yard."))
+			for p: Dictionary in World.live:
+				var known: bool = not p.get("random", false) or _off(p) < _sight()
+				if known:
+					rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), _lies(p)))
+		"sonar":
+			for p: Dictionary in World.live:
+				if p.get("random", false) and _off(p) < _sight() * 1.5:
+					var mins: int = maxi(1, int(round(float(p["life"]) / 60.0)))
+					rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), "%s She has about %d %s before she's gone." % [_lies(p), mins, "minute" if mins == 1 else "minutes"]))
+			line += "\n\nChoose a wreck to set the beacon on her." if not rows.is_empty() else "\n\nThere's nothing sinking out there just now."
+		"forge":
+			var makes: Array = info["makes"][Modules.class_index(r["class"])]
+			var scrap: int = flight.stores.count["scrap"]
+			rows.append({"title": "Make %s" % ("a repair part" if int(makes[1]) == 1 else "%d repair parts" % int(makes[1])), "do": "make", "ready": scrap >= int(makes[0]),
+				"words": "It takes %d scrap. You have %d scrap and %d repair parts." % [makes[0], scrap, flight.stores.count["part"]], "why": "You need more scrap."})
+		"tank":
+			line += "\n\nShe's carrying %d heat and %d seconds of oxygen." % [roundi(flight.tank), roundi(flight.air_tank)]
+			if flight.foul_holds() > 0.0:
+				rows.append({"title": "Let the foul air out", "do": "vent", "ready": flight.foul > 0.5, "words": "She has %d of %d. The chemists in the city pay for it, but it's heavy." % [roundi(flight.foul), roundi(flight.foul_holds())], "why": "There isn't any."})
+		"filter":
+			line += "\n\n" + ("It's scrubbing now." if flight.flow_filter > 0.0 else "She needs a class C tank room to catch foul air for it." if flight.foul_holds() <= 0.0 else "There's no foul air for it to work on." if flight.foul <= 0.0 else "Her oxygen's full, so it's resting.")
+		"storm":
+			line += "\n\n" + ("She hasn't been struck yet." if flight.caught == 0 else "It's caught %d %s so far." % [flight.caught, "strike" if flight.caught == 1 else "strikes"])
+		"cargo":
+			rows.append({"title": "See what's aboard", "do": "stores", "ready": true, "words": "Her hold has %s of %s." % [_crates_word(hold_used()), _crates_word(hold_space())]})
+	if String(r["class"]) != Ship.BEST_CLASS and kind != "map":
+		line += "\n\n" + String(info["better"])
+	hud.show_room("%s_%s" % [kind, r["class"]], Modules.words(kind, r["class"]), line, preload("res://stats.gd").total(Built.design), rows, note)
+
+
+func _aim_row(id: int, name: String, words: String) -> Dictionary:
+	var on: bool = World.target == id
+	return {"title": name + ("  (beacon)" if on else ""), "do": "aim:%d" % id, "ready": not on and not docked and not grappled, "words": words,
+		"why": "The beacon's on it already." if on else "Cast off first."}
+
+
+func _off(p: Dictionary) -> float:
+	return Vector2(p["at"].x - flight.x, p["at"].y - flight.height).length()
+
+
+## Which way somewhere lies from the ship.
+func _lies(p: Dictionary) -> String:
+	var at: Vector2 = p["at"]
+	var side: String = "to the east" if at.x > flight.x else "to the west"
+	var level: String = "below you" if at.y < flight.height - 8.0 else ("above you" if at.y > flight.height + 8.0 else "level with you")
+	return "%d away %s, %s." % [roundi(_off(p)), side, level]
+
+
+## How far off you can see a wreck nobody's told you about.
+func _sight() -> float:
+	if not Flight.STATS.is_empty():
+		return preload("res://stats.gd").base("sight") + float(Flight.STATS["sight"])
+	return OpenSky.SEEN_BY_SONAR if _has_room("sonar") else OpenSky.SEEN_BY_EYE
+
+
+func _on_room_row(what: String) -> void:
+	var note: String = ""
+	match what.get_slice(":", 0):
+		"aim":
+			var id: int = int(what.get_slice(":", 1))
+			_aim(id)
+			_chosen = id
+			_sounds.play("click", 0.6, 0.9)
+			note = "The beacon's on %s now." % (City.NAME if id == 0 else String(World.place()["name"]))
+		"make":
+			var makes: Array = Modules.ROOMS["forge"]["makes"][Modules.class_index(flight.rooms[_room_open]["class"])]
+			flight.stores.count["scrap"] -= int(makes[0])
+			flight.stores.add("part", int(makes[1]))
+			_sounds.play("clang", 0.6, 1.1)
+			note = "That's %s for your stores." % ("a repair part" if int(makes[1]) == 1 else "%d repair parts" % int(makes[1]))
+		"vent":
+			flight.foul = 0.0
+			_sounds.play("whoosh", 0.7, 0.6)
+			note = "The foul air hisses away below her."
+		"stores":
+			hud.close_room()
+			hands._toggle_inventory()
+			return
+	_show_room(note)
 
 
 ## Changing ship: class B and A rooms are unbolted and come across into her free bays, loose ones too, and the rest
@@ -3515,7 +3620,7 @@ func _has_room(room: String) -> bool:
 
 ## The nearest wreck with no job you can see on the scope, further with a sonar room, or nowhere.
 func _random_seen() -> Vector2:
-	var reach: float = OpenSky.SEEN_BY_SONAR if _has_room("sonar") else OpenSky.SEEN_BY_EYE
+	var reach: float = _sight()
 	var best: Vector2 = Vector2.INF
 	var best_d: float = reach
 	for p: Dictionary in World.live:

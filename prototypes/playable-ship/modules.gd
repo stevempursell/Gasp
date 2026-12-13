@@ -8,16 +8,21 @@ extends RefCounted
 
 const CLASSES: Array[String] = ["d", "c", "b", "a"]
 
+## The numbers with the same names as in stats.gd are what each class adds to the ship you build. "makes" is how much
+## scrap goes into the forge and how many repair parts come out.
 ## Each room: what it's called, what you do there, what a better class gives, and how heavy each class is (on the
 ## same scale as the cargo). "scrap" is what each class gives back when it's swapped out or its ship broken up.
 const ROOMS: Dictionary[String, Dictionary] = {
-	"boiler": {"name": "Boiler room", "label": "BOILER", "does": "It keeps her warm from the heat tank.", "better": "A better one burns less heat.",
+	"boiler": {"name": "Boiler room", "label": "BOILER", "does": "It keeps her warm from the heat tank, so her balloons cool slower and she answers quicker.", "better": "A better one keeps in more heat, and drives her faster.",
+		"warm": [60.0, 70.0, 82.0, 95.0], "speed": [20.0, 24.0, 28.0, 34.0],
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
 	"cargo": {"name": "Cargo hold", "label": "HOLD", "does": "Your cargo rides down here out of the wind, where nothing goes over the side.", "better": "A better one holds more.",
 		"weight": [4.0, 5.0, 6.0, 7.0], "scrap": [2, 3, 5, 8], "space": [5.0, 7.0, 9.0, 12.0]},
-	"map": {"name": "Map room", "label": "MAPS", "does": "Its chart shows wrecks further out, and marks the modules you've seen.", "better": "A better one sees further.",
+	"map": {"name": "Map room", "label": "MAPS", "does": "You see wrecks from further off, and you can set the beacon on its chart.", "better": "A better one sees further.",
+		"sight": [30.0, 45.0, 65.0, 90.0],
 		"weight": [2.0, 2.5, 3.0, 3.5], "scrap": [1, 2, 4, 6]},
-	"sonar": {"name": "Sonar room", "label": "SONAR", "does": "It pings for wrecks and pockets of gas.", "better": "A better one hears further, and finds rarer wrecks.",
+	"sonar": {"name": "Sonar room", "label": "SONAR", "does": "It hears sinking wrecks a long way off, and tells you how long they have.", "better": "A better one hears further.",
+		"sight": [100.0, 120.0, 150.0, 190.0],
 		"weight": [3.0, 3.5, 4.0, 4.5], "scrap": [1, 2, 4, 6]},
 	# "heat", "air", "foul" and "ember" are how much more of each she holds with it. A class C one adds a foul air
 	# tank, and a class B one an ember gas tank too. "glass" is where each small tank's sight glass is in the room's
@@ -27,9 +32,11 @@ const ROOMS: Dictionary[String, Dictionary] = {
 		"heat": [20.0, 30.0, 45.0, 60.0], "air": [60.0, 90.0, 120.0, 180.0], "foul": [0.0, 40.0, 40.0, 60.0], "ember": [0.0, 0.0, 40.0, 60.0],
 		"glass": [{}, {"foul": Rect2(165, 105, 5, 51)}, {"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 101, 7, 55)},
 			{"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 102, 7, 53)}]},
-	"forge": {"name": "Forge", "label": "FORGE", "does": "It turns scrap into repair parts.", "better": "A better one is quicker, and knows more.",
+	"forge": {"name": "Forge", "label": "FORGE", "does": "You can make scrap into repair parts here, and its spare iron makes her harder to break.", "better": "A better one gets more parts out of your scrap.",
+		"tough": [10.0, 15.0, 22.0, 30.0], "makes": [[1, 1], [2, 3], [1, 2], [1, 3]],
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
-	"storm": {"name": "Storm battery", "label": "STORM", "does": "It stores lightning from the rod on deck as heat.", "better": "A better one holds more.",
+	"storm": {"name": "Storm battery", "label": "STORM", "does": "When lightning strikes her, it goes in here and comes out as heat.", "better": "A better one gets more heat from each strike.",
+		"strike": [9.0, 14.0, 20.0, 28.0],
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8]},
 	# "rate" is how much foul air it scrubs a second, out of the foul air tank and into the oxygen tank as good air.
 	"filter": {"name": "Filter room", "label": "FILTER", "does": "It scrubs the foul air from its tank into good air for your oxygen, burning a little heat to do it.", "better": "A better one scrubs faster.",
@@ -84,6 +91,10 @@ static func is_fitting(kind: String) -> bool:
 
 
 ## A room's or a fitting's row.
+## What using a room on the ship you built is called, for the prompt. The others work by themselves.
+const USES: Dictionary[String, String] = {"map": "Read the charts", "sonar": "Listen to the sonar", "forge": "Work the forge", "cargo": "Look in the hold"}
+
+
 static func info(kind: String) -> Dictionary:
 	return ROOMS[kind] if ROOMS.has(kind) else FITTINGS.get(kind, {"name": kind, "weight": [0.0, 0.0, 0.0, 0.0], "scrap": [0, 0, 0, 0]})
 

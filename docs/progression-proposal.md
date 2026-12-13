@@ -53,22 +53,27 @@ There's one ship and it's yours for the whole voyage. She's a layout on a grid, 
 
 - Every room has a standard doorway on each side and space for a ladder or hatch, so any set of rooms can be walked.
 - The ship holds her course while you're below deck, so leaving the helm in a storm is a choice, not a mistake.
-- You use a room by interacting: see the map in the map room, sort and dump cargo in the hold, ping for wrecks in the sonar room. A short cargo summary is always on screen.
+- **The ship is one set of numbers (Steve, 2026-12-12).** "Look at a ship as a series of stats and different rooms add or subtract to those stats. And some rooms also have unique interactions/menus like the map room." Lift, weight, speed, heat tank, heat kept, oxygen, hold, sight and toughness are always listed; air scrubbed, foul air, ember and heat from lightning join the list once she has some. Every room, balloon, propeller and thing on deck adds to them or takes from them, and the flying reads the same numbers.
+- Everything with weight slows her a little and takes a little more heat to lift, from the first room on, not only when she's nearly full.
+- You use every room the same way, and every room opens the same screen: what it is, what it does for her, her numbers with this room's share beside them, and a list of what you can do there. A short cargo summary is always on screen.
 - While you choose where a room goes, every place it fits is outlined, and the ship is shown with it built in.
 
-**Rooms below deck** (first draft; the development work confirms the list and sets each class's numbers):
+**Rooms below deck** (as built on 2026-12-12; the numbers for each class are in `modules.gd`):
 
 | Room | What you do there | What a higher class gives | At the start |
 | --- | --- | --- | --- |
-| Boiler room | Keeps the ship warm from the heat tank | Uses less heat | Class D |
-| Cargo hold | Sort and dump cargo | More space, more weight | None. The first job brings one home |
-| Map room | Shows wrecks further out, marks modules you've seen. The helm has a basic map without it | Wider view | Class D |
-| Sonar room | Ping for wrecks and gas pockets | Longer range, rarer wrecks | None |
-| Tank room | Holds heat and oxygen | Longer dives, more air | None. Small tanks on deck |
-| Forge | Makes repair parts from scrap. Until then, parts are bought in the city | Faster, more recipes | None |
-| Storm battery | Stores lightning as power, with a lightning rod on deck | Holds more | None. Mid-game |
+| Boiler room | Works by itself: keeps her warm, so the balloons cool slower, and drives her faster | Keeps more heat, more speed | Class D |
+| Cargo hold | See what's aboard, and throw things over the side | More space, more weight | None. The first job brings one home |
+| Map room | Read the chart and set the beacon on any place on it. She sees wrecks from further off | Sees further | Class D |
+| Sonar room | Ping for sinking wrecks, see how long each has, and set the beacon on one. Gas pockets aren't in yet | Longer range | None |
+| Tank room | Holds heat and oxygen, and you can let the foul air out | Longer dives, more air, then foul air and ember gas | None. Small tanks on deck |
+| Forge | Makes repair parts from scrap, and makes her tougher. Until then, parts are bought in the city | More parts from the same scrap, tougher still | None |
+| Filter room | Works by itself: scrubs foul air from its tank into oxygen | Scrubs faster | None |
+| Storm battery | Works by itself: a lightning strike goes in as heat and does no harm. It doesn't need a rod on the ship you build | More heat from each strike | None. Mid-game |
 
-**Fittings on deck**, swapped in place. Better ones come from wrecks, like rooms:
+**On the ship you build**, the deck has its own parts, bought at the yard: balloons in three sizes, more propellers (one for each row of rooms below deck, and one more), and a telescope, lantern, funnel, crates and rope that each help one number a little. Burners, scoops and hull plating in classes are only on the older ships so far.
+
+**Fittings on deck, on the older ships**, swapped in place. Better ones come from wrecks, like rooms:
 
 | Fitting | What it does | What a higher class gives | At the start |
 | --- | --- | --- | --- |
