@@ -8037,16 +8037,15 @@ func _belowdeck_check() -> void:
 	if room == null:
 		return
 	await run_to(Ship.extra_ladder.x + 60.0, 20.0)
-	var way_down: Vector2 = Vector2(Ship.extra_ladder.x, -26.0)
-	say(await until(func() -> bool: return game.mate.showing and game.mate.position.distance_to(way_down) < 80.0, 12.0), "the robot shows you the ladder")
-	await wait(0.8)
+	await wait(2.0)
+	say(game.mate.position.x < Ship.DECK_RIGHT, "the robot stays on the ship when you leave her")
 	await shot("way-down")
 	say(not game.player.in_hold and game.player.feet().y < 4.0, "you can walk over the way down without falling in")
 	say(await climb(Ship.LADDERS.find(Ship.extra_ladder), false) and Ship.in_wreck(game.player.position), "down the ladder")
 	say(not game.player.overboard, "you're not overboard down there")
 	await run_to(room.position.x - 30.0, 10.0)
-	say(await until(func() -> bool: return game.mate.showing and game.mate.position.distance_to(room.position) < 90.0, 12.0), "and shines its lamp on the room worth having")
-	await wait(0.8)
+	await wait(2.0)
+	say(game.mate.position.x < Ship.DECK_RIGHT and not game.hud.is_talking(), "and he's still there, and quiet, while you're below deck on the wreck")
 	await shot("whole")
 	say(await use_crate(room, "open"), "hold the key on the room")
 	await wait(0.5)
@@ -8065,7 +8064,7 @@ func _belowdeck_check() -> void:
 	say(await _dock_wreck(), "alongside again")
 	room = _wreck_crate(Crate.Kind.MODULE)
 	say(room != null and room.visible and Crate.is_packed(room.tag) and Ship.in_wreck(room.position), "the crate's where you left it")
-	say(not game.hud.said[-1].contains("show you"), "and the robot knows it's cut already (%s)" % game.hud.said[-1])
+	say(not game.hud.said[-1].contains("still whole"), "and the robot knows it's cut already (%s)" % game.hud.said[-1])
 	say(await carry_crate(room, Ship.DECK_RIGHT - 60.0), "up the ladder with it and across to your ship")
 	await put_down()
 	say(Jobs.aboard.has("room:cargo:d") or room.position.x < Ship.DECK_RIGHT, "and it counts as aboard")
@@ -8570,15 +8569,17 @@ func _mate_check() -> void:
 	game._random_wait = 99999.0
 	var hud: Control = game.hud
 	var mate: Node2D = game.mate
+	say(hud.settings.TALK[hud.settings.talk] == "only says what matters", "he starts out only saying what matters")
 	hud.settings.talk = 0
 	await wait(1.0)
 	say(hud.is_talking(), "it has something to say when you start (%s)" % hud._shown)
 	await shot("start")
 	await run_to(Ship.HELM.x + 60.0, 20.0)
 	await wait(1.5)
-	say(mate.position.distance_to(game.player.position) < 110.0, "it keeps up with you (%.0f away)" % mate.position.distance_to(game.player.position))
+	say(mate.position.distance_to(game.player.position) < 130.0, "it keeps up with you (%.0f away)" % mate.position.distance_to(game.player.position))
 	hud._waiting.clear()
 	hud._message_left = 0.0
+	hud._hush = 0.0
 	hud._shown = ""
 	await wait(0.2)
 
@@ -8603,7 +8604,8 @@ func _mate_check() -> void:
 	say(hud._shown == "Look out!" and mate.face() in ["alarm", "blink"], "danger goes first, with an amber eye (%s)" % mate.face())
 	await shot("danger")
 	say(hud._waiting.any(func(w: Dictionary) -> bool: return w["text"] == "Second bit of news.") and not hud._waiting.any(func(w: Dictionary) -> bool: return w["how"] == "chat"), "the news still waits, and the tip's forgotten")
-	say(await until(func() -> bool: return hud._shown == "Second bit of news.", 8.0), "then it gets on with the news")
+	say(await until(func() -> bool: return hud._shown == "", 8.0), "he leaves it a moment")
+	say(await until(func() -> bool: return hud._shown == "Second bit of news.", 8.0), "then gets on with the news")
 	say(await until(func() -> bool: return not hud.is_talking(), 8.0), "and stops")
 	hud.say("A long piece of news, long enough that the robot needs a good few seconds to get all of it said.")
 	hud.say("A tip that's only any use now.", 4.0, "chat")
@@ -8615,6 +8617,7 @@ func _mate_check() -> void:
 	say(hud.said.size() <= hud.KEPT, "and the logbook keeps the last dozen")
 	hud._waiting.clear()
 	hud._message_left = 0.0
+	hud._hush = 0.0
 
 	# Asking it to say less.
 	hud.settings.talk = 1
@@ -8626,6 +8629,7 @@ func _mate_check() -> void:
 	say(hud.is_talking(), "and news is still said")
 	hud._waiting.clear()
 	hud._message_left = 0.0
+	hud._hush = 0.0
 	hud.settings.talk = 2
 	hud.say("The oxygen's low!", 4.0, "danger")
 	await wait(0.1)
@@ -8640,10 +8644,11 @@ func _mate_check() -> void:
 	say(await until(func() -> bool: return mate.showing and mate.position.distance_to(there) < 90.0, 12.0), "it goes to what's broken and shines its lamp on it")
 	await wait(0.5)
 	await shot("broken")
-	say(await until(func() -> bool: return not mate.showing and mate.position.distance_to(game.player.position) < 110.0, 12.0), "then it comes back to fetch you")
+	await wait(6.0)
+	say(mate.showing and mate.position.distance_to(there) < 90.0, "and stays there")
 	game.flight.parts[Flight.Part.BURNER_RIGHT] = Flight.State.FINE
 	await wait(6.0)
-	say(not mate.showing, "and once it's mended there's nothing to show")
+	say(not mate.showing and mate.position.distance_to(game.player.position) < 130.0, "until it's mended, and then he comes back to you")
 
 	# The gauges ask for attention themselves, and what's been said is in the logbook.
 	hud._waiting.clear()

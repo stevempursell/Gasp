@@ -893,7 +893,7 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
-		_tell("broken", "I'll show you where. Hold %s beside it to mend it." % hud.word_for("mend"), 6.0, "news")
+		_tell("broken", "It's where my lamp's pointing. Hold %s beside it to mend it." % hud.word_for("mend"), 6.0, "news")
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
 		_sounds.play("clang", 0.7, 1.5)
@@ -1066,10 +1066,13 @@ var _helped: String = ""
 
 
 func _update_mate(dt: float) -> void:
-	mate.you = player.shown_position()
-	mate.facing = player.facing
-	mate.low_ceiling = player.in_hold
-	mate.look = signf(beacon_place().x - flight.x) if at_wheel and World.target >= 0 else 0.0
+	# He never leaves the ship. When you do, he waits by the bow and watches you.
+	var off: bool = player.position.x > Ship.DECK_RIGHT - 10.0 or player.overboard or player.hauling
+	hud.away = off
+	mate.you = Vector2(Ship.DECK_RIGHT - 20.0, -28.0) if off else player.shown_position()
+	mate.facing = 1.0 if off else player.facing
+	mate.low_ceiling = player.in_hold and not off
+	mate.look = 1.0 if off else (signf(beacon_place().x - flight.x) if at_wheel and World.target >= 0 else 0.0)
 	mate.show_at = Vector2.INF if at_city or choice != "" else _to_show()
 	mate.talking = hud.is_talking()
 	hud.mate_at = _screen(mate.position)
@@ -1085,19 +1088,8 @@ func _update_mate(dt: float) -> void:
 		hud.say(step, 6.0, "chat")
 
 
-## What it wants you to see: what's broken on her, or the room worth having on a wreck.
+## What he wants you to see: the nearest thing on her that's broken.
 func _to_show() -> Vector2:
-	if on_wreck():
-		for c: Crate in _wreck_crates:
-			if not is_instance_valid(c) or c.gone() or not c.tag.begins_with("fixed-"):
-				continue
-			var m: Array = Modules.from_tag(c.tag)
-			if m.is_empty() or flight.cut_rank <= Modules.class_index(m[1]):
-				continue
-			if not Ship.in_wreck(c.position) or Ship.in_wreck(player.position):
-				return c.position
-			return Vector2(Ship.extra_ladder.x, -26.0)
-		return Vector2.INF
 	var best: Vector2 = Vector2.INF
 	for p: int in flight.parts.size():
 		if flight.broken(p):
@@ -1529,6 +1521,9 @@ func _on_opened(c: Crate) -> void:
 			bits.append("%d %s" % [c.contents[k], Crate.STORE_WORDS[k]])
 		var said: String = ", ".join(bits.slice(0, bits.size() - 1)) + " and " + bits[bits.size() - 1] if bits.size() > 1 else ("".join(bits) if not bits.is_empty() else "nothing at all")
 		hud.say("Somebody hid that strongbox out here long ago and never came back for it. It had %s in it." % said, 7.0)
+		var found: Array[String] = []
+		found.assign(bits)
+		hud.pop(c.position + Vector2(0, -20.0), found)
 		return
 	if c.kind >= Crate.Kind.BOILER:
 		# A strongbox belongs to the side wreck you're at, or else the earliest wreck whose page you haven't got yet.
@@ -1862,7 +1857,7 @@ func _dock() -> void:
 			if not _wreck_crates.keys().any(func(c: Variant) -> bool: return is_instance_valid(c) and not c.gone() and c.tag.begins_with("fixed-")):
 				hud.say("Our crate's where we left it.", 5.0)
 				return
-			hud.say("The %s is still whole. Come on, I'll show you." % Modules.named(String(job["room"][0]), String(job["room"][1])), 7.0)
+			hud.say("The %s is still whole. It's the room with a light on." % Modules.named(String(job["room"][0]), String(job["room"][1])), 7.0)
 			return
 	if World.open:
 		for row: Variant in World.salvage():
@@ -1870,7 +1865,7 @@ func _dock() -> void:
 				var m: Array = [String(row[2]), String(row[3])]
 				var can: bool = flight.cut_rank > Modules.class_index(m[1])
 				hud.say("There's a %s still whole %s! %s" % [Modules.named(m[0], m[1]), "on her deck" if below.is_empty() else "below deck",
-					"I'll show you." if can else "It's too good for us to cut loose yet, though."], 7.0)
+					"Look for the light." if can else "It's too good for us to cut loose yet, though."], 7.0)
 				return
 	hud.say("She's alongside. Help yourself, but watch your air.", 6.0)
 
@@ -2711,7 +2706,7 @@ func new_voyage() -> void:
 	if not World.open:
 		return
 	_moor()
-	hud.say("She's ours! Well, once we've paid off the %s. The mission office along the boardwalk has work." % OpenSky.money(flight.debt), 9.0)
+	hud.say("P4.RR.0T here. She's ours! Well, once we've paid off the %s." % OpenSky.money(flight.debt), 9.0)
 
 
 ## Saves, then goes back to the title screen.

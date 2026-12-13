@@ -4,7 +4,7 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet: build your own ship
+## v0.0.7, 2026-12-12: build your own ship
 
 A voyage saved in an earlier version still loads, in the ship it was saved in.
 
@@ -24,9 +24,9 @@ A voyage saved in an earlier version still loads, in the ship it was saved in.
   out, and carry its crate up the ladder and home.
 - **The inventory and logbook** look and work like the other screens now.
 - **Learn to cut better rooms.** The shipwright teaches you class C, B and A, for a price.
-- **A little robot comes with you.** It floats along beside you, aboard and on wrecks, and tells you what's going on. It
-  shows you things too: it shines its lamp on whatever's broken, and on the way to the room worth cutting out of a wreck.
-  You can ask it to say less, or nothing, in the settings, and what it's told you is in the logbook.
+- **There's a little robot aboard,** called P4.RR.0T for now. He floats along beside you on the ship and tells you what
+  matters, and if something breaks he goes over and shines his lamp on it until it's mended. He never leaves the ship, so
+  on a wreck you're on your own. The settings can make him chattier, or silent, and what he's told you is in the logbook.
 - **No more block of text at the bottom of the screen.** If you can't do something, a few words pop up beside it. In
   danger, the gauge that matters flashes. The note about what to do next is shorter.
 - **The ship stays put in the shipyard** while you pick things up and put them down.
@@ -34,6 +34,17 @@ A voyage saved in an earlier version still loads, in the ship it was saved in.
 - **Fixed:** stopped beside a wreck with what you came for, the beacon kept flipping between the wreck and home.
 - **Fixed:** flying home, the note by the height gauge said whether you had the heat to reach the wreck. It says the city now.
 - **Fixed:** with a lot of crated rooms, the names on the shipyard's shelf ran into each other.
+
+Known problems:
+
+- No tester has played any of this yet. Every price, weight, pay rate and distance is still a first guess, and the
+  first trip out is a long flight.
+- "Crowns" is a stand-in name for the money, the robot's name may change, and your ship doesn't have one yet.
+- A voyage saved in an earlier version keeps the ship it had. Start a new voyage to build your own.
+- In one of the older ships, if everything on her breaks and she sinks to the bottom of the storm, she can't climb out
+  until you mend something. It was already like that before this build.
+- The townsfolk still don't talk.
+- The Windows build is the one to test. The browser and Linux builds are exported the same way and no more tested.
 
 ## v0.0.6, 2026-12-11: a full hold, better parts, and a sky that pushes back
 

@@ -1,13 +1,10 @@
 extends Node2D
-## The little robot that keeps you company. It floats behind your shoulder, aboard and on wrecks, and says what matters in
-## a bubble the HUD draws beside it (hud.gd). It also shows you things without a word: it goes to whatever's broken and
-## shines its lamp on it, and to the room worth cutting out of a wreck. main.gd tells it where you are and what to point at.
+## P4.RR.0T, the little robot aboard your ship. He floats behind your shoulder and never leaves her: when you step off he
+## waits by the bow. He says what matters in a bubble the HUD draws beside him (hud.gd), and if something's broken he goes
+## to it and shines his lamp on it until it's mended. main.gd tells him where you are and what's broken.
 
 ## How wide it's drawn, in the ship's own measurements.
 const WIDE := 30.0
-## How long it spends by the thing it's showing you, and then back with you, in turn.
-const SHOWS_FOR := 4.0
-const STAYS_FOR := 5.0
 const LAMP := Color("8ff0e4")
 const ALARM := Color("ffa13d")
 
@@ -24,7 +21,7 @@ var talking: bool = false
 var sounds: Node
 
 var showing: bool = false        # It's with the thing now, not with you.
-var _turn: float = 0.0           # How long until it goes over, or comes back.
+var _wait: float = 0.0           # A moment before he goes over to it.
 var _mood: String = "calm"
 var _mood_left: float = 0.0
 var _t: float = 0.0
@@ -68,7 +65,7 @@ func _ready() -> void:
 ## Straight to your side, for a new voyage or when you've been moved.
 func come() -> void:
 	showing = false
-	_turn = 1.0
+	_wait = 1.0
 	position = _by_you()
 	_speed = Vector2.ZERO
 
@@ -77,12 +74,12 @@ func come() -> void:
 func speak(mood: String, quiet: bool = false) -> void:
 	_mood = mood
 	_mood_left = 3.0 if mood != "calm" else 0.0
-	_chirps = 1 if quiet else 2 + _rng.randi() % 3
+	_chirps = 0 if quiet else (2 if mood == "alarm" else 1)
 	_chirp_wait = 0.0
 
 
 func _by_you() -> Vector2:
-	return you + Vector2(-facing * 42.0, -34.0 if low_ceiling else -52.0)
+	return you + Vector2(-facing * 58.0, -30.0 if low_ceiling else -56.0)
 
 
 func _process(dt: float) -> void:
@@ -91,14 +88,13 @@ func _process(dt: float) -> void:
 	_blink -= dt
 	if _blink < -0.13:
 		_blink = _rng.randf_range(1.8, 5.0)
-	# It goes over to the thing, waits by it, and comes back to fetch you, as long as there's something to show.
-	_turn -= dt
+	# He goes over to whatever's broken and stays by it.
 	if show_at == Vector2.INF:
 		showing = false
-		_turn = minf(_turn, 0.8)
-	elif _turn <= 0.0:
-		showing = not showing
-		_turn = SHOWS_FOR if showing else STAYS_FOR
+		_wait = 0.8
+	else:
+		_wait -= dt
+		showing = _wait <= 0.0
 	var to: Vector2 = _by_you()
 	if showing:
 		var from_left: float = 1.0 if you.x < show_at.x else -1.0
@@ -108,11 +104,11 @@ func _process(dt: float) -> void:
 		_side = look
 	else:
 		_side = facing
-	to += Vector2(sin(_t * 1.1) * 3.0, sin(_t * 2.3) * 3.5)
+	to += Vector2(sin(_t * 0.7) * 2.0, sin(_t * 1.4) * 2.5)
 	if position.distance_to(to) > 1500.0:
 		position = to
 	var was: Vector2 = position
-	position = position.lerp(to, 1.0 - exp(-(3.2 if showing else 4.5) * dt))
+	position = position.lerp(to, 1.0 - exp(-(2.4 if showing else 2.8) * dt))
 	if dt > 0.0:
 		_speed = _speed.lerp((position - was) / dt, 1.0 - exp(-8.0 * dt))
 	rotation = clampf(_speed.x / 900.0, -0.3, 0.3) + (sin(_t * 21.0) * 0.06 if _chirp_wait > 0.0 or _chirps > 0 else 0.0)
@@ -122,7 +118,7 @@ func _process(dt: float) -> void:
 		_chirp_wait = _rng.randf_range(0.08, 0.17)
 		if sounds != null:
 			var high: float = {"alarm": 1.35, "happy": 1.15}.get(_mood if _mood_left > 0.0 else "calm", 1.0)
-			sounds.play("chirp", 0.3, high * _rng.randf_range(0.8, 1.3))
+			sounds.play("chirp", 0.14, high * _rng.randf_range(0.8, 1.3))
 	queue_redraw()
 	_light.queue_redraw()
 

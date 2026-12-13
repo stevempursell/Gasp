@@ -27,9 +27,9 @@ var music: float = 0.7
 var effects: float = 1.0
 var ambience: float = 1.0
 var steady: bool = false
-## How much the robot says: 0 everything, 1 only what matters, 2 nothing. What it would have said is in the logbook.
-const TALK: Array[String] = ["chatty", "only says what matters", "silent (it still points things out)"]
-var talk: int = 0
+## How much P4.RR.0T, the little robot, says: 0 everything, 1 only what matters, 2 nothing. What it would have said is in the logbook.
+const TALK: Array[String] = ["chatty", "only says what matters", "silent (he still points things out)"]
+var talk: int = 1
 var keys: Dictionary[String, int] = DEFAULT_KEYS.duplicate()
 ## Off while the robot checks the game: nothing is read from or written to the player's file, and the window is
 ## left alone.

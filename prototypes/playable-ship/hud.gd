@@ -413,7 +413,12 @@ const TALK_WIDE := 300.0
 const TALK_LONG := 110
 const KEPT := 12
 ## How long something can wait to be said before it's old news. It's in the logbook all the same.
-const STALE: Dictionary[String, float] = {"chat": 4.0, "news": 9.0, "danger": 6.0}
+const STALE: Dictionary[String, float] = {"chat": 4.0, "news": 14.0, "danger": 6.0}
+## He leaves this long between one thing and the next, unless it's danger, so he's never chattering away.
+const HUSH := 5.0
+var _hush: float = 0.0
+## You're off the ship and he isn't, so he only shouts if you're in danger. The rest is in the logbook.
+var away: bool = false
 
 ## Where the robot is on the screen.
 var mate_at: Vector2 = Vector2.INF
@@ -437,6 +442,8 @@ func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
 		if said.size() > KEPT:
 			said.pop_front()
 	var quiet: bool = settings.talk >= (1 if how == "chat" else 2)
+	if away and how != "danger":
+		return
 	if quiet:
 		# Muted, it still looks up, and its eye still goes amber for danger.
 		if how == "danger":
@@ -446,7 +453,7 @@ func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
 	var after: float = 0.0
 	for part: String in _in_parts(text):
 		var left: float = clampf(1.4 + part.length() * 0.055, 2.4, 8.0)
-		parts.append({"text": part, "how": how, "left": left, "by": _said_clock + after + float(STALE[how])})
+		parts.append({"text": part, "how": how, "left": left, "more": not parts.is_empty(), "by": _said_clock + after + float(STALE[how])})
 		after += left
 	if how == "danger":
 		_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w["how"] == "news")
@@ -488,7 +495,7 @@ static func _in_parts(text: String) -> Array[String]:
 
 func _next_said() -> void:
 	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return float(w["by"]) >= _said_clock)
-	if _waiting.is_empty():
+	if _waiting.is_empty() or _hush > 0.0 and _waiting[0]["how"] != "danger" and not _waiting[0]["more"]:
 		_shown = ""
 		return
 	var next: Dictionary = _waiting.pop_front()
@@ -496,6 +503,7 @@ func _next_said() -> void:
 	_shown = next["text"]
 	_shown_how = next["how"]
 	_message_left = next["left"]
+	_hush = _message_left + HUSH
 	_message_age = 0.0
 	if not same:
 		spoke.emit("alarm" if _shown_how == "danger" else "calm", false)
@@ -594,6 +602,7 @@ func new_run() -> void:
 	_flash = 1.0
 	pops.clear()
 	_waiting.clear()
+	_hush = 0.0
 	said.clear()
 	_shown = ""
 	_message_left = 0.0
@@ -785,7 +794,7 @@ var _settings_from: String = ""
 var _setting_rows: Dictionary[String, Button] = {}
 const SETTING_NAMES: Dictionary[String, String] = {
 	"window_mode": "Window", "size": "Window size", "vsync": "VSync", "fps": "Frame rate limit",
-	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view", "talk": "The robot"}
+	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view", "talk": "P4.RR.0T"}
 
 
 func _menu_box() -> PanelContainer:
@@ -1079,6 +1088,12 @@ func _process(dt: float) -> void:
 		# A message that arrives while a new ship's name is up waits its turn.
 		if _christen_age >= CHRISTEN_TIME:
 			_said_clock += real
+			_hush = maxf(0.0, _hush - real)
+			if away:
+				# You've stepped off, so whatever he was in the middle of can wait.
+				_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w["how"] == "danger")
+				if _shown_how != "danger":
+					_message_left = minf(_message_left, 0.3)
 			_message_left = maxf(0.0, _message_left - real)
 			if _message_left <= 0.0:
 				_next_said()
