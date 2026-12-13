@@ -88,6 +88,34 @@ static func offset_to(flight_now: Flight, place: Vector2) -> Vector2:
 	return Vector2(place.x - flight_now.x, flight_now.height - place.y) * T.UNIT
 
 
+## The open sky's wrecks, by their number: each has a shape of her own, put together once and then moved about.
+const Wrecks := preload("res://wrecks.gd")
+var _wrecks: Dictionary[int, Node2D] = {}
+
+
+func _place_wrecks() -> void:
+	var seen: Dictionary[int, bool] = {}
+	if World.open:
+		for p: Dictionary in World.live:
+			var id: int = int(p["id"])
+			var at: Vector2 = offset_to(flight, p["at"])
+			if p.get("island", false) or absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
+				continue
+			seen[id] = true
+			if not _wrecks.has(id):
+				_wrecks[id] = Wrecks.view(p)
+				add_child(_wrecks[id])
+			var mine: bool = id == World.target
+			var off: float = 0.0 if mine else float(id)
+			_wrecks[id].visible = not (mine and hide_wreck)
+			_wrecks[id].position = at + Vector2(0, sin(_t * 0.7 + off) * 4.0)
+			_wrecks[id].rotation = sin(_t * 0.4 + off) * 0.02
+	for id: int in _wrecks.keys():
+		if not seen.has(id):
+			_wrecks[id].queue_free()
+			_wrecks.erase(id)
+
+
 ## Where the boiler's crate sits on the wreck (its bottom edge).
 static func boiler_spot(flight_now: Flight) -> Vector2:
 	if not World.is_wreck():
@@ -101,6 +129,7 @@ static func salvage_spot(flight_now: Flight, i: int) -> Vector2:
 
 
 func _draw() -> void:
+	_place_wrecks()
 	_draw_bolts()
 	_draw_strike()
 	_draw_next_far_away()
@@ -427,6 +456,8 @@ func _draw_wreck(island: bool = false) -> void:
 			WreckDeck._island = load("res://pictures/island.png")
 		draw_texture_rect(WreckDeck._island, WreckDeck.ISLAND_PICTURE, false)
 		return
+	if World.open:
+		return   # _place_wrecks has her.
 	if _wreck_picture == null and ResourceLoader.exists("res://pictures/wreck.png"):
 		_wreck_picture = load("res://pictures/wreck.png")
 	if _wreck_picture != null:

@@ -236,6 +236,9 @@ static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> 
 	var name: String = "the " + WRECK_NAMES[rng.randi() % WRECK_NAMES.size()]
 	var salvage: Array = []
 	var spots: Array[float] = [-150.0, -70.0, 10.0, 90.0]
+	# Further out they're bigger ships, with more left on them.
+	for k: int in rng.randi() % (2 + ring):
+		spots.append(spots[-1] + 80.0)
 	var room: bool = rng.randf() < 0.3 + 0.1 * float(ring)
 	for i: int in spots.size():
 		if i == 0 and room:

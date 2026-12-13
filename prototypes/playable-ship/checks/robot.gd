@@ -7754,6 +7754,8 @@ func _firstroom_check() -> void:
 	game.start_mark = Marks.BUILT
 	game._rng.seed = 5
 	game.new_voyage()
+	# No wrecks passing by, or she could tie up to one of those on the way.
+	game._random_wait = 99999.0
 	await wait(1.5)
 	var f: Flight = game.flight
 	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
@@ -7778,7 +7780,7 @@ func _firstroom_check() -> void:
 	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
 	say(room != null and await use_crate(room, "open"), "you cross over and cut the hold free")
 	await wait(0.5)
-	say(room.tag == "room:cargo:d" and Crate.is_packed(room.tag), "it comes loose, in a crate")
+	say(room.tag == "room:cargo:d" and Crate.is_packed(room.tag), "it comes loose, in a crate (%s, off %s)" % [room.tag, World.place()["name"]])
 	say(await carry_crate(room, Ship.DECK_LEFT + 60.0), "you carry it aboard")
 	await put_down()
 	await run_to(Ship.HELM.x, 20.0)
@@ -7940,6 +7942,53 @@ func _shipstats_check() -> void:
 	storm.rooms[storm.cells()[-1]] = "storm_b"
 	game.relayout(storm)
 	say(float(Flight.STATS["strike"]) >= 20.0, "a storm battery is ready for lightning")
+
+
+## Every wreck in the open sky has a shape of her own, the same each time, with space on deck for all that's aboard.
+func _wreckshapes_check() -> void:
+	const Wrecks := preload("res://wrecks.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.voyage_in_checks = true
+	await _in_built(0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var shapes: Dictionary = {}
+	var longest: Array[int] = [0, 0, 0, 0]
+	for i: int in 80:
+		var ring: int = i % 4
+		var w: Dictionary = game.OpenSky.make_random(62.0 + float(game.OpenSky.RINGS[ring]["across"][0]) + 10.0, 60.0, rng)
+		w["id"] = i + 100
+		var d: RefCounted = Wrecks.layout(w)
+		shapes[JSON.stringify(d.rooms.keys())] = true
+		longest[ring] = maxi(longest[ring], d.last() + 1)
+		if JSON.stringify(d.to_save()) != JSON.stringify(Wrecks.layout(w).to_save()):
+			say(false, "%s is the same each time" % w["name"])
+		for row: Array in w["salvage"]:
+			if float(row[1]) > Wrecks.deck_right(w) - 20.0:
+				say(false, "%s has space for everything on her" % w["name"])
+	say(shapes.size() >= 15, "80 wrecks come in %d shapes" % shapes.size())
+	say(longest[3] > longest[0], "and they're bigger further out (%s rooms long at most, ring by ring)" % [longest])
+	# One of each for a picture, then the last is boarded and walked end to end.
+	game.docked = false
+	var f: Flight = game.flight
+	f.x = 900.0
+	f.height = 78.0
+	game.World.live.clear()
+	for i: int in 4:
+		var w: Dictionary = game.OpenSky.make_random(900.0 + 400.0 * i, 78.0, rng)
+		w["at"] = Vector2(f.x + [-30.0, 22.0, -30.0, 22.0][i], f.height + [9.0, 9.0, -9.0, -9.0][i])
+		game.World.add_random_place(w)
+	game.zoom_fixed = 0.4
+	await wait(1.0)
+	say(game._view._wrecks.size() == 4, "each is drawn out in the sky (%d)" % game._view._wrecks.size())
+	await shot("wreck-shapes")
+
+
+func _demo_wreckshapes() -> void:
+	await _wreckshapes_check()
+	game.zoom_fixed = 0.0
+	await _demo_carryroom()
 
 
 func _demo_shipstats() -> void:

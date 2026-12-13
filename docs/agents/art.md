@@ -30,7 +30,7 @@ Steve approved the open-sky progression plan, and [its art section](../progressi
 - **Rooms:** 7 rooms, each in classes D to A, clean and damaged. Every room is one standard size, and every room
   has a doorway on each side and room for a ladder or hatch.
 - **Deck fittings:** 6 fittings (balloon, burner, scoop, propeller, hull plating, lightning rod), each in classes D to A.
-- **Wrecks:** damaged versions of the hull pieces, so wrecks can be different shapes.
+- **Wrecks:** a first set is done (2026-12-12): three holes, a snapped mast, a fallen balloon, broken rail, ropes, cloth and a bent propeller. The filter room has no damaged painting yet, so no wreck shows one.
 - **The city:** one screen with the dock, the board and the shipyard. Its name, Ember Reach, is the current build's and Steve may change it.
 - **Keeping the style from drifting:** one generation per room family (all four classes in one image), the same two style
   references every time, a magenta layout template, one locked master palette, damaged versions as edits of the clean

@@ -14,6 +14,7 @@ const BOW_RISE := 118.0
 const DARK := Color("2f1c25")
 
 var ship: Design
+var ruin: int = 0                  # Over 0 and she's a wreck: which damage she has.
 var front_z: int = 0               # How far forward the near rope, hoses and balloons are drawn.
 var left: float = 0.0              # Where her rooms end.
 var right: float = 0.0
@@ -144,7 +145,9 @@ func rebuild() -> void:
 	_hull()
 	_layer(_draw_rooms)
 	_rails()
-	_layer(_draw_front)
+	_layer(_draw_front if ruin == 0 else _draw_wreckage)
+	if ruin > 0:
+		modulate = Color(0.80, 0.81, 0.90)
 	_layers[-1].z_index = front_z
 
 
@@ -168,9 +171,13 @@ func propellers_at() -> Array[Vector2]:
 func _draw_back(n: Node2D) -> void:
 	var prop: Texture2D = part_picture("propeller")
 	var at: Array[Vector2] = propellers_at()
+	if ruin > 0:
+		prop = part_picture("wreck_propeller")
 	n.draw_texture(part_picture("rudder"), at[-1] + Vector2(-34.0, 26.0))
 	for p: Vector2 in at:
 		n.draw_texture(prop, p + Vector2(-84.0, -prop.get_height() * 0.5))
+	if ruin > 0:
+		_draw_fallen(n)
 	_draw_top(n, ship.first(), ship.last(), 0, left - 118.0, right + 128.0)
 	for line: int in range(-1, Design.HIGHEST - 1, -1):
 		var from: int = Design.NOWHERE.x
@@ -258,6 +265,9 @@ func _hull() -> void:
 
 ## Iron patches, wherever there's bare planking big enough. The same layout always gets the same ones.
 func _draw_plates(n: Node2D) -> void:
+	if ruin > 0:
+		_draw_holes(n)
+		return
 	var tex: Texture2D = part_picture("plate")
 	var spots: Array[Vector3] = [Vector3(left - 66.0, 92.0, -0.05), Vector3(right + 74.0, 84.0, 0.07)]
 	for y: int in range(1, Design.DEEPEST + 1):
@@ -278,7 +288,7 @@ func _draw_rooms(n: Node2D) -> void:
 	var bolts: Dictionary[Vector2i, bool] = {}
 	for c: Vector2i in ship.rooms:
 		var seen := Rect2(10, 20, 200, 174)
-		n.draw_texture_rect_region(picture("rooms/" + ship.rooms[c]), Rect2(Vector2(c) * CELL + seen.position, seen.size), seen)
+		n.draw_texture_rect_region(picture("rooms/" + ship.rooms[c] + ("_damaged" if ruin > 0 else "")), Rect2(Vector2(c) * CELL + seen.position, seen.size), seen)
 		posts[c] = true
 		posts[c + Vector2i.RIGHT] = true
 		beams[c] = true
@@ -295,6 +305,8 @@ func _draw_rooms(n: Node2D) -> void:
 		n.draw_texture_rect_region(wood, r, Rect2(posmod(k.x * 131 + k.y * 83, 280), 0, r.size.x, 36))
 	for k: Vector2i in bolts:
 		n.draw_texture_rect(part_picture("bolt"), Rect2(Vector2(k) * CELL + Vector2(-17, -7), Vector2(34, 34)), false)
+	if ruin > 0:
+		return
 	for c: Vector2i in ship.ladders():
 		n.draw_texture(part_picture("ladder"), Vector2(c) * CELL + Vector2(158, -12))
 
@@ -311,6 +323,66 @@ func _rails() -> void:
 		var y: float = ship.top(col) * CELL.y - 6.0
 		if y < -10.0:
 			_strip(PackedVector2Array([Vector2(col * CELL.x - 18.0, y), Vector2((col + 1) * CELL.x + 18.0, y)]), 24.0)
+
+
+# --- What's different about a wreck ---
+
+## Holes stove in her planking, wherever there's enough of it, and a few of the iron patches that held.
+func _draw_holes(n: Node2D) -> void:
+	var kinds: Array[String] = ["hole_wide", "hole_tall", "hole_boards", "plate"]
+	var spots: Array[Vector2] = [Vector2(left - 62.0, 84.0), Vector2(right + 88.0, 76.0)]
+	for y: int in range(1, Design.DEEPEST + 1):
+		for col: int in range(ship.first() - 1, ship.last() + 2):
+			if not ship.rooms.has(Vector2i(col, y)):
+				spots.append(Vector2((col + 0.5) * CELL.x, (y + 0.42) * CELL.y))
+	for i: int in spots.size():
+		var tex: Texture2D = part_picture(kinds[(ruin + i * 3) % kinds.size()])
+		var s: Vector2 = spots[i]
+		# A wide one won't fit in her ends, so try a narrower.
+		for other: String in ["hole_tall", "hole_boards", "plate"]:
+			if _fits(s, tex.get_size()):
+				break
+			tex = part_picture(other)
+		if _fits(s, tex.get_size()):
+			n.draw_texture(tex, s - tex.get_size() * 0.5)
+
+
+func _fits(mid: Vector2, wide: Vector2) -> bool:
+	for side: float in [-0.5, 0.5]:
+		var x: float = mid.x + wide.x * side
+		if x < keel[0].x or x > keel[-1].x or keel_y(x) < mid.y + wide.y * 0.5 + 10.0 or sheer(x) > mid.y - wide.y * 0.5 - 12.0:
+			return false
+	return true
+
+
+## Her mast, snapped, or her balloon in a heap, on her open deck. They stand behind whatever's been left there.
+func _draw_fallen(n: Node2D) -> void:
+	var open: Array[int] = []
+	for col: int in range(ship.first(), ship.last() + 1):
+		if ship.top(col) == 0:
+			open.append(col)
+	if open.is_empty():
+		return
+	var a: int = ruin % open.size()
+	var mast: Texture2D = part_picture("wreck_mast")
+	var bag: Texture2D = part_picture("wreck_balloon")
+	if ruin % 3 != 0:
+		n.draw_texture(mast, Vector2((open[a] + 0.5) * CELL.x - 40.0, -STAND - 16.0 - mast.get_height()))
+	if ruin % 3 != 1:
+		var b: int = open[(a + maxi(1, open.size() / 2)) % open.size()]
+		n.draw_texture(bag, Vector2((b + 0.5) * CELL.x - bag.get_width() * 0.5, -STAND - 8.0 - bag.get_height()))
+
+
+## In front: broken rail here and there, and what hangs over her side.
+func _draw_wreckage(n: Node2D) -> void:
+	var rail: Texture2D = part_picture("wreck_rail")
+	for col: int in range(ship.first(), ship.last() + 1):
+		if (ruin + col * 5) % 3 != 0:
+			n.draw_texture(rail, Vector2((col + 0.5) * CELL.x - rail.get_width() * 0.5, ship.top(col) * CELL.y - 4.0 - rail.get_height()))
+	var hung: Array[String] = ["wreck_ropes", "wreck_cloth"]
+	for i: int in 3:
+		var x: float = lerpf(left - 70.0, right + 60.0, fposmod(ruin * 0.37 + i * 0.41, 1.0))
+		n.draw_texture(part_picture(hung[(ruin + i) % 2]), Vector2(x - 40.0, sheer(x) + 2.0))
 
 
 ## The near rope, along open deck and every roof, then the balloons.

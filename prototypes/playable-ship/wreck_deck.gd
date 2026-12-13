@@ -13,6 +13,20 @@ const ISLAND_PICTURE := Rect2(-317.4, -162.2, 1004.6, 560.8)
 ## An island's top runs much further than a wreck's deck.
 const ISLAND_DECK_RIGHT := 630.0
 static var _island: Texture2D = null
+const Wrecks := preload("res://wrecks.gd")
+
+## The wreck this is, in the open sky: each has a shape of her own (wrecks.gd). Empty for the old one painting.
+var place: Dictionary = {}:
+	set(p):
+		place = p
+		if _view != null:
+			_view.queue_free()
+			_view = null
+		island = p.get("island", false)
+		if not p.is_empty() and not island:
+			_view = Wrecks.view(p)
+			add_child(_view)
+var _view: Node2D = null
 
 ## Whether this is an island rather than a wreck.
 var island: bool = false:
@@ -47,7 +61,9 @@ func _ready() -> void:
 
 ## Where her deck ends, on the far side from your ship.
 func deck_right() -> float:
-	return ISLAND_DECK_RIGHT if island else DECK_RIGHT
+	if island:
+		return ISLAND_DECK_RIGHT
+	return DECK_RIGHT if _view == null else Wrecks.deck_right(place)
 
 
 func _process(dt: float) -> void:
@@ -85,7 +101,7 @@ func _draw() -> void:
 		if _island == null:
 			_island = load("res://pictures/island.png")
 		draw_texture_rect(_island, ISLAND_PICTURE, false)
-	elif _picture != null:
+	elif _view == null and _picture != null:
 		draw_texture_rect(_picture, PICTURE, false)
 	if not docked:
 		return

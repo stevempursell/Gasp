@@ -1712,6 +1712,7 @@ func _grapple() -> void:
 	if grappled or not boarding or (World.detour < 0 and World.consumed.has(World.index)):
 		return
 	grappled = true
+	_wreck.place = World.place() if World.open else {}
 	_wreck.position = StormView.offset_to(flight, World.at()).rotated(-flight.lean)
 	_wreck.visible = true
 	_wreck.reset_physics_interpolation()
@@ -1758,7 +1759,7 @@ func _step_dock(dt: float) -> void:
 
 func _dock() -> void:
 	docked = true
-	_wreck.island = World.open and World.place().get("island", false)
+	_wreck.place = World.place() if World.open else {}
 	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + _wreck.deck_right() - Ship.DECK_RIGHT + 10.0, 930.0)

@@ -103,6 +103,10 @@ Rooms are heavy, and each one makes her a little slower and takes a little more 
 lift, you can't build the room in at all. So you go to the shipwright's yard, where you can move anything on her about,
 buy bigger balloons or more of them, add propellers to make up the speed, put a workbench or a telescope on deck, and pay to learn how to cut better rooms.
 
+No two wrecks are much alike. Each was a ship built of rooms like yours, so you see a little packet with three dead
+rooms, or a long hauler two rows deep with her mast snapped and her balloon in a heap on deck. The further from the
+city, the bigger they get and the more is left on them.
+
 Wrecks with no job turn up as you fly, somewhere ahead of you. You spot one by eye when you're close, or on the scope,
 and from much further off with a sonar room, whose ping tells you which way she lies and how long she has. She's
 sinking slowly the whole time, and in a few minutes she's gone into the storm with everything aboard her, so you decide
