@@ -11,6 +11,8 @@ what was uploaded where.
   the hull are two big dials at the bottom left.
 - **You can read how high you are.** The tube on the left has your height in feet at the top, counted from the bottom of the
   storm, so the number drops as you dive.
+- **The little Left, Right, Prop and Forge bars are gone.** They showed where your heat was going, but nothing on the
+  screen said so. P4.RR.0T still tells you when the forge or the boiler is taking heat the burners need.
 - **P4.RR.0T talks from a box with his face in it.** It only comes up while he's talking.
 - **What to do next is easier to follow.** It says what's up first, then what to do about it, beside the key to press.
 - **New lettering** all through the game, menus included.

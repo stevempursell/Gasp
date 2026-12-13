@@ -1392,10 +1392,8 @@ func _update_prompts() -> void:
 				hud.say("You're down in the second band. The currents run hotter here and the pockets hold more air, but the rough patches crowd closer.", 7.0)
 			elif band == 3:
 				hud.say("This is the third band, where the currents run white. Nothing above fills a tank this fast, and nothing above hits this hard.", 7.0)
-	# The pipes strip, on any ship with a forge or a boiler sharing the pipe with her burners.
-	hud.pipes_shown = Ship.HAS_BENCH and choice == ""
-	hud.pipes_have = [true, Ship.BAG_COUNT > 1, Ship.HAS_ENGINE, Ship.HAS_BENCH, flight.boiler_built]
-	if hud.pipes_shown and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
+	# On a ship with a forge or a boiler sharing the pipe with her burners, say so the first time they go short.
+	if Ship.HAS_BENCH and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
 		_tell("pipes_full", "The %s is taking heat the burners want. Shut its valve when we need to climb fast." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
 	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()

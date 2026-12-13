@@ -5642,8 +5642,7 @@ func _share_check() -> void:
 	await wait(1.0)
 	var shared: float = f.flow_left + f.flow_right
 	say(shared < alone - 1.0 and f.flow_workshop > 1.0, "with the forge working, the burners get less (%.1f, and the forge %.1f)" % [shared, f.flow_workshop])
-	say(f.branch_short[0] > 0.1 and f.branch_short[1] > 0.1, "and the strip marks both burners as going short (%.2f, %.2f)" % [f.branch_short[0], f.branch_short[1]])
-	say(game.hud.pipes_shown and game.hud.pipes_have[3], "the pipes strip is on screen with a column for the forge")
+	say(f.branch_short[0] > 0.1 and f.branch_short[1] > 0.1, "and both burners count as going short (%.2f, %.2f)" % [f.branch_short[0], f.branch_short[1]])
 	f.workshop_amount = 0.0
 	f.left = 2.0
 	f.right = 2.0
@@ -5652,7 +5651,6 @@ func _share_check() -> void:
 	game.start_mark = 1
 	game.restart()
 	await wait(0.3)
-	say(not game.hud.pipes_shown, "the First Gasp has nothing to share with, so no strip")
 	game.start_mark = 3
 	game.restart()
 
@@ -5738,7 +5736,7 @@ func _lightning_check() -> void:
 	say(not Flight.LIGHTNING, "the older checks still fly without lightning")
 
 
-## A picture of the pipes strip with the forge taking heat the burners want.
+## A picture of the screen with the forge taking heat the burners want.
 func _demo_share() -> void:
 	game.start_mark = 2
 	game.restart()
