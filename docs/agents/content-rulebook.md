@@ -22,6 +22,9 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   adding another. He mustn't be a nuisance, and he never leaves the ship.
 - **The big framed box is for character dialogue** (Steve's HUD picture, 2026-12-13), and none is written yet, so it's empty.
   P4.RR.0T doesn't use it. It should only be there while somebody's talking.
+- **How things work will probably be taught by characters talking, not by text on the HUD** (Steve, 2026-12-13: "I think the
+  'how things work' will end up as speech but from characters not just hud text"). Don't add new teaching text to the HUD.
+  The tips that only go in the logbook now (`_tell(...)` in `main.gd`) are the list of what the characters will need to cover.
 
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.
