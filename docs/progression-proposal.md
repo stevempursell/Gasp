@@ -17,7 +17,7 @@ The numbers here are guesses for Steve to play and change. Only the first job ha
 | Time | What happens | What the player learns |
 | --- | --- | --- |
 | 0 to 8 min | Arrive in the city. The shipwright sells you a two-room ship on credit and shows you how to cut a class D room loose. Her first job: a barge with a cargo hold still bolted to its deck. Dive for heat, climb to it and haul it alongside | The burner, diving for heat, climbing, the hand line |
-| 8 to 12 min | Cut the hold free, carry it aboard, cast off and choose where it goes on your ship. Fly home heavier than you left | Cutting a room free, building it in, that weight costs heat |
+| 8 to 12 min | Cut the hold free, which packs it in a crate. Carry the crate aboard and fly home heavier than you left. At the yard, unpack it and choose where it goes | Cutting a room free, that weight costs heat, unpacking it at the yard |
 | 12 to 24 min | More jobs, each a little deeper or further out. Goods and scrap fill the new hold. The next room you find may be more than the little balloon can lift | Oxygen, steering round storms, choosing what to carry |
 | 24 to 30 min | Back in the yard, a bigger balloon costs about as much as two or three jobs pay. With it there's lift for three or four more rooms | The yard, and that lift is what lets her grow |
 
@@ -30,8 +30,8 @@ There's one ship and it's yours for the whole voyage. She's a layout on a grid, 
 - **Rooms go anywhere that joins on:** beside a room, below one, or up on deck, where they stack into a tower. At most 11 long, 4 deep and 3 up for now. The bow, stern, keel, deck, rails and ladders shape themselves round the rooms.
 - **On deck or on a roof:** the wheelhouse and heat tank she can't do without, a workbench, a scoop reel, and things that are only for looks (telescope, funnel, lantern, crates, rope).
 - **Balloons hold her up.** Three sizes, as many as fit over her. What they lift against what she weighs is the limit on growing: past four fifths of it she flies lower, and she can't be built heavier than all of it.
-- **Out on a voyage** you can build in a room you've brought aboard, or swap one out for scrap, once you've cast off from the wreck.
-- **At the shipwright's yard** you can move any room, part or balloon, buy balloons and deck parts with crowns and scrap, sell them back for half, and learn to cut better classes of room.
+- **A room cut free is a crate (Steve, 2026-12-12).** You carry it like any other crate, with its name and class on the front, and it can't be unpacked until you're at a shipyard. You can bring home as many as your hold takes.
+- **At the shipwright's yard** you unpack the rooms you brought home and choose where they go, and you can move any room, part or balloon, buy balloons and deck parts with crowns and scrap, sell them back for half, and learn to cut better classes of room.
 
 **What happened to the fixed ships.** The First Gasp, the Second Wind and the Pneuma Horizon are still in the code so older saves load, but new voyages don't use them, and jobs for ship plans don't come up. The 10 or so random-drop hulls are dropped.
 

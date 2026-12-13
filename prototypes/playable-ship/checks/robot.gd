@@ -6140,7 +6140,9 @@ func _demo_loopfilm() -> void:
 	hold("left", false)
 	await put_down()
 	await wait(1.0)
-	await use_crate(room, "open")
+	game.at_city = true
+	game._on_sealed(room)
+	game.at_city = false
 	await wait(3.0)
 	game.hud.yard.pick = 1
 	await tap("jump")
@@ -6301,6 +6303,12 @@ func _demo_rooms() -> void:
 	var weight_was: float = f.extra_weight()
 	await use_crate(room, "open")
 	await wait(0.5)
+	say((game.hud.yard == null or not game.hud.yard.visible) and not room.gone() and game.hud._message.contains("shipyard"), "it won't unpack out here, only at a shipyard (%s)" % game.hud._message)
+	# At a shipyard it will.
+	game.at_city = true
+	game._on_sealed(room)
+	game.at_city = false
+	await wait(0.5)
 	say(game.hud.yard != null and game.hud.yard.visible and game.hud.yard.rows.size() == 3, "the fitting menu opened with the three bays")
 	await shot("fit-menu")
 	game.hud.yard.pick = 1
@@ -6310,7 +6318,7 @@ func _demo_rooms() -> void:
 	say(not is_instance_valid(room) or not game.crates.has(room), "its crate is gone")
 	say(Jobs.missing(f, "first_room") == "", "the job has what it asked for")
 	await shot("fitted")
-	say(f.extra_weight() > weight_was + 1.0, "the hold weighs her down a little (%.1f to %.1f)" % [weight_was, f.extra_weight()])
+	say(absf(f.extra_weight() - weight_was) < 0.8, "the hold weighs the same built in as it did in its crate (%.1f to %.1f)" % [weight_was, f.extra_weight()])
 	# The stores board hangs in the hold now, so that's where you check them.
 	var board: Rect2 = game.ship.stores_spot()
 	say(Ship.ROOM_SLOTS[1].has_point(board.get_center()), "the stores board hangs in the hold (%s)" % board)
@@ -7613,19 +7621,25 @@ func _builder_check() -> void:
 	game._on_sealed(hold_room)
 	await wait(0.3)
 	var screen: Control = game.hud.fitter
-	say(screen != null and screen.visible and not screen.yard, "using the room opens the building screen")
+	say(Crate.is_packed(hold_room.tag) and hold_room.size.x < 80.0 and hold_room.mass > 4.0, "a cut room is a crate, as heavy as what's in it (%.1f)" % hold_room.mass)
+	say(screen != null and screen.visible and screen.hand.get("id", "") == "cargo_d", "unpacking the crate at the yard opens the building screen")
 	say(screen.spots.size() >= 6, "with places all round her to put it (%d)" % screen.spots.size())
 	await shot("built-fit")
 	# Back out: nothing has changed.
 	await tap("grab")
 	await wait(0.2)
-	say(not screen.visible and f.rooms.size() == 2 and not hold_room.gone(), "backing out leaves the room and the ship as they were")
+	say(screen.visible and screen.hand.is_empty() and screen.crated.size() == 1, "backing out puts the room in its crate again")
+	say(screen.spots.any(func(p: Dictionary) -> bool: return p["do"] == "unpack"), "and the crate's on the shelf")
+	await shot("built-crate-shelf")
+	await tap("grab")
+	await wait(0.2)
+	say(not screen.visible and f.rooms.size() == 2 and not hold_room.gone(), "leaving changes nothing")
 	game._on_sealed(hold_room)
 	await wait(0.2)
 	var crate_at: Vector2 = game.player.position
 	var want: int = -1
 	for k: int in screen.spots.size():
-		if screen.spots[k]["at"] == Vector2i(0, 1):
+		if screen.spots[k].get("at") == Vector2i(0, 1):
 			want = k
 	say(want >= 0, "you can put it under the boiler room")
 	var click := InputEventMouseButton.new()
@@ -7633,21 +7647,35 @@ func _builder_check() -> void:
 	click.pressed = true
 	click.position = (screen.spots[want]["rect"] as Rect2).get_center()
 	screen.take(click)
+	screen.pick = _spot(screen, "done")
+	screen.choose()
 	await wait(0.6)
 	say(Built.design.rooms.get(Vector2i(0, 1), "") == "cargo_d" and f.rooms.size() == 3, "a click builds it in there")
 	say(not is_instance_valid(hold_room) or hold_room.gone(), "and the loose one is gone")
 	say(game.player.position.distance_to(crate_at) < 4.0, "you're still standing where you were")
 	say(Ship.HOLD.end.y > 190.0 and Ship.LADDERS.size() == 2, "she has a second floor down, and a ladder to it")
 	# Too much for a small balloon.
-	screen.crowns = 0
-	game.hud.show_fitter(Built.design, "boiler_a")
-	var tried: bool = false
+	var heavy: Array[String] = ["boiler_a", "cargo_d"]
+	game.hud.show_fitter(Built.design, heavy, "boiler_a")
 	for k: int in screen.spots.size():
-		if not screen.spots[k].get("swap", false) and not tried:
-			tried = true
+		if screen.spots[k]["do"] == "room" and not screen.spots[k].get("swap", false):
 			screen.pick = k
-			screen.choose()
-	say(tried and screen.visible and screen.note.contains("lift"), "she won't take more than her balloon can lift (%s)" % screen.note)
+			break
+	screen.choose()
+	screen.pick = _spot(screen, "done")
+	screen.choose()
+	say(screen.visible and screen.note.contains("lift"), "she won't take more than her balloon can lift (%s)" % screen.note)
+	# A room can change places with one she has, and the old one breaks up for scrap, even when it's the same kind.
+	game.hud.show_fitter(Built.design, heavy, "cargo_d")
+	for k: int in screen.spots.size():
+		if screen.spots[k].get("swap", false) and screen.spots[k]["at"] == Vector2i(0, 1):
+			screen.pick = k
+	screen.choose()
+	say(screen.hand.get("swapped", false) and screen.hand["id"] == "cargo_d", "putting a room where one is hands you the old one")
+	screen.pick = _spot(screen, "off")
+	screen.choose()
+	var bill: Dictionary = screen.bill_for(screen.base)
+	say(int(bill["scrap"]) == -2 and bill["unpacked"] == ["cargo_d"], "and it breaks up into scrap (%s)" % bill)
 	game.hud.close_fitter()
 	# The yard.
 	f.money = 400
@@ -7661,7 +7689,7 @@ func _builder_check() -> void:
 	game._on_yard("ship")
 	await wait(0.2)
 	await shot("built-yard-shelf")
-	say(screen.visible and screen.yard, "working on her opens the building screen at the yard")
+	say(screen.visible and screen.hand.is_empty(), "working on her opens the building screen at the yard")
 	# Take the small balloon down, sell it, and hang a bigger one.
 	screen.pick = _spot(screen, "take_balloon")
 	screen.choose()
@@ -7750,21 +7778,22 @@ func _firstroom_check() -> void:
 	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
 	say(room != null and await use_crate(room, "open"), "you cross over and cut the hold free")
 	await wait(0.5)
-	say(room.tag == "room:cargo:d", "it comes loose")
-	say(await carry_crate(room, Ship.LINE_AT.x - 10.0), "you carry it aboard")
+	say(room.tag == "room:cargo:d" and Crate.is_packed(room.tag), "it comes loose, in a crate")
+	say(await carry_crate(room, Ship.DECK_LEFT + 60.0), "you carry it aboard")
 	await put_down()
 	await run_to(Ship.HELM.x, 20.0)
 	game._cast_off()
 	await wait(1.0)
 	say(not game.docked, "you cast off")
-	say(await use_crate(room, "open"), "hold the key on it")
+	await wait(3.0)
+	say(await use_crate(room, "open"), "hold the key on the crate")
 	await wait(0.3)
-	say(game.hud.fitter != null and game.hud.fitter.visible, "and the building screen opens")
-	await shot("firstroom-fit")
-	await tap("jump")
-	await wait(0.8)
-	say(Built.design.rooms.size() == 3 and f.rooms.size() == 3, "she has a hold now")
-	say(Jobs.missing(f, "first_room") == "", "which is what the job asked for")
+	say((game.hud.fitter == null or not game.hud.fitter.visible) and game.hud._message.contains("shipyard"), "it can't be unpacked out here (%s)" % game.hud._message)
+	var flips: int = 0
+	for k: int in 60:
+		await wait(0.05)
+		flips += 1 if World.target != 0 else 0
+	say(flips == 0, "the beacon's turned for home, and stays there beside the wreck")
 	began = _time
 	var close: bool = false
 	for trip: int in 4:
@@ -7783,12 +7812,22 @@ func _firstroom_check() -> void:
 			await wait(0.1)
 		if close:
 			break
-	say(close, "with the hold aboard, she flies home to the city (%.0fs, tank %.0f, %.0f, %.0f)" % [_time - began, f.tank, f.x, f.height])
+	say(close, "with the crate aboard, she flies home to the city (%.0fs, tank %.0f, %.0f, %.0f)" % [_time - began, f.tank, f.x, f.height])
 	if close:
 		await put_down()
 		if await take("line"):
 			await until(func() -> bool: return game.docked, 30.0)
 		say(game.docked and game.at_city, "and ties up there")
+		say(Jobs.missing(f, "first_room") != "" and not room.gone(), "the crate's still aboard")
+		say(await use_crate(room, "open"), "hold the key on it at the yard")
+		await wait(0.3)
+		say(game.hud.fitter != null and game.hud.fitter.visible, "and the building screen opens")
+		await shot("firstroom-fit")
+		await tap("jump")
+		game.hud.fitter.pick = _spot(game.hud.fitter, "done")
+		game.hud.fitter.choose()
+		await wait(0.8)
+		say(Built.design.rooms.size() == 3 and f.rooms.size() == 3, "she has a hold now")
 		var money: int = f.money
 		say(Jobs.state(f, "first_room") == Jobs.TAKEN and Jobs.hand_in(f, "first_room") and f.money > money, "the job's handed in and paid (%d crowns)" % f.money)
 	let_go()
@@ -7827,3 +7866,38 @@ func _demo_built() -> void:
 			var img: Image = get_viewport().get_texture().get_image()
 			img.save_png("user://built_%d_%s.png" % [which, "near" if z > 1.0 else "far"])
 	print("saved to ", ProjectSettings.globalize_path("user://"))
+
+
+## Pictures of the first job's room being carried across from the barge and along the deck.
+func _demo_carryroom() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	await wait(1.0)
+	Jobs.take(game.flight, "first_room")
+	game.hud.job_taken.emit("first_room")
+	await run_to(Ship.HELM.x - 20.0, 20.0)
+	game._cast_off()
+	await wait(0.5)
+	await _beside_wreck()
+	await fly_to_wreck(120.0)
+	say(await _dock_wreck(), "alongside")
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	say(room != null and await use_crate(room, "open"), "cut free")
+	await wait(0.5)
+	say(await pick_up(room), "picked up")
+	game.zoom_fixed = 2.0
+	await wait(6.0)
+	await shot("on-the-wreck")
+	for stop: Array in [[Ship.DECK_RIGHT + 60.0, "crossing"], [Ship.DECK_RIGHT - 60.0, "aboard"]]:
+		hold("left", true)
+		await until(func() -> bool: return game.player.position.x < float(stop[0]), 8.0)
+		await shot(stop[1])
+	let_go()
+	say(game.player.held == room, "still carrying it")

@@ -2604,7 +2604,7 @@ var fitter: Fitter = null
 signal ship_changed(layout: RefCounted, bill: Dictionary)
 
 
-func show_fitter(design: RefCounted, room: String = "") -> void:
+func show_fitter(design: RefCounted, crated: Array[String] = [], room: String = "") -> void:
 	if fitter == null:
 		fitter = Fitter.new()
 		add_child(fitter)
@@ -2617,7 +2617,7 @@ func show_fitter(design: RefCounted, room: String = "") -> void:
 	fitter.scrap = flight.stores.count["scrap"]
 	fitter.ok_word = word_for("jump")
 	fitter.back_word = word_for("grab")
-	fitter.open(design, room)
+	fitter.open(design, crated, room)
 	get_tree().paused = true
 
 

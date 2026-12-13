@@ -22,7 +22,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | # | What | State |
 |---|---|---|
 | M1 | A ship worked out from any layout: floors, ladders, walls, weight, air, weather, docking | done (2026-12-12), check "built" |
-| M2 | Build a room in anywhere; the yard for moving things, balloons, deck parts and cutting lessons | done (2026-12-12), check "builder" |
+| M2 | Cut rooms come home as crates and are unpacked at the yard, anywhere on her; the yard for moving things, balloons, deck parts and cutting lessons | done (2026-12-12), check "builder" |
 | M3 | New voyages start in the two-room ship; the first job flown for real and home | done (2026-12-12), check "firstroom" |
 | M4 | Prices, lift and weights played and tuned, so the next room always feels close | open |
 | M5 | Wrecks in different shapes, laid out from the same pieces | open |

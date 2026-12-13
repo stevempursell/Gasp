@@ -135,6 +135,19 @@ static func missing(f: Flight, key: String) -> String:
 	return " and ".join(bits)
 
 
+## Whether there's still something out there to bring back for a job. A room you've got crated aboard is only waiting
+## for the yard, so the beacon can turn for home.
+static func to_fetch(f: Flight, key: String) -> bool:
+	if missing(f, key) == "":
+		return false
+	var j: Dictionary = job(key)
+	if j.get("type", "") == "module":
+		for t: String in aboard:
+			if t.begins_with("room:%s:" % String(j["room"][0])):
+				return false
+	return true
+
+
 ## Whether a room of that kind is fitted below deck, of any class.
 static func has_room(f: Flight, room: String) -> bool:
 	for r: Dictionary in f.rooms:

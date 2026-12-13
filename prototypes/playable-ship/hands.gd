@@ -364,7 +364,7 @@ func action_words(t: Thing) -> String:
 			if pressing != null and pressing.same(t) and press_time > 0.08:
 				if t.crate != null and t.crate.tag.begins_with("fixed-"):
 					return "Cutting"
-				return "Reading" if t.crate != null and t.crate.tag != "" else "Unpacking"
+				return "Reading" if t.crate != null and t.crate.tag != "" and not (city_docked and Crate.is_packed(t.crate.tag)) else "Unpacking"
 			if t.crate != null and t.crate.tag.begins_with("fixed-"):
 				return "Bolted down"
 			return "Pick up"
@@ -382,7 +382,9 @@ func hold_words(t: Thing) -> String:
 			if t.crate != null and t.crate.tag.begins_with("fixed-"):
 				return "Hold: cut it free"
 			if t.crate != null and t.crate.tag.begins_with("room:"):
-				return "Hold: install it"
+				if Crate.is_packed(t.crate.tag) and not city_docked:
+					return "Only a shipyard can unpack it"
+				return "Hold: unpack it" if Crate.is_packed(t.crate.tag) else "Hold: install it"
 			if t.crate != null and t.crate.tag != "":
 				return "Hold: read the label"
 			return "Hold: unpack"

@@ -11,28 +11,28 @@ const CLASSES: Array[String] = ["d", "c", "b", "a"]
 ## Each room: what it's called, what you do there, what a better class gives, and how heavy each class is (on the
 ## same scale as the cargo). "scrap" is what each class gives back when it's swapped out or its ship broken up.
 const ROOMS: Dictionary[String, Dictionary] = {
-	"boiler": {"name": "Boiler room", "does": "It keeps her warm from the heat tank.", "better": "A better one burns less heat.",
+	"boiler": {"name": "Boiler room", "label": "BOILER", "does": "It keeps her warm from the heat tank.", "better": "A better one burns less heat.",
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
-	"cargo": {"name": "Cargo hold", "does": "Your cargo rides down here out of the wind, where nothing goes over the side.", "better": "A better one holds more.",
+	"cargo": {"name": "Cargo hold", "label": "HOLD", "does": "Your cargo rides down here out of the wind, where nothing goes over the side.", "better": "A better one holds more.",
 		"weight": [4.0, 5.0, 6.0, 7.0], "scrap": [2, 3, 5, 8], "space": [5.0, 7.0, 9.0, 12.0]},
-	"map": {"name": "Map room", "does": "Its chart shows wrecks further out, and marks the modules you've seen.", "better": "A better one sees further.",
+	"map": {"name": "Map room", "label": "MAPS", "does": "Its chart shows wrecks further out, and marks the modules you've seen.", "better": "A better one sees further.",
 		"weight": [2.0, 2.5, 3.0, 3.5], "scrap": [1, 2, 4, 6]},
-	"sonar": {"name": "Sonar room", "does": "It pings for wrecks and pockets of gas.", "better": "A better one hears further, and finds rarer wrecks.",
+	"sonar": {"name": "Sonar room", "label": "SONAR", "does": "It pings for wrecks and pockets of gas.", "better": "A better one hears further, and finds rarer wrecks.",
 		"weight": [3.0, 3.5, 4.0, 4.5], "scrap": [1, 2, 4, 6]},
 	# "heat", "air", "foul" and "ember" are how much more of each she holds with it. A class C one adds a foul air
 	# tank, and a class B one an ember gas tank too. "glass" is where each small tank's sight glass is in the room's
 	# picture, in its pixels, so the level can be drawn in it.
-	"tank": {"name": "Tank room", "does": "It holds extra heat and oxygen. A class C one has a tank for foul air as well, and a class B one another for ember gas.", "better": "A better one holds more, and more kinds of gas.",
+	"tank": {"name": "Tank room", "label": "TANKS", "does": "It holds extra heat and oxygen. A class C one has a tank for foul air as well, and a class B one another for ember gas.", "better": "A better one holds more, and more kinds of gas.",
 		"weight": [7.0, 8.0, 9.0, 10.0], "scrap": [2, 4, 6, 9],
 		"heat": [20.0, 30.0, 45.0, 60.0], "air": [60.0, 90.0, 120.0, 180.0], "foul": [0.0, 40.0, 40.0, 60.0], "ember": [0.0, 0.0, 40.0, 60.0],
 		"glass": [{}, {"foul": Rect2(165, 105, 5, 51)}, {"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 101, 7, 55)},
 			{"foul": Rect2(133, 101, 7, 55), "ember": Rect2(170, 102, 7, 53)}]},
-	"forge": {"name": "Forge", "does": "It turns scrap into repair parts.", "better": "A better one is quicker, and knows more.",
+	"forge": {"name": "Forge", "label": "FORGE", "does": "It turns scrap into repair parts.", "better": "A better one is quicker, and knows more.",
 		"weight": [6.0, 7.0, 8.0, 9.0], "scrap": [2, 3, 5, 8]},
-	"storm": {"name": "Storm battery", "does": "It stores lightning from the rod on deck as heat.", "better": "A better one holds more.",
+	"storm": {"name": "Storm battery", "label": "STORM", "does": "It stores lightning from the rod on deck as heat.", "better": "A better one holds more.",
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8]},
 	# "rate" is how much foul air it scrubs a second, out of the foul air tank and into the oxygen tank as good air.
-	"filter": {"name": "Filter room", "does": "It scrubs the foul air from its tank into good air for your oxygen, burning a little heat to do it.", "better": "A better one scrubs faster.",
+	"filter": {"name": "Filter room", "label": "FILTER", "does": "It scrubs the foul air from its tank into good air for your oxygen, burning a little heat to do it.", "better": "A better one scrubs faster.",
 		"weight": [5.0, 6.0, 7.0, 8.0], "scrap": [2, 3, 5, 8], "rate": [0.5, 0.8, 1.2, 1.7]},
 }
 

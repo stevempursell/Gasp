@@ -1,6 +1,6 @@
 extends Control
-## The building screen. It comes up in two ways: with a room you've brought aboard in hand, to choose where on her it
-## goes, and at the shipwright's yard, where you can move anything about and buy balloons and things for the deck.
+## The building screen, at the shipwright's yard. The rooms you've brought home in crates are on the shelf to unpack, you
+## can move anything on her about, and buy balloons and things for the deck.
 ## Whatever you point at is tried on her straight away, so you see the hull close round it first. Nothing really
 ## changes until you're done. The game stops behind it.
 
@@ -21,7 +21,6 @@ const RED := Color("e8907a")
 const GREEN := Color("b8e6b0")
 const SHELF := 178.0
 
-var yard: bool = false
 var crowns: int = 0
 var scrap: int = 0
 var ok_word: String = "Enter"
@@ -29,7 +28,10 @@ var back_word: String = "Esc"
 var note: String = ""
 var was: RefCounted            # Her layout when you came in.
 var base: RefCounted           # Her layout now, without what's in your hand.
-var hand: Dictionary = {}      # {"what": "room", "part" or "balloon", "id", "new": just off the shelf}.
+var hand: Dictionary = {}      # {"what": "room", "part" or "balloon", "id", "new": just off the shelf, "crate": out of its crate}.
+var crated: Array[String] = []  # The rooms still in their crates.
+var _brought: Array[String] = []
+var _crated_before: Array[String] = []
 var spots: Array[Dictionary] = []   # What you can choose now: {"rect", "do", ...}.
 var pick: int = 0
 var _before: Dictionary = {}   # Her layout before you picked up what's in your hand.
@@ -53,17 +55,21 @@ func _ready() -> void:
 	_over.draw.connect(_draw_over)
 
 
-## With "room" (such as "cargo_d") you're placing that one room. Without, you're at the yard.
-func open(design: RefCounted, room: String = "") -> void:
+## "rooms" are the ones waiting in their crates, such as ["cargo_d"]. With "room", that one's unpacked straight away.
+func open(design: RefCounted, rooms: Array[String] = [], room: String = "") -> void:
 	was = Design.new()
 	was.become(design.copy())
 	base = Design.new()
 	base.become(design.copy())
-	yard = room == ""
-	hand = {} if yard else {"what": "room", "id": room, "new": true}
+	_brought = rooms.duplicate()
+	crated = rooms.duplicate()
+	hand = {}
 	note = ""
 	visible = true
-	_changed(0)
+	if room in crated:
+		_unpack(room)
+	else:
+		_changed(0)
 
 
 func _process(delta: float) -> void:
@@ -106,7 +112,7 @@ func _place() -> void:
 		b = b.merge(Rect2(_view.left - CELL.x, 0, _view.right - _view.left + CELL.x * 2.0, minf(_view.deep + CELL.y, (Design.DEEPEST + 1) * CELL.y)))
 		if hand["what"] == "balloon":
 			b = b.merge(Rect2(b.position.x, b.position.y - 260.0, b.size.x, 10.0))
-	var space := Rect2(30, 92, size.x - 60.0, size.y - 92.0 - (SHELF if yard else 92.0) - 20.0)
+	var space := Rect2(30, 92, size.x - 60.0, size.y - 92.0 - SHELF - 20.0)
 	var z: float = minf(0.75, minf(space.size.x / b.size.x, space.size.y / b.size.y))
 	_view.scale = Vector2.ONE * z
 	_view.position = space.get_center() - b.get_center() * z
@@ -133,10 +139,9 @@ func _find_spots() -> void:
 					var c := Vector2i(x, y)
 					if base.no_room(c) == "":
 						spots.append({"rect": _cell(c), "do": "room", "at": c})
-			# Out on a voyage a new room can go in place of one she has.
-			if not yard:
-				for c: Vector2i in base.cells():
-					spots.append({"rect": _cell(c), "do": "room", "at": c, "swap": true})
+			# Or it can change places with one she has, which is in your hand then.
+			for c: Vector2i in base.cells():
+				spots.append({"rect": _cell(c), "do": "room", "at": c, "swap": true})
 		"part":
 			for col: int in range(base.first(), base.last() + 1):
 				if not base.parts.has(col):
@@ -156,8 +161,7 @@ func _find_spots() -> void:
 				spots.append({"rect": _over_column(col), "do": "take_part", "at": col})
 			for i: int in base.balloons.size():
 				spots.append({"rect": _on_screen(_view.balloon_rect(base.balloons[i]["size"], base.balloons[i]["at"])), "do": "take_balloon", "at": i})
-	if yard:
-		_find_shelf()
+	_find_shelf()
 
 
 func _find_shelf() -> void:
@@ -166,18 +170,20 @@ func _find_shelf() -> void:
 		if not String(hand["id"]) in Design.MUST_HAVE:
 			spots.append({"rect": end, "do": "off"})
 		return
-	for id: String in _for_sale():
-		spots.append({"rect": _card(id), "do": "buy", "id": id})
+	var all: Array[String] = _on_shelf()
+	for i: int in all.size():
+		spots.append({"rect": _card(i), "do": "unpack" if i < crated.size() else "buy", "id": all[i]})
 	spots.append({"rect": end, "do": "done"})
 
 
-func _card(id: String) -> Rect2:
-	var wide: float = minf(132.0, (size.x - 240.0) / maxf(1.0, _for_sale().size()))
-	return Rect2(24.0 + wide * _for_sale().find(id), size.y - SHELF + 34.0, wide - 8.0, 106)
+func _card(i: int) -> Rect2:
+	var wide: float = minf(132.0, (size.x - 240.0) / maxf(1.0, _on_shelf().size()))
+	return Rect2(24.0 + wide * i, size.y - SHELF + 34.0, wide - 8.0, 106)
 
 
-func _for_sale() -> Array[String]:
-	var out: Array[String] = []
+## The crates you brought come first, then what the yard sells.
+func _on_shelf() -> Array[String]:
+	var out: Array[String] = crated.duplicate()
 	for id: String in Design.PRICES:
 		out.append(id)
 	return out
@@ -227,8 +233,11 @@ func _try() -> void:
 
 ## What you'd pay for how she is now, or get back for what's come off. Rooms that come off are broken up for scrap.
 func bill_for(d: RefCounted) -> Dictionary:
-	var out: Dictionary = {"crowns": 0, "scrap": 0}
+	var out: Dictionary = {"crowns": 0, "scrap": 0, "unpacked": _unpacked()}
 	var count: Dictionary = {}
+	# A room out of a crate was yours already, so breaking one up gives its scrap whichever it was.
+	for id: String in out["unpacked"]:
+		count[id] = int(count.get(id, 0)) - 1
 	for pair: Array in [[was, -1], [d, 1]]:
 		for id: String in (pair[0].rooms.values() + pair[0].parts.values()):
 			count[id] = int(count.get(id, 0)) + int(pair[1])
@@ -242,6 +251,14 @@ func bill_for(d: RefCounted) -> Dictionary:
 		elif Design.PRICES.has(id):
 			out["crowns"] += n * int(Design.PRICES[id][0]) if n > 0 else floori(n * int(Design.PRICES[id][0]) * 0.5)
 			out["scrap"] += n * int(Design.PRICES[id][1]) if n > 0 else 0
+	return out
+
+
+## The rooms that have come out of their crates.
+func _unpacked() -> Array[String]:
+	var out: Array[String] = _brought.duplicate()
+	for id: String in crated:
+		out.erase(id)
 	return out
 
 
@@ -262,15 +279,18 @@ func choose() -> void:
 			if d == null:
 				note = "There'd be nowhere left on deck for everything that stands there."
 				return
-			if not yard:
-				note = _wrong(d)
-				if note == "":
-					finished.emit(d, bill_for(d))
+			if s.get("swap", false):
+				hand = {"what": "room", "id": base.rooms[s["at"]], "new": false, "swapped": true}
+				base = d
+				_changed()
 				return
 			base = d
 			hand = {}
 			_changed(spots.size())
 		"off":
+			if hand.get("new", false):
+				_put_back()
+				return
 			var d: RefCounted = Design.new()
 			d.become(base.copy())
 			if not d.settle():
@@ -295,6 +315,8 @@ func choose() -> void:
 			_changed()
 		"buy":
 			_buy(String(s["id"]))
+		"unpack":
+			_unpack(String(s["id"]))
 		"done":
 			note = _wrong(base)
 			var b: Dictionary = bill_for(base)
@@ -306,7 +328,16 @@ func choose() -> void:
 
 func _take(what: String, id: String, bought: bool = false) -> void:
 	_before = base.copy()
+	_crated_before = crated.duplicate()
 	hand = {"what": what, "id": id, "new": bought}
+
+
+## Opens a crate, and the room's in your hand.
+func _unpack(id: String) -> void:
+	_take("room", id, true)
+	hand["crate"] = true
+	crated.erase(id)
+	_changed()
 
 
 func _buy(id: String) -> void:
@@ -327,6 +358,7 @@ func _buy(id: String) -> void:
 
 func _put_back(keep_note: bool = false) -> void:
 	base.become(_before)
+	crated = _crated_before.duplicate()
 	hand = {}
 	if not keep_note:
 		note = ""
@@ -362,7 +394,7 @@ func take(event: InputEvent) -> void:
 
 
 func _back() -> void:
-	if yard and not hand.is_empty():
+	if not hand.is_empty():
 		_put_back()
 	else:
 		closed.emit()
@@ -422,7 +454,7 @@ func _about() -> String:
 		"room":
 			if s.get("swap", false):
 				var old: String = base.rooms[s["at"]]
-				return "Swap it for the %s, which breaks up into %d scrap." % [Modules.named(old.get_slice("_", 0), old.get_slice("_", 1)), Modules.scrap_of(old.get_slice("_", 0), old.get_slice("_", 1))]
+				return "Change it for the %s here, which you can then put somewhere else or break up." % Modules.named(old.get_slice("_", 0), old.get_slice("_", 1))
 			return "Build it on here."
 		"part":
 			return "Stand it here."
@@ -437,7 +469,12 @@ func _about() -> String:
 			return "%s. Pick it up to move it or sell it." % _name(base.balloons[s["at"]]["size"])
 		"buy":
 			return "%s, for %s. %s" % [_name(s["id"]), _price(s["id"]), Design.WORTH.get(s["id"], "It's only for looks.")]
+		"unpack":
+			var r: String = s["id"]
+			return "The %s you brought home. Unpack it and choose where it goes. %s" % [Modules.named(r.get_slice("_", 0), r.get_slice("_", 1)), Modules.info(r.get_slice("_", 0))["does"]]
 		"off":
+			if hand.get("crate", false):
+				return "Leave it in its crate for now."
 			if hand.get("new", false):
 				return "Put it back on the shelf."
 			return "Take it off her. %s" % ("The room breaks up into scrap." if hand["what"] == "room" else "The yard gives you half what it cost.")
@@ -449,13 +486,13 @@ func _about() -> String:
 func _draw_over() -> void:
 	if not visible or base == null:
 		return
-	var title: String = "Shipwright's yard" if yard else "Where should the %s go?" % Modules.named(String(hand["id"]).get_slice("_", 0), String(hand["id"]).get_slice("_", 1))
+	var title: String = "Shipwright's yard" if hand.get("what", "") != "room" else "Where should the %s go?" % Modules.named(String(hand["id"]).get_slice("_", 0), String(hand["id"]).get_slice("_", 1))
 	_words(title, Vector2(28, 14), 26, GOLD)
 	_words(_about(), Vector2(28, 50), 17, RED if note != "" else PAPER, size.x - 360.0)
 	_draw_weight(Vector2(size.x - 300.0, 20))
 	for i: int in spots.size():
 		var s: Dictionary = spots[i]
-		if s["do"] in ["buy", "done", "off"]:
+		if s["do"] in ["buy", "unpack", "done", "off"]:
 			continue
 		var r: Rect2 = (s["rect"] as Rect2).grow(-2.0)
 		if s["do"] == "balloon":
@@ -466,10 +503,7 @@ func _draw_over() -> void:
 		elif not hand.is_empty() and not s.get("swap", false):
 			_over.draw_rect(r, Color(GOLD, 0.10))
 			_over.draw_rect(r, Color(GOLD, 0.55), false, 2.0)
-	if yard:
-		_draw_shelf()
-	else:
-		_words("%s: build it here     %s: not now" % [ok_word, back_word], Vector2(28, size.y - 44.0), 16, PAPER)
+	_draw_shelf()
 
 
 ## What she weighs against what her balloons lift.
@@ -504,30 +538,34 @@ func _draw_shelf() -> void:
 	_words("You'll have %d crowns and %d scrap left." % [left_c, left_s], Vector2(30, size.y - SHELF + 10.0), 15, PAPER)
 	_words("%s: %s     %s: %s" % [ok_word, "pick up" if hand.is_empty() else "put down", back_word, "leave her as she was" if hand.is_empty() else "put it back"], Vector2(size.x - 430.0, size.y - SHELF + 10.0), 15, Color(PAPER, 0.8), 400.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not hand.is_empty():
-		for id: String in _for_sale():
-			_draw_card(id, _card(id), 0.35)
+		var shelf: Array[String] = _on_shelf()
+		for i: int in shelf.size():
+			_draw_card(shelf[i], _card(i), 0.35)
 	for i: int in spots.size():
 		var s: Dictionary = spots[i]
 		var r: Rect2 = s["rect"]
-		if not s["do"] in ["buy", "done", "off"]:
+		if not s["do"] in ["buy", "unpack", "done", "off"]:
 			continue
 		if i == pick:
 			_over.draw_rect(r.grow(3.0), GOLD if int(_t * 2.0) % 2 == 0 else Color("c08a55"))
 		if s["do"] == "buy":
 			var can: bool = left_c >= int(Design.PRICES[s["id"]][0]) and left_s >= int(Design.PRICES[s["id"]][1])
 			_draw_card(s["id"], r, 1.0 if can else 0.5)
+		elif s["do"] == "unpack":
+			_draw_card(s["id"], r, 1.0)
 		else:
 			_over.draw_rect(r, Color("4a5a3c") if s["do"] == "done" else Color("3a3346"))
-			var what: String = "Done" if s["do"] == "done" else ("Put it back" if hand.get("new", false) else "Break it up" if hand["what"] == "room" else "Sell it")
+			var what: String = "Done" if s["do"] == "done" else ("Leave it crated" if hand.get("crate", false) else "Put it back" if hand.get("new", false) else "Break it up" if hand["what"] == "room" else "Sell it")
 			_words(what, r.position + Vector2(0, r.size.y * 0.5 - 14.0), 20, PAPER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_card(id: String, r: Rect2, strong: float) -> void:
 	_over.draw_rect(r, Color("3a3346"))
-	var pic: Texture2D = View.part_picture(("balloon_" if _kind(id) == "balloon" else "") + id)
+	var room: bool = _kind(id) == "room"
+	var pic: Texture2D = View.picture("rooms/" + id) if room else View.part_picture(("balloon_" if _kind(id) == "balloon" else "") + id)
 	var space := Rect2(r.position + Vector2(8, 6), Vector2(r.size.x - 16.0, 58))
 	var z: float = minf(space.size.x / pic.get_width(), space.size.y / pic.get_height())
 	var drawn: Vector2 = pic.get_size() * z
 	_over.draw_texture_rect(pic, Rect2(space.get_center() - drawn * 0.5, drawn), false, Color(1, 1, 1, strong))
-	_words(_name(id), r.position + Vector2(0, 64), 13, Color(PAPER, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words("%d crowns" % Design.PRICES[id][0], r.position + Vector2(0, 84), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_words(String(Modules.info(id.get_slice("_", 0))["name"]) if room else _name(id), r.position + Vector2(0, 64), 13, Color(PAPER, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_words("Class %s" % id.get_slice("_", 1).to_upper() if room else "%d crowns" % Design.PRICES[id][0], r.position + Vector2(0, 84), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)

@@ -1953,6 +1953,11 @@ func _dock_city() -> void:
 			hud.say("You're tied up at %s, with what %s asked for. Hand it in at the mission office." % [City.NAME, " and ".join(home)], 7.0)
 			save_now()
 			return
+	var crated: Crate = _loose_room()
+	if crated != null and not Modules.is_fitting(Modules.from_tag(crated.tag)[0]):
+		hud.say("You're tied up at %s. See the shipwright at her yard, or hold %s on the crate, to unpack the room you brought home." % [City.NAME, hud.word_for("grab")], 7.0)
+		save_now()
+		return
 	hud.say("You're tied up at %s. The air's good under its bubble, so take your mask off and go ashore." % City.NAME, 7.0)
 	save_now()
 
@@ -2593,6 +2598,7 @@ func load_crates(rows: Array) -> void:
 		c.rotation = float(row["turn"])
 		c.trim_x = float(row["trim_x"])
 		c.tag = String(row.get("tag", ""))
+		c.position = at
 		if kind == Crate.Kind.FINDS and World.open:
 			c.fill(row.get("contents", {}))
 			c.crowns = int(row.get("crowns", 0))
@@ -2734,7 +2740,7 @@ func _aim(id: int) -> void:
 func _next_target() -> int:
 	for p: Dictionary in World.live:
 		var key: String = String(p["job"])
-		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) != "":
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
 			return int(p["id"])
 	return 0
 
@@ -2793,11 +2799,15 @@ func _step_sky(dt: float) -> void:
 		_tell("foul_air", "That green haze is foul air, sinking from vents down in the deep. Scooped on oxygen it spoils the tank, so keep the scoop out of it or swing its lever over to heat. A class C tank room or better has a tank of its own to catch it.", 9.0)
 	if flight.storm.grid.rich("ember", mouth.x, mouth.y) > 0.2:
 		_tell("ember_gas", "That rose glow is ember gas, lying on the cloud tops. With the scoop's lever on heat it burns hotter than any current, and what's left over fills an ember tank, if she has a class B tank room or better. Once you've drawn it all you'll have to come back later.", 9.0)
+	# The one you've just finished with doesn't take the beacon back until you've been clear of her.
+	var done: Dictionary = World.live_place(_done_with)
+	if done.is_empty() or absf(done["at"].x - flight.x) > World.SIDE_NEAR + 5.0 or absf(done["at"].y - flight.height) > 30.0:
+		_done_with = -1
 	# Stopping beside a wreck in the sky makes her the one you're working.
 	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
 		for p: Dictionary in World.live:
 			var at: Vector2 = p["at"]
-			if int(p["id"]) != World.target and absf(at.x - flight.x) < World.SIDE_NEAR and absf(at.y - flight.height) < 25.0:
+			if int(p["id"]) != World.target and int(p["id"]) != _done_with and absf(at.x - flight.x) < World.SIDE_NEAR and absf(at.y - flight.height) < 25.0:
 				_aim(int(p["id"]))
 				hud.say("You've come up beside %s. %s" % [p["name"], p["found"]], 7.0)
 				break
@@ -2811,9 +2821,10 @@ func _step_sky(dt: float) -> void:
 		if key == "" and not grappled and absf(off.x) > World.SIDE_NEAR * 2.0:
 			# Flying on from a wreck with no job: the beacon goes back to what you were doing.
 			_aim(_next_target())
-		elif not grappled and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
+		elif not grappled and Jobs.state(flight, key) == Jobs.TAKEN and not Jobs.to_fetch(flight, key):
 			var next: int = _next_target()
 			if next != World.target:
+				_done_with = World.target
 				_aim(next)
 				hud.say("That's what you came for. The beacon's on %s now." % (City.NAME if next == 0 else String(World.place()["name"])), 6.0)
 	_save_wait -= dt
@@ -2834,7 +2845,7 @@ func _sky_objective() -> String:
 			waiting.append(String(Jobs.job(key)["title"]).to_lower())
 	var plans: int = _plans_aboard()
 	var loose: Crate = _loose_room()
-	if loose != null and not (docked and not at_city and loose.position.x > Ship.DECK_RIGHT):
+	if loose != null and at_yard():
 		return _module_step()
 	if at_city and docked:
 		if not ready.is_empty():
@@ -2845,7 +2856,7 @@ func _sky_objective() -> String:
 			return "Take a job from the mission office's board along the boardwalk, then cast off from the wheel."
 		return "You've promised %s. Cast off from the wheel when you're ready, and follow the beacon." % ", ".join(waiting)
 	if World.target == 0:
-		if not ready.is_empty() or plans > 0:
+		if not ready.is_empty() or plans > 0 or loose != null:
 			return "Head home to %s with what you've got. The beacon's pointing the way." % City.NAME
 		return "Head home to %s, where the mission office has work. The beacon's pointing the way." % City.NAME
 	var p: Dictionary = World.place()
@@ -2862,12 +2873,15 @@ func _sky_objective() -> String:
 		if grappled:
 			return "Hauling in to %s." % p["name"]
 		return "Stop beside %s and throw the line from the bow, or fly on." % p["name"]
+	# A crate you've cut free, still over on the wreck.
+	if docked and loose != null and loose.position.x > Ship.DECK_RIGHT + 30.0:
+		return _module_step()
 	if docked:
 		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
 			return "Cross to %s and carry the sealed crate back aboard your ship, keeping an eye on your air." % p["name"]
 		if job.get("type", "") == "plans" and plans == 0:
 			return "Cross over and carry the long crate of ship plans back aboard, keeping an eye on your air."
-		if job.get("type", "") == "module" and Jobs.missing(flight, String(p["job"])) != "":
+		if job.get("type", "") == "module" and Jobs.to_fetch(flight, String(p["job"])):
 			return _module_step()
 		if job.get("type", "") == "bulk" and Jobs.missing(flight, String(p["job"])) != "":
 			return "Carry her junk crates aboard and hold %s on them to open them for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
@@ -3064,8 +3078,7 @@ func _on_yard(what: String) -> void:
 			note = "The yard's arms were over her before you'd finished asking. %s mended." % ("One break is" if mended == 1 else "%d breaks are" % mended)
 		"ship":
 			hud.close_yard()
-			_fitting_room = null
-			hud.show_fitter(Built.design)
+			hud.show_fitter(Built.design, _crated_rooms())
 			return
 		"lesson":
 			flight.money -= OpenSky.LESSONS[flight.cut_rank]
@@ -3148,6 +3161,25 @@ func _bolt(c: Crate) -> void:
 		c.freeze = true
 
 
+## The wreck you've just got what you came for from, until you've flown clear of her. -1 for none.
+var _done_with: int = -1
+
+
+## Whether you're at a shipyard, the only place a crated room can be unpacked.
+func at_yard() -> bool:
+	return at_city and docked
+
+
+## The rooms you've brought to the yard in their crates, such as ["cargo_d"].
+func _crated_rooms() -> Array[String]:
+	var out: Array[String] = []
+	for c: Crate in crates:
+		if not c.gone() and Crate.is_packed(c.tag):
+			var m: Array = Modules.from_tag(c.tag)
+			out.append("%s_%s" % [m[0], m[1]])
+	return out
+
+
 ## A room you've cut free and brought aboard, not yet fitted.
 func _loose_room() -> Crate:
 	for c: Crate in crates:
@@ -3156,7 +3188,7 @@ func _loose_room() -> Crate:
 	return null
 
 
-## What to do next with a room: cut it free, carry it home, or fit it below deck.
+## What to do next with a room: cut it free, bring its crate home, or unpack it at the yard.
 func _module_step() -> String:
 	var c: Crate = _loose_room()
 	if c == null:
@@ -3167,14 +3199,16 @@ func _module_step() -> String:
 	var fit: Array = Modules.from_tag(c.tag)
 	var what: String = "fitting" if not fit.is_empty() and Modules.is_fitting(fit[0]) else "room"
 	if c.position.x > Ship.DECK_RIGHT + 30.0 and docked and not at_city:
-		return "Carry the %s across to your ship, keeping an eye on your air." % what
+		return "Carry %s across to your ship, keeping an eye on your air." % ("the fitting" if what == "fitting" else "the crate")
 	if what == "fitting":
 		return "Hold %s on the %s to fit it in place of her own." % [hud.word_for("grab"), String(Modules.info(fit[0])["name"]).to_lower()]
+	if not at_yard():
+		return "The room's crated up until you reach a shipyard. Cast off at the bow and take it home to %s." % City.NAME
+	if World.mark == Marks.BUILT:
+		return "See the shipwright at her yard, or hold %s on the crate, to unpack the room and choose where it goes." % hud.word_for("grab")
 	if not player.in_hold and not Ship.in_hold(c.position):
-		if World.mark == Marks.BUILT:
-			return "Hold %s on the room to choose where it goes on your ship." % hud.word_for("grab")
-		return "Carry the room down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
-	return "Hold %s on the room to fit it in one of her bays." % hud.word_for("grab")
+		return "Carry the crate down the ladder below deck, set it down, and hold %s on it to fit it in a bay." % hud.word_for("grab")
+	return "Hold %s on the crate to fit the room in one of her bays." % hud.word_for("grab")
 
 
 ## Cuts a room loose from the wreck it's bolted into, if you know how to cut one that good.
@@ -3183,10 +3217,6 @@ func _cut_free(c: Crate) -> void:
 	if m.is_empty():
 		return
 	var need: int = Modules.class_index(m[1]) + 1
-	var loose: Crate = _loose_room()
-	if loose != null and loose != c:
-		hud.say("You've a loose room aboard already, and there's only space for one. Fit that one first.", 6.0)
-		return
 	if flight.cut_rank < need:
 		hud.say("That's a class %s room, and you don't know how to cut one that good loose without wrecking it yet." % Modules.class_word(m[1]), 6.0)
 		return
@@ -3204,10 +3234,8 @@ func _cut_free(c: Crate) -> void:
 	_bump(0.25)
 	if Modules.is_fitting(m[0]):
 		hud.say("The %s is free. Carry it aboard and hold %s on it to fit it in place of her own." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
-	elif World.mark == Marks.BUILT:
-		hud.say("The %s is free. Carry it aboard, cast off, and hold %s on it to build it into your ship." % [Modules.named(m[0], m[1]), hud.word_for("grab")], 6.0)
 	else:
-		hud.say("The %s is free. Carry it home and fit it in one of your bays below deck." % Modules.named(m[0], m[1]), 6.0)
+		hud.say("The %s is free and crated up. Carry it aboard and take it home, because only a shipyard can unpack it." % Modules.named(m[0], m[1]), 6.0)
 
 
 ## The fitting menu: which bay the room goes in.
@@ -3218,14 +3246,12 @@ func _show_install(c: Crate) -> void:
 	if Modules.is_fitting(m[0]):
 		_show_fitting(c, m)
 		return
+	if not at_yard():
+		hud.say("There's a %s in there, and it can't be unpacked until you're at a shipyard. Take it home to %s." % [Modules.named(m[0], m[1]), City.NAME], 5.0)
+		return
 	if World.mark == Marks.BUILT:
-		if c.position.x > Ship.DECK_RIGHT + 30.0:
-			hud.say("Carry it aboard first.", 4.0)
-		elif (grappled or docked) and not at_city:
-			hud.say("Cast off from the wreck first. She can't be opened up while you're tied to it.", 5.0)
-		else:
-			_fitting_room = c
-			hud.show_fitter(Built.design, "%s_%s" % [m[0], m[1]])
+		hands.let_go()
+		hud.show_fitter(Built.design, _crated_rooms(), "%s_%s" % [m[0], m[1]])
 		return
 	if Ship.ROOM_SLOTS.is_empty():
 		hud.say("The %s has no bays below deck to fit a room in." % Marks.name_of(World.mark), 5.0)
@@ -3253,19 +3279,20 @@ func _show_install(c: Crate) -> void:
 	hud.yard.pick = maxi(0, flight.rooms.find({}))
 
 
-## The building screen is done: she's changed to the new layout, and it's paid for. If there was a room to fit, it's
-## part of her now.
+## The building screen is done: she's changed to the new layout, and it's paid for. The crates whose rooms were built in
+## are gone.
 func _on_ship_changed(layout: RefCounted, bill: Dictionary) -> void:
-	var c: Crate = _fitting_room
-	_fitting_room = null
 	var fitted: Array = []
-	if c != null and is_instance_valid(c) and not c.gone():
-		fitted = Modules.from_tag(c.tag)
-		if player.held == c:
-			hands.let_go()
-		crates.erase(c)
-		_wreck_crates.erase(c)
-		c.queue_free()
+	for id: String in bill.get("unpacked", []):
+		for c: Crate in crates:
+			if not c.gone() and c.tag == Modules.tag(id.get_slice("_", 0), id.get_slice("_", 1)):
+				fitted = Modules.from_tag(c.tag)
+				if player.held == c:
+					hands.let_go()
+				crates.erase(c)
+				_wreck_crates.erase(c)
+				c.queue_free()
+				break
 	flight.money -= int(bill["crowns"])
 	var cost: int = int(bill["scrap"])
 	if cost > 0:
@@ -3281,6 +3308,7 @@ func _on_ship_changed(layout: RefCounted, bill: Dictionary) -> void:
 		hud.say("The yard's finished with her.", 4.0)
 	else:
 		hud.say("The %s is part of her now. %s%s" % [Modules.named(fitted[0], fitted[1]), Modules.info(fitted[0])["does"], " The old room came out as %d scrap." % -cost if cost < 0 else ""], 7.0)
+	_count_aboard()
 	save_now()
 
 

@@ -11,7 +11,8 @@ signal broke_loose(crate: RigidBody2D)
 
 ## The everyday cargo comes first. The rest is salvage from the wreck, which the ship isn't balanced for.
 ## PARCEL is a patron's sealed crate and SHIP_PLANS the plans for a bigger ship: both are kept whole, never unpacked.
-## MODULE is a room cut from a wreck (modules.gd), whole in its frame, to install below deck.
+## MODULE is a room off a wreck (modules.gd). Bolted to the wreck it's the room itself. Cut free it's packed in a crate,
+## and only a shipyard can unpack it.
 enum Kind { APPLES, BOTTLES, FISH, PUMPKIN, JUNK, PLANS, BOILER, TANK, PROPELLER, PLATES, FINDS, PARCEL, SHIP_PLANS, MODULE, ORE, CRYSTAL }
 
 const NAMES: Array[String] = ["apples", "bottles", "fish", "pumpkin", "junk", "plans", "boiler", "tank", "propeller", "plates", "finds", "parcel", "ship_plans", "module", "ore", "crystal"]
@@ -48,7 +49,10 @@ const WOOD: Array[Color] = [
 
 var kind: Kind = Kind.APPLES
 ## What a kept-whole crate is for: "job:<key>" for a patron's crate, "ship:<mark>" for ship plans, else "".
-var tag: String = ""
+var tag: String = "":
+	set(to):
+		tag = to
+		_pack()
 var size: Vector2 = Vector2(50, 50)
 var loose: bool = false
 var tied: bool = false
@@ -76,6 +80,37 @@ static var SCALE := 1.0
 
 static func size_of(what: int) -> Vector2:
 	return SIZES[what] * SCALE
+## How big the crate is that a cut room's packed in.
+const PACKED := Vector2(66, 62)
+
+
+## The same, when it may be a packed room.
+static func size_for(what: int, t: String) -> Vector2:
+	return (PACKED if what == Kind.MODULE and is_packed(t) else SIZES[what]) * SCALE
+
+
+## Whether a tag is a room that's been cut free, so it's packed in a crate.
+static func is_packed(t: String) -> bool:
+	const Modules := preload("res://modules.gd")
+	var m: Array = Modules.from_tag(t)
+	return not m.is_empty() and not t.begins_with("fixed-") and not Modules.is_fitting(m[0])
+
+
+## A cut room goes into its crate: smaller than the room, and as heavy. It keeps its feet where they were.
+func _pack() -> void:
+	if kind != Kind.MODULE or not is_packed(tag):
+		return
+	const Modules := preload("res://modules.gd")
+	var m: Array = Modules.from_tag(tag)
+	mass = T.EMPTY_CRATE + Modules.weight_of(m[0], m[1])
+	var to: Vector2 = PACKED * SCALE
+	position.y += (size.y - to.y) * 0.5
+	size = to
+	if _box != null:
+		_box.size = to
+	queue_redraw()
+
+
 ## How close it is to giving way, from 0 to 1.
 var strain: float = 0.0
 var supported: bool = false
@@ -89,6 +124,7 @@ var lean_abs: float = 0.0
 var art_time: float = 0.0
 
 var _still: float = 0.0
+var _box: RectangleShape2D = null
 ## How it was moving just before the latest knock.
 var before_hit: Vector2 = Vector2.ZERO
 
@@ -120,6 +156,7 @@ func setup(new_kind: Kind, feet: Vector2) -> void:
 	var shape: CollisionShape2D = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
 	rect.size = size
+	_box = rect
 	shape.shape = rect
 	add_child(shape)
 	z_index = 4
@@ -212,7 +249,9 @@ func describe() -> String:
 		return "Amber crystals (%d)" % contents.get("crystal", 0)
 	if kind == Kind.MODULE:
 		var m: Array = preload("res://modules.gd").from_tag(tag)
-		return preload("res://modules.gd").words(m[0], m[1]) if not m.is_empty() else "A room"
+		if m.is_empty():
+			return "A room"
+		return ("Crated %s" % preload("res://modules.gd").named(m[0], m[1])) if is_packed(tag) else preload("res://modules.gd").words(m[0], m[1])
 	if kind > Kind.BOILER:
 		return "%s crate" % World.UPGRADES[NAMES[kind]]["name"]
 	if not is_salvage():
@@ -472,11 +511,11 @@ static func _draw_corners(ci: CanvasItem, h: Vector2, teal: bool) -> void:
 ## A crate with its middle at "at". The ones on the wreck use this too. "count" is how many pieces of pipe are
 ## left in a salvage crate.
 static func draw_box(ci: CanvasItem, what: int, count: int, at: Vector2, turn: float, open: bool = false, teal: bool = false, tag: String = "") -> void:
-	var full: Vector2 = SIZES[what]
+	var full: Vector2 = PACKED if what == Kind.MODULE and is_packed(tag) else SIZES[what]
 	var h: Vector2 = full * 0.5
 	ci.draw_set_transform(at, turn, Vector2.ONE * SCALE)
 	if what == Kind.MODULE:
-		_draw_module(ci, h, tag)
+		_draw_module(ci, h, tag, Transform2D(turn, Vector2.ONE * SCALE, 0.0, at))
 		_draw_corners(ci, h, teal)
 		return
 	if LUMPS.has(what):
@@ -598,9 +637,12 @@ static func draw_hen_head(ci: CanvasItem, p: Vector2, s: float, scared: bool) ->
 static var _module_pictures: Dictionary = {}
 
 
-static func _draw_module(ci: CanvasItem, h: Vector2, tag: String) -> void:
+static func _draw_module(ci: CanvasItem, h: Vector2, tag: String, at: Transform2D) -> void:
 	const Modules := preload("res://modules.gd")
 	var m: Array = Modules.from_tag(tag)
+	if is_packed(tag) and painted():
+		_draw_packed(ci, h, String(m[0]), String(m[1]), at)
+		return
 	var path: String = Modules.EMPTY_PICTURE if m.is_empty() else Modules.picture(m[0], m[1])
 	if not _module_pictures.has(path):
 		_module_pictures[path] = load(path) if ResourceLoader.exists(path) else null
@@ -622,6 +664,21 @@ static func _draw_module(ci: CanvasItem, h: Vector2, tag: String) -> void:
 			ci.draw_circle(Vector2(x, h.y - 6.0), 2.5, Color("9a9aa2"))
 
 
+## A cut room in its crate, with what's inside lettered on the board across its front, and its class on a brass tag.
+static func _draw_packed(ci: CanvasItem, h: Vector2, room: String, cls: String, at: Transform2D) -> void:
+	const Modules := preload("res://modules.gd")
+	ci.draw_texture_rect(_crate_picture, Rect2(-h - Vector2.ONE, h * 2.0 + Vector2.ONE * 2.0), false)
+	var font: Font = ThemeDB.fallback_font
+	var word: String = String(Modules.ROOMS[room]["label"])
+	# The board's a little right of the middle in the painting.
+	var w: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var k: float = minf(32.0 / w, 0.44)
+	ci.draw_set_transform_matrix(at * Transform2D(0.0, Vector2(k, k), 0.0, Vector2(h.x * 0.12, h.y * 0.08)))
+	ci.draw_string(font, Vector2(-w * 0.5, 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("1d1218"))
+	ci.draw_set_transform_matrix(at)
+	_draw_class(ci, Vector2(h.x - 12.0, -h.y + 10.0), cls)
+
+
 ## A fitting off a wreck's deck: packed on its pallet, standing on the floor, with a brass tag saying its class. Still
 ## bolted to the wreck, it has iron straps over it.
 static func _draw_fitting(ci: CanvasItem, h: Vector2, pic: Texture2D, cls: String, fixed: bool) -> void:
@@ -637,7 +694,10 @@ static func _draw_fitting(ci: CanvasItem, h: Vector2, pic: Texture2D, cls: Strin
 			ci.draw_rect(Rect2(Vector2(x - 3.0, -h.y * 0.6), Vector2(6.0, h.y * 1.6)), Color("4a4a52"))
 			ci.draw_circle(Vector2(x, h.y - 5.0), 2.5, Color("9a9aa2"))
 	# The class tag, hung at its top corner.
-	var at: Vector2 = Vector2(h.x - 12.0, -h.y + 10.0)
+	_draw_class(ci, Vector2(h.x - 12.0, -h.y + 10.0), cls)
+
+
+static func _draw_class(ci: CanvasItem, at: Vector2, cls: String) -> void:
 	ci.draw_circle(at, 9.0, Color("2a1d22"))
 	ci.draw_circle(at, 7.5, Color("c9973e"))
 	ci.draw_circle(at + Vector2(-1.5, -1.5), 3.5, Color("e6c27a", 0.5))

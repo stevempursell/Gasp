@@ -84,10 +84,11 @@ class A, and you choose where it goes: beside the others, below them, or up on d
 hull closes round whatever shape you make, and the ladders put themselves in.
 
 Here's how a room comes aboard. The shipwright's first job is for a barge with her hold still bolted to her deck. You
-hold the use key on the bolted room to cut it loose, carry it across in your arms, set it down on deck and cast off. Hold
-the use key on it again and you see your ship with every place it could go outlined. Point at one and the ship is shown
-with the room built in there; choose it and it's done. You can put it in place of a room you have, which breaks the old
-one up for scrap. Each room is something you walk into and use: the stores board hangs in the cargo hold, and looking
+hold the use key on the bolted room to cut it loose, and it's packed in a crate with HOLD on the front. You carry that
+across like any other crate, as heavy as the room inside it. It stays shut until you're at a shipyard, so you take it
+home. At the yard you unpack it and see your ship with every place it could go outlined. Point at one and the ship is
+shown with the room built in there; choose it and it's done. Put it where another room is and you're holding the old one
+instead, to move somewhere else or break up for scrap. Each room is something you walk into and use: the stores board hangs in the cargo hold, and looking
 round any other room tells you what it does and what a better one would do.
 
 Rooms are heavy, and the balloon can only lift so much. A little over what's easy and she flies lower; past what it can
