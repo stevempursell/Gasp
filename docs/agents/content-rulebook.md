@@ -6,6 +6,10 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Why:** Steve hears AI writing at once.
 - **How to apply:** full, plain sentences. No slogan rhythm ("Free to start. One purchase unlocks everything."), no
   clipped jargon, no "journey". Set the scene before saying what changed.
+- **Characters don't all talk in the same shape** (Steve, 2026-12-13: "why does every single line of dialogue seem to have a
+  comma?"). Avoiding short slogans had turned every line into two halves joined by a comma. In speech, people stop and start.
+  Let them use short sentences, questions and half-finished ones, vary the shape from one line to the next, and keep commas
+  for the people who'd use them, like Marlow. Count them before showing Steve a draft.
 - **Source:** Square One lessons, 2026-11.
 
 ### Nothing goes in a block at the bottom of the screen

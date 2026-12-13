@@ -39,8 +39,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** you owe for the ship, and the first job's at the mission office
 - **Replaces:** no tip. It does the job of the robot's opening message in the logbook
 
-1. Greta: "Well, there she is. She's yours to fly, and she's yours to keep once you've paid me the {debt}."
-2. Greta: "I know she's only got two rooms. What she wants first is a hold, and I know where there's one going spare."
+1. Greta: "There she is. Yours to fly today and yours for good once you've paid me the {debt}."
+2. Greta: "She's only got two rooms. I know! What she wants first is a hold and I know where there's one going spare."
 3. Greta: "I've put it up on the board at the mission office. Go and take it before somebody else does."
 
 ### marlow_board
@@ -59,7 +59,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** fill up before you leave
 - **Replaces:** nothing
 
-1. Marlow: "If you're going out, do see Elias at the Flue station first. He'll fill her up, and it's free."
+1. Marlow: "Do see Elias at the Flue station before you go. He'll fill her up for nothing."
 
 ### greta_cutting
 - **Who and where:** Greta, at her yard, which you pass on the way to the Flue station
@@ -68,8 +68,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** how to find and cut out a room, and that its crate stays shut until you're at a yard
 - **Replaces:** no tip. It comes ahead of the messages in `_dock()` and `_cut_free()` about the lit room and the crate
 
-1. Greta: "You took it, then. When you've got the barge alongside, climb down her ladder and look for the lit room."
-2. Greta: "Cut that out and it comes away as a crate. Bring it back shut, because it needs a proper yard to open it."
+1. Greta: "You took the job? Good. Get the barge alongside and climb down her ladder. You want the room that's lit."
+2. Greta: "It'll come away as a crate when you cut it out. Don't try opening it out there. That's my job."
 
 ### elias_fill
 - **Who and where:** Elias, at the Flue station
@@ -77,9 +77,9 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** filling up is free, heat's down in the storm, and the scoop's at the bow
 - **Replaces:** `too_high`
 
-1. Elias: "That's her full. There's no charge, because the heat comes up the Flue whether we sell it or not."
-2. Elias: "It won't last you. When you want more, it's down in the storm, in the streaks that glow."
-3. Elias: "Your scoop's under the bow, so put the bow in the streak. Then get out again."
+1. Elias: "That's her full. No charge. The heat comes up the Flue whether we sell it or not."
+2. Elias: "It won't last you. There's more down in the storm. Look for the streaks that glow."
+3. Elias: "Your scoop's under the bow. Put the bow in the streak. Then get out again."
 
 ### josie_aboard
 - **Who and where:** Josie, on the pier by your ship
@@ -88,7 +88,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** who'll be talking to you out there
 - **Replaces:** nothing
 
-1. Josie: "You're the one with a map room and nobody in it! I draw the charts, and I need a lift down there."
+1. Josie: "You've got a map room with nobody in it! I draw the charts and I really need a lift down there."
 2. Josie: "You do the flying and I'll shout up the speaking tube. I'm no trouble. I've brought my own pencils."
 
 ---
@@ -101,7 +101,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** you've found a hot current, and what it fills
 - **Replaces:** `gathering`
 
-1. Josie: "There, you're in a hot current! Stay in it and watch the heat bar. I love this bit."
+1. Josie: "That's it! That's a hot current! Stay in it and watch the heat bar. I love this bit."
 
 ### josie_vent
 - **Who and where:** Josie, up the speaking tube
@@ -109,7 +109,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** the tank's full, so there's no reason to stay down
 - **Replaces:** `vent`
 
-1. Josie: "That's the tank full, and the rest's just blowing out of the vent. Let's get up out of this."
+1. Josie: "The tank's full and the rest is just blowing out of the vent. Shall we get up out of this?"
 
 ### josie_rough
 - **Who and where:** Josie, up the speaking tube
@@ -118,7 +118,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** what the dark patches do, and to go over or under
 - **Replaces:** `warn`, `rough`
 
-1. Josie: "Dark cloud coming up! It's rough in there and it breaks things, so go over it or under it."
+1. Josie: "Dark cloud coming up! It's rough in there and it breaks things. Go over it or under it!"
 
 ### josie_oxygen
 - **Who and where:** Josie, up the speaking tube
@@ -127,9 +127,9 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** pale patches are the only air you can breathe, and how the lever works
 - **Replaces:** `oxygen_seen`, `oxygen_start`, and `scoop_valve` in hands.gd
 
-1. Josie: "See that pale patch? That's air we can breathe, and there isn't any other sort out here."
-2. Josie: "Pull the lever by the heat tank over to oxygen, then fly the scoop through it."
-3. Josie: "And put the lever back to heat after. I've forgotten that twice, so I'm only saying."
+1. Josie: "See that pale patch? That's air we can breathe. There isn't any other sort out here."
+2. Josie: "Pull the lever by the heat tank over to oxygen and then fly the scoop through it."
+3. Josie: "Put the lever back to heat when you're done. I've forgotten that twice."
 
 ### josie_wheel
 - **Who and where:** Josie, up the speaking tube
@@ -138,7 +138,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** the ship flies on without you
 - **Replaces:** `time`, and `keeps_going` in hands.gd
 
-1. Josie: "You can leave the wheel, you know. She'll carry on the way she's going while you see to things."
+1. Josie: "You can let go of the wheel if you need to. She'll carry on the way she's going."
 
 ### josie_wreck
 - **Who and where:** Josie, up the speaking tube
@@ -147,7 +147,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** how to tie up to a wreck
 - **Replaces:** `wreck`, and `city` as well, because it's done the same way at the pier
 
-1. Josie: "That's her! Slow right down beside her, then go to the bow and throw the line across."
+1. Josie: "That's her! Slow right down beside her and then throw the line across from the bow."
 
 ### josie_mask
 - **Who and where:** Josie, up the speaking tube
@@ -155,8 +155,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** your mask runs down outside and fills up again indoors
 - **Replaces:** no tip. It explains the "watch your air" in the messages in `_dock()`
 
-1. Josie: "Your mask's good for about a minute out in the open, and it fills up again in any of our rooms."
-2. Josie: "So pop back when it's low. I'd come with you, only somebody has to mind the pencils."
+1. Josie: "Your mask's good for about a minute out in the open. It fills up again in any of our rooms."
+2. Josie: "So pop back when it's low. I'd come with you but somebody has to mind the pencils."
 
 ### josie_heavy
 - **Who and where:** Josie, up the speaking tube
@@ -173,8 +173,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** the pale mark on the heat bar
 - **Replaces:** `home_heat`
 
-1. Josie: "There's a pale mark on the heat bar, look. That's how much it takes to get us home from here."
-2. Josie: "It moves when we do. If we ever get down near it, we find a current before we do anything else."
+1. Josie: "See the pale mark on the heat bar? That's how much it takes to get us home from here."
+2. Josie: "It moves when we do. If we ever get down near it we drop everything and find a current."
 
 ---
 
@@ -187,8 +187,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** you choose where it goes, and you can change your mind
 - **Replaces:** no tip. It does the job of the "take that crate to the shipwright" message in `_dock_city()`
 
-1. Greta: "You got it out in one piece! I'd have bet against you. Come on, let's get it out of that crate."
-2. Greta: "It can go anywhere that joins on to her. If you hate it tomorrow, I'll move it for nothing."
+1. Greta: "You got it out in one piece! I'd have bet against you. Come on. Let's get it open."
+2. Greta: "It can go anywhere that joins on to her. Hate it tomorrow and I'll move it for nothing."
 
 ### greta_fitted
 - **Who and where:** Greta, at her yard
@@ -198,8 +198,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Replaces:** nothing
 - **Note:** box 2 only shows if the job `first_room` is ready to hand in
 
-1. Greta: "Look at that. She left here looking like a bathtub, and now she looks like a bathtub with plans."
-2. Greta: "Go and tell Marlow it's done, because that job of mine pays."
+1. Greta: "Look at that. She left here looking like a bathtub and she's come back a bathtub with plans."
+2. Greta: "Go and tell Marlow it's done. That job of mine pays."
 3. Greta: "She won't lift much more on that balloon. Find another room you like and we'll talk about a bigger one."
 
 ### marlow_paid
@@ -208,7 +208,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** nothing. It's a pat on the back
 - **Replaces:** nothing
 
-1. Marlow: "That's all in order. I've gone over your name in ink, by the way. It was only in pencil until now."
+1. Marlow: "That's all in order. I've gone over your name in ink, by the way. It was only pencil until now."
 
 ### greta_debt
 - **Who and where:** Greta, at her yard
@@ -217,7 +217,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Replaces:** nothing
 
 1. Greta: "Thank you. You'd be amazed how many people sail off and forget that bit."
-2. Greta: "Once it's all paid I'll do your work cheaper, so I'd hurry up if I were you."
+2. Greta: "I'll do your work cheaper once it's all paid. I'd hurry up if I were you."
 
 ### pell_hello
 - **Who and where:** Pell, at his shop
@@ -225,8 +225,8 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** what sells, and that he'll say who pays more
 - **Replaces:** nothing
 
-1. Pell: "If it isn't nailed down I'll buy it. Fruit, fish, bottles, crystals, I'll even find room for a pumpkin."
-2. Pell: "And if somebody pays more than me I'll say so, because you'd only hear it from Odile anyway."
+1. Pell: "If it isn't nailed down I'll buy it. Fruit, fish, bottles, crystals. I'd even find room for a pumpkin."
+2. Pell: "And I'll tell you if somebody pays more than me. You'd only hear it from Odile anyway."
 
 ### odile_hello
 - **Who and where:** Odile, at the Kettle
@@ -234,7 +234,7 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 - **Teaches:** different people pay different prices
 - **Replaces:** nothing
 
-1. Odile: "Have you eaten? You haven't, I can tell. Bring me some fish and I'll pay you more than Pell does."
+1. Odile: "Have you eaten? No. I can tell. Bring me fish and I'll pay you more than Pell does."
 2. Odile: "Does he mind? Of course he minds. It's good for him."
 
 ---
@@ -250,8 +250,8 @@ These can happen on the first trip or the tenth.
 - **Teaches:** why it struck, and how to stop it happening again
 - **Replaces:** `struck`, `static` (the robot still shouts the warning himself)
 
-1. Josie: "That was lightning, and I've drawn a line right across the chart. I'm calling it a river."
-2. Josie: "It builds up when we hang about near a dark cloud. If the rigging sparks, get away and it'll die down."
+1. Josie: "That was lightning! I've drawn a line right across the chart. I'm calling it a river."
+2. Josie: "It builds up when we hang about near a dark cloud. Get away when the rigging sparks and it'll die down."
 
 ### elias_struck
 - **Who and where:** Elias, at the Flue station
@@ -259,8 +259,8 @@ These can happen on the first trip or the tenth.
 - **Teaches:** there's a room that turns lightning into heat
 - **Replaces:** the part of `struck` about the storm battery
 
-1. Elias: "Lightning got you. It got me once as well, and I've worked indoors ever since."
-2. Elias: "If you find a storm battery still whole on a wreck, cut it out. It'll take a strike and give you heat."
+1. Elias: "Lightning got you. It got me once. I've worked indoors ever since."
+2. Elias: "Look for a storm battery that's still whole on a wreck and cut it out. It turns a strike into heat."
 
 ### josie_sinking
 - **Who and where:** Josie, up the speaking tube
@@ -268,7 +268,7 @@ These can happen on the first trip or the tenth.
 - **Teaches:** you can always get out of it
 - **Replaces:** `floor`, `no_power`, `no_heat`, `hungry`
 
-1. Josie: "The tank's empty, so we're going down. It's all right, there's loads of heat where the clouds glow."
+1. Josie: "The tank's empty and we're going down. It's all right! There's loads of heat where the clouds glow."
 2. Josie: "That's right at the bottom. Point us at it and we'll come back up. Everybody does this once."
 
 ### josie_random
@@ -278,7 +278,7 @@ These can happen on the first trip or the tenth.
 - **Teaches:** other wrecks turn up, they sink, and you can turn aside
 - **Replaces:** nothing
 
-1. Josie: "There's a wreck out there that isn't on Marlow's board, and she's sinking. Shall we? Say yes."
+1. Josie: "There's a wreck out there that isn't on Marlow's board and she's sinking. Shall we? Say yes."
 
 ### josie_too_full
 - **Who and where:** Josie, up the speaking tube
@@ -288,7 +288,7 @@ These can happen on the first trip or the tenth.
 - **Replaces:** nothing. The few words beside you stay as they are
 - **Note:** box 2 only shows if she has no cargo hold
 
-1. Josie: "We've got too much aboard to leave. Put something back on the wreck, or drop it over the side."
+1. Josie: "We've got too much aboard to leave. Put something back on the wreck or drop it over the side."
 2. Josie: "A proper cargo hold would fix it. I'm not nagging. I'm just saying it out loud."
 
 ### josie_slip
@@ -306,8 +306,8 @@ These can happen on the first trip or the tenth.
 - **Teaches:** pay her, or buy a part and mend it yourself for less
 - **Replaces:** nothing. The robot teaches mending himself, in one of his agreed lines
 
-1. Greta: "What have you done to her? No, don't tell me, I'll only be upset."
-2. Greta: "I'll mend it if you pay me. It's cheaper to buy a part and do it yourself, so keep a few aboard."
+1. Greta: "What have you done to her? No. Don't tell me. I'll only be upset."
+2. Greta: "I'll mend it if you pay me. It's cheaper to buy a part and do it yourself. Keep a few aboard."
 
 ### josie_smoke
 - **Who and where:** Josie, up the speaking tube
@@ -315,7 +315,7 @@ These can happen on the first trip or the tenth.
 - **Teaches:** something's got in with the oxygen, and it clears
 - **Replaces:** `oxygen_stale`
 
-1. Josie: "Does the air taste funny to you? We've scooped something in with it. Lever back to heat, and it'll clear."
+1. Josie: "Does the air taste funny to you? We've scooped something in with it. Lever back to heat and it'll clear."
 
 ### josie_foul
 - **Who and where:** Josie, up the speaking tube
@@ -333,9 +333,9 @@ These can happen on the first trip or the tenth.
 - **Teaches:** foul air's worth having once you've the right room for it
 - **Replaces:** the part of `foul_air` about the class C tank room
 
-1. Sen: "You've been in the green, it's all over your scoop. What did it smell of? Be as rude as you like."
+1. Sen: "You've been in the green! It's all over your scoop. What did it smell of? Be as rude as you like."
 2. Sen: "A class C tank room has a separate tank for it. Fit one of those and it can't get into your oxygen."
-3. Sen: "Then bring back all you can. Pell will pay you for it, and my chemists will take it off him."
+3. Sen: "Then bring back all you can. Pell will pay you for it and my chemists will take it off him."
 
 ### josie_ember
 - **Who and where:** Josie, up the speaking tube
@@ -343,7 +343,7 @@ These can happen on the first trip or the tenth.
 - **Teaches:** what it is, and to scoop it as heat
 - **Replaces:** `ember_gas`
 
-1. Josie: "That pink glow's ember gas, and it's hotter than any current. Lever on heat, and straight through it!"
+1. Josie: "That pink glow's ember gas! It's hotter than any current. Lever on heat and straight through it!"
 
 ### pell_ember
 - **Who and where:** Pell, at his shop
@@ -353,7 +353,7 @@ These can happen on the first trip or the tenth.
 - **Replaces:** the part of `ember_tank` about selling it
 
 1. Pell: "Between you and me, that pink gas at the bottom's worth money. You'd need a tank to bring it home in."
-2. Pell: "A class B tank room has one. They do turn up on wrecks, but only a very long way out."
+2. Pell: "A class B tank room has one. They do turn up on wrecks but only a very long way out."
 
 ### greta_lesson
 - **Who and where:** Greta, at her yard
@@ -363,7 +363,7 @@ These can happen on the first trip or the tenth.
 - **Replaces:** nothing
 
 1. Greta: "Josie says you found a lovely room and had to leave it there. That's horrible. I'm sorry."
-2. Greta: "I can teach you to cut the better ones. It isn't cheap, but I only have to show you once."
+2. Greta: "I can teach you to cut the better ones. It isn't cheap but I only have to show you once."
 
 ### bess_hello
 - **Who and where:** Bess, calling across from the Holloway raft
@@ -371,7 +371,7 @@ These can happen on the first trip or the tenth.
 - **Teaches:** trade from your own bow, and what they want
 - **Replaces:** no tip. It does the job of the first message you get beside a raft
 
-1. Bess: "Hello! Mind the washing. We've apples and pumpkins to sell, and we'd give a lot for fish or bottles."
+1. Bess: "Hello! Mind the washing. We've apples and pumpkins to sell and we'd give a lot for fish or bottles."
 2. Bess: "You can trade from your own bow, dear. The last person who jumped across landed on the teapot."
 
 ### tam_bands
@@ -381,9 +381,9 @@ These can happen on the first trip or the tenth.
 - **Teaches:** deeper is hotter, faster and rougher
 - **Replaces:** nothing. The two messages about the bands in `_update_hud()` can stay in the logbook
 
-1. Tam: "You've been in the second band, it's all over your paint! I flew that for thirty years."
-2. Tam: "The third one fills a tank faster than anything, and it hits harder too. I never had the nerve."
-3. Tam: "If you go, come back and tell me. If it isn't loud, lie."
+1. Tam: "You've been in the second band! It's all over your paint! I flew that for thirty years."
+2. Tam: "The third one fills a tank faster than anything. Hits harder too. I never had the nerve."
+3. Tam: "Come back and tell me if you go. Was it loud? If it wasn't loud you can lie."
 
 ### greta_paid_off
 - **Who and where:** Greta, at her yard
@@ -391,8 +391,8 @@ These can happen on the first trip or the tenth.
 - **Teaches:** the yard's cheaper for you now
 - **Replaces:** no tip. It does the job of the "all paid off" message in `_on_yard()`
 
-1. Greta: "That's the last of it, so she's yours. I can't even tell you off about the paintwork now."
-2. Greta: "You'll pay a fifth less here from today. Don't tell the others, they'll all want to be liked."
+1. Greta: "That's the last of it. She's yours. I can't even tell you off about the paintwork now."
+2. Greta: "You'll pay a fifth less here from today. Don't tell the others or they'll all want to be liked."
 
 ---
 

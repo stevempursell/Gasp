@@ -43,9 +43,9 @@ out and never came home, and she doesn't bring them up.
 
 **How she talks.** Short, dry and teasing. She answers questions before you ask them, and she says sorry to ships and not
 to people.
-- "What have you done to her? No, don't tell me, I'll only be upset."
-- "It's not a bad little balloon. I've seen worse, though not for a while."
-- "You can put the boiler up on the roof if you like. I'll build it, but I won't look at it."
+- "What have you done to her? No. Don't tell me. I'll only be upset."
+- "It's not a bad little balloon. I've seen worse. Not lately."
+- "You can put the boiler up on the roof if you like. I'll build it. I won't look at it."
 
 **Wants:** to see one of her ships end up bigger than anything she could've planned. She can't do that on her own, because
 she has a yard to run and somebody has to go out and get the rooms.
@@ -102,9 +102,9 @@ sentence, finds a better one and swaps. She's serious about exactly one thing, w
 
 **How she talks.** Fast and friendly, with a lot of "look" and "that's the". She corrects herself out loud and admits it when
 she's done something daft.
-- "There, you're in a hot current! Stay in it and watch the heat bar. I love this bit."
-- "I said left, didn't I? I meant the other left. Sorry. It's fine, we'll come round again."
-- "That bit of the chart's blank because the last person ran out of ink. At least, I hope it was ink."
+- "That's it! That's a hot current! Stay in it and watch the heat bar. I love this bit."
+- "Did I say left? I meant the other left. Sorry! We'll come round again."
+- "That bit of the chart's blank because the last person ran out of ink. I hope it was ink."
 
 **Wants:** to fill in the bottom of the chart, where it's still blank.
 **Afraid of:** being asked if she's sure.
@@ -160,9 +160,9 @@ died of it.
 
 **How he talks.** As few words as he can, always about the thing in front of him, and never an exclamation mark. He uses
 numbers where other people use feelings.
-- "That's her full. There's no charge, because the heat comes up the Flue whether we sell it or not."
+- "That's her full. No charge. The heat comes up the Flue whether we sell it or not."
 - "It's only a noise. I'd worry when it stops."
-- "I had eleven years without a strike, and then I had one."
+- "I had eleven years without a strike. Then I had one."
 
 **Wants:** for people to come back. He keeps a count of the ships he fills and the ships that tie up again.
 **Afraid of:** lightning, and the sound a hull makes before it goes.
@@ -242,7 +242,7 @@ into his own bottles ("his" is in the code, so he's "he"). He's lost lamp oil, r
 moans about the weather as if it had been done to him on purpose.
 
 **How he talks.** Leaning in, as if nobody else should hear. Everything's "between you and me", and he's told everybody.
-- "If it isn't nailed down I'll probably buy it, and I do own a claw hammer."
+- "If it isn't nailed down I'll probably buy it. And I do own a claw hammer."
 - "Between you and me, the harbourmaster's ordered more pencils. I know."
 - "You've been to the Holloways'. You smell of pumpkin. How are they?"
 
@@ -283,9 +283,9 @@ that makes repair parts, and has lost spice jars, crockery and her mother's copp
 that has nothing to do with money.
 
 **How she talks.** She asks you something and answers it herself before you can.
-- "Have you eaten? You haven't, I can tell."
+- "Have you eaten? No. I can tell."
 - "Is it good? It's good. Sit down."
-- "What's wrong with your face? Nothing, it's a nice face, it just needs soup."
+- "What's wrong with your face? Nothing. It's a nice face. It needs soup."
 
 **Wants:** a whole menu, for once.
 **Afraid of:** an empty pan.
@@ -326,7 +326,7 @@ asks if you're all right, and she does want to know both.
 **How she talks.** Politely and precisely, with a question that's a bit too personal.
 - "What did it smell of? Be as rude as you like."
 - "That's fascinating. Are you hurt? Good. Which way was it blowing?"
-- "I know exactly who you are, you're the ninety seconds of good air. I'm afraid I didn't catch your name."
+- "I know exactly who you are! You're the ninety seconds of good air. I'm afraid I didn't catch your name."
 
 **Wants:** the bottom of the storm written down as a number.
 **Afraid of:** the air gauge dropping in the night.
