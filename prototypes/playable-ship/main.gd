@@ -564,6 +564,8 @@ func restart() -> void:
 	if _city == null:
 		_city = City.new()
 		add_child(_city)
+		_city.crackled.connect(_on_crackle)
+		_city.steady = steady
 	_city.set_docked(false)
 	_city.grappled = false
 	hands.built.connect(_on_built)
@@ -604,6 +606,8 @@ func set_steady(on: bool) -> void:
 		settings.steady = on
 		settings.save_file()
 	hud.steady = on
+	if _city != null:
+		_city.steady = on
 
 
 ## Says something once per trip.
@@ -2065,6 +2069,8 @@ func _on_city(key: String) -> void:
 				hud.say("%s mended, and the city's paying." % ("One break" if mended == 1 else "%d breaks" % mended), 6.0)
 		"fuel":
 			var full: bool = flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5)
+			# The station's own tanks go down by what she takes.
+			_city.draw_off(0.45 * clampf(1.0 - flight.tank / maxf(flight.tank_holds(), 0.01), 0.0, 1.0))
 			flight.tank = flight.tank_holds()
 			if Flight.AIR_HOLDS > 0.0:
 				flight.air_tank = flight.air_holds()
@@ -2077,6 +2083,14 @@ func _on_city(key: String) -> void:
 			else:
 				hud.say("Heat tank filled.", 6.0, "done")
 	save_now()
+
+
+## The wires in town snap and fizz, if you're standing near enough to hear them.
+func _on_crackle(at: Vector2) -> void:
+	if at_city and docked and player != null and not get_tree().paused:
+		var near: float = clampf(1.0 - player.position.distance_to(_city.position + at) / 420.0, 0.0, 1.0)
+		if near > 0.0:
+			_sounds.play("zap", 0.22 * near, randf_range(0.8, 1.25))
 
 
 func _leave_city() -> void:

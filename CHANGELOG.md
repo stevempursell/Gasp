@@ -23,8 +23,13 @@ what was uploaded where.
   all paid the yard does everything for you a fifth cheaper.
 - **Going further pays better.** Jobs further out pay more, and the jobs that send you for a room pay properly too. Buying
   and selling between the rafts still makes money, but it doesn't beat diving any more.
+- **The city's come alive.** The tanks at the Flue station are full of real heat that glows, bubbles and swirls, and they
+  drop when you fill your ship, then slowly fill up again. Windows go on and off as people come and go, electricity
+  crackles along the wires and out of the cracked pipes, and the shipwright's arms throw sparks while they weld. The
+  steady view in the settings calms all of it down.
 - **Fixed:** the last cutting lesson taught you to cut class A rooms, and there weren't any to find. There are now, a long
   way out.
+- **Fixed:** townsfolk could stroll off the far end of the street and stand in mid-air.
 - **Fixed:** two jobs on the board could send you to two wrecks with the same name.
 
 ## v0.0.7, 2026-12-12: build your own ship

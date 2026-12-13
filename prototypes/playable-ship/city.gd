@@ -49,6 +49,11 @@ const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), V
 	Vector2(1196.0, 126.0), Vector2(1325.0, 117.0), Vector2(1440.0, 104.0)]
 const FLUE_AT := Vector2(890.0, 160.0)
 
+## The steady view: fewer sparks, held still, and no flicker on the welding.
+var steady: bool = false
+## Something crackled at this spot in the city.
+signal crackled(at: Vector2)
+
 var docked: bool = false
 ## How close the ship's bow is, for the line drawn to it while you haul in.
 var grappled: bool = false
@@ -62,7 +67,51 @@ var _walks: Array[Texture2D] = []
 var _folk: Array[Dictionary] = []
 var _body: StaticBody2D
 var _shape: CollisionShape2D
+
+## Places in the painting, in its own pixels, for the light and sparks that are drawn over it.
+const PAGE := 4096.0
+const TANKS_AT: Array[Vector2] = [Vector2(1797, 1350), Vector2(1947, 1350)]
+const LAMP_AT := Vector2(3331, 1240)
+## Masthead lights: where, what colour, and how often they blink.
+const MASTS: Array[Array] = [[Vector2(644, 153), Color(1.0, 0.35, 0.25), 2.6], [Vector2(806, 273), Color(1.0, 0.35, 0.25), 3.4],
+	[Vector2(1733, 42), Color(1.0, 0.35, 0.25), 2.2], [Vector2(3420, 46), Color(0.4, 0.6, 1.0), 3.0], [Vector2(3963, 110), Color(0.4, 0.6, 1.0), 2.4],
+	[Vector2(3932, 229), Color(0.4, 0.6, 1.0), 3.7], [Vector2(3808, 228), Color(1.0, 0.35, 0.25), 2.9]]
+## Where electricity jumps: along the wires over the flue tanks, between mast tips, off the crystal onto its rings, and
+## out of the two cracked pipes. "often" is about how many seconds there are between one and the next.
+const CRACKLES: Array[Dictionary] = [
+	{"way": [Vector2(1850, 1100), Vector2(1855, 1130), Vector2(1843, 1160), Vector2(1817, 1171)], "often": 2.4},
+	{"way": [Vector2(1867, 1103), Vector2(1875, 1140), Vector2(1900, 1172), Vector2(1930, 1175)], "often": 2.1},
+	{"way": [Vector2(1875, 1017), Vector2(1900, 1043), Vector2(1937, 1053), Vector2(1977, 1043), Vector2(1995, 1017)], "often": 3.1},
+	{"way": [Vector2(2027, 1017), Vector2(2030, 1080), Vector2(2025, 1147), Vector2(1993, 1182), Vector2(1967, 1182)], "often": 3.8},
+	{"way": [Vector2(644, 153), Vector2(806, 273)], "often": 6.5},
+	{"way": [Vector2(3808, 228), Vector2(3932, 229)], "often": 5.5},
+	{"way": [Vector2(2000, 330), Vector2(1868, 250)], "often": 2.8},
+	{"way": [Vector2(2110, 420), Vector2(2295, 385)], "often": 3.3},
+	{"way": [Vector2(2030, 560), Vector2(1905, 500)], "often": 3.9},
+	{"way": [Vector2(2425, 1115), Vector2(2452, 1150), Vector2(2436, 1180)], "often": 3.0, "spark": true},
+	{"way": [Vector2(2600, 1157), Vector2(2632, 1176), Vector2(2690, 1172)], "often": 3.4, "spark": true},
+]
+const WELD_AT := Vector2(1277, 1418)
+
+
+## A place in the painting, where it is in the city.
+static func on_page(p: Vector2) -> Vector2:
+	return PICTURE.position + p * (PICTURE.size.x / PAGE)
 var _bubble: Node2D
+## The painting itself, on its own so its shader touches nothing else, with the Flue's shaft behind it.
+var _town: Node2D
+var _behind: Node2D
+var _alive: ShaderMaterial
+var _radial: GradientTexture2D
+## How full the Flue station's own tanks are. They drop when she's filled, and the Flue fills them again.
+var tanks: float = 0.82
+var _tanks_to: float = 0.82
+## Sparks that have flown off something: {"at", "v", "age", "life", "hot"}.
+var _sparks: Array[Dictionary] = []
+## Each crackling place: how long until it next goes, and how much longer this one lasts.
+var _arcs: Array[Dictionary] = []
+var _weld: float = 2.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _glow: Node2D
 var _t: float = 0.0
 var _font: Font
@@ -114,6 +163,36 @@ func _ready() -> void:
 	_shape.disabled = true
 	_body.add_child(_shape)
 	add_child(_body)
+	# The shaft goes behind the town, and the town behind its signs and people.
+	_behind = Node2D.new()
+	_behind.show_behind_parent = true
+	_behind.draw.connect(_draw_behind)
+	add_child(_behind)
+	_town = Node2D.new()
+	_town.show_behind_parent = true
+	_town.draw.connect(_draw_town)
+	if ResourceLoader.exists("res://pictures/city/map_a.png"):
+		_alive = ShaderMaterial.new()
+		_alive.shader = load("res://effects/city.gdshader")
+		var map_a: Texture2D = load("res://pictures/city/map_a.png")
+		_alive.set_shader_parameter("map_a", map_a)
+		_alive.set_shader_parameter("map_a_soft", map_a)
+		_alive.set_shader_parameter("map_b", load("res://pictures/city/map_b.png"))
+		_town.material = _alive
+	add_child(_town)
+	var grad: Gradient = Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	grad.colors = PackedColorArray([Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.24), Color(1, 1, 1, 0.0)])
+	_radial = GradientTexture2D.new()
+	_radial.gradient = grad
+	_radial.fill = GradientTexture2D.FILL_RADIAL
+	_radial.fill_from = Vector2(0.5, 0.5)
+	_radial.fill_to = Vector2(1.0, 0.5)
+	_radial.width = 128
+	_radial.height = 128
+	_rng.seed = 11
+	for c: Dictionary in CRACKLES:
+		_arcs.append({"wait": _rng.randf_range(0.3, float(c["often"])), "left": 0.0, "shape": PackedVector2Array(), "redo": 0.0})
 	# The glow of the engines and the Flue is added light, over the painting.
 	_glow = Node2D.new()
 	var add: CanvasItemMaterial = CanvasItemMaterial.new()
@@ -169,13 +248,92 @@ func _process(dt: float) -> void:
 				if int(f["who"]) >= 3:
 					for sv: Dictionary in SERVICES:
 						if absf(to - float(sv["x"])) < 46.0:
-							to = float(sv["x"]) + (84.0 if to >= float(sv["x"]) else -52.0)
+							# The last door's so near the end of the street that there's no room past it.
+							var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= QUAY_RIGHT - 30.0
+							to = float(sv["x"]) + (84.0 if past else -52.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
 				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))
 		f["x"] = float(f["x"]) + float(f["v"]) * dt
+	_step_lights(dt)
 	queue_redraw()
 	_glow.queue_redraw()
+
+
+## She's been filled from the station's tanks: "much" is how much of them it took, from 0 to 1.
+func draw_off(much: float) -> void:
+	_tanks_to = maxf(0.2, _tanks_to - much)
+
+
+func _step_lights(dt: float) -> void:
+	# Down quickly while she fills, and slowly back up as the Flue tops them up again.
+	var draining: bool = tanks > _tanks_to + 0.004
+	if draining:
+		tanks = move_toward(tanks, _tanks_to, 0.22 * dt)
+	else:
+		_tanks_to = move_toward(_tanks_to, 0.82, 0.02 * dt)
+		tanks = _tanks_to
+	if _alive != null:
+		_alive.set_shader_parameter("now", fmod(_t, 4000.0))
+		_alive.set_shader_parameter("level", tanks)
+		_alive.set_shader_parameter("drawing", 1.0 if draining else 0.0)
+	for i: int in CRACKLES.size():
+		var arc: Dictionary = _arcs[i]
+		if float(arc["left"]) > 0.0:
+			arc["left"] = float(arc["left"]) - dt
+			arc["redo"] = float(arc["redo"]) - dt
+			if float(arc["redo"]) <= 0.0:
+				arc["redo"] = 1.0 if steady else 0.045
+				arc["shape"] = _bolt(CRACKLES[i]["way"])
+		else:
+			arc["wait"] = float(arc["wait"]) - dt
+			if float(arc["wait"]) <= 0.0:
+				# Often it goes twice, close together.
+				arc["wait"] = 0.12 if not steady and _rng.randf() < 0.35 else float(CRACKLES[i]["often"]) * _rng.randf_range(0.5, 1.6) * (3.0 if steady else 1.0)
+				arc["left"] = _rng.randf_range(0.10, 0.30)
+				arc["redo"] = 0.0
+				crackled.emit(on_page(CRACKLES[i]["way"][1]))
+				if CRACKLES[i].get("spark", false):
+					_throw_sparks(on_page(CRACKLES[i]["way"][1]), 5, false)
+	# The shipwright's two arms weld for a bit, then rest.
+	_weld -= dt
+	if _weld < -2.6:
+		_weld = _rng.randf_range(2.5, 6.0)
+	if _weld < 0.0 and _rng.randf() < dt * 26.0:
+		_throw_sparks(on_page(WELD_AT), 2, true)
+	# Embers off the Deep Flue.
+	if _rng.randf() < dt * 7.0:
+		_sparks.append({"at": on_page(Vector2(_rng.randf_range(1850.0, 2360.0), _rng.randf_range(1900.0, 2250.0))), "v": Vector2(_rng.randf_range(-12.0, 12.0), _rng.randf_range(-46.0, -18.0)), "age": 0.0, "life": _rng.randf_range(1.2, 2.6), "hot": true, "float": true})
+	for s: Dictionary in _sparks:
+		s["age"] = float(s["age"]) + dt
+		if not s.has("float"):
+			s["v"] = (s["v"] as Vector2) + Vector2(0, 260.0 * dt)
+		s["at"] = (s["at"] as Vector2) + (s["v"] as Vector2) * dt
+		if (s["at"] as Vector2).y > -1.0 and (s["v"] as Vector2).y > 0.0 and not s.has("float"):
+			# They skip once on the street.
+			s["v"] = Vector2((s["v"] as Vector2).x * 0.6, -absf((s["v"] as Vector2).y) * 0.35)
+			s["at"] = Vector2((s["at"] as Vector2).x, -1.0)
+	_sparks = _sparks.filter(func(s: Dictionary) -> bool: return float(s["age"]) < float(s["life"]))
+
+
+func _throw_sparks(at: Vector2, n: int, hot: bool) -> void:
+	for i: int in n:
+		_sparks.append({"at": at, "v": Vector2(_rng.randf_range(-70.0, 70.0), _rng.randf_range(-95.0, -15.0)), "age": 0.0, "life": _rng.randf_range(0.35, 0.9), "hot": hot})
+
+
+## A jagged line that follows this way through the painting, never the same twice.
+func _bolt(way: Array) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for i: int in way.size() - 1:
+		var a: Vector2 = on_page(way[i])
+		var b: Vector2 = on_page(way[i + 1])
+		var n: int = maxi(3, int(a.distance_to(b) / 6.0))
+		var off: Vector2 = (b - a).normalized().orthogonal()
+		for k: int in n:
+			var q: float = float(k) / float(n)
+			out.append(a.lerp(b, q) + (Vector2.ZERO if k == 0 else off * _rng.randf_range(-3.6, 3.6)))
+	out.append(on_page(way[-1]))
+	return out
 
 
 ## Alongside: the pier and the promenade become one floor, level with the ship's deck.
@@ -190,6 +348,20 @@ func set_docked(on: bool) -> void:
 	queue_redraw()
 
 
+func _draw_town() -> void:
+	if _picture != null:
+		_town.draw_texture_rect(_picture, PICTURE, false)
+
+
+## The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
+func _draw_behind() -> void:
+	if _picture == null or _shaft == null:
+		return
+	for n: int in 6:
+		var shade: float = pow(0.8, float(n))
+		_behind.draw_texture_rect(_shaft, Rect2(FLUE_AT.x - 98.5, 250.0 + float(n) * 633.0, 197.0, 634.0), false, Color(shade, shade, shade))
+
+
 func _draw() -> void:
 	# The rest of the city climbs away behind the waterfront, far taller and wider than it, pale with distance.
 	if _skyline != null:
@@ -202,13 +374,6 @@ func _draw() -> void:
 				draw_set_transform(Vector2(at.position.x * 2.0 + at.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
 			draw_texture_rect(_upper, at, false, u["shade"])
 			draw_set_transform(Vector2.ZERO)
-	if _picture != null:
-		# The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
-		if _shaft != null:
-			for n: int in 6:
-				var shade: float = pow(0.8, float(n))
-				draw_texture_rect(_shaft, Rect2(FLUE_AT.x - 98.5, 250.0 + float(n) * 633.0, 197.0, 634.0), false, Color(shade, shade, shade))
-		draw_texture_rect(_picture, PICTURE, false)
 	_draw_signs()
 	_draw_people()
 	if grappled and not docked:
@@ -324,14 +489,53 @@ func _draw_gangway() -> void:
 	draw_polyline(rail, Color("b89a6a"), 2.0)
 
 
+func _light(at: Vector2, r: float, colour: Color) -> void:
+	_glow.draw_texture_rect(_radial, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, colour)
+
+
+## The light everything throws: the tanks' heat on the wall, the masts, the lamp post, and every arc and spark.
+func _draw_lights() -> void:
+	for i: int in TANKS_AT.size():
+		var waver: float = 0.9 + 0.07 * sin(_t * 2.3 + float(i) * 2.0) + 0.05 * sin(_t * 7.1 + float(i))
+		var at: Vector2 = on_page(TANKS_AT[i]) + Vector2(0, 32.0 * (1.0 - tanks))
+		_light(at, 46.0 + 78.0 * tanks, Color(1.0, 0.45, 0.16, 0.62 * waver * (0.3 + 0.7 * tanks)))
+		# On the street in front of them.
+		_light(Vector2(at.x, 2.0), 60.0, Color(1.0, 0.42, 0.15, 0.22 * waver * tanks))
+	for m: Array in MASTS:
+		var beat: float = fmod(_t / float(m[2]) + float((m[0] as Vector2).x) * 0.013, 1.0)
+		_light(on_page(m[0]), 20.0, Color(m[1] as Color, 1.0 * pow(maxf(0.0, 1.0 - beat * 2.2), 1.5)))
+	var buzz: float = 0.55 if not steady and fmod(_t, 9.0) > 8.6 and fmod(_t, 0.11) < 0.06 else 1.0
+	_light(on_page(LAMP_AT), 66.0, Color(1.0, 0.75, 0.4, 0.5 * buzz))
+	_light(on_page(Vector2(2060, 410)), 190.0, Color(0.35, 0.55, 1.0, 0.16 + 0.10 * sin(_t * 1.15)))
+	for i: int in _arcs.size():
+		if float(_arcs[i]["left"]) <= 0.0 or (_arcs[i]["shape"] as PackedVector2Array).size() < 2:
+			continue
+		var shape: PackedVector2Array = _arcs[i]["shape"]
+		_glow.draw_polyline(shape, Color(0.25, 0.5, 1.0, 0.30), 5.0)
+		_glow.draw_polyline(shape, Color(0.5, 0.8, 1.0, 0.75), 1.9)
+		_glow.draw_polyline(shape, Color(1.0, 1.0, 1.0, 0.9), 0.7)
+		_light(shape[shape.size() / 2], 34.0, Color(0.45, 0.7, 1.0, 0.5))
+		_light(shape[0], 9.0, Color(0.8, 0.92, 1.0, 0.9))
+		_light(shape[-1], 9.0, Color(0.8, 0.92, 1.0, 0.9))
+	if _weld < 0.0:
+		var burn: float = 0.6 if steady else 0.45 + 0.55 * absf(sin(_t * 37.0) * sin(_t * 23.0))
+		_light(on_page(WELD_AT), 46.0, Color(0.6, 0.8, 1.0, 0.75 * burn))
+		_light(on_page(WELD_AT), 8.0, Color(1.0, 1.0, 1.0, burn))
+	for s: Dictionary in _sparks:
+		var left: float = 1.0 - float(s["age"]) / float(s["life"])
+		var colour: Color = Color(1.0, 0.42 + 0.45 * left, 0.15 + 0.35 * left * left, left) if s["hot"] else Color(0.6, 0.9, 1.0, left)
+		var tail: Vector2 = (s["v"] as Vector2) * 0.028
+		_glow.draw_line((s["at"] as Vector2) - tail, s["at"], colour, 1.3)
+		_light(s["at"], 4.0, Color(colour, left * 0.6))
+
+
 ## The engines flicker, and the Flue breathes: a slow pulse of red light from far below.
 func _draw_glow() -> void:
+	_draw_lights()
 	for i: int in ENGINES.size():
 		var flick: float = 0.75 + 0.25 * sin(_t * 17.0 + float(i) * 2.1) * sin(_t * 7.3 + float(i))
-		for r: int in 5:
-			var q: float = float(r) / 4.0
-			_glow.draw_circle(ENGINES[i] + Vector2(0, 40.0 + 90.0 * q), 70.0 - 34.0 * q, Color(1.0, 0.55, 0.25, 0.05 * flick))
+		_light(ENGINES[i] + Vector2(0, 62.0), 130.0, Color(1.0, 0.55, 0.25, 0.34 * flick))
 	var breath: float = 0.5 + 0.5 * sin(_t * 0.7)
 	for r: int in 9:
 		var q2: float = float(r) / 8.0
-		_glow.draw_circle(FLUE_AT + Vector2(0, 60.0 + 900.0 * q2), 150.0 + 220.0 * q2, Color(1.0, 0.25, 0.08, (0.02 + 0.05 * breath) * (0.4 + 0.6 * q2)))
+		_light(FLUE_AT + Vector2(0, 60.0 + 900.0 * q2), 230.0 + 320.0 * q2, Color(1.0, 0.25, 0.08, (0.05 + 0.10 * breath) * (0.4 + 0.6 * q2)))

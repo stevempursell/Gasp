@@ -33,6 +33,7 @@ func _ready() -> void:
 	_bank["unrope"] = _wav(_zip(0.18, 1400.0, 500.0))
 	_bank["whoosh"] = _wav(_noise_swell(0.5, 0.12))
 	_bank["pop"] = _wav(_zip(0.1, 700.0, 260.0))
+	_bank["zap"] = _wav(_zap(0.24))
 	_bank["chirp"] = _wav(_chirp(0.085, 760.0, 1350.0))
 	_find_recordings()
 	preload("res://settings.gd").make_buses()
@@ -205,6 +206,23 @@ func _chirp(seconds: float, from_hz: float, to_hz: float) -> PackedFloat32Array:
 		phase += TAU * lerpf(from_hz, to_hz, k * k) / RATE
 		a[i] = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.2 + sin(phase * 3.0) * 0.08) * sin(k * PI)
 	return a
+
+
+## Electricity jumping: a handful of sharp little snaps, close together and dying away.
+func _zap(seconds: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(int(seconds * RATE))
+	var loud: float = 0.0
+	var was: float = 0.0
+	for i: int in out.size():
+		var q: float = float(i) / float(out.size())
+		if _rng.randf() < 130.0 / RATE:
+			loud = _rng.randf_range(0.4, 1.0)
+		loud *= 0.985
+		var now: float = _rng.randf_range(-1.0, 1.0)
+		out[i] = (now - was) * 0.5 * loud * (1.0 - q) * 0.6
+		was = now
+	return out
 
 
 func _noise_swell(seconds: float, smooth: float) -> PackedFloat32Array:

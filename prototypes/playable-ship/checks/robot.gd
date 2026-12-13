@@ -4559,6 +4559,78 @@ func _side_check() -> void:
 
 
 ## Ember Reach: come up beside the city, throw the line, go ashore, and use each stall.
+## The city with its lights and sparks going, up close and from further back. With --write-movie it's a film.
+func _demo_cityfx() -> void:
+	const CityScript := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	var f: Flight = game.flight
+	f.x = CityScript.AT.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT
+	f.height = CityScript.AT.y
+	f.tank = 20.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, (f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT * 0.5 + 1.0)
+	await wait(0.5)
+	await take("line")
+	for i: int in 60:
+		if game.docked:
+			break
+		await wait(0.5)
+	await put_down()
+	game.hud.visible = false
+	var dock: Vector2 = game._city_dock()
+	game.player.position = dock + Vector2(791.0, -30.0)
+	game.zoom_fixed = 1.6
+	await wait(3.0)
+	await shot("tanks")
+	var before: float = game._city.tanks
+	game._on_city("fuel")
+	await wait(2.5)
+	say(game._city.tanks < before - 0.1, "filling her draws the station's tanks down (%.2f to %.2f)" % [before, game._city.tanks])
+	await shot("drawn-down")
+	await wait(2.0)
+	# Then along the rest of the town, and back from it.
+	var looks: Array[Array] = [["crystal", Vector2(880.0, -430.0), 1.25], ["east", Vector2(1330.0, -170.0), 1.25], ["west", Vector2(330.0, -230.0), 1.1], ["whole", Vector2(800.0, -120.0), 0.62]]
+	for one: Array in looks:
+		game.look_fixed = dock + (one[1] as Vector2)
+		game.zoom_fixed = float(one[2])
+		await wait(3.5)
+		await shot("%s-0" % one[0])
+		await wait(2.5)
+		await shot("%s-1" % one[0])
+
+
+## The Flue station's own tanks go down when she's filled, come back up by themselves, and never run dry.
+func _citytanks_check() -> void:
+	var city: Node2D = preload("res://city.gd").new()
+	game.add_child(city)
+	await frames(2)
+	var full: float = city.tanks
+	city.draw_off(0.4)
+	for i: int in 240:
+		city._step_lights(1.0 / 60.0)
+	say(city.tanks < full - 0.3, "the station's tanks go down when she's filled (%.2f to %.2f)" % [full, city.tanks])
+	for i: int in 5:
+		city.draw_off(1.0)
+	for i: int in 600:
+		city._step_lights(1.0 / 60.0)
+	say(city.tanks > 0.15, "filling her over and over never empties them (%.2f)" % city.tanks)
+	for i: int in 3600:
+		city._step_lights(1.0 / 60.0)
+	say(absf(city.tanks - full) < 0.01, "the Flue fills them again within a minute (%.2f)" % city.tanks)
+	say(city._sparks.size() < 200, "the sparks burn out instead of piling up (%d)" % city._sparks.size())
+	city.visible = true
+	var furthest: float = 0.0
+	var nearest: float = 9999.0
+	for i: int in 60 * 600:
+		city._process(1.0 / 60.0)
+		for f: Dictionary in city._folk:
+			furthest = maxf(furthest, float(f["x"]))
+			nearest = minf(nearest, float(f["x"]))
+	say(furthest < city.QUAY_RIGHT - 10.0 and nearest > 200.0, "in ten minutes nobody walks off either end of the street (%.0f to %.0f)" % [nearest, furthest])
+	city.queue_free()
+
+
 func _demo_city() -> void:
 	const CityScript := preload("res://city.gd")
 	game.city_in_checks = true
