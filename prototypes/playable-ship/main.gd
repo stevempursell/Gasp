@@ -509,8 +509,8 @@ func restart() -> void:
 	mate.you = player.position
 	mate.facing = player.facing
 	mate.come()
-	_same_step = 0.0
-	_helped = ""
+	_piped = {}
+	_static_wait = 0.0
 	winch = Winch.new()
 	winch.flight = flight
 	winch.crates = crates
@@ -863,6 +863,10 @@ func _step_story(dt: float) -> void:
 		if flight.charge > 0.6:
 			_sounds.play("click", 0.25 + 0.3 * flight.charge, randf_range(1.6, 2.4))
 	if flight.charge > 0.3:
+		if _static_wait <= 0.0:
+			_static_wait = T.MATE_STATIC
+			_piped.erase("static")
+			_pipe_up("static", "Lightning's about to hit us! Get away from that dark cloud!", true)
 		_tell("static", "My antenna's tingling. Lightning's about to hit us, so get away from that dark cloud!", 7.0, "danger")
 	for hit: Dictionary in flight.just_struck:
 		_view.strike(hit["from"])
@@ -897,6 +901,8 @@ func _step_story(dt: float) -> void:
 		_first_break = true
 	flight.just_broke.clear()
 	if _first_break:
+		if flight.parts.has(Flight.State.BROKEN):
+			_pipe_up("broken", "Something's broken. Hold %s by my lamp to mend it." % hud.word_for("mend"))
 		_tell("broken", "It's where my lamp's pointing. Hold %s beside it to mend it." % hud.word_for("mend"), 6.0, "news")
 	if flight.scoop_knocked:
 		flight.scoop_knocked = false
@@ -1063,10 +1069,9 @@ func _process(dt: float) -> void:
 
 const Mate := preload("res://mate.gd")
 var mate: Mate
-## How long you've had the same thing to do, and the last thing it helped with.
-var _same_step: float = 0.0
-var _step_was: String = ""
-var _helped: String = ""
+## The warnings he's given, until each can be given again, and how long before he can warn you of lightning again.
+var _piped: Dictionary[String, bool] = {}
+var _static_wait: float = 0.0
 
 
 func _update_mate(dt: float) -> void:
@@ -1080,16 +1085,21 @@ func _update_mate(dt: float) -> void:
 	mate.show_at = Vector2.INF if at_city or choice != "" else _to_show()
 	mate.talking = hud.is_talking()
 	hud.mate_at = _screen(mate.position)
-	# It only tells you what to do if you've had the same thing to do for a good while, and then just the once.
-	var step: String = hud.objective
-	if step != _step_was:
-		_step_was = step
-		_same_step = 0.0
-	elif not at_wheel:
-		_same_step += dt
-	if hud.dialogue and _same_step > T.MATE_HELPS and _helped != step and step != "" and not hud.is_talking():
-		_helped = step
-		hud.say(step, 6.0, "chat")
+	_static_wait = maxf(0.0, _static_wait - dt)
+	# Filling the oxygen tank again means he can warn you the next time it runs low.
+	if flight.air_tank > flight.air_holds() * 0.5:
+		_piped.erase("oxygen")
+
+
+## P4.RR.0T says something out loud, once for each key. These are the only things he says (agreed with Steve,
+## 2026-12-13): something's broken, lightning, oxygen low, heat to get home, your mask, and a starved burner.
+func _pipe_up(key: String, text: String, danger: bool = false) -> void:
+	if not _piped.has(key) and not _told.has("piped_" + key) and choice == "" and hud.robot(text, danger):
+		if danger:
+			_piped[key] = true
+		else:
+			# The lessons are once a voyage, so they go in the save.
+			_told["piped_" + key] = true
 
 
 ## What he wants you to see: the nearest thing on her that's broken.
@@ -1394,6 +1404,7 @@ func _update_prompts() -> void:
 				hud.say("This is the third band, where the currents run white. Nothing above fills a tank this fast, and nothing above hits this hard.", 7.0)
 	# On a ship with a forge or a boiler sharing the pipe with her burners, say so the first time they go short.
 	if Ship.HAS_BENCH and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
+		_pipe_up("pipes", "The %s's taking heat the burners need. Shut its valve." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"))
 		_tell("pipes_full", "The %s is taking heat the burners want. Shut its valve when we need to climb fast." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
 	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()
@@ -2356,6 +2367,7 @@ func _step_air(dt: float) -> void:
 		if flight.in_storm() > 0.02 and World.index == 0:
 			_tell("oxygen_start", "We're breathing from her oxygen tank now, the pale bar under the heat. Only those pale patches in the storm will fill it up again.", 8.0, "chat")
 		if flight.air_tank < flight.air_holds() * T.AIR_TANK_LOW:
+			_pipe_up("oxygen", "The oxygen's getting low!", true)
 			_tell("oxygen_low", "The oxygen's getting low! Pull the lever by the tank over to oxygen, and fly the scoop through a pale patch in the storm.", 9.0, "danger")
 		if flight.stale > 0.6:
 			_tell("oxygen_stale", "The air tastes of smoke. We've scooped heat into the oxygen tank, and it'll clear if you keep out of the hot currents for a bit.", 8.0, "news")
@@ -2376,6 +2388,7 @@ func _step_air(dt: float) -> void:
 		player.air = maxf(0.0, player.air - dt / (T.AIR_SECONDS * (T.HELMET_AIR if helmet else 1.0)))
 		if player.air < T.AIR_LOW and not _air_warned:
 			_air_warned = true
+			hud.robot("Your %s's nearly empty! Get back inside!" % ("helmet" if helmet else "mask"), true)
 			hud.say("Your %s is nearly empty! Get back inside!" % ("helmet" if helmet else "mask"), 4.0, "danger")
 		if player.air <= 0.0 and not player.overboard and not player.hauling:
 			# Out of air: everything goes dark, and you come to on the cabin floor.
@@ -4012,11 +4025,14 @@ func _step_home(dt: float) -> void:
 		_tell("home_heat", "See the pale mark on the heat bar? That's how much it takes to get home from here.", 9.0)
 	var short: bool = _home_need < 0.0 or flight.tank < _home_need
 	if short and _home_warned < 2 and flight.flow_scoop < 0.01:
+		if _home_warned < 1:
+			hud.robot("We don't have the heat to get home! Scoop some up!", true)
 		_home_warned = 2
 		hud.say("She hasn't the heat left to get home! Find a current and scoop it.", 8.0, "danger")
 		hud.warn("heat")
 		_sounds.play("bell", 0.4, 0.7)
 	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25:
+		hud.robot("We've only just got the heat to get home.", true)
 		_home_warned = 1
 		hud.say("She's getting near the heat it'd take to get home, so don't go much further.", 7.0, "danger")
 		hud.warn("heat", 5.0)

@@ -13,8 +13,9 @@ what was uploaded where.
   storm, so the number drops as you dive.
 - **The little Left, Right, Prop and Forge bars are gone.** They showed where your heat was going, but nothing on the
   screen said so.
-- **P4.RR.0T has gone quiet.** He still shows you what's broken, and his eye still goes amber when there's danger, but he
-  doesn't talk any more. News and tips go in the logbook, and things like the sonar answer you right where you're standing.
+- **P4.RR.0T says a lot less.** He only speaks up when it matters, like when the oxygen's low or lightning's about to hit,
+  and you can turn him down further in the settings. The rest of the news goes in the logbook, and things like the sonar
+  answer you right where you're standing.
 - **What to do next is easier to follow.** It says what's up first, then what to do about it, beside the key to press.
 - **New lettering** all through the game, menus included.
 - **Your crowns are easy to see now.** There's a big coin and a number under the bars, and it counts up when you're paid

@@ -9,19 +9,19 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
 - **Source:** Square One lessons, 2026-11.
 
 ### Nothing goes in a block at the bottom of the screen
-- **Why:** Steve doesn't like one always being there (2026-12-12), and the box that replaced it is being kept for character dialogue.
+- **Why:** Steve doesn't like one always being there (2026-12-12), and didn't like one box with "like a million things in
+  it" either (2026-12-13).
 - **How to apply:** in the Godot game, every message is one of these. Something you can't do is `hud.no("The tank's full")`,
-  a few words with no full stop, beside the thing. Something you just did is `"done"`, which isn't shown because you saw
-  it happen. The answer to something you just used, like the sonar, is `hud.tell()`, beside the thing. Danger is
-  `"danger"`, with `hud.warn()` if there's a gauge for it. News is plain `hud.say()`, and tips are `"chat"`. The last
-  three only go in the logbook for now, so anything the player can't do without has to show on the ship, a gauge or the
-  "what's next" box as well.
-- **Nobody uses the framed box until there's character dialogue written for it** (Steve, 2026-12-13), P4.RR.0T included.
-  It's `hud.dialogue`, which is off. Don't turn it on to get a message seen.
-- **He mustn't be a nuisance** (Steve, 2026-12-12: "a little obnoxious"). P4.RR.0T never leaves the ship. He says nothing
-  for now: he goes to what's broken and shines his lamp on it, and his eye goes amber for danger.
-- **The framed box** (Steve's HUD picture, 2026-12-13) has the speaker's face and name, bottom middle. It should only be
-  there while somebody's talking, so it never becomes the block Steve didn't want.
+  a few words with no full stop, beside the thing. The answer to something you just used, like the sonar, is `hud.tell()`,
+  beside the thing. Something you just did is `"done"`, which isn't shown because you saw it happen. Everything else is
+  `hud.say()`, which only goes in the logbook, so anything the player can't do without has to show on the ship, on a gauge
+  (`hud.warn()`) or in the "what's next" box as well.
+- **P4.RR.0T has his own small bubble, beside him, and only six things to say** (agreed with Steve, 2026-12-13): the first
+  thing that breaks and how to mend it, lightning about to strike, the oxygen getting low, not enough heat to get home, your
+  mask nearly empty, and the first time the forge or boiler starves the burners. Each is one short line. Ask Steve before
+  adding another. He mustn't be a nuisance, and he never leaves the ship.
+- **The big framed box is for character dialogue** (Steve's HUD picture, 2026-12-13), and none is written yet, so it's empty.
+  P4.RR.0T doesn't use it. It should only be there while somebody's talking.
 
 ### Get Steve's facts from Steve
 - **Why:** an invented origin story went live on Square One's website as if it were Steve's own words.

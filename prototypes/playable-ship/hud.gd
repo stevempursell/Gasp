@@ -204,6 +204,7 @@ func _draw_mend() -> void:
 	_draw_icon("mend", Vector2(-iw * 0.5, 0.0))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var box: Rect2 = Rect2(p.x - iw * 0.4 - 3.0, p.y - 17.0, iw * 0.8 + 6.0, 34.0)
+	boxes.append(box)  # So his bubble, which comes later, keeps off it.
 	if not ready:
 		draw_rect(box, Color(0.1, 0.08, 0.12, 0.55))
 		var words: String = "Repair part" if mend_item["needs"] == "part" else "Pipe"
@@ -337,33 +338,30 @@ func has_alert() -> bool:
 
 # --- What you're told ---
 #
-# The box with a face in it is for character dialogue, and none is written yet, so nobody uses it (Steve, 2026-12-13).
-# Until then `dialogue` is off, and what goes through say(...) is kept in the logbook, or shown inside an open menu.
-# Danger shows on the gauges and in the robot's eye. The ways of being told something:
+# The ways of being told something:
 #   no(...)               You can't do that: a few words beside the thing, and a shake.
 #   tell(...)             The answer to something you just used, like the sonar: the same, without the shake.
 #   say(..., "done")      You just did that. You saw it happen, so it's only kept, not shown.
-# With dialogue on:
-#   say(..., "danger")    Said at once, in front of anything else waiting.
-#   say(...) or "chat"    News, and tips. They're said in turn, and "chat" goes first when it's asked to say less.
+#   say(...)              News, tips and the long version of a warning. It goes in the logbook, or inside an open menu.
+#   robot(...)            P4.RR.0T says it out loud, in his own bubble beside him. Steve agreed a short list of things he
+#                         says (2026-12-13), all in main.gd through _pipe_up(...). Ask before adding one.
+#   dialogue              The big box with a face in it. It's for the characters, and nothing's written for them yet.
 
 ## The robot's about to speak: "calm", "happy" or "alarm", and whether it's been asked not to say this one out loud.
 signal spoke(mood: String, quiet: bool)
 ## You tried something that can't be done.
 signal refused
 
-const TALK_PX := 18
-const TALK_WIDE := 440.0
-## About how much it says at once. Longer things are said a sentence or two at a time.
-const TALK_LONG := 110
+const TALK_PX := 17
+const TALK_WIDE := 470.0
 const KEPT := 12
-## How long something can wait to be said before it's old news. It's in the logbook all the same.
-const STALE: Dictionary[String, float] = {"chat": 4.0, "news": 14.0, "danger": 6.0}
+## How long something can wait for him to say it before it's old news.
+const STALE := 12.0
 ## He leaves this long between one thing and the next, unless it's danger, so he's never chattering away.
 const HUSH := 5.0
 var _hush: float = 0.0
-## Whether anybody may use the box at the bottom. Off until the characters have something written to say.
-var dialogue: bool = false
+## A character talking in the big box: {"who": a name, "face": a picture, "text": the words}, or {} for nobody.
+var dialogue: Dictionary = {}
 ## What an open menu has to say about what you just did in it.
 var _reply: String = ""
 var _reply_left: float = 0.0
@@ -393,39 +391,35 @@ func say(text: String, _seconds: float = 4.0, how: String = "news") -> void:
 		said.append(text)
 		if said.size() > KEPT:
 			said.pop_front()
-	if not dialogue and panel != null and panel.is_open():
+	if panel != null and panel.is_open():
 		_reply = text
 		_reply_left = clampf(1.4 + text.length() * 0.055, 2.4, 8.0)
-	var quiet: bool = not dialogue or settings.talk >= (1 if how == "chat" else 2)
-	if away and how != "danger":
-		return
-	if quiet:
-		# Muted, it still looks up, and its eye still goes amber for danger.
-		if how == "danger":
-			spoke.emit("alarm", true)
-		return
-	var parts: Array[Dictionary] = []
-	var after: float = 0.0
-	for part: String in _in_parts(text):
-		var left: float = clampf(1.4 + part.length() * 0.055, 2.4, 8.0)
-		parts.append({"text": part, "how": how, "left": left, "more": not parts.is_empty(), "by": _said_clock + after + float(STALE[how])})
-		after += left
 	if how == "danger":
-		_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w["how"] == "news")
-		_waiting = parts + _waiting
-		_next_said()
-		return
-	_waiting.append_array(parts)
-	# It doesn't go on and on: the oldest tips are forgotten first, then the oldest news.
-	while _waiting.size() > 5:
-		var tip: int = 0
-		for i: int in _waiting.size():
-			if _waiting[i]["how"] == "chat":
-				tip = i
-				break
-		_waiting.remove_at(tip)
-	if _message_left <= 0.0 and _christen_age >= CHRISTEN_TIME:
-		_next_said()
+		# His eye goes amber, whether or not he has anything to say about it.
+		spoke.emit("alarm", true)
+
+
+## P4.RR.0T says something short in his bubble. Danger goes first. Returns whether he said it, or will.
+func robot(text: String, danger: bool = false) -> bool:
+	if settings.talk >= (2 if danger else 1) or away and not danger:
+		return false
+	var line: Dictionary = {"text": text, "how": "danger" if danger else "news", "by": _said_clock + STALE}
+	if danger:
+		var busy: bool = is_talking() and _shown_how == "danger"
+		if is_talking() and not busy:
+			# Whatever he was in the middle of, he says again afterwards.
+			_waiting.push_front({"text": _shown, "how": _shown_how, "by": _said_clock + STALE * 2.0})
+		var after: int = 0
+		while after < _waiting.size() and _waiting[after]["how"] == "danger":
+			after += 1
+		_waiting.insert(after, line)
+		if not busy:
+			_next_said()
+	else:
+		_waiting.append(line)
+		if not is_talking() and _christen_age >= CHRISTEN_TIME:
+			_next_said()
+	return true
 
 
 ## You can't do that: a few words by the thing you tried, or over your head.
@@ -451,31 +445,18 @@ func tell(text: String) -> void:
 			said.pop_front()
 
 
-## Splits something long where its sentences end.
-static func _in_parts(text: String) -> Array[String]:
-	var out: Array[String] = []
-	for bit: String in text.replace("! ", "!|").replace("? ", "?|").replace(". ", ".|").split("|", false):
-		if not out.is_empty() and out[-1].length() + bit.length() < TALK_LONG:
-			out[-1] += " " + bit
-		else:
-			out.append(bit)
-	return out
-
-
 func _next_said() -> void:
 	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return float(w["by"]) >= _said_clock)
-	if _waiting.is_empty() or _hush > 0.0 and _waiting[0]["how"] != "danger" and not _waiting[0]["more"]:
+	if _waiting.is_empty() or _hush > 0.0 and _waiting[0]["how"] != "danger":
 		_shown = ""
 		return
 	var next: Dictionary = _waiting.pop_front()
-	var same: bool = _shown != "" and next["how"] == _shown_how
 	_shown = next["text"]
 	_shown_how = next["how"]
-	_message_left = next["left"]
+	_message_left = clampf(1.6 + _shown.length() * 0.055, 3.0, 8.0)
 	_hush = _message_left + HUSH
 	_message_age = 0.0
-	if not same:
-		spoke.emit("alarm" if _shown_how == "danger" else "calm", false)
+	spoke.emit("alarm" if _shown_how == "danger" else "calm", false)
 
 
 func is_talking() -> bool:
@@ -491,60 +472,78 @@ func _words_now() -> String:
 	return _shown if _message_left > 0.0 else ""
 
 
-## Who's talking: the robot's picture in a cog, its name, and what it says. The box only comes up while there's
-## something being said, and goes again afterwards.
-const SPEAKER := "P4.RR.0T"
-const TALK_BOX := Vector2(600.0, 104.0)
-
-
+## A bubble beside the robot. It keeps clear of you and of everything else on the screen.
 func _draw_talk() -> void:
-	if not is_talking():
+	if not is_talking() or mate_at == Vector2.INF:
 		return
 	var fade: float = minf(1.0, _message_left * 4.0) * (1.0 - exp(-_message_age * 14.0))
 	var rows: Array[String] = _lines(_shown, TALK_PX, TALK_WIDE)
+	var w: float = 0.0
+	for row: String in rows:
+		w = maxf(w, _text_width(row, TALK_PX))
 	var line_h: float = _text_size("A", TALK_PX).y
+	var h: float = (line_h + 1.0) * float(rows.size()) - 1.0 + TOP * 2.0
+	w += SIDE * 2.0
+	var from: Vector2 = mate_at.clamp(Vector2(20, 20), size - Vector2(20, 20)).round()
+	var box: Rect2 = _make_room(Rect2(from.x - w * 0.5, from.y - 34.0 - h, w, h))
+	var edge: Color = Color("ffa13d") if _shown_how == "danger" else Color(0.61, 0.54, 0.42)
+	# The tail, down or up to the robot.
+	var below: bool = from.y > box.get_center().y
+	var foot: Vector2 = Vector2(clampf(from.x, box.position.x + 22.0, box.end.x - 22.0), box.end.y - 1.0 if below else box.position.y + 1.0)
+	var tip: Vector2 = foot + (from - foot).limit_length(16.0)
+	if absf(from.y - foot.y) > 14.0:
+		draw_colored_polygon(PackedVector2Array([foot + Vector2(-11, 0), tip + (tip - foot).normalized() * 4.0, foot + Vector2(11, 0)]), Color(edge, 0.94 * fade))
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = Color(0.11, 0.13, 0.19, 0.94 * fade)
+	s.border_color = Color(edge, 0.94 * fade)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(9)
+	draw_style_box(s, box)
+	if absf(from.y - foot.y) > 14.0:
+		# The same navy as the bubble, over its brass edge, so the tail's part of it.
+		var back: Vector2 = Vector2(0, -2.0 if below else 2.0)
+		draw_colored_polygon(PackedVector2Array([foot + back + Vector2(-8, 0), tip, foot + back + Vector2(8, 0)]), Color(s.bg_color, fade))
+	var y: float = box.position.y + TOP
+	# The whole bubble is one piece of text, as far as keeping things apart goes.
+	texts.append(Rect2(box.position + Vector2(SIDE, TOP), box.size - Vector2(SIDE, TOP) * 2.0))
+	box_of_text.append(box)
+	for row: String in rows:
+		draw_string(_font, Vector2(box.position.x + SIDE, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
+		y += line_h + 1.0
+
+
+## Somebody talking: their picture in a cog, their name, and what they say. The box is only there while they're talking.
+const TALK_BOX := Vector2(600.0, 104.0)
+
+
+func _draw_dialogue() -> void:
+	if dialogue.is_empty():
+		return
+	var rows: Array[String] = _lines(dialogue["text"], 18, 440.0)
+	var line_h: float = _text_size("A", 18).y
 	var name_h: float = _text_size("A", 19).y
 	var tall: float = maxf(TALK_BOX.y, 30.0 + name_h + 2.0 + line_h * float(rows.size()))
 	# It stands over the controls line when that's up, and over everything else along the bottom.
 	var foot: float = size.y - (68.0 if not prompts.is_empty() else 14.0)
 	var box: Rect2 = _make_room(Rect2(size.x * 0.5 - TALK_BOX.x * 0.5 + 24.0, foot - tall, TALK_BOX.x, tall))
-	box.position.y += 12.0 * (1.0 - fade)
-	_frame(box, 0.45, fade)
-	if _shown_how == "danger":
-		draw_rect(box.grow(-7.0), Color(1.0, 0.5, 0.2, (0.35 + 0.35 * sin(_t * 7.0)) * fade), false, 2.0)
+	_frame(box, 0.45)
 	# The face looks out of a cog that sits across the left end of the box.
 	var c: Vector2 = Vector2(box.position.x + 58.0, box.get_center().y)
-	_piece("cog", c, 112.0, Color(1, 1, 1, fade))
-	var look: String = "alarm" if _shown_how == "danger" else "calm"
-	if fmod(_message_age, 3.4) > 3.25:
-		look = "blink"
-	var face: Texture2D = _face(look)
+	_piece("cog", c, 112.0)
+	var face: Texture2D = dialogue["face"]
 	var high: float = 64.0
 	var wide: float = high * float(face.get_width()) / float(face.get_height())
-	draw_texture_rect(face, Rect2(c - Vector2(wide, high) * 0.5 + Vector2(0, 1.0 + sin(_t * 2.4)), Vector2(wide, high)), false, Color(1, 1, 1, fade))
+	draw_texture_rect(face, Rect2(c - Vector2(wide, high) * 0.5, Vector2(wide, high)), false)
 	var x: float = box.position.x + 126.0
 	var y: float = box.get_center().y - (name_h + 2.0 + line_h * float(rows.size())) * 0.5
 	# The whole box is one piece of text, as far as keeping things apart goes.
 	texts.append(Rect2(Vector2(x, y), Vector2(box.end.x - 20.0 - x, box.end.y - 14.0 - y)))
 	box_of_text.append(box)
-	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), SPEAKER, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(AMBER, fade))
+	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), dialogue["who"], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, AMBER)
 	y += name_h + 2.0
 	for row: String in rows:
-		draw_string(_font, Vector2(x, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
+		draw_string(_font, Vector2(x, y + _font.get_ascent(18)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER)
 		y += line_h
-	if not _waiting.is_empty():
-		# There's more to come.
-		var m: Vector2 = box.end + Vector2(-24.0, -20.0 + 1.5 * sin(_t * 5.0))
-		draw_colored_polygon(PackedVector2Array([m + Vector2(-6, -4), m + Vector2(6, -4), m + Vector2(0, 4)]), Color(AMBER, fade))
-
-
-var _faces: Dictionary[String, Texture2D] = {}
-
-
-func _face(look: String) -> Texture2D:
-	if not _faces.has(look):
-		_faces[look] = load("res://pictures/mate/%s.png" % look)
-	return _faces[look]
 
 
 ## "The tank's full": beside what you tried, with a shake of the head.
@@ -812,7 +811,7 @@ func _build_settings() -> void:
 	list.add_theme_constant_override("separation", 5)
 	_settings_panel.add_child(list)
 	_label(list, "Settings", 28, Color("e8cf9a"))
-	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"] if dialogue else ["steady"]]]:
+	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"]]]:
 		var head: Label = _label(list, group[0], 17, Color("e9b84e"))
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key: String in group[1]:
@@ -1175,6 +1174,7 @@ func _draw() -> void:
 				_draw_no()
 				if _christen_age >= CHRISTEN_TIME:
 					_draw_talk()
+					_draw_dialogue()
 			_draw_warned()
 			boxes.erase(grab_avoid)
 	if get_tree().paused and not is_menu_open() and not panel.is_open() and not (wall != null and wall.visible) and not (board != null and board.visible) and not (yard != null and yard.visible) and not (fitter != null and fitter.visible) and not (room_screen != null and room_screen.visible):

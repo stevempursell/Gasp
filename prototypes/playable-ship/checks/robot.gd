@@ -8810,26 +8810,20 @@ func _mate_check() -> void:
 	game._random_wait = 99999.0
 	var hud: Control = game.hud
 	var mate: Node2D = game.mate
-	say(hud.settings.TALK[hud.settings.talk] == "only says what matters", "he starts out only saying what matters")
-	# Nobody uses the box until there's character dialogue for it.
+	say(hud.settings.TALK[hud.settings.talk] == "speaks up when it matters", "he starts out speaking up when it matters")
 	hud.settings.talk = 0
 	await wait(1.0)
-	say(not hud.is_talking() and not hud.said.is_empty(), "nobody talks from the box when you start, and it's in the logbook")
+	say(not hud.is_talking() and hud.dialogue.is_empty() and not hud.said.is_empty(), "nobody's talking when you start, and what's happened is in the logbook")
 	hud.say("Some news.")
-	hud.alert("Look out!")
+	hud.say("A tip.", 4.0, "chat")
+	hud.alert("Bang!")
 	await wait(0.3)
-	say(not hud.is_talking() and hud._waiting.is_empty() and hud.said[-1] == "Look out!", "not for news, and not for danger")
+	say(not hud.is_talking() and hud._waiting.is_empty() and hud.said[-1] == "Bang!", "he doesn't read out the news")
 	say(mate.face() in ["alarm", "blink"], "but his eye goes amber for danger")
 	hud.tell("Ping. Nothing out there.")
 	await wait(0.2)
 	say(hud._no_left > 0.0 and hud._no_calm and not hud.is_talking(), "what you've just used answers beside you")
 	await shot("answer")
-	# The rest is how the box works once it's wanted.
-	hud.dialogue = true
-	hud.say("It's good to be aboard.")
-	await wait(0.2)
-	say(hud.is_talking(), "with dialogue on, the box is used")
-	await shot("start")
 	await run_to(Ship.HELM.x + 60.0, 20.0)
 	await wait(1.5)
 	say(mate.position.distance_to(game.player.position) < 130.0, "it keeps up with you (%.0f away)" % mate.position.distance_to(game.player.position))
@@ -8849,54 +8843,43 @@ func _mate_check() -> void:
 	await wait(0.2)
 	say(not hud.is_talking() and hud.said.size() == kept and hud._message == "You ate the apple.", "what you just did isn't said at all")
 
-	# News waits its turn, and danger doesn't.
-	hud.say("First bit of news.")
-	hud.say("Second bit of news.")
-	hud.say("A little tip.", 4.0, "chat")
-	await wait(0.1)
-	say(hud._shown == "First bit of news.", "news is said in order")
-	hud.say("Look out!", 4.0, "danger")
-	await wait(0.1)
-	say(hud._shown == "Look out!" and mate.face() in ["alarm", "blink"], "danger goes first, with an amber eye (%s)" % mate.face())
+	# What he does say: one thing at a time, and danger first.
+	hud.robot("The forge's taking heat the burners need. Shut its valve.")
+	hud.robot("Something's broken. Hold F where my lamp's pointing to mend it.")
+	await wait(0.4)
+	say(hud._shown.begins_with("The forge") and hud._waiting.size() == 1, "he says one thing at a time")
+	await shot("bubble")
+	hud.robot("The oxygen's getting low!", true)
+	await wait(0.3)
+	say(hud._shown == "The oxygen's getting low!" and mate.face() in ["alarm", "blink"], "danger goes first, with an amber eye (%s)" % mate.face())
 	await shot("danger")
-	say(hud._waiting.any(func(w: Dictionary) -> bool: return w["text"] == "Second bit of news.") and not hud._waiting.any(func(w: Dictionary) -> bool: return w["how"] == "chat"), "the news still waits, and the tip's forgotten")
-	say(await until(func() -> bool: return hud._shown == "", 8.0), "he leaves it a moment")
-	say(await until(func() -> bool: return hud._shown == "Second bit of news.", 8.0), "then gets on with the news")
-	say(await until(func() -> bool: return not hud.is_talking(), 8.0), "and stops")
-	hud.say("A long piece of news, long enough that the robot needs a good few seconds to get all of it said.")
-	hud.say("A tip that's only any use now.", 4.0, "chat")
-	await wait(0.2)
-	say(await until(func() -> bool: return not hud.is_talking(), 12.0) and hud._shown == "" and hud.said[-1] == "A tip that's only any use now.", "a tip that's had to wait too long is left for the logbook")
-	for i: int in 12:
-		hud.say("News number %d." % i)
-	say(hud._waiting.size() <= 5, "it never has much saved up to say (%d)" % hud._waiting.size())
-	say(hud.said.size() <= hud.KEPT, "and the logbook keeps the last dozen")
-	hud._waiting.clear()
-	hud._message_left = 0.0
-	hud._hush = 0.0
+	hud.robot("Lightning's about to hit us! Get away from that dark cloud!", true)
+	await wait(0.1)
+	say(hud._shown == "The oxygen's getting low!", "a second danger doesn't cut the first one off")
+	say(await until(func() -> bool: return hud._shown.begins_with("Lightning"), 8.0), "it comes straight after")
+	say(await until(func() -> bool: return hud._waiting.is_empty() and not hud.is_talking(), 45.0), "and then he stops")
 
-	# Asking it to say less.
-	hud.settings.talk = 1
-	hud.say("A tip.", 4.0, "chat")
-	await wait(0.1)
-	say(not hud.is_talking() and hud.said[-1] == "A tip.", "asked to say only what matters, tips go in the logbook instead")
-	hud.say("Some news.")
-	await wait(0.1)
-	say(hud.is_talking(), "and news is still said")
-	hud._waiting.clear()
-	hud._message_left = 0.0
+	# Asking him to say less.
 	hud._hush = 0.0
+	hud.settings.talk = 1
+	say(not hud.robot("Something's broken.") and not hud.is_talking(), "asked for danger only, he leaves the rest")
+	say(hud.robot("The oxygen's getting low!", true) and hud.is_talking(), "and still warns you")
+	hud._message_left = 0.0
+	hud._shown = ""
 	hud.settings.talk = 2
-	hud.say("The oxygen's low!", 4.0, "danger")
-	await wait(0.1)
-	say(not hud.is_talking() and hud.said[-1] == "The oxygen's low!" and mate.face() in ["alarm", "blink"], "silent, its eye still goes amber")
+	say(not hud.robot("The oxygen's getting low!", true) and not hud.is_talking(), "silent, he says nothing at all")
 	hud.settings.talk = 0
 
 	# Something breaks, so it goes and shows you. (Not at the city, where the yard sees to it.)
 	game.at_city = false
 	game.docked = false
+	game._piped.clear()
+	hud._hush = 0.0
 	game.flight.parts[Flight.Part.BURNER_RIGHT] = Flight.State.BROKEN
+	game.flight.just_broke.append(Flight.Part.BURNER_RIGHT)
 	var there: Vector2 = game.ship.part_point(Flight.Part.BURNER_RIGHT)
+	say(await until(func() -> bool: return hud._shown.begins_with("Something's broken"), 5.0), "the first time something breaks he tells you how to mend it")
+	_odd_breaks = 0  # That one was on purpose.
 	say(await until(func() -> bool: return mate.showing and mate.position.distance_to(there) < 90.0, 12.0), "it goes to what's broken and shines its lamp on it")
 	await wait(0.5)
 	await shot("broken")
@@ -8905,6 +8888,31 @@ func _mate_check() -> void:
 	game.flight.parts[Flight.Part.BURNER_RIGHT] = Flight.State.FINE
 	await wait(6.0)
 	say(not mate.showing and mate.position.distance_to(game.player.position) < 130.0, "until it's mended, and then he comes back to you")
+
+	# The warnings come from what's really happening to her. You're in the wheelhouse, in her air.
+	game.air_in_checks = true
+	await run_to(Ship.HELM.x, 12.0)
+	for row: Array in [["The oxygen's", func() -> void: game.flight.air_tank = game.flight.air_holds() * 0.1],
+			["Lightning's", func() -> void: game.flight.charge = 0.9],
+			["We ", func() -> void:
+				game.flight.air_tank = game.flight.air_holds()
+				game.flight.x = 260.0
+				game.flight.tank = 1.0],
+			["Your mask's", func() -> void: game.player.air = 0.05]]:
+		hud._waiting.clear()
+		hud._message_left = 0.0
+		hud._shown = ""
+		row[1].call()
+		var heard: Array[String] = []
+		var start: String = row[0]
+		if start.begins_with("Your"):
+			await run_to(Ship.DECK_RIGHT - 40.0, 12.0)
+			game.player.air = 0.05
+		var ok: bool = await until(func() -> bool:
+			if hud._shown != "" and not heard.has(hud._shown):
+				heard.append(hud._shown)
+			return hud._shown.begins_with(start) or hud._shown.begins_with("We've only"), 12.0)
+		say(ok, "he says \"%s...\" when it happens (%s)" % [start, heard])
 
 	# The gauges ask for attention themselves, and what's been said is in the logbook.
 	hud._waiting.clear()
@@ -8918,9 +8926,11 @@ func _mate_check() -> void:
 	hud.toggle_logbook()
 	hud.show_settings("menu")
 	await wait(0.3)
-	say(hud._settings_panel.visible and not hud._setting_rows.has("talk"), "there's no setting for how much he says while he says nothing")
+	say(hud._settings_panel.visible and hud._setting_rows.has("talk"), "how much he says is in the settings")
 	await shot("settings")
-	hud.dialogue = false
+	hud._change_setting("talk", 1)
+	say(hud.settings.talk == 1, "and choosing there changes it")
+	hud._change_setting("talk", -1)
 
 
 func _demo_mate() -> void:
