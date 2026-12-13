@@ -26,6 +26,8 @@ A voyage saved in an earlier version still loads, in the ship it was saved in.
 - **Learn to cut better rooms.** The shipwright teaches you class C, B and A, for a price.
 - **Fixed:** crates of apples, bottles, fish and pumpkins on a passing wreck didn't show from a distance.
 - **Fixed:** stopped beside a wreck with what you came for, the beacon kept flipping between the wreck and home.
+- **Fixed:** flying home, the note by the height gauge said whether you had the heat to reach the wreck. It says the city now.
+- **Fixed:** with a lot of crated rooms, the names on the shipyard's shelf ran into each other.
 
 ## v0.0.6, 2026-12-11: a full hold, better parts, and a sky that pushes back
 

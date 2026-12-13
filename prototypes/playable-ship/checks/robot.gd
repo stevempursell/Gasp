@@ -8075,6 +8075,443 @@ func _demo_belowdeck() -> void:
 	await _belowdeck_check()
 
 
+# --- Films of play, to record with --write-movie. Everything's done with the game's own controls ---
+
+## Says which frame of the film something starts on, so the long flights can be sped up afterwards.
+func _mark(what: String) -> void:
+	print("MARK %d %s" % [Engine.get_process_frames(), what])
+
+
+func _film_set_up(design: int) -> void:
+	game.filming = true
+	game.scope_at_start = false
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.open_sky = true
+	game.start_design = design
+	game.start_mark = Marks.BUILT
+	game.save_file = CHECK_SAVE
+	game._rng.seed = 5
+	if DisplayServer.get_name() != "headless":
+		# So nothing typed or clicked elsewhere while it records ends up in the film.
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	game.new_voyage()
+	game._random_wait = 99999.0
+
+
+## A pointer, since a film doesn't catch the real one.
+var _pointer: Polygon2D = null
+
+
+func _show_pointer(on: bool) -> void:
+	if _pointer == null:
+		var layer: CanvasLayer = CanvasLayer.new()
+		layer.layer = 120
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(layer)
+		_pointer = Polygon2D.new()
+		_pointer.polygon = PackedVector2Array([Vector2(0, 0), Vector2(0, 25), Vector2(6, 20), Vector2(10, 29), Vector2(14, 27), Vector2(10, 18), Vector2(18, 18)])
+		_pointer.color = Color("fff6e0")
+		var edge: Line2D = Line2D.new()
+		edge.points = _pointer.polygon
+		edge.closed = true
+		edge.width = 2.0
+		edge.default_color = Color("1d1722")
+		_pointer.add_child(edge)
+		_pointer.position = Vector2(900, 420)
+		layer.add_child(_pointer)
+	_pointer.visible = on
+
+
+## Moves the pointer to one of the building screen's places, looks for a moment, and clicks it if asked to.
+func _point(which: Callable, look: float = 0.7, click: bool = true) -> bool:
+	var screen: Control = game.hud.fitter
+	var found: int = -1
+	for k: int in screen.spots.size():
+		if which.call(screen.spots[k]):
+			found = k
+			break
+	if found < 0:
+		say(false, "nothing there to point at (in hand: %s, note: %s)" % [screen.hand, screen.note])
+		return false
+	var from: Vector2 = _pointer.position
+	var to: Vector2 = (screen.spots[found]["rect"] as Rect2).get_center()
+	var steps: int = 54
+	for i: int in steps:
+		_pointer.position = from.lerp(to, smoothstep(0.0, 1.0, float(i + 1) / steps))
+		await wait(0.0)
+	var move: InputEventMouseMotion = InputEventMouseMotion.new()
+	move.position = to
+	screen.take(move)
+	screen.pick = found
+	screen._try()
+	await wait(look)
+	if not click:
+		return true
+	_pointer.scale = Vector2(0.8, 0.8)
+	screen.choose()
+	await wait(0.12)
+	_pointer.scale = Vector2.ONE
+	await wait(0.45)
+	if screen.visible and screen.note != "":
+		say(false, "the yard says: %s" % screen.note)
+	return true
+
+
+func _at_spot(what: String, at: Variant) -> Callable:
+	return func(s: Dictionary) -> bool: return s["do"] == what and s.get("at") == at
+
+
+func _card_of(what: String, id: String) -> Callable:
+	return func(s: Dictionary) -> bool: return s["do"] == what and s.get("id", "") == id
+
+
+func _do_spot(what: String) -> Callable:
+	return func(s: Dictionary) -> bool: return s["do"] == what
+
+
+## Up to a counter in the city, and opens it.
+func _counter(key: String) -> void:
+	var City := preload("res://city.gd")
+	await put_down()
+	var x: float = game._city_dock().x + float(City.service(key)["x"])
+	for attempt: int in 4:
+		await get_to(Vector2(x, 0.0))
+		await _face(x)
+		if lit() == "city_" + key:
+			break
+	await wait(0.4)
+	await tap("grab")
+	await wait(1.2)
+
+
+## Goes down a list one row at a time, as a person would, to the one that fits.
+func _pick_row(list: Control, rows: Array, which: Callable) -> bool:
+	for i: int in rows.size():
+		if which.call(rows[i]):
+			while list.pick != i:
+				await tap("down" if list.pick < i else "up")
+				await wait(0.3)
+			return true
+	say(false, "that row isn't on the list")
+	return false
+
+
+## To the wheel, and away from whatever she's tied up to.
+func _away() -> void:
+	await take_wheel()
+	await wait(0.8)
+	await tap("jump")
+	await wait(1.2)
+	say(not game.docked, "cast off from the wheel")
+
+
+## Out to the beacon, gathering heat on the way if she needs it.
+func _fly_out() -> bool:
+	for trip: int in 3:
+		if await fly_to_wreck(240.0):
+			return true
+		await gather(0, 999.0, true, 120.0)
+	return false
+
+
+## Home to the city and tied up at the pier.
+func _fly_home() -> bool:
+	var City := preload("res://city.gd")
+	var f: Flight = game.flight
+	for trip: int in 4:
+		if trip > 0:
+			await gather(0, 999.0, true, 120.0)
+		if not await take_wheel():
+			continue
+		var left_at: float = _time
+		while _time - left_at < 150.0 and not (f.tank < 0.3 and f.height < City.AT.y - 10.0 and f.climb_speed < 0.1):
+			var across: float = City.AT.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT - f.x
+			var under: bool = across < -12.0
+			steer_to(safe_height(City.AT.y - 52.0) if under else City.AT.y, clampf(across * 0.035, -1.0, 1.0) if not under or f.x > City.AT.x + 130.0 or f.height < City.AT.y - 40.0 else 0.0)
+			if absf(across) < 6.0 and absf(f.height - City.AT.y) < 5.0 and absf(f.speed) < 1.0:
+				await put_down()
+				_mark("play tying up at the city")
+				if await take("line"):
+					await until(func() -> bool: return game.docked, 30.0)
+				return game.docked and game.at_city
+			await wait(0.1)
+	return false
+
+
+## Cuts the whole room out of the wreck alongside and brings its crate back to your own deck.
+func _bring_room() -> Crate:
+	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
+	if room == null:
+		say(false, "there's a room aboard her")
+		return null
+	await wait(1.0)
+	await climb(Ship.LADDERS.find(Ship.extra_ladder), false)
+	await wait(0.6)
+	say(await use_crate(room, "open"), "cut it out of her")
+	await wait(1.6)
+	say(await carry_crate(room, Ship.DECK_LEFT + 60.0), "and carried it home to your own deck")
+	await put_down()
+	return room
+
+
+## The first part: the title screen, the first job from start to finish, then a passing wreck with a room worth having.
+func _demo_gameplay() -> void:
+	const Modules := preload("res://modules.gd")
+	const Built := preload("res://marks/built.gd")
+	const OpenSky := preload("res://open_sky.gd")
+	_film_set_up(0)
+	await wait(0.3)
+	get_tree().paused = true
+	game.hud.show_title("")
+	game._title_view()
+	await wait(0.5)
+	_mark("play title")
+	await wait(3.5)
+	await tap("jump")
+	await wait(0.3)
+	say(not game.hud.is_title_open() and game.at_city, "a new game, tied up at the city")
+	game._random_wait = 99999.0
+	var f: Flight = game.flight
+	await wait(5.0)
+	_mark("play taking the first job")
+	await _counter("jobs")
+	await _pick_row(game.hud.board, Jobs.listed(f), func(j: Dictionary) -> bool: return j["key"] == "first_room")
+	await wait(3.0)
+	await tap("jump")
+	await wait(2.0)
+	say(Jobs.state(f, "first_room") == Jobs.TAKEN, "took the shipwright's job")
+	await tap("grab")
+	await wait(0.6)
+	_mark("play back aboard")
+	await _away()
+	await wait(2.0)
+	_mark("fly out to the barge")
+	say(await _fly_out(), "reached the barge")
+	_mark("play hauling the barge alongside")
+	say(await _dock_wreck(), "alongside")
+	var room: Crate = await _bring_room()
+	if room == null:
+		return
+	await wait(0.8)
+	await _away()
+	_mark("fly home with the hold")
+	say(await _fly_home(), "home, and tied up")
+	await wait(2.5)
+	_mark("play unpacking the hold at the yard")
+	say(await use_crate(room, "open"), "unpacked it at the yard")
+	_show_pointer(true)
+	await wait(1.8)
+	await _point(_at_spot("room", Vector2i(2, 0)), 1.2, false)
+	await _point(_at_spot("room", Vector2i(1, 1)), 1.2, false)
+	await _point(_at_spot("room", Vector2i(0, 1)), 1.2)
+	await _point(_do_spot("done"), 1.0)
+	_show_pointer(false)
+	await wait(3.0)
+	say(Built.design.rooms.size() == 3, "she has a hold")
+	_mark("play handing the job in")
+	await _counter("jobs")
+	await _pick_row(game.hud.board, Jobs.listed(f), func(j: Dictionary) -> bool: return j["key"] == "first_room")
+	await wait(1.5)
+	await tap("jump")
+	await wait(3.0)
+	say(Jobs.state(f, "first_room") == Jobs.DONE and f.money > 0, "handed in and paid (%d crowns)" % f.money)
+	await tap("grab")
+	await wait(1.5)
+
+	# The second part. She refuels, and flies out with nothing in mind.
+	_mark("chapter wreck")
+	await _counter("fuel")
+	await wait(1.5)
+	await _away()
+	_mark("fly out to look for a wreck")
+	await take_wheel()
+	var left_at: float = _time
+	while _time - left_at < 25.0:
+		steer_to(safe_height(80.0), 1.0)
+		await wait(0.1)
+	let_go()
+	# A wreck turns up the way they always do. This only picks which throw of the dice it is, so she has a sonar room.
+	var picked: bool = false
+	for s: int in 400000:
+		var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+		dice.seed = s
+		dice.randf_range(OpenSky.RANDOM_EVERY[0], OpenSky.RANDOM_EVERY[1])
+		if dice.randf_range(90.0, 170.0) > 94.0:
+			continue
+		dice.randf_range(-25.0, 10.0)
+		var w: Dictionary = OpenSky.make_random(f.x + 92.0, 78.0, dice)
+		var first: Array = w["salvage"][0]
+		if String(first[0]) == "module" and String(first[2]) == "sonar" and String(first[3]) == "d" and float(w["life"]) > 390.0:
+			game._rng.seed = s
+			picked = true
+			break
+	say(picked, "a wreck with a sonar room in her")
+	game._random_wait = 0.0
+	await wait(0.3)
+	game._random_wait = 99999.0
+	var id: int = game.last_random
+	say(id > 0 and World.live.any(func(p: Dictionary) -> bool: return int(p["id"]) == id), "a wreck's turned up")
+	# Slow down, go below, and set the beacon on her from the map room's chart.
+	left_at = _time
+	while _time - left_at < 6.0:
+		steer_to(f.height, 0.0)
+		await wait(0.1)
+	_mark("play finding her on the map room's chart")
+	await put_down()
+	var slot: int = -1
+	for i: int in f.rooms.size():
+		if String(f.rooms[i].get("room", "")) == "map":
+			slot = i
+	var r: Rect2 = Ship.ROOM_SLOTS[slot]
+	await get_to(Vector2(r.get_center().x, r.end.y))
+	await _face(r.get_center().x)
+	await wait(0.6)
+	await tap("grab")
+	await wait(1.8)
+	if await _pick_row(game.hud.room_screen, game.hud.room_screen.rows, func(row: Dictionary) -> bool: return row["do"] == "aim:%d" % id):
+		await wait(1.5)
+		await tap("jump")
+		await wait(2.2)
+	await tap("grab")
+	await wait(0.5)
+	say(World.target == id, "the beacon's on her")
+	await get_to(Vector2(0, 0))
+	await take_wheel()
+	_mark("fly to the wreck")
+	say(await _fly_out(), "reached her")
+	_mark("play salvaging her")
+	await wait(2.5)
+	say(await _dock_wreck(), "alongside")
+	room = await _bring_room()
+	if room == null:
+		return
+	await wait(0.8)
+	await _away()
+	_mark("fly home with the sonar room")
+	say(await _fly_home(), "home again")
+	await wait(2.0)
+	_mark("play fitting the sonar room")
+	say(await use_crate(room, "open"), "unpacked it at the yard")
+	_show_pointer(true)
+	await wait(1.5)
+	await _point(_at_spot("room", Vector2i(1, 1)), 1.8, false)
+	await _point(_at_spot("room", Vector2i(1, 0)), 1.8)
+	await _point(_do_spot("off"), 1.5)
+	await _point(_do_spot("done"), 1.2)
+	_show_pointer(false)
+	await wait(1.0)
+	say(Built.design.has_room("sonar"), "she has a sonar room")
+	await wait(4.0)
+	_mark("end")
+
+
+## The third part: a big ship at the yard, changed from end to end on the building screen, then taken out for a flight.
+func _demo_editor() -> void:
+	const Built := preload("res://marks/built.gd")
+	_film_set_up(2)
+	var f: Flight = game.flight
+	f.money = 1600
+	f.debt = 0
+	game.hud._message = ""
+	f.stores.count["scrap"] = 140
+	f.tank = f.tank_holds()
+	var crated: Array[String] = ["boiler:a", "cargo:a", "storm:b", "filter:b", "sonar:a"]
+	for i: int in crated.size():
+		var c: Crate = game._add_crate(Crate.Kind.MODULE, Vector2(lerpf(Ship.DECK_LEFT + 60.0, Ship.DECK_RIGHT - 150.0, i / 4.0), -2.0))
+		c.tag = "room:" + crated[i]
+	await wait(1.0)
+	game.zoom_fixed = 0.8
+	_mark("play the big ship")
+	await wait(5.0)
+	game.zoom_fixed = 0.0
+	await _counter("repair")
+	await _pick_row(game.hud.yard, game.hud.yard.rows, func(row: Dictionary) -> bool: return row["do"] == "ship")
+	await wait(1.2)
+	_show_pointer(true)
+	await tap("jump")
+	await wait(1.5)
+	_mark("play the building screen")
+	# A look round what she has.
+	await _point(_at_spot("take_room", Vector2i(2, 0)), 1.6, false)
+	await _point(_at_spot("take_room", Vector2i(3, 0)), 1.4, false)
+	await _point(_at_spot("take_balloon", 0), 1.4, false)
+	# A better boiler in place of hers, and the old one for scrap.
+	await _point(_card_of("unpack", "boiler_a"), 1.3)
+	await _point(_at_spot("room", Vector2i(2, 0)), 1.2)
+	await _point(_do_spot("off"), 1.0)
+	# Longer at the bow, and deeper amidships.
+	await _point(_card_of("unpack", "cargo_a"), 0.9)
+	await _point(_at_spot("room", Vector2i(7, 0)), 1.0)
+	# Both balloons down, and two big ones up.
+	for i: int in 2:
+		await _point(_at_spot("take_balloon", 0), 0.6)
+		await _point(_do_spot("off"), 0.6)
+	for at: float in [1.0, 7.0]:
+		await _point(_card_of("buy", "large"), 0.9)
+		await _point(_at_spot("balloon", at), 1.0)
+	await _point(_card_of("unpack", "storm_b"), 0.9)
+	await _point(_at_spot("room", Vector2i(2, 1)), 0.7, false)
+	await _point(_at_spot("room", Vector2i(3, 1)), 0.9)
+	await _point(_card_of("unpack", "filter_b"), 0.9)
+	await _point(_at_spot("room", Vector2i(3, 2)), 1.0)
+	# Her map room from the stern to the middle, with the sonar on top of it.
+	await _point(_at_spot("take_room", Vector2i(0, -1)), 0.8)
+	await _point(_at_spot("room", Vector2i(5, -1)), 0.7, false)
+	await _point(_at_spot("room", Vector2i(3, -1)), 1.0)
+	await _point(_card_of("unpack", "sonar_a"), 0.9)
+	await _point(_at_spot("room", Vector2i(3, -2)), 1.1)
+	# What stands on deck: the rope goes, the bench moves, and the wheelhouse goes up on top.
+	await _point(_at_spot("take_part", 1), 0.6)
+	await _point(_do_spot("off"), 0.6)
+	await _point(_at_spot("take_part", 3), 0.6)
+	await _point(_at_spot("part", 1), 0.7)
+	await _point(_at_spot("take_part", 0), 0.7)
+	await _point(_at_spot("part", 3), 1.0)
+	await _point(_card_of("buy", "telescope"), 0.7)
+	await _point(_at_spot("part", 0), 0.7)
+	await _point(_card_of("buy", "lantern"), 0.7)
+	await _point(_at_spot("part", 7), 0.7)
+	# Two more propellers, now she's three rooms deep.
+	await _point(_card_of("buy", "propeller"), 0.9)
+	await _point(_card_of("buy", "propeller"), 0.9)
+	await _point(_do_spot("done"), 3.0)
+	_show_pointer(false)
+	await wait(0.5)
+	say(not game.hud.fitter.visible and Built.design.propellers == 3 and Built.design.balloons.size() == 2, "she's changed (%d rooms, %d crowns left)" % [Built.design.rooms.size(), f.money])
+	_mark("play how she looks now")
+	game.zoom_fixed = 0.62
+	game.look_fixed = Vector2(0, -60)
+	f.tank = f.tank_holds()
+	await wait(6.0)
+	game.look_fixed = Vector2.INF
+	game.zoom_fixed = 0.0
+	# The wheelhouse is up on the roof now, so it's up through the map room and the sonar room to get to it.
+	await get_to(Vector2(Ship.DECK_RIGHT - 80.0, 0.0))
+	for line: float in [-100.0, -200.0]:
+		for k: int in Ship.LADDERS.size():
+			if absf(Ship.LADDERS[k].y - line) < 1.0:
+				await climb(k, true)
+				break
+	await run_to(Ship.HELM.x)
+	await _face(Ship.HELM.x)
+	await tap("grab")
+	await wait(1.0)
+	await tap("jump")
+	await wait(1.0)
+	say(not game.docked, "cast off from her new wheelhouse")
+	if not holding("wheel"):
+		await tap("grab")
+	var left_at: float = _time
+	while _time - left_at < 18.0:
+		steer_to(88.0, -1.0)
+		await wait(0.1)
+	let_go()
+	_mark("end")
+
+
 func _demo_wreckshapes() -> void:
 	await _wreckshapes_check()
 	game.zoom_fixed = 0.0

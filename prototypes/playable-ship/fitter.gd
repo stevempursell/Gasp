@@ -605,5 +605,9 @@ func _draw_card(id: String, r: Rect2, strong: float) -> void:
 	var z: float = minf(space.size.x / pic.get_width(), space.size.y / pic.get_height())
 	var drawn: Vector2 = pic.get_size() * z
 	_over.draw_texture_rect(pic, Rect2(space.get_center() - drawn * 0.5, drawn), false, Color(1, 1, 1, strong))
+	if r.size.x < 84.0:
+		# On a crowded shelf there's no space for names, and pointing at something tells you what it is up top.
+		_words("Class\n%s" % id.get_slice("_", 1).to_upper() if room else "%d\ncrowns" % Design.PRICES[id][0], r.position + Vector2(0, 66), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	_words(String(Modules.info(id.get_slice("_", 0))["name"]) if room else _name(id), r.position + Vector2(0, 64), 13, Color(PAPER, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_words("Class %s" % id.get_slice("_", 1).to_upper() if room else "%d crowns" % Design.PRICES[id][0], r.position + Vector2(0, 84), 13, Color(GOLD, strong), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
