@@ -54,6 +54,7 @@ const LABELS: Dictionary[String, Array] = {
 	"inventory": ["Tab", "LB", "L1"],
 	"logbook": ["L", "RB", "R1"],
 	"objective": ["O", "Pad >", "Pad >"],
+	"next": ["Q", "Pad <", "Pad <"],
 }
 ## Which way to push the stick. Its picture has an arrow for each one.
 const STICK_WAYS: Dictionary[String, Array] = {
@@ -345,7 +346,8 @@ func has_alert() -> bool:
 #   say(...)              News, tips and the long version of a warning. It goes in the logbook, or inside an open menu.
 #   robot(...)            P4.RR.0T says it out loud, in his own bubble beside him. Steve agreed a short list of things he
 #                         says (2026-12-13), all in main.gd through _pipe_up(...). Ask before adding one.
-#   dialogue              The big box with a face in it. It's for the characters, and nothing's written for them yet.
+#   talk(...)             One of the people talks, in the big box with a face in it (people.gd). What they say is kept on
+#                         their card in the logbook. Nobody else uses that box.
 
 ## The robot's about to speak: "calm", "happy" or "alarm", and whether it's been asked not to say this one out loud.
 signal spoke(mood: String, quiet: bool)
@@ -360,8 +362,13 @@ const STALE := 12.0
 ## He leaves this long between one thing and the next, unless it's danger, so he's never chattering away.
 const HUSH := 5.0
 var _hush: float = 0.0
-## A character talking in the big box: {"who": a name, "face": a picture, "text": the words}, or {} for nobody.
+## A character talking in the big box: {"key": which talk, "who", "lines": what's said, "at": which of them is up, "radio"},
+## or {} for nobody.
 var dialogue: Dictionary = {}
+var _talks: Array[Dictionary] = []
+var _box_left: float = 0.0
+var _who: Control
+signal talk_over(key: String)
 ## What an open menu has to say about what you just did in it.
 var _reply: String = ""
 var _reply_left: float = 0.0
@@ -422,6 +429,82 @@ func robot(text: String, danger: bool = false) -> bool:
 	return true
 
 
+# --- Characters talking, in the big box ---
+
+## Somebody says something: the lines go up one box at a time, after anybody who's already talking. Over the radio each
+## box goes by itself once there's been time to read it. Face to face it waits for you.
+func talk(key: String, who: String, lines: Array[String], radio: bool) -> void:
+	note_talk(who, lines)
+	_talks.append({"key": key, "who": who, "lines": lines, "at": 0, "radio": radio})
+	if dialogue.is_empty():
+		_next_talk()
+
+
+## Puts what somebody says on their card without them saying it out loud.
+func note_talk(who: String, lines: Array[String]) -> void:
+	if not _who.met.has(who):
+		_who.met.append(who)
+	_who.heard.append({"who": who, "text": " ".join(lines)})
+	_who.fresh[who] = true
+
+
+func _next_talk() -> void:
+	dialogue = {} if _talks.is_empty() else _talks.pop_front()
+	_box_left = _box_time()
+
+
+func _box_time() -> float:
+	return 0.0 if dialogue.is_empty() else clampf(2.2 + String(dialogue["lines"][dialogue["at"]]).length() * 0.06, 3.5, 9.0)
+
+
+## The next box, or the end of the talk.
+func next_box() -> void:
+	dialogue["at"] = int(dialogue["at"]) + 1
+	if int(dialogue["at"]) >= dialogue["lines"].size():
+		end_talk()
+	else:
+		_box_left = _box_time()
+
+
+func end_talk() -> void:
+	if dialogue.is_empty():
+		return
+	var key: String = dialogue["key"]
+	_next_talk()
+	talk_over.emit(key)
+
+
+## Nobody talks over a warning, a menu or a new ship's name, and the radio doesn't reach you on a wreck. The box steps
+## aside and comes back afterwards with its whole time to run.
+func talk_held() -> bool:
+	return is_talking() or has_alert() or panel.is_open() or _christen_age < CHRISTEN_TIME or not dialogue.is_empty() and dialogue["radio"] and away
+
+
+func forget_talks() -> void:
+	dialogue = {}
+	_talks.clear()
+	_who.met = ["robot"] as Array[String]
+	_who.heard.clear()
+	_who.fresh.clear()
+	_who.pick = 0
+
+
+func talks_to_save() -> Dictionary:
+	return {"met": _who.met, "heard": _who.heard, "fresh": _who.fresh.keys()}
+
+
+func talks_from_save(d: Dictionary) -> void:
+	forget_talks()
+	for who: Variant in d.get("met", []):
+		if People.PEOPLE.has(String(who)) and not _who.met.has(String(who)):
+			_who.met.append(String(who))
+	for row: Variant in d.get("heard", []):
+		if _who.met.has(String(row["who"])):
+			_who.heard.append({"who": String(row["who"]), "text": String(row["text"])})
+	for who: Variant in d.get("fresh", []):
+		_who.fresh[String(who)] = true
+
+
 ## You can't do that: a few words by the thing you tried, or over your head.
 func no(text: String) -> void:
 	_message = text
@@ -447,7 +530,8 @@ func tell(text: String) -> void:
 
 func _next_said() -> void:
 	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return float(w["by"]) >= _said_clock)
-	if _waiting.is_empty() or _hush > 0.0 and _waiting[0]["how"] != "danger":
+	# He doesn't interrupt anybody unless it's danger.
+	if _waiting.is_empty() or (_hush > 0.0 or not dialogue.is_empty()) and _waiting[0]["how"] != "danger":
 		_shown = ""
 		return
 	var next: Dictionary = _waiting.pop_front()
@@ -517,9 +601,10 @@ const TALK_BOX := Vector2(600.0, 104.0)
 
 
 func _draw_dialogue() -> void:
-	if dialogue.is_empty():
+	if dialogue.is_empty() or talk_held():
 		return
-	var rows: Array[String] = _lines(dialogue["text"], 18, 440.0)
+	var at: int = dialogue["at"]
+	var rows: Array[String] = _lines(dialogue["lines"][at], 18, 440.0)
 	var line_h: float = _text_size("A", 18).y
 	var name_h: float = _text_size("A", 19).y
 	var tall: float = maxf(TALK_BOX.y, 30.0 + name_h + 2.0 + line_h * float(rows.size()))
@@ -530,16 +615,24 @@ func _draw_dialogue() -> void:
 	# The face looks out of a cog that sits across the left end of the box.
 	var c: Vector2 = Vector2(box.position.x + 58.0, box.get_center().y)
 	_piece("cog", c, 112.0)
-	var face: Texture2D = dialogue["face"]
-	var high: float = 64.0
-	var wide: float = high * float(face.get_width()) / float(face.get_height())
-	draw_texture_rect(face, Rect2(c - Vector2(wide, high) * 0.5, Vector2(wide, high)), false)
+	draw_texture_rect(People.face(dialogue["who"]), Rect2(c - Vector2(34.0, 34.0), Vector2(68.0, 68.0)), false)
 	var x: float = box.position.x + 126.0
 	var y: float = box.get_center().y - (name_h + 2.0 + line_h * float(rows.size())) * 0.5
 	# The whole box is one piece of text, as far as keeping things apart goes.
 	texts.append(Rect2(Vector2(x, y), Vector2(box.end.x - 20.0 - x, box.end.y - 14.0 - y)))
 	box_of_text.append(box)
-	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), dialogue["who"], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, AMBER)
+	var called: String = People.PEOPLE[dialogue["who"]]["says"]
+	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), called, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, AMBER)
+	if dialogue["radio"]:
+		draw_string(_font, Vector2(x + _text_width(called, 19) + 10.0, y + _font.get_ascent(19)), "on the radio", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.65))
+	# The key for the next box, at the end of the name's line.
+	var word: String = "next" if at + 1 < dialogue["lines"].size() else "done"
+	var key_w: float = _icon_width("next") * 0.8
+	var right: float = box.end.x - 24.0 - _text_width(word, 15)
+	draw_string(_font, Vector2(right, y + _font.get_ascent(19)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.8))
+	draw_set_transform(Vector2(right - 7.0 - key_w, y + name_h * 0.5), 0.0, Vector2.ONE * 0.8)
+	_draw_icon("next", Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	y += name_h + 2.0
 	for row: String in rows:
 		draw_string(_font, Vector2(x, y + _font.get_ascent(18)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER)
@@ -679,13 +772,29 @@ func _input(event: InputEvent) -> void:
 		return
 	if _title.visible:
 		return
+	if _who.visible:
+		if event.is_action_pressed("logbook"):
+			_who.visible = false
+			toggle_logbook()
+			get_viewport().set_input_as_handled()
+		else:
+			_who.take(event)
+		return
 	if _logbook.visible:
+		if not event.is_echo() and (event.is_action_pressed("move_right") or event.is_action_pressed("ui_right")):
+			_show_who()
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action_pressed("logbook") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 			toggle_logbook()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("logbook") and not _menu.visible and not get_tree().paused and _end_title == "":
 		toggle_logbook()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("next") and not dialogue.is_empty() and not talk_held() and not get_tree().paused:
+		next_box()
 		get_viewport().set_input_as_handled()
 		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
@@ -911,6 +1020,7 @@ const CONTROL_ROWS: Array[Array] = [
 	["Climb down. Holding a control: push it down", "climb_down", "", "Left stick", "Left stick"],
 	["Use what's lit up, or let go. Hold: unpack, turn a valve", "grab", "", "Y", "Triangle"],
 	["Jump. Holding something: confirm", "jump", "", "A", "Cross"],
+	["Next thing somebody has to say", "next", "", "D-pad left", "D-pad left"],
 	["Open the build list, or stop building", "build", "", "B", "Circle"],
 	["Stores, and what you're carrying", "inventory", "", "LB", "L1"],
 	["Logbook", "logbook", "", "RB", "R1"],
@@ -1086,7 +1196,15 @@ func _process(dt: float) -> void:
 	if not get_tree().paused:
 		# A message that arrives while a new ship's name is up waits its turn.
 		if _christen_age >= CHRISTEN_TIME:
-			_said_clock += real
+			if dialogue.is_empty():
+				# What he's waiting to say doesn't get old while somebody else is talking.
+				_said_clock += real
+			elif talk_held():
+				_box_left = _box_time()
+			elif dialogue["radio"]:
+				_box_left -= real
+				if _box_left <= 0.0:
+					next_box()
 			_hush = maxf(0.0, _hush - real)
 			if away:
 				# You've stepped off, so whatever he was in the middle of can wait.
@@ -2818,9 +2936,38 @@ func _build_logbook() -> void:
 	_logbook_text.add_theme_color_override("default_color", PAPER)
 	_logbook_text.focus_mode = Control.FOCUS_NONE
 	list.add_child(_logbook_text)
+	_who_button = _button(list, "Who's who", _show_who)
+	_who_button.custom_minimum_size = Vector2(760, 50)
 	_logbook_close = _button(list, "Close", toggle_logbook)
 	_logbook_close.custom_minimum_size = Vector2(760, 50)
+	# Up and down scroll the page, so they leave the buttons alone. Right turns to Who's who.
 	_logbook_close.focus_neighbor_top = _logbook_close.get_path()
+	_who_button.focus_neighbor_top = _who_button.get_path()
+	_who = Who.new()
+	_who.visible = false
+	add_child(_who)
+	_who.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_who.closed.connect(func() -> void:
+		_who.visible = false
+		_fill_who_button()
+		_logbook_close.grab_focus())
+	forget_talks()
+
+
+const People := preload("res://people.gd")
+const Who := preload("res://who.gd")
+var _who_button: Button
+
+
+func _show_who() -> void:
+	_who.left_word = word_for("left_right")
+	_who.up_word = word_for("up_down")
+	_who.back_word = word_for("grab")
+	_who.open()
+
+
+func _fill_who_button() -> void:
+	_who_button.text = "Who's who" + (" (something new)" if not _who.fresh.is_empty() else "")
 
 
 ## Opens or shuts the logbook. The game stops while you read. Up and down scroll it.
@@ -2991,7 +3138,8 @@ func toggle_logbook() -> void:
 	if not _logbook.visible:
 		return
 	_chart.visible = flight != null and flight.chart_built
-	_logbook_text.custom_minimum_size.y = 250.0 if _chart.visible else 440.0
+	_logbook_text.custom_minimum_size.y = 220.0 if _chart.visible else 400.0
+	_fill_who_button()
 	if _chart.visible:
 		_chart.ship = Vector2(flight.x, flight.height)
 		_chart.queue_redraw()

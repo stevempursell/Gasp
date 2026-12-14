@@ -20,10 +20,10 @@ const Player := preload("res://player.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "inventory": KEY_TAB, "logbook": KEY_L, "mend": KEY_F}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "next": KEY_Q, "inventory": KEY_TAB, "logbook": KEY_L, "mend": KEY_F}
 const PADS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER,
+	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "next": JOY_BUTTON_DPAD_LEFT, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER,
 	"mend": JOY_BUTTON_RIGHT_STICK}
 
 var game: Node
@@ -8931,6 +8931,135 @@ func _mate_check() -> void:
 	hud._change_setting("talk", 1)
 	say(hud.settings.talk == 1, "and choosing there changes it")
 	hud._change_setting("talk", -1)
+
+
+## The people: they talk in the big box one box at a time, and what they said is on their card in the logbook.
+func _talk_check() -> void:
+	game.city_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game.new_voyage()
+	game._random_wait = 99999.0
+	var hud: Control = game.hud
+	var people: GDScript = game.People
+	await wait(1.0)
+	var long: Array[String] = []
+	for key: String in people.TALKS:
+		var t: Dictionary = people.TALKS[key]
+		if not people.PEOPLE.has(t["who"]) or not t["when"] in ["city", "now", "later"]:
+			long.append(key)
+		for line: String in t["lines"]:
+			if line.length() > 112 or hud._lines(line, 18, 440.0).size() > 3:
+				long.append(key)
+	say(long.is_empty(), "every talk has somebody to say it and fits in the box (%d talks) %s" % [people.TALKS.size(), long])
+	var bare: Array[String] = []
+	for who: String in people.PEOPLE:
+		if people.portrait(who) == null or people.face(who) == null or people.PEOPLE[who]["thing"] != "" and people.thing(who) == null:
+			bare.append(who)
+	say(bare.is_empty(), "everybody has their pictures (%d people) %s" % [people.PEOPLE.size(), bare])
+	say(hud.dialogue.is_empty() and hud._who.met == (["robot"] as Array[String]), "nobody talks by themselves, and the robot's the only one you know")
+
+	# Face to face: it waits for you.
+	say(game.start_talk("greta_hello") and hud.dialogue["who"] == "greta", "Greta starts talking")
+	say(String(hud.dialogue["lines"][0]).contains(game.OpenSky.money(game.flight.debt)), "and says what you owe (%s)" % hud.dialogue["lines"][0])
+	await wait(0.4)
+	await shot("greta")
+	await wait(12.0)
+	say(hud.dialogue["at"] == 0, "she waits for you")
+	press("next", true)
+	await frames(3)
+	press("next", false)
+	await frames(3)
+	say(hud.dialogue["at"] == 1, "the key brings up the next box")
+	hud.robot("Something's broken. Hold F by my lamp to mend it.")
+	await wait(0.5)
+	say(not hud.is_talking(), "the robot waits for her to finish")
+	hud.robot("The oxygen's getting low!", true)
+	await wait(0.3)
+	say(hud.is_talking() and hud.talk_held(), "unless it's danger, and then her box steps aside")
+	await shot("danger_first")
+	say(await until(func() -> bool: return not hud.talk_held(), 12.0) and hud.dialogue["at"] == 1, "and comes back where it was")
+	for i: int in 2:
+		press("next", true)
+		await frames(3)
+		press("next", false)
+		await frames(3)
+	say(hud.dialogue.is_empty(), "the last box shuts it")
+	say(not game.start_talk("greta_hello") and hud.dialogue.is_empty(), "she only says it once a voyage")
+	game.start_talk("marlow_board")
+	game._talk_from += Vector2(900.0, 0.0)
+	await wait(0.2)
+	say(hud.dialogue.is_empty() and hud._who.met.has("marlow"), "walking off ends it, and it's still on his card")
+
+	# Over the radio: it goes by itself, and one that can wait doesn't follow straight on.
+	game._talk_gap = 0.0
+	hud._waiting.clear()
+	hud._message_left = 0.0
+	hud._shown = ""
+	say(game.start_talk("josie_hello"), "Josie comes on the radio")
+	await wait(0.4)
+	say(not hud.talk_held(), "and nothing's in her way")
+	await shot("josie")
+	say(not game.start_talk("josie_vent") and hud._who.heard[-1]["who"] == "josie" and hud._talks.is_empty(), "something that can wait goes straight on her card")
+	say(game.start_talk("josie_current") and hud._talks.size() == 1, "something that can't is said next")
+	say(await until(func() -> bool: return hud.dialogue.is_empty(), 40.0), "each box goes by itself")
+	say(not game.start_talk("josie_heavy") and hud.dialogue.is_empty(), "and then she leaves you in peace for a bit")
+
+	# Who's who.
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(3)
+	say(hud._who_button.text.contains("new"), "the logbook says there's something new")
+	await shot("logbook")
+	press("right", true)
+	await frames(3)
+	press("right", false)
+	await frames(3)
+	say(hud._who.visible and hud._who.met[hud._who.pick] == "josie", "right turns to Who's who, on the last one to speak")
+	say(hud._who.met.size() == 4, "only people you've met are in it (%s)" % [hud._who.met])
+	await shot("who_josie")
+	press("left", true)
+	await frames(3)
+	press("left", false)
+	await frames(3)
+	say(hud._who.met[hud._who.pick] == "marlow", "left picks the one before")
+	press("grab", true)
+	await frames(3)
+	press("grab", false)
+	await frames(3)
+	say(not hud._who.visible and hud._logbook.visible and get_tree().paused, "back goes to the front of the logbook")
+	press("logbook", true)
+	await frames(3)
+	press("logbook", false)
+	await frames(3)
+	say(not get_tree().paused, "and the logbook shuts")
+
+	# It's all kept with the voyage.
+	var kept: Variant = JSON.parse_string(JSON.stringify(game.trip_to_save()))
+	var said: Array = hud._who.heard.duplicate(true)
+	hud.forget_talks()
+	game.trip_from_save(kept)
+	say(hud._who.met.size() == 4 and hud._who.heard == said and not game.start_talk("greta_hello"), "who you've met and what they said is saved")
+	game.trip_from_save({})
+	say(hud._who.met == (["robot"] as Array[String]), "an older voyage opens with nobody met")
+
+
+func _demo_talk() -> void:
+	await _talk_check()
+	for key: String in game.People.TALKS:
+		var t: Dictionary = game.People.TALKS[key]
+		var lines: Array[String] = []
+		lines.assign(t["lines"])
+		game.hud.note_talk(t["who"], lines)
+	game.hud.toggle_logbook()
+	game.hud._show_who()
+	for i: int in game.hud._who.met.size():
+		game.hud._who._turn(i)
+		await frames(4)
+		await shot("card_" + game.hud._who.met[i])
 
 
 func _demo_mate() -> void:

@@ -273,6 +273,8 @@ func _add_controls() -> void:
 	_bind("logbook", [KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])
 	# Opens and shuts the note of what to do next, which otherwise tucks itself behind its "!".
 	_bind("objective", [KEY_O], [JOY_BUTTON_DPAD_RIGHT])
+	# The next thing somebody has to say.
+	_bind("next", [KEY_Q], [JOY_BUTTON_DPAD_LEFT])
 	_bind("zoom_in", [], [JOY_BUTTON_DPAD_UP])
 	_bind("zoom_out", [], [JOY_BUTTON_DPAD_DOWN])
 	_bind("restart", [KEY_R], [JOY_BUTTON_BACK])
@@ -482,6 +484,8 @@ func restart() -> void:
 	diving = 0.0
 	_steered = false
 	_told = {}
+	hud.forget_talks()
+	_talk_gap = 0.0
 	_warned = {}
 	_was_connected = false
 	_connected_for = 0.0
@@ -617,6 +621,44 @@ func _tell(key: String, text: String, seconds: float = 5.0, how: String = "chat"
 		hud.say(text, seconds, how)
 		if key.begins_with("oxygen_") and how == "danger":
 			hud.warn("oxygen")
+
+
+# --- The people, talking (people.gd, and docs/story) ---
+
+const People := preload("res://people.gd")
+## Between one talk over the radio and the next, unless it's something that's no use later.
+const TALK_GAP := 45.0
+## How far you can wander from somebody before they stop.
+const TALK_FAR := 260.0
+var _talk_gap: float = 0.0
+var _talk_from: Vector2 = Vector2.INF
+
+
+## One of the talks in people.gd, once a voyage. Returns whether they'll say it out loud. One that can wait goes straight
+## on their card if somebody's talking or has only just stopped.
+func start_talk(key: String) -> bool:
+	if _told.has("talk_" + key) or choice != "":
+		return false
+	_told["talk_" + key] = true
+	var t: Dictionary = People.TALKS[key]
+	var lines: Array[String] = []
+	for line: String in t["lines"]:
+		lines.append(line.replace("{debt}", OpenSky.money(flight.debt)))
+	if t["when"] == "later" and (_talk_gap > 0.0 or not hud.dialogue.is_empty()):
+		hud.note_talk(t["who"], lines)
+		return false
+	_talk_from = player.global_position
+	_talk_gap = TALK_GAP
+	hud.talk(key, t["who"], lines, t["when"] != "city")
+	return true
+
+
+func _step_talks(dt: float) -> void:
+	if hud.dialogue.is_empty():
+		_talk_gap = maxf(0.0, _talk_gap - dt)
+	elif not hud.dialogue["radio"] and player.global_position.distance_to(_talk_from) > TALK_FAR:
+		# You've walked off, so they leave it there. It's all on their card.
+		hud.end_talk()
 
 
 func _connect_player() -> void:
@@ -1086,6 +1128,7 @@ func _update_mate(dt: float) -> void:
 	mate.talking = hud.is_talking()
 	hud.mate_at = _screen(mate.position)
 	_static_wait = maxf(0.0, _static_wait - dt)
+	_step_talks(dt)
 	# Filling the oxygen tank again means he can warn you the next time it runs low.
 	if flight.air_tank > flight.air_holds() * 0.5:
 		_piped.erase("oxygen")
@@ -2658,7 +2701,7 @@ var save_file: String = Save.FILE
 func trip_to_save() -> Dictionary:
 	return {"next_seen": next_seen, "gathered": gathered, "breaks": breaks, "told": _told.keys(), "carried_on": _carried_on,
 		"start_weight": _start_weight, "level_moment": _level_moment, "replaced": hands.replaced, "steady": steady,
-		"at_city": at_city and docked}
+		"at_city": at_city and docked, "talks": hud.talks_to_save()}
 
 
 func trip_from_save(d: Dictionary) -> void:
@@ -2674,6 +2717,7 @@ func trip_from_save(d: Dictionary) -> void:
 	_told = {}
 	for k: Variant in d.get("told", []):
 		_told[String(k)] = true
+	hud.talks_from_save(d.get("talks", {}))
 	_was_connected = flight.connected()
 	_connected_for = 99.0 if _was_connected else 0.0
 	_stores_was = flight.stores.describe()

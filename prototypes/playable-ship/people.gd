@@ -1,0 +1,209 @@
+extends RefCounted
+## The people in the game: who they are, for their cards in the logbook, and what they say in the big framed box.
+## Their notes are in docs/story. It's a draft until Steve has settled it, so nothing in the game starts one of these talks
+## by itself yet (main.gd, start_talk). Names, jobs and lines are only written here, so they're easy to change.
+
+## The order they're listed in. Each has a portrait in pictures/people/<key>.png and a face for the cog, <key>_face.png.
+## "thing" is what's drawn on the scrap of paper, pictures/people/<key>_thing.png, or "" for none.
+const PEOPLE: Dictionary[String, Dictionary] = {
+	"greta": {"name": "Greta Hobb", "says": "Greta", "job": "Shipwright", "thing": "Her folding rule",
+		"about": "Greta sold you your ship, and she'd quite like to be paid for it. She can tell what's wrong with a boat from the noise it makes coming in, and she'll say so before you've tied up. She's built more ships than she can remember, and she can tell you where every one of them is now, apart from two. She doesn't bring those up, but she'll always come out to look when you tie up.",
+		"good": "Knowing where a room ought to go", "bad": "A ship that's late"},
+	"josie": {"name": "Josie Tuck", "says": "Josie", "job": "The Watchtower", "thing": "Her unfinished chart",
+		"about": "Josie watches the sky from the top of the tallest tower and talks to every ship that's out in it. She has a telescope, a radio and a chart she's drawn herself. She's cheerful about storms and cross about smudges. The bottom of the chart is still blank because nobody can see that far down. She'd love you to tell her what's there.",
+		"good": "Reading weather, and getting ships home", "bad": "Sending somebody the wrong way"},
+	"elias": {"name": "Elias Thorne", "says": "Elias", "job": "Chief Engineer", "thing": "His claw, the Iron Finch",
+		"about": "Elias keeps the heat running under the city. Before that he spent years taking wrecks apart, until lightning came down on his own ship and he decided to work indoors. He doesn't say much, and most of what he does say is about valves. He won't take money for a full tank, because he's seen what happens to people who tried to save on one.",
+		"good": "Tinkering, gas and heat, grabbing hooks", "bad": "Lightning, and hulls that creak"},
+	"marlow": {"name": "Harbourmaster Marlow", "says": "Marlow", "job": "Mission Office", "thing": "His ledger",
+		"about": "Marlow runs the mission office and writes everything down. The pier only has room for one ship, so every arrival gives him a bad ten minutes, and he's been trying to get a second one built for years. He's fussy about forms and generous about nearly everything else, though he'd probably want you to sign something to say so.",
+		"good": "Lists, and finding work for people", "bad": "Two ships arriving at once"},
+	"pell": {"name": "Pell", "says": "Pell", "job": "Chandler", "thing": "His hand scales",
+		"about": "Pell buys nearly anything and knows everybody's business, because people talk while he's counting. He'll even tell you when somebody else pays better, since he'd never be able to keep it to himself. He's lost more stock to the weather than he likes to talk about, and he talks about it most days.",
+		"good": "Prices, gossip, sums in his head", "bad": "Empty shelves"},
+	"odile": {"name": "Odile", "says": "Odile", "job": "Cook, the Kettle", "thing": "Her ladle",
+		"about": "Odile feeds half the city from one stove, and she'd like you to sit down and eat before you tell her anything. She pays more than anybody for fish because she can't bear a short menu. Her brother has a workshop and her mother had the best copper pans in town, and you'll hear about both of them while it cooks.",
+		"good": "Making three fish feed thirty", "bad": "An empty pan"},
+	"sen": {"name": "Doctor Sen", "says": "Doctor Sen", "job": "Looks after the city's air", "thing": "Her sample jar",
+		"about": "Doctor Sen looks after the bubble of good air over the city, and she's never quite happy with it. She wants to know how far down the storm goes and what it's made of, and she'd go herself if anybody else could be trusted with her gauges. She remembers every reading you bring her. Your name might take a bit longer.",
+		"good": "Telling you what you're breathing", "bad": "The gauge dropping in the night"},
+	"bess": {"name": "Bess Holloway", "says": "Bess", "job": "The Holloway raft", "thing": "A child's mask",
+		"about": "Bess keeps the Holloway raft going, which is three old ships tied together, several children and a great many pumpkins. Most of her neighbours left to look for somewhere warmer, and her family stayed. Her brother Will flew ahead to test the air and never came back, so she asks everybody who passes whether they've seen a little yellow ship.",
+		"good": "Growing things in tubs", "bad": "The burner going out at night"},
+	"tam": {"name": "Old Tam", "says": "Old Tam", "job": "Retired pilot", "thing": "His height gauge",
+		"about": "Tam flew the second band for thirty years until he ran out of ship, and he'll tell you it was the best job he ever had. Now he patches the Holloways' raft and makes parts on his lathe. He never dared go down to the third band, and he'd like somebody to tell him what he missed. He'd like it to have been loud.",
+		"good": "Turning scrap into parts", "bad": "Hearing it wasn't that hot after all"},
+	"robot": {"name": "P4.RR.0T", "says": "P4.RR.0T", "job": "Ship's robot", "thing": "",
+		"about": "Nobody's sure what he was built for. He floats along behind you, shines his lamp on whatever's broken and stays there until you've mended it, and shouts if there's lightning about. He won't leave the ship. When you go across to a wreck he waits by the bow, and he's still there when you come back.",
+		"good": "Finding what's broken", "bad": "Getting off"},
+}
+
+## What they say. "when" is "city" for somebody standing in front of you, where you press a key for the next box. The others
+## come over the radio and go by themselves: "now" is no use later, and "later" can go straight in the logbook if
+## somebody's only just been talking. {debt} is what you owe, filled in when it's said.
+const TALKS: Dictionary[String, Dictionary] = {
+	"greta_hello": {"who": "greta", "when": "city", "lines": [
+		"There she is. Yours to fly today and yours for good once you've paid me the {debt}.",
+		"She's only got two rooms. I know! What she wants first is a hold and I know where there's one going spare.",
+		"I've put it up on the board at the mission office. Go and take it before somebody else does.",
+	]},
+	"marlow_board": {"who": "marlow", "when": "city", "lines": [
+		"Welcome. You'll be the new one in the shipwright's little boat, so I've started a page for you.",
+		"Take whichever job you like. Strictly speaking you should ask me first, but nobody ever does.",
+	]},
+	"marlow_fill": {"who": "marlow", "when": "city", "lines": [
+		"Do see Elias at the Flue station before you go. He'll fill her up for nothing.",
+	]},
+	"greta_cutting": {"who": "greta", "when": "city", "lines": [
+		"You took the job? Good. Get the barge alongside and climb down her ladder. You want the room that's lit.",
+		"It'll come away as a crate when you cut it out. Don't try opening it out there. That's my job.",
+	]},
+	"elias_fill": {"who": "elias", "when": "city", "lines": [
+		"That's her full. No charge. The heat comes up the Flue whether we sell it or not.",
+		"It won't last you. There's more down in the storm. Look for the streaks that glow.",
+		"Your scoop's under the bow. Put the bow in the streak. Then get out again.",
+	]},
+	"josie_hello": {"who": "josie", "when": "now", "lines": [
+		"Hello! This is the Watchtower. That's me. I can see the whole sky from up here and now I can see you.",
+		"I'll tell you what's coming. You do the flying. Wave if you can hear me! I can't see you waving.",
+	]},
+	"josie_current": {"who": "josie", "when": "now", "lines": [
+		"That's it! You're in a hot current! Stay in it and watch your heat bar. I love this bit.",
+	]},
+	"josie_vent": {"who": "josie", "when": "later", "lines": [
+		"You're blowing heat out of your vent. Your tank must be full! You can come up out of there.",
+	]},
+	"josie_rough": {"who": "josie", "when": "now", "lines": [
+		"Dark cloud ahead of you! It's rough in there and it breaks things. Go over it or under it!",
+	]},
+	"josie_oxygen": {"who": "josie", "when": "later", "lines": [
+		"See that pale patch near you? That's air you can breathe. There isn't any other sort out there.",
+		"Pull the lever by the heat tank over to oxygen and then fly the scoop through it.",
+		"Put the lever back to heat when you're done. I've forgotten that twice.",
+	]},
+	"josie_wheel": {"who": "josie", "when": "later", "lines": [
+		"You can let go of the wheel if you need to. She'll carry on the way she's going.",
+	]},
+	"josie_wreck": {"who": "josie", "when": "now", "lines": [
+		"That's her! Slow right down beside her and then throw your line across from the bow.",
+	]},
+	"josie_mask": {"who": "josie", "when": "now", "lines": [
+		"Your mask's good for about a minute out in the open. It fills up again in any of your rooms.",
+		"So pop back when it's low. I can't hear you over there and I do worry.",
+	]},
+	"josie_heavy": {"who": "josie", "when": "later", "lines": [
+		"You're sitting lower than you were. It'll take more heat to climb with all that aboard.",
+	]},
+	"josie_home_heat": {"who": "josie", "when": "later", "lines": [
+		"See the pale mark on your heat bar? That's how much it takes to get home from where you are.",
+		"It moves when you do. If you ever get down near it you drop everything and find a current.",
+	]},
+	"greta_crate": {"who": "greta", "when": "city", "lines": [
+		"You got it out in one piece! I'd have bet against you. Come on. Let's get it open.",
+		"It can go anywhere that joins on to her. Hate it tomorrow and I'll move it for nothing.",
+	]},
+	"greta_fitted": {"who": "greta", "when": "city", "lines": [
+		"Look at that. She left here looking like a bathtub and she's come back a bathtub with plans.",
+		"Go and tell Marlow it's done. That job of mine pays.",
+		"She won't lift much more on that balloon. Find another room you like and we'll talk about a bigger one.",
+	]},
+	"marlow_paid": {"who": "marlow", "when": "city", "lines": [
+		"That's all in order. I've gone over your name in ink, by the way. It was only pencil until now.",
+	]},
+	"greta_debt": {"who": "greta", "when": "city", "lines": [
+		"Thank you. You'd be amazed how many people sail off and forget that bit.",
+		"I'll do your work cheaper once it's all paid. I'd hurry up if I were you.",
+	]},
+	"pell_hello": {"who": "pell", "when": "city", "lines": [
+		"If it isn't nailed down I'll buy it. Fruit, fish, bottles, crystals. I'd even find room for a pumpkin.",
+		"And I'll tell you if somebody pays more than me. You'd only hear it from Odile anyway.",
+	]},
+	"odile_hello": {"who": "odile", "when": "city", "lines": [
+		"Have you eaten? No. I can tell. Bring me fish and I'll pay you more than Pell does.",
+		"Does he mind? Of course he minds. It's good for him.",
+	]},
+	"josie_struck": {"who": "josie", "when": "later", "lines": [
+		"I saw that from here! That was lightning! Are you all right?",
+		"It builds up when you hang about near a dark cloud. Get away when the rigging sparks and it'll die down.",
+	]},
+	"elias_struck": {"who": "elias", "when": "city", "lines": [
+		"Lightning got you. It got me once. I've worked indoors ever since.",
+		"Look for a storm battery that's still whole on a wreck and cut it out. It turns a strike into heat.",
+	]},
+	"josie_sinking": {"who": "josie", "when": "now", "lines": [
+		"You're dropping. Is your tank empty? It's all right! There's loads of heat where the clouds glow.",
+		"That's right at the bottom. Point yourself at it and you'll come back up. Everybody does this once.",
+	]},
+	"josie_random": {"who": "josie", "when": "now", "lines": [
+		"There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes.",
+	]},
+	"josie_too_full": {"who": "josie", "when": "now", "lines": [
+		"Why aren't you moving? Too much aboard? Put something back on the wreck or drop it over the side.",
+		"A proper cargo hold would fix it. I'm not nagging. I'm just saying it out loud.",
+	]},
+	"josie_slip": {"who": "josie", "when": "now", "lines": [
+		"What's that scraping? Is that your cargo? Tie it down before it leaves without you!",
+	]},
+	"greta_broken": {"who": "greta", "when": "city", "lines": [
+		"What have you done to her? No. Don't tell me. I'll only be upset.",
+		"I'll mend it if you pay me. It's cheaper to buy a part and do it yourself. Keep a few aboard.",
+	]},
+	"josie_smoke": {"who": "josie", "when": "later", "lines": [
+		"You're coughing. Did you scoop something in with your oxygen? Lever back to heat and it'll clear.",
+	]},
+	"josie_foul": {"who": "josie", "when": "now", "lines": [
+		"You're in the green! That's foul air! If your lever's on oxygen it's going straight in with yours.",
+		"Put the lever back to heat or get out of the green. Either's fine. Quickly's better.",
+	]},
+	"sen_foul": {"who": "sen", "when": "city", "lines": [
+		"You've been in the green! It's all over your scoop. What did it smell of? Be as rude as you like.",
+		"A class C tank room has a separate tank for it. Fit one of those and it can't get into your oxygen.",
+		"Then bring back all you can. Pell will pay you for it and my chemists will take it off him.",
+	]},
+	"josie_ember": {"who": "josie", "when": "now", "lines": [
+		"You've found ember gas! It's hotter than any current. Lever on heat and straight through the pink!",
+	]},
+	"pell_ember": {"who": "pell", "when": "city", "lines": [
+		"Between you and me, that pink gas at the bottom's worth money. You'd need a tank to bring it home in.",
+		"A class B tank room has one. They do turn up on wrecks but only a very long way out.",
+	]},
+	"greta_lesson": {"who": "greta", "when": "city", "lines": [
+		"Josie says you found a lovely room and had to leave it there. That's horrible. I'm sorry.",
+		"I can teach you to cut the better ones. It isn't cheap but I only have to show you once.",
+	]},
+	"bess_hello": {"who": "bess", "when": "city", "lines": [
+		"Hello! Mind the washing. We've apples and pumpkins to sell and we'd give a lot for fish or bottles.",
+		"You can trade from your own bow, dear. The last person who jumped across landed on the teapot.",
+	]},
+	"tam_bands": {"who": "tam", "when": "city", "lines": [
+		"You've been in the second band! It's all over your paint! I flew that for thirty years.",
+		"The third one fills a tank faster than anything. Hits harder too. I never had the nerve.",
+		"Come back and tell me if you go. Was it loud? If it wasn't loud you can lie.",
+	]},
+	"greta_paid_off": {"who": "greta", "when": "city", "lines": [
+		"That's the last of it. She's yours. I can't even tell you off about the paintwork now.",
+		"You'll pay a fifth less here from today. Don't tell the others or they'll all want to be liked.",
+	]},
+}
+
+
+## Kept once they're loaded. A picture that nothing's holding is gone again before it's drawn.
+static var _pics: Dictionary[String, Texture2D] = {}
+
+
+static func pic(what: String) -> Texture2D:
+	if not _pics.has(what):
+		_pics[what] = load("res://pictures/people/%s.png" % what)
+	return _pics[what]
+
+
+static func portrait(who: String) -> Texture2D:
+	return pic(who)
+
+
+static func face(who: String) -> Texture2D:
+	return pic(who + "_face")
+
+
+static func thing(who: String) -> Texture2D:
+	return null if PEOPLE[who]["thing"] == "" else pic(who + "_thing")

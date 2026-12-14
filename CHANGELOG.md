@@ -16,6 +16,8 @@ what was uploaded where.
 - **P4.RR.0T says a lot less.** He only speaks up when it matters, like when the oxygen's low or lightning's about to hit,
   and you can turn him down further in the settings. The rest of the news goes in the logbook, and things like the sonar
   answer you right where you're standing.
+- **The logbook has a Who's who.** Turn to it with right, and it has a card for everybody you've met. The robot's the only one
+  in it so far.
 - **What to do next is easier to follow.** It says what's up first, then what to do about it, beside the key to press.
 - **New lettering** all through the game, menus included.
 - **Your crowns are easy to see now.** There's a big coin and a number under the bars, and it counts up when you're paid
