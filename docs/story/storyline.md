@@ -1,7 +1,8 @@
 # The main story
 
-**Steve's story, 2026-12-14.** It replaces "The ships that are late" and the two other directions drafted on 2026-12-13. Steve
-turned that one down as the main story because it "lacks stakes". The old draft is in git history.
+**Steve's story, 2026-12-14.** Three earlier tries are in git history and all were turned down: the ships that are late ("lacks
+stakes"), diamonds that make the heat ("too 'Faustian bargain' if they start harvesting") and a rising storm ("still not it").
+So there's no disaster coming, and taking diamonds never hurts anybody.
 
 ## What Steve said
 
@@ -9,139 +10,143 @@ turned that one down as the main story because it "lacks stakes". The old draft 
 > his parents made their legend and money on the cloud seas. He's here to start his own legend and finds whispers of their being
 > involved in something mysterious that might indicate a path down into the core where rumors are the air is pure diamonds.
 
-Also from Steve, 2026-12-14, on an earlier idea here that the falling diamonds make the heat:
+He picked two directions to go together: **find them** (his parents went for the core and never came home, and he follows their
+trail) and **the race** (other people want the way down too). Then:
 
-> I don't like that the diamond make the heat. It's too "Faustian bargain" if they start harvesting.
+> I like 1&2 as long as the way down is like... a little mystical. Like an opening in the storm that only appears when two of
+> the moons are on polar opposite sides of the planet, as if a string is tying them together. Make some lore about the moons and
+> the planet having a parable or something by the locals. And yeah the kid was raised in the ship all around but maybe grandma
+> never wanted to come to this planet after all that happened.
 
-So **diamonds are a plain good thing.** Taking them never hurts anybody, and the story never tells the player off for it.
+That part is settled. **Everything below this line is a proposal**, and nothing from it is in the game. The moons' names are
+placeholders.
 
-That part is settled.
+## The tale of the string
 
-**The rising storm below was turned down too (Steve, 2026-12-14: "Still not it").** He hasn't said which part is wrong, so don't
-build or write anything from here down until he's picked a direction.
+Everybody in Ember Reach was told this one in bed. This is how Odile tells it.
 
-## The short version
+> Before there was a city there were two little moons, and they were called Wick and Tansy. They went everywhere together.
+> One of them always held one end of a string and one held the other, so nobody could get lost.
+>
+> Then along came the planet. It was enormous and it was lonely, and it sat down right in between them. It didn't mean any harm.
+> It just didn't look where it was sitting.
+>
+> So now Wick's on one side and Tansy's on the other, and they go round and round looking for each other. The planet's so big
+> that they never can. The other moons all say they should give up. But neither of them ever let go of the string.
+>
+> Mostly it's slack and you'd never know it was there. But once in a long while they're exactly across from each other. Then they
+> both pull, and the string goes tight, right through the middle of everything. The storm has to budge over to let it by. And for
+> one night they can feel each other on the other end.
+>
+> Then it goes slack and the storm shuts. But they know now, you see. So they go round again.
 
-He grew up on his grandma's old ship, on stories about his parents. They were the best there ever was and they came home rich.
-Now he's old enough, so he's come to Ember Reach to be a legend too.
+**What people take from it:** a slack string isn't a broken one. Somebody can be a very long way off and still have
+hold of the other end.
 
-People here remember his parents. But the stories don't match the ones he was told, and nobody can say why they stopped
-flying. It turns out they found a way down to the core. Under the storm there's a clear, warm, quiet sky where it rains diamonds.
+**How it's got into everyday life:**
+- People here don't say goodbye to a ship. They say **"keep hold of your end"**, and the pilot says "and you".
+- There's a bit of knotted string over most doors, and pilots tie one on the wheel.
+- Children play it in the street. Two hold a string, and the rest are the planet and have to be pulled off it.
+- They say the string sings when it goes tight, and what shakes off it is diamonds.
 
-They came home rich and wouldn't say where from. People guessed. A whole convoy followed their light down one night, and
-hardly anybody came back. After that they never spoke about it, and their own son got the nice version. Everybody else just
-has rumours.
+Nobody grown up thinks it's true. His parents did.
 
-Now **the storm is rising.** It's a bit higher every year, and one day it'll reach the city. The only calm sky left will be the
-one underneath it, and the only people who ever knew the way are his mum and dad.
+## What's really there
 
-## What's at stake
+When Wick and Tansy are on exactly opposite sides, one's right overhead and the other's straight under your feet, with the
+whole planet in between. The storm draws back in a ring and leaves a still, round shaft going down out of sight, with moonlight
+falling to the bottom of it. It hums. It lasts one night and then it closes.
 
-- **Everybody up here.** The storm gets to the low rafts first, then the Holloways, then Ember Reach. They need somewhere to
-  go, and his family knows where it is.
-- **His parents' name.** Some people think they're heroes and some lost family in the convoy. He has to find out what
-  happened.
-- **Getting there first.** There's another ship after the way down, and whoever has it decides who gets to use it.
-- **His own legend.** His parents found the way. He can be the one who gets everybody through it.
+**The game never explains it.** Doctor Sen has a sensible idea about the moons pulling on the clouds, and it doesn't account for the
+humming. She knows that and it annoys her.
 
-**The diamonds** are why people first went, and they're how he pays for a ship big enough to go. The more he brings up the better.
+A full opening only comes about **once in twelve years**. Last time, his parents went down it. It shut behind them.
+He was three.
 
-## Why it fits the game we have
+Now and then the moons nearly line up, and the storm opens a crack for a minute or two and shuts again. You might see one a long way off
+early on and not know what it was.
 
-| In the game now | What it becomes |
-|---|---|
-| The storm's always underneath you | It's coming up |
-| You grow the ship | Nothing small gets through to the core and back |
-| You sell what you bring home | Diamonds are the best thing anybody's ever brought to Pell's counter |
-| The Deep Flue goes down further than anybody knows | It's the way to the core, and it was under the city all along |
-| Doctor Sen wants to know how deep it goes | She's the first to notice the top of the storm isn't where it was |
-| The Long Table raft lies lower than anybody | It's the first place that has to move |
-| The old voyage's convoy, which followed a light down | They were following his parents |
-| Greta's two ships she won't talk about | One of them was his parents' |
-| Old Tam never dared the third band | He watched two people who did |
-| The player's already a kid with a backpack | He doesn't need repainting |
+## His family
 
-## The people this adds
+**Home** is his grandma's space ship. He's been everywhere in it, all round the other worlds, and they never once came here. When
+he asked, there was always a reason: the food was bad, the docking was dear, it was the wrong time of year.
 
-**Grandma and his uncle** are still at home on the old ship, and he can call them on the radio, and go
-home to see them once he can get that far. His uncle tells the stories, and tells them a bit bigger every time. Grandma corrects him. They love
-him and they've left something out, and they're both bad at hiding it.
+**Grandma** won't come because this planet has her daughter, or her son, at the bottom of it. She thinks they're dead. She's
+never told him so, and she's never told him about the core. He only got the good stories.
 
-**His parents** are in other people's stories first, then in things he finds with their mark on. They shouldn't be saints.
+**His uncle** told him the good stories, and always stopped at the same place. He never believed they were gone. He's the one who
+helped him get here, and he's the voice on the radio. For the first stretch Grandma doesn't know he's come.
 
-**The third one.** The stories always have two people in them. Other people remember three. Somebody flew with his
-parents and wanted to keep the way down for themselves and charge for it. That's who's in the other ship, and
-with the storm rising they can ask for whatever they like.
+**His parents** are where the string goes. They've been waiting twelve years for it to go tight again.
 
-None of them have names yet. Those are for Steve.
+## The race
+
+The stories about his parents are famous here, and everybody knows they were after the core. So when a kid turns up with their
+chin and starts asking questions, word gets about.
+
+**The rival crew** were there that night too. They got to the opening too late and watched it shut. They've waited
+twelve years, they've got a much bigger ship, and they know **when**. They don't know **where**, because his parents' notes were
+split up and hidden, and some of them will only make sense to somebody who grew up on his uncle's stories.
+
+So they let him do the finding. They turn up where he's just been. They buy people drinks. They aren't cruel, and they
+might even be good company, but they mean to get there first.
+
+## What he stands to lose
+
+There's one night. If he isn't ready, his parents wait another twelve years. If the other crew gets there first, the
+legend and the first pick of the diamonds are theirs, and nobody in that ship is going down there to look for anybody.
 
 ## How it goes
 
-It sits among the ordinary jobs, and you can leave any step as long as you like. The storm only
-rises when the story moves on, so nothing's lost while you're off selling pumpkins.
+It sits among the ordinary jobs. **The moons move when the story does, not by the clock,** so nobody can miss the night by being
+slow. But you can look up at any time and see how close they are.
 
 | | When | What you do | What you find out |
 |---|---|---|---|
-| **1. Start small** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People ask whose boy he is, and then they're a bit too interested |
-| **2. The stories** | After the hold | Ordinary jobs. Somebody tells you a story about your parents when you hand each one in, and you can call home to ask about it | The stories don't match. There were three people, and nobody can say where the money came from |
-| **3. Their mark** | You find a wreck with their mark in it | Cut out a room they fitted and bring it home | There's a diamond stuck in the filter. Pell nearly faints, and Grandma goes quiet on the radio |
-| **4. It's rising** | The Long Table calls for help | Get them up out of the weather, and take readings for Doctor Sen | The storm's higher than it's ever been, and it isn't stopping |
-| **5. The other ship** | A wreck you're sent to has been stripped already, very neatly | Race her to the last pieces of your parents' chart | Who the third one is, and what they want. What really happened to the convoy |
-| **6. The way in** | You've got the chart | Build a ship that can take it: plates, filters, lift to spare. Then follow the Flue down past the third band | Your parents went down one last time to find a way that's safe for everybody |
-| **7. The core** | You're through | It goes white and quiet, with diamonds coming down like rain and ringing on the hull. Fill your hold | It's real, there's room for everybody, and your parents got here |
-| **8. Bring them down** | You've been there and back | Lead the rafts and the city through, with the other ship in the way | That's your legend. Afterwards you can fly the whole sky, top to bottom |
+| **1. Keep hold of your end** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. Everybody says the same odd goodbye |
+| **2. Whose boy are you?** | After the hold | Ordinary jobs, and people who remember his parents. Odile tells you the tale | They didn't retire rich like his uncle said. They went after the core, and they never came back |
+| **3. The first knot** | You find a wreck with their mark in it | Bring home a room they fitted, with a length of knotted string inside | The knots are a chart, if you know his uncle's stories. It's one piece of several |
+| **4. Company** | You go after the second piece | Somebody's been there already, and they're still there | The rival crew. They know who you are, and they tell you about the night it shut |
+| **5. A crack in the storm** | The moons nearly line up | Get close before it closes. There's time to grab something | It's true. It hums, and there's a diamond in your scoop |
+| **6. Grandma** | You call home with the diamond | She hears where you are | She tells him all of it. Then she tells him to come home, and he doesn't |
+| **7. Getting ready** | You've got every piece, so you know where | Build a ship that can go all the way down and lift more people back up | They might be alive. There's air down there |
+| **8. The night** | The moons line up | Race the other crew down the shaft | See below |
 
-**Between the steps** the thing he's after keeps changing: first a name, then the truth, then the diamonds, then getting
-everybody out. The diamonds stay worth having the whole way through and after the end.
+**The core.** The storm stops and it's warm and white and quiet. Diamonds drift down and ring on the hull. You can fill
+your hold. Somewhere in it there's a light, and a ship tied up with a piece of string on her wheel.
 
-**Two pages in the logbook.** One has the stories he was told about his parents, and what he's found out gets written
-beside them. The other is his own. People in the city start telling stories about things the player
-really did, and his uncle gets hold of them and makes them bigger.
+**Getting out again** before the string goes slack is the last big climb, with a full hold, two more people aboard, and the other
+crew in trouble because they took too much. You can help them or not.
+
+**Afterwards** there's a second ship in the sky over the city. Grandma came. From then on the cracks open every so often, and you know
+how to read the moons, so you can go back down for diamonds whenever one does.
 
 ## How it sounds
 
-- Uncle: "Your mum flew through that storm backwards. I was there! I was nearly there."
-- Grandma: "It wasn't backwards. Eat something."
-- Greta: "I know that chin. Whose boy are you?"
-- Pell: "They paid me with a stone once. I've never shown it to anybody. Do you want to see it?"
-- Third one: "Two of them? Is that what they told you?"
-- Old Tam: "Two of them? There were three. Who told you two?"
-- Josie: "I drew the top of the storm in pen. I've had to draw it again higher up."
-- Grandma: "We told you the good parts. We were going to tell you the rest."
-
-## What changes in what's already built
-
-- **The first four missions stay.** Greta's and Marlow's lines need a little about where he's from.
-- **The ship on credit stays,** but it needs a reason his family's money didn't buy it. I'd have Grandma tell him there isn't any
-  left. It's true, and it's the first thing that doesn't fit.
-- **Greta's card** says two of her ships are missing. That can stay exactly as it is.
-- **Bess's brother Will** goes back to being a small story of his own.
-- **The Deep Light** from the old voyage folds in. It's the glow of the core, the convoy went after it, and the pages from
-  those wrecks tell you what became of them.
+- Greta: "Off you go. Keep hold of your end."
+- Uncle: "And then they flew off into the sunset! That's the end. It's a good end. Don't you like it?"
+- Old Tam: "I said it was a story for babies. Your mother said so was flying."
+- Doctor Sen: "The moons pull on the clouds. That's all it is. Don't ask me about the humming."
+- Rival: "You've got his chin. I liked him. I'd still have beaten him down there."
+- Grandma: "I've been everywhere there is to go. I wasn't ever going back there."
+- Grandma: "Have you got hold of your end? Good. I've got mine."
 
 ## What would have to be built
 
-- Portraits and lines for Grandma, his uncle and the third one, and calling home on the radio.
-- The stories pages in the logbook.
-- His parents' mark, on rooms and wrecks.
-- The storm rising, so you can see it: the cloud tops climbing nearer the city at each step of the story, and the Long Table moving.
-- Diamonds, as the best thing you can carry.
-- The other ship. She can start as something you only see leaving.
-- A fourth band below the third, and the core. These are the big ones, and need new art and new dangers. They're part of the bigger map Steve wants later (M14 in the
-  [backlog](../backlog.md)).
+- **The two moons** in the painted sky, getting nearer to opposite as the story moves. You can only ever see one of them when they're
+  right across from each other.
+- The goodbye, the string over doors and on the wheel, and Odile's telling of the tale. These are small and could go in early.
+- Portraits and lines for his uncle, Grandma, his parents and the rival crew.
+- The knotted strings as something you find, and a logbook page where the pieces join up.
+- The rival ship.
+- The crack, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
+  drop, so it could be built before the rest of the map grows.
 
-Steps 1 and 2 can be made with what we have, and steps 3 and 4 need a little more. That's enough for a playtest to find out whether
-people want to know what's down there.
+The four missions in the game now stay as they are. Bess's brother Will can be a small story of his own. The old voyage's
+Deep Light could be the light at the bottom, and its convoy might be people who followed it on the wrong night.
 
 ## For Steve to decide
 
-1. **Is the storm rising the right stakes?** I'd say yes. Everybody's at risk, you can see it from the pier, and going down
-   becomes the brave thing to do and not the greedy one.
-2. **What happened to his parents?** I'd say nobody knows at the start, only that they went down one last time. They'd turn up
-   alive at the core, with no ship left that can make the climb.
-3. **Is the other ship their old partner?** I'd say yes. It's more personal than a company or pirates.
-4. **Is home a ship on these clouds, or up in space?** At first I'd have put it just above the clouds. Since
-   Steve wants other planets one day (2026-12-14), I'd now make it a real space ship in orbit. He can still look down at the
-   place all the stories are about, and it's the way to leave for somewhere else later.
-5. **What's his name, and does he talk?** I'd let him talk now, in short lines, because he's got a family and something to
-   prove. The name is Steve's.
+1. **Is this the story?** And does the tale sound like something people here would tell?
+2. **Names:** the kid, the two moons and the planet. Wick and Tansy are only there so the tale can be read out.
+3. **Are his parents alive down there?** I'd say yes. The whole tale is about somebody still holding the other end.
