@@ -606,9 +606,12 @@ func _draw_talk() -> void:
 
 ## Somebody talking: their picture in a cog, their name, and what they say. The box is only there while they're talking.
 const TALK_BOX := Vector2(600.0, 104.0)
+## Where the box is while somebody's talking, so the tags for what's broken can keep off it. Empty when nobody is.
+var _talk_at: Rect2 = Rect2()
 
 
 func _draw_dialogue() -> void:
+	_talk_at = Rect2()
 	if dialogue.is_empty() or talk_held():
 		return
 	var at: int = dialogue["at"]
@@ -619,6 +622,7 @@ func _draw_dialogue() -> void:
 	# It stands over the controls line when that's up, and over everything else along the bottom.
 	var foot: float = size.y - (68.0 if not prompts.is_empty() else 14.0)
 	var box: Rect2 = _make_room(Rect2(size.x * 0.5 - TALK_BOX.x * 0.5 + 24.0, foot - tall, TALK_BOX.x, tall))
+	_talk_at = box
 	_frame(box, 0.45)
 	# The face looks out of a cog that sits across the left end of the box.
 	var c: Vector2 = Vector2(box.position.x + 58.0, box.get_center().y)
@@ -1712,6 +1716,9 @@ func _draw_cards() -> void:
 		var h: float = ts.y + (ns.y + 12.0 if note != "" else 0.0) + 20.0
 		var w: float = maxf(ts.x, ns.x) + h * 0.62 + 34.0 + 16.0
 		var box: Rect2 = Rect2(size.x - w - 12.0, y - h, w, h)
+		# Somebody talking on a narrow screen reaches this far across, so the tags stack up from the top of their box.
+		if _talk_at.has_area() and box.intersects(_talk_at.grow(6.0)):
+			box.position.y = _talk_at.position.y - 8.0 - h
 		boxes.append(box)
 		_stretched("tag", box, 70.0, 30.0)
 		var l: float = box.position.x + h * 0.62
