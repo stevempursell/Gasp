@@ -53,8 +53,8 @@ falling towards the middle of a planet do give off heat.
 
 ## The people this adds
 
-**Grandma and his uncle** are still at home on the old ship, and he can call them on the radio, and fly home to see them once he can
-get that far. His uncle tells the stories, and tells them a bit bigger every time. Grandma corrects him. They love
+**Grandma and his uncle** are still at home on the old ship, and he can call them on the radio, and go
+home to see them once he can get that far. His uncle tells the stories, and tells them a bit bigger every time. Grandma corrects him. They love
 him and they've left something out, and they're both bad at hiding it.
 
 **His parents** are in other people's stories first, then in things he finds with their mark on. They shouldn't be saints.
@@ -116,7 +116,8 @@ really did, and his uncle gets hold of them and makes them bigger.
 - The heat fading, so you can see it: the Flue's tanks filling slower, the glow under the city dimming. I wouldn't make the
   everyday flying harder.
 - The other ship. She can start as something you only see leaving.
-- A fourth band below the third, and the core. These are the big ones, and need new art and new dangers.
+- A fourth band below the third, and the core. These are the big ones, and need new art and new dangers. They're part of the bigger map Steve wants later (M14 in the
+  [backlog](../backlog.md)).
 
 Steps 1 and 2 can be made with what we have, and steps 3 and 4 need a little more. That's enough for a playtest to find out whether
 people want to know what's down there.
@@ -128,7 +129,8 @@ people want to know what's down there.
 2. **What happened to his parents?** I'd say nobody knows at the start, only that they went down one last time. They'd turn up
    alive at the core, where they've been keeping the way shut.
 3. **Is the other ship their old partner?** I'd say yes. It's more personal than a company or pirates.
-4. **Is home a ship on these clouds, or up in space?** I'd put it high up above the clouds, so he can look down at the place all the
-   stories are about and fly back later.
+4. **Is home a ship on these clouds, or up in space?** At first I'd have put it just above the clouds. Since
+   Steve wants other planets one day (2026-12-14), I'd now make it a real space ship in orbit. He can still look down at the
+   place all the stories are about, and it's the way to leave for somewhere else later.
 5. **What's his name, and does he talk?** I'd let him talk now, in short lines, because he's got a family and something to
    prove. The name is Steve's.
