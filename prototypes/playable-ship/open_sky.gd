@@ -54,21 +54,40 @@ const RINGS: Array[Dictionary] = [
 
 ## The jobs that are always there in time, because the game's growth hangs on them. "after" is how many jobs must be
 ## done before it's on the board. Its wreck is fixed, so it's the same for everyone.
+##
+## The "lesson" ones are a new voyage's first three trips (Steve, 2026-12-13: the starting ship teaches flying and
+## scooping, and growing her comes after). They come one at a time with nothing else on the board, and only for the ship
+## you build room by room. "full" is how much of her tank you have to fill out in the storm, "with" is who pays you in
+## person on the pier, and "raft" is where you take what they asked for. "built" is "after" for that ship, where it differs.
 const STORY: Array[Dictionary] = [
+	{"key": "test_flight", "after": 0, "lesson": true, "type": "test", "from": "Greta", "short": "Greta", "with": "greta", "title": "Greta's test flight",
+		"ask": "Take her down into the storm under the city, fill her tank in a hot current and bring her home again. I'll be on the pier.",
+		"proof": {"full": 0.9}, "pay": 20,
+		"thanks": "Greta looked her over from end to end, twice, and paid you."},
+	{"key": "holloway_heat", "after": 1, "lesson": true, "type": "deliver", "from": "Bess Holloway", "short": "Holloway", "raft": "holloway", "title": "Heat for the Holloways",
+		"ask": "Our burner went out in the night and there's no heat left to light it with. Could somebody bring us some? We're moored out west of the city, up above the cloud.",
+		"give": {"heat": 40}, "pay": 35,
+		"thanks": "The Holloways' burner's alight again."},
+	{"key": "survey_kit", "after": 2, "lesson": true, "type": "fetch", "fetch": true, "from": "Harbourmaster Marlow", "short": "Marlow", "title": "Marlow's lost crate",
+		"ask": "The Plain Jane went down with the harbour's survey kit aboard, and it's my signature on the form. She isn't far. Tie up beside her, go across and bring me the sealed crate.",
+		"pay": 45, "wreck": {"name": "the Plain Jane", "at": [-140.0, 74.0], "found": "She's a little harbour tender, and there's a sealed crate on her deck with Marlow's mark on it.",
+			"log": "Harbour tender Plain Jane. The survey kit's lashed down and dry. Tell Marlow we're sorry about the boat."},
+		"salvage": [["parcel", -150.0], ["junk", -50.0], ["junk", 60.0]],
+		"thanks": "Marlow ticked off everything in the crate, one thing at a time, and then paid you."},
 	{"key": "yard_plans", "after": 2, "type": "plans", "from": "the shipwright", "title": "Plans for a bigger ship",
 		"ask": "A yard tender called the Long Shot went down below the safe clouds with the plans for a ship I've always wanted to build. She's called the Second Wind. Bring the plans home, and scrap enough for her frame, and I'll build her for you on my slip.",
 		"pay": 85, "wreck": {"name": "the Long Shot", "at": [610.0, 58.0], "found": "She's a yard tender, and there's a long crate of plans lashed amidships.",
 			"log": "Yard tender Long Shot. We were taking the Second Wind's plans down to the convoy's yard when the gas went. If you're from Ember Reach, the shipwright will know what to do with them."},
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 2,
 		"thanks": "The shipwright's already got the plans. Bring them ashore when you're tied up, and the scrap for her frame, and she'll build the Second Wind for you."},
-	{"key": "first_room", "after": 0, "mark": 2, "type": "module", "room": ["cargo", "d"], "from": "the shipwright", "title": "A hold of her own",
-		"ask": "A ship's no good without a hold. There's a coal barge down past the safe clouds with a patched-up hold still bolted into her. Cut it free, crate it up and bring it home to my yard. We'll unpack it there, and you can have it wherever you like on her. I've shown you how to cut a class D room loose.",
+	{"key": "first_room", "after": 0, "built": 3, "mark": 2, "type": "module", "room": ["cargo", "d"], "from": "the shipwright", "title": "A hold of her own",
+		"ask": "You can fly her, so now she wants a hold. There's a coal barge out east with a patched-up one still bolted into her. Cut it free and bring the crate home to my yard. We'll unpack it here and you can have it wherever you like on her.",
 		"pay": 60, "wreck": {"name": "the Coal Pigeon", "at": [400.0, 66.0], "found": "She's a coal barge, and her hold is about the only room on her that's still whole.",
 			"log": "Coal barge Coal Pigeon. The hold's sound, it's the rest of her that went."},
 		"salvage": [["module", -150.0, "cargo", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],
 		"thanks": "She's got a hold now, so anything you carry down there stays put in a storm."},
-	{"key": "first_filter", "after": 4, "mark": 2, "type": "module", "room": ["filter", "d"], "from": "Doctor Sen", "title": "Breathing the bad air",
-		"ask": "Your foul air tank catches the green stuff, but it's only good for selling. A survey ship called the Patient Ember went down with a filter room aboard that scrubs it into air you can breathe. Cut it free, bring the crate home and have it built in at the yard, and the deep's yours for as long as your heat lasts.",
+	{"key": "first_filter", "after": 4, "built": 7, "mark": 2, "type": "module", "room": ["filter", "d"], "from": "Doctor Sen", "title": "Breathing the bad air",
+		"ask": "A class C tank room will catch the green stuff, but then it's only good for selling. A survey ship called the Patient Ember went down with a filter room aboard that scrubs it into air you can breathe. Cut it free, bring the crate home and have it built in at the yard, and the deep's yours for as long as your heat lasts.",
 		"pay": 90, "wreck": {"name": "the Patient Ember", "at": [760.0, 40.0], "found": "She's a survey ship, low in the weather, and her filter room has come through it in one piece.",
 			"log": "Survey ship Patient Ember. We were sampling the vents when the gas took the burner. The filter room's sound, and it kept us breathing to the end."},
 		"salvage": [["module", -150.0, "filter", "d"], ["junk", -40.0], ["junk", 40.0], ["junk", 100.0]],

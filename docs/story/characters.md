@@ -1,5 +1,9 @@
 # Who's in the game
 
+**Where they stand now (2026-12-13):** Greta, Marlow, Elias, Pell, Doctor Sen and Odile each have a place in the street
+(`STANDS` in city.gd), and Elias, Pell, Sen and Odile were repainted to match their portraits. Bess, Tam and Josie's lookalikes
+aren't in the street any more. Where a "Painted person" note below says something else, it's out of date.
+
 **First draft for Steve, 2026-12-13.** Nothing here is settled. The spoken lines are in [dialogue.md](dialogue.md), and
 how the cards work in the logbook is in [logbook-who-is-who.md](logbook-who-is-who.md). The questions for Steve are at
 the end of this page.

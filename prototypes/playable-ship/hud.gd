@@ -480,6 +480,14 @@ func talk_held() -> bool:
 	return is_talking() or has_alert() or panel.is_open() or _christen_age < CHRISTEN_TIME or not dialogue.is_empty() and dialogue["radio"] and away
 
 
+## Stops everybody on the radio, or everybody in the street, when you've gone where they can't reach you. What they said is
+## on their cards.
+func leave_talks(radio: bool) -> void:
+	_talks = _talks.filter(func(t: Dictionary) -> bool: return bool(t["radio"]) != radio)
+	if not dialogue.is_empty() and bool(dialogue["radio"]) == radio:
+		end_talk()
+
+
 func forget_talks() -> void:
 	dialogue = {}
 	_talks.clear()
@@ -1601,7 +1609,7 @@ func _draw_height() -> void:
 		draw_polyline(PackedVector2Array([p, p + Vector2(10, -7), p + Vector2(10, 7), p]), CREAM, 1.5)
 		if at_wheel:
 			var enough: bool = best > goal.y
-			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and World.target == 0 else "the wreck")
+			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and World.target == 0 else "the raft" if World.open and World.target < 0 else "the wreck")
 			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
 				words = "Damage is wasting the heat you need"
 			var s: Vector2 = _text_size(words, 14)
@@ -2998,10 +3006,14 @@ func show_jobs(at_raft: bool, raft: String = "") -> void:
 	get_tree().paused = true
 
 
+signal jobs_closed
+
+
 func close_jobs() -> void:
 	if board != null:
 		board.visible = false
 	get_tree().paused = false
+	jobs_closed.emit()
 
 
 ## The shipwright's counter and her build menu. The game stops behind it.

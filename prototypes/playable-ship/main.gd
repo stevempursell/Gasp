@@ -213,6 +213,8 @@ func _ready() -> void:
 			Save.write(self, save_file)
 		get_tree().quit())
 	hud.end_closed.connect(_carry_on)
+	hud.talk_over.connect(_on_talk_over)
+	hud.jobs_closed.connect(_on_jobs_closed)
 	hud.steady_chosen.connect(set_steady)
 	mate = Mate.new()
 	mate.sounds = _sounds
@@ -486,6 +488,7 @@ func restart() -> void:
 	_told = {}
 	hud.forget_talks()
 	_talk_gap = 0.0
+	_after_talk.clear()
 	_warned = {}
 	_was_connected = false
 	_connected_for = 0.0
@@ -540,8 +543,7 @@ func restart() -> void:
 	hands.sealed.connect(_on_sealed)
 	hands.room_used.connect(_on_room)
 	hands.trade_asked.connect(func() -> void:
-		if _raft >= 0:
-			_show_market(String(OpenSky.RAFTS[_raft]["key"])))
+		_at_raft())
 	hands.grapple.connect(_grapple)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
@@ -617,6 +619,16 @@ func set_steady(on: bool) -> void:
 ## Says something once per trip.
 func _tell(key: String, text: String, seconds: float = 5.0, how: String = "chat") -> void:
 	if not _told.has(key) and choice == "" and not hud.has_alert():
+		if TIP_TALKS.has(key) and _talking():
+			# Good air's no news while the oxygen tank's full.
+			if key == "oxygen_seen" and flight.air_tank > flight.air_holds() * 0.8:
+				return
+			# You're only nearly home once you've been somewhere.
+			if key == "city" and not _told.has("ev_away"):
+				return
+			_told[key] = true
+			start_talk(TIP_TALKS[key])
+			return
 		_told[key] = true
 		hud.say(text, seconds, how)
 		if key.begins_with("oxygen_") and how == "danger":
@@ -626,6 +638,17 @@ func _tell(key: String, text: String, seconds: float = 5.0, how: String = "chat"
 # --- The people, talking (people.gd, and docs/story) ---
 
 const People := preload("res://people.gd")
+## The tips somebody now explains instead, in the open sky.
+const TIP_TALKS: Dictionary[String, String] = {"gathering": "josie_current", "vent": "josie_vent", "warn": "josie_rough",
+	"oxygen_seen": "josie_oxygen", "oxygen_stale": "josie_smoke", "keeps_going": "josie_wheel", "time": "josie_wheel",
+	"home_heat": "josie_home_heat", "foul_air": "josie_foul", "ember_gas": "josie_ember", "no_power": "josie_sinking",
+	"floor": "josie_sinking", "slip": "josie_slip", "city": "josie_pier"}
+## How near you have to be for somebody in the street to speak to you.
+const TALK_NEAR := 75.0
+## The checks play without anybody talking, unless they ask for it.
+var talks_in_checks: bool = false
+## What to do once a talk's over: somebody behind a counter says their piece first, and then the counter opens.
+var _after_talk: Dictionary[String, Callable] = {}
 ## Between one talk over the radio and the next, unless it's something that's no use later.
 const TALK_GAP := 45.0
 ## How far you can wander from somebody before they stop.
@@ -636,14 +659,17 @@ var _talk_from: Vector2 = Vector2.INF
 
 ## One of the talks in people.gd, once a voyage. Returns whether they'll say it out loud. One that can wait goes straight
 ## on their card if somebody's talking or has only just stopped.
-func start_talk(key: String) -> bool:
-	if _told.has("talk_" + key) or choice != "":
+##
+## "leave" is the boxes that don't hold just now, by their places in the list.
+func start_talk(key: String, leave: Array = []) -> bool:
+	if _told.has("talk_" + key) or choice != "" or not _talking():
 		return false
 	_told["talk_" + key] = true
 	var t: Dictionary = People.TALKS[key]
 	var lines: Array[String] = []
-	for line: String in t["lines"]:
-		lines.append(line.replace("{debt}", OpenSky.money(flight.debt)))
+	for i: int in t["lines"].size():
+		if not i in leave:
+			lines.append(String(t["lines"][i]).replace("{debt}", OpenSky.money(flight.debt)))
 	if t["when"] == "later" and (_talk_gap > 0.0 or not hud.dialogue.is_empty()):
 		hud.note_talk(t["who"], lines)
 		return false
@@ -653,11 +679,170 @@ func start_talk(key: String) -> bool:
 	return true
 
 
+func _talking() -> bool:
+	return World.open and (not checking or talks_in_checks)
+
+
+## Has somebody say their piece, and then does something, such as opening their counter. If they've nothing new to say,
+## it's done at once.
+func _say_then(key: String, then: Callable) -> void:
+	if start_talk(key):
+		_after_talk[key] = then
+	else:
+		then.call()
+
+
+func _on_talk_over(key: String) -> void:
+	var then: Callable = _after_talk.get(key, Callable())
+	_after_talk.erase(key)
+	# If you walked away, the counter stays shut.
+	if then.is_valid() and player.global_position.distance_to(_talk_from) <= TALK_FAR:
+		# So the key that shuts the counter isn't taken for a new press, which would open it again.
+		hands._down_was = true
+		then.call()
+
+
+## You're standing by somebody on the pier.
+func _by(who: String) -> bool:
+	return at_city and docked and absf(player.position.y - _city.position.y) < 90.0 and absf(player.position.x - _city.position.x - _city.where(who)) < TALK_NEAR
+
+
+## The people in the street speak up when you come near them.
+func _step_people() -> void:
+	if not at_city or not docked or not World.open or not hud.dialogue.is_empty() or get_tree().paused:
+		return
+	if _by("greta"):
+		_greta_speaks()
+	elif _by("sen") and _told.has("foul_air"):
+		start_talk("sen_foul")
+
+
+func _greta_speaks() -> void:
+	if Jobs.first_flight(flight):
+		if Jobs.state(flight, "test_flight") == Jobs.NEW:
+			start_talk("greta_hello")
+			_take_test_flight()
+		elif Jobs.missing(flight, "test_flight") == "":
+			# She pays you herself, out on the pier.
+			if Jobs.hand_in(flight, "test_flight"):
+				start_talk("greta_flown")
+				hud.job_handed_in.emit("test_flight")
+				Jobs.refresh_board(flight, _rng)
+		elif _told.has("ev_flown"):
+			start_talk("greta_early")
+		return
+	if _city.greta_waits:
+		return
+	if not _crated_rooms().is_empty() and start_talk("greta_crate"):
+		return
+	if _told.has("ev_fitted") and start_talk("greta_fitted", [] if Jobs.state(flight, "first_room") == Jobs.TAKEN and Jobs.missing(flight, "first_room") == "" else [1]):
+		return
+	if flight.debt <= 0 and start_talk("greta_paid_off") or flight.debt > 0 and _told.has("ev_paid") and start_talk("greta_debt"):
+		return
+	match Jobs.state(flight, "first_room"):
+		Jobs.NEW:
+			if Jobs.state(flight, "survey_kit") == Jobs.DONE:
+				start_talk("greta_hold")
+		Jobs.TAKEN:
+			if not _told.has("ev_fitted") and _crated_rooms().is_empty():
+				start_talk("greta_cutting")
+	if _told.has("ev_too_good"):
+		start_talk("greta_lesson")
+
+
+## Greta asks for it on the pier, but you've as good as said yes if you cast off without stopping to talk.
+func _take_test_flight() -> void:
+	if World.open and Jobs.first_flight(flight) and Jobs.take(flight, "test_flight"):
+		save_now()
+
+
+## What Josie and the Holloways have to say that no tip says already.
+func _step_radio() -> void:
+	if not World.open or (at_city and docked):
+		return
+	if Jobs.state(flight, "test_flight") == Jobs.TAKEN and Jobs.missing(flight, "test_flight") == "" and not _told.has("ev_full"):
+		_told["ev_full"] = true
+		_sounds.play("bell", 0.6, 1.3)
+		hud.say("That's her full. Home, then?", 6.0, "news")
+		start_talk("josie_full")
+	if at_wheel and not at_city:
+		start_talk("josie_hello")
+	if absf(flight.x - City.AT.x) > 60.0 or absf(flight.height - City.AT.y) > 22.0:
+		_told["ev_away"] = true
+	if _raft < 0 and World.target < 0 and absf(World.at().x - flight.x) < 45.0 and absf(World.at().y - flight.height) < 40.0:
+		start_talk("josie_raft")
+	if _told.has("struck") and flight.charge < 0.05 and flight.rough <= 0.0:
+		start_talk("josie_struck")
+	if not docked and not grappled and not _told.has("talk_josie_random") and _random_seen() != Vector2.INF:
+		start_talk("josie_random")
+
+
+## Whoever's on the raft you've stopped beside.
+func _raft_speaks() -> void:
+	if String(OpenSky.RAFTS[_raft]["key"]) != "holloway":
+		return
+	if Jobs.state(flight, "holloway_heat") == Jobs.TAKEN:
+		start_talk("bess_cold")
+	elif flight.band_reached >= 2 and (_told.has("talk_bess_hello") or _told.has("talk_bess_thanks")):
+		start_talk("tam_bands")
+	elif not _told.has("talk_bess_thanks"):
+		start_talk("bess_hello")
+
+
+## The job that has the beacon on a raft, or "".
+func _job_for_raft() -> String:
+	for key: String in flight.jobs:
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.job(key).has("raft") and World.raft_target(String(Jobs.job(key)["raft"])) == World.target:
+			return key
+	return ""
+
+
+## The job that's waiting to be handed over at the raft you're beside, or "".
+func _raft_job() -> String:
+	if _raft >= 0:
+		for key: String in flight.jobs:
+			if Jobs.state(flight, key) == Jobs.TAKEN and String(Jobs.job(key).get("raft", "")) == String(OpenSky.RAFTS[_raft]["key"]):
+				return key
+	return ""
+
+
+func _raft_word() -> String:
+	if _raft_job() != "":
+		return "Pass them the heat"
+	return "Trade with %s" % OpenSky.RAFTS[_raft]["folk"]
+
+
+## What the key does at the bow beside a raft: hands over what you promised them, or opens the trade.
+func _at_raft() -> void:
+	if _raft < 0:
+		return
+	var key: String = _raft_job()
+	if key == "":
+		_show_market(String(OpenSky.RAFTS[_raft]["key"]))
+		return
+	var short: String = Jobs.missing(flight, key)
+	if short != "":
+		if not start_talk("bess_short"):
+			hud.no("You need %s" % short)
+		return
+	Jobs.hand_in(flight, key)
+	_sounds.play("clunk", 0.6, 0.9)
+	_fx.poof(Vector2(Ship.LINE_AT.x, -40.0))
+	hud.end_talk()
+	start_talk("bess_thanks")
+	hud.job_handed_in.emit(key)
+	hands.raft_trade = _raft_word()
+
+
 func _step_talks(dt: float) -> void:
+	_step_people()
+	_step_radio()
 	if hud.dialogue.is_empty():
 		_talk_gap = maxf(0.0, _talk_gap - dt)
 	elif not hud.dialogue["radio"] and player.global_position.distance_to(_talk_from) > TALK_FAR:
 		# You've walked off, so they leave it there. It's all on their card.
+		hud.end_talk()
+	elif not hud.dialogue["radio"] and hud.dialogue["who"] in ["bess", "tam"] and _raft < 0:
 		hud.end_talk()
 
 
@@ -1874,8 +2059,15 @@ func _step_dock(dt: float) -> void:
 		flight.lean_v = 0.0
 
 
+## How much was aboard when you tied up to the wreck you're beside.
+var _had_aboard: float = 0.0
+
+
 func _dock() -> void:
 	docked = true
+	if not World.place().get("island", false):
+		start_talk("josie_mask")
+	_had_aboard = hold_used()
 	_wreck.place = World.place() if World.open else {}
 	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
@@ -1922,6 +2114,8 @@ func _dock() -> void:
 				var can: bool = flight.cut_rank > Modules.class_index(m[1])
 				hud.say("There's a %s still whole %s! %s" % [Modules.named(m[0], m[1]), "on her deck" if below.is_empty() else "below deck",
 					"Look for the light." if can else "It's too good for us to cut loose yet, though."], 7.0)
+				if not can:
+					_told["ev_too_good"] = true
 				return
 	hud.say("She's alongside. Help yourself, but watch your air.", 6.0)
 
@@ -2038,6 +2232,9 @@ func _fend_off_city(off: Vector2) -> void:
 	else:
 		flight.height -= down / T.UNIT
 		flight.climb_speed = minf(flight.climb_speed, 0.0)
+	if _talking() and World.target != 0 and World.at().x > City.AT.x + 30.0 and least == left:
+		start_talk("josie_under")
+		return
 	_tell("city_fender", "Careful! Stop beside the pier, and throw the line from the bow.", 6.0)
 
 
@@ -2061,12 +2258,14 @@ func _moor() -> void:
 	_city.grappled = true
 	_city.position = _city_dock()
 	_city.set_docked(true)
+	_city.greta_waits = World.open and Jobs.first_flight(flight)
 	_city.reset_physics_interpolation()
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + City.QUAY_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
 
 
 func _dock_city() -> void:
 	_moor()
+	hud.leave_talks(true)
 	_home_warned = 0
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
@@ -2075,7 +2274,7 @@ func _dock_city() -> void:
 		Jobs.refresh_board(flight, _rng)
 		var home: PackedStringArray = PackedStringArray()
 		for key: String in flight.jobs:
-			if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "":
+			if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "" and not Jobs.job(key).has("with"):
 				home.append(String(Jobs.job(key)["from"]))
 		if not home.is_empty():
 			hud.say("We've got what %s wanted. That's money waiting at the mission office." % " and ".join(home), 7.0)
@@ -2100,13 +2299,26 @@ func _on_city(key: String) -> void:
 		return
 	match key:
 		"chandler", "kettle":
-			_show_market("city" if key == "chandler" else "kettle")
+			var hello: String = "odile_hello" if key == "kettle" else "pell_hello"
+			if key == "chandler" and _told.has("talk_pell_hello") and _told.has("ember_gas") and flight.ember_holds() <= 0.0:
+				hello = "pell_ember"
+			_say_then(hello, _show_market.bind("city" if key == "chandler" else "kettle"))
 			return
 		"jobs":
 			Jobs.where = "city"
+			# Once you've handed one in, the next of the first jobs can go straight up.
+			if Jobs.board_behind(flight):
+				Jobs.refresh_board(flight, _rng)
+			var first: String = "marlow_kit" if World.board.has("survey_kit") and Jobs.state(flight, "survey_kit") == Jobs.NEW else "marlow_board" if World.board.has("holloway_heat") else ""
+			if first != "" and not _told.has("talk_" + first) and _talking():
+				_say_then(first, hud.show_jobs.bind(true, City.NAME))
+				return
 			hud.show_jobs(true, City.NAME)
 		"repair" when World.open:
-			_show_yard()
+			if flight.parts.has(Flight.State.BROKEN):
+				_say_then("greta_broken", _show_yard)
+			else:
+				_show_yard()
 			return
 		"repair":
 			var mended: int = 0
@@ -2119,6 +2331,10 @@ func _on_city(key: String) -> void:
 				hud.no("There's nothing to mend")
 			else:
 				hud.tell("%s mended, and the city's paying." % ("One break" if mended == 1 else "%d breaks" % mended))
+		"fuel" when World.open and Jobs.first_flight(flight):
+			if not start_talk("elias_wait"):
+				hud.no("He won't fill her until Greta's seen you do it yourself")
+			return
 		"fuel":
 			var full: bool = flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5)
 			# The station's own tanks go down by what she takes.
@@ -2134,7 +2350,19 @@ func _on_city(key: String) -> void:
 				hud.say("Both tanks filled.", 6.0, "done")
 			else:
 				hud.say("Heat tank filled.", 6.0, "done")
+			if not start_talk("elias_fill") and _told.has("struck") and not Jobs.has_room(flight, "storm"):
+				start_talk("elias_struck")
 	save_now()
+
+
+## Marlow has a word as you turn away from the board.
+func _on_jobs_closed() -> void:
+	if not at_city or not docked:
+		return
+	if Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
+		start_talk("marlow_paid")
+	elif Jobs.state(flight, "holloway_heat") == Jobs.TAKEN and not _told.has("talk_elias_fill"):
+		start_talk("marlow_fill")
 
 
 ## The wires in town snap and fizz, if you're standing near enough to hear them.
@@ -2146,6 +2374,10 @@ func _on_crackle(at: Vector2) -> void:
 
 
 func _leave_city() -> void:
+	_after_talk.clear()
+	hud.leave_talks(false)
+	_take_test_flight()
+	_told["ev_flown"] = true
 	Ship.extra_deck = Rect2()
 	grappled = false
 	docked = false
@@ -2167,6 +2399,7 @@ func _cast_off(forced: bool = false) -> void:
 	if not forced and World.open and hold_used() > hold_space() + 0.01:
 		_sounds.play("click", 0.5, 0.8)
 		hud.no("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())])
+		start_talk("josie_too_full", [1] if Jobs.has_room(flight, "cargo") else [])
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -2186,6 +2419,8 @@ func _cast_off(forced: bool = false) -> void:
 	_view.hide_wreck = false
 	flight.set_speed = 0.0
 	hud.say("You've cast off.", 3.5, "done")
+	if World.open and hold_used() > _had_aboard + 0.01:
+		start_talk("josie_heavy")
 
 
 ## Where the boiler went, and what that means.
@@ -2882,6 +3117,9 @@ func _aim(id: int) -> void:
 
 ## The place the beacon should be on next: the first job still waiting on something from its wreck, or home.
 func _next_target() -> int:
+	for key: String in flight.jobs:
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.job(key).has("raft"):
+			return World.raft_target(String(Jobs.job(key)["raft"]))
 	for p: Dictionary in World.live:
 		var key: String = String(p["job"])
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
@@ -2900,6 +3138,10 @@ func _job_taken(key: String) -> void:
 	if not World.open:
 		return
 	var j: Dictionary = Jobs.job(key)
+	if j.has("raft"):
+		_aim(World.raft_target(String(j["raft"])))
+		hud.say("I've put %s on the dial, %s." % [String(World.place()["name"]), _bearing(World.at())], 8.0)
+		return
 	if not j.has("wreck"):
 		return
 	var before: int = World.target
@@ -2960,6 +3202,8 @@ func _step_sky(dt: float) -> void:
 		var off: Vector2 = Vector2(World.at().x - flight.x, World.at().y - flight.height)
 		if absf(off.x) < T.ARRIVE and absf(off.y) < 40.0:
 			_tell("reached_%d" % int(here["id"]), "That's %s. %s" % [here["name"], here["found"]], 7.0, "news")
+			if not here.get("island", false):
+				start_talk("josie_wreck")
 		# Once you've what you came for and you're clear of her, the beacon turns for home or the next job.
 		var key: String = String(here["job"])
 		if absf(off.x) < World.SIDE_NEAR:
@@ -2978,6 +3222,30 @@ func _step_sky(dt: float) -> void:
 		save_now()
 
 
+## The first trip of all, one step at a time.
+func _test_flight_step() -> String:
+	var rise: String = ("hold %s" % hud.word_for("up")) if hud.device == hud.Device.KEYS else "push the stick up"
+	var sink: String = ("hold %s" % hud.word_for("down")) if hud.device == hud.Device.KEYS else "pull the stick down"
+	var full: bool = Jobs.state(flight, "test_flight") == Jobs.TAKEN and Jobs.missing(flight, "test_flight") == ""
+	if at_city and docked:
+		if full:
+			return "Greta's waiting on the pier."
+		if Jobs.state(flight, "test_flight") == Jobs.NEW:
+			return "Greta wants a word. She's on the pier."
+		return "%s and press %s to cast off, then take her down into the storm." % [Ship.WHEEL_GO, hud.word_for("grab")]
+	if grappled:
+		return "Hauling in to the pier."
+	if not at_wheel:
+		return "%s and press %s to take it." % [Ship.WHEEL_GO, hud.word_for("grab")]
+	if full:
+		if flight.height < City.AT.y - 12.0:
+			return "That's a full tank. %s to climb, and head for the city." % _capital(rise)
+		return "Stop beside the pier and throw the line from the bow."
+	if flight.in_storm() > 0.02:
+		return "Steer her bow through the glowing currents until the tank's full. Keep clear of the dark knots of cloud."
+	return "The heat is in the storm below, so %s to sink into it." % sink
+
+
 ## What the logbook says to do now, in the open sky.
 func _sky_objective() -> String:
 	var ready: PackedStringArray = PackedStringArray()
@@ -2988,7 +3256,9 @@ func _sky_objective() -> String:
 		if Jobs.missing(flight, key) == "":
 			ready.append(String(Jobs.job(key)["from"]))
 		else:
-			waiting.append(String(Jobs.job(key)["title"]).to_lower())
+			waiting.append("\"%s\"" % Jobs.job(key)["title"])
+	if Jobs.first_flight(flight):
+		return _test_flight_step()
 	var plans: int = _plans_aboard()
 	var loose: Crate = _loose_room()
 	if loose != null and at_yard():
@@ -3000,7 +3270,17 @@ func _sky_objective() -> String:
 			return "Show the %s's plans to the shipwright at her yard." % Marks.name_of(plans)
 		if waiting.is_empty():
 			return "Take a job at the mission office."
-		return "You've promised %s. Cast off from the wheel." % ", ".join(waiting)
+		return "You've taken on %s. Cast off from the wheel." % " and ".join(waiting)
+	if World.target < 0 and _raft_job() != "":
+		var need: String = Jobs.missing(flight, _raft_job())
+		return "Pass them the heat from the bow." if need == "" else "You need %s. Dive for some and come back." % need
+	if World.target < 0:
+		# They want some of it, so there has to be enough for them on top of getting there.
+		var wants: float = float((Jobs.job(_job_for_raft()).get("give", {}) as Dictionary).get("heat", 0.0))
+		var takes: float = flight.heat_to_reach(World.at())
+		if takes < 0.0 or flight.tank < takes + wants:
+			return "You won't have %d heat to spare by the time you get to %s. Scoop some more on the way." % [wants, World.place()["name"]]
+		return "Follow the beacon to %s and stop beside them." % World.place()["name"]
 	if World.target == 0:
 		if not ready.is_empty() or plans > 0 or loose != null:
 			return "Head home to %s with what you've got." % City.NAME
@@ -3238,6 +3518,7 @@ func _on_yard(what: String) -> void:
 			flight.money -= n
 			flight.debt -= n
 			_sounds.play("clink", 0.6, 1.1)
+			_told["ev_paid"] = true
 			note = "You've paid her %s. %s" % [OpenSky.money(n), "She's yours outright now, and the yard's a fifth cheaper for you from here on." if flight.debt == 0 else "You still owe %s." % OpenSky.money(flight.debt)]
 			if n > 0 and flight.debt == 0:
 				_sounds.play("clang", 0.5, 1.3)
@@ -3513,6 +3794,7 @@ func _on_ship_changed(layout: RefCounted, bill: Dictionary) -> void:
 	if fitted.is_empty():
 		hud.say("The yard's finished with her.", 4.0, "done")
 	else:
+		_told["ev_fitted"] = true
 		hud.say("She has a %s now. %s" % [Modules.named(fitted[0], fitted[1]), Modules.info(fitted[0])["does"]], 7.0)
 	_count_aboard()
 	save_now()
@@ -3884,6 +4166,7 @@ func _step_trade(dt: float) -> void:
 		marks.append(Vector2(r["at"][0], r["at"][1]))
 	hud.rafts = marks
 	# Fly off and you're no longer beside her.
+	Jobs.beside = String(OpenSky.RAFTS[_raft]["key"]) if _raft >= 0 else ""
 	if _raft >= 0:
 		var was: Vector2 = marks[_raft]
 		if absf(was.x - flight.x) > 30.0 or absf(was.y - flight.height) > 25.0:
@@ -3895,8 +4178,10 @@ func _step_trade(dt: float) -> void:
 		if absf(marks[i].x - flight.x) < 15.0 and absf(marks[i].y - flight.height) < 15.0:
 			var r: Dictionary = OpenSky.RAFTS[i]
 			_raft = i
-			hands.raft_trade = "Trade with %s" % r["folk"]
+			Jobs.beside = String(r["key"])
+			hands.raft_trade = _raft_word()
 			hud.say("These are %s. %s You can trade with them from the bow." % [r["name"], r["found"]], 8.0)
+			_raft_speaks()
 			break
 
 

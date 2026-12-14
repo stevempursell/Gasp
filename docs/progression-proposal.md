@@ -12,14 +12,21 @@ The dive-for-heat loop stays the core of every trip. What changes is why you go:
 
 ## The first 30 minutes
 
-The numbers here are guesses for Steve to play and change. Only the first job has been flown from end to end by the robot (check "firstroom").
+The numbers here are guesses for Steve to play and change. The robot has flown the first four jobs from end to end (checks "missions" and "firstroom"), and nobody has played them yet.
+
+**The ship you start with is fine as she is, and the first three trips teach you to fly her (Steve, 2026-12-13).** Growing her starts with the fourth. Until then the board has one job on it at a time.
+
+| Mission | What happens | What the player learns |
+| --- | --- | --- |
+| 1. Greta's test flight | You leave with hardly any heat, drop into the hot current under the city, fill the tank and come home. Greta waits on the pier and pays you there. The Flue station won't fill you until it's done | Steering, climbing and diving, scooping, tying up |
+| 2. Heat for the Holloways | Their burner's gone out. They want forty, and a full tank is sixty, so you have to scoop on the way there or on the way back | The mission board, the beacon, making heat last, stopping beside somebody |
+| 3. Marlow's lost crate | Your first wreck, out west with clear sky all the way. Tie up, cross over in your mask and carry one sealed crate back | Throwing the line, the mask, carrying, weight |
+| 4. A hold of her own | A coal barge with a cargo hold still whole below deck. Cut it out, which packs it in a crate, and fly it home. At the yard, unpack it and choose where it goes | Cutting a room free, and growing the ship |
 
 | Time | What happens | What the player learns |
 | --- | --- | --- |
-| 0 to 8 min | Arrive in the city. The shipwright sells you a two-room ship on credit and shows you how to cut a class D room loose. Her first job: a barge with a cargo hold still whole below deck. Dive for heat, climb to it and haul it alongside | The burner, diving for heat, climbing, the hand line |
-| 8 to 12 min | Cut the hold free, which packs it in a crate. Carry the crate aboard and fly home heavier than you left. At the yard, unpack it and choose where it goes | Cutting a room free, that weight costs heat, unpacking it at the yard |
-| 12 to 24 min | More jobs, each a little deeper or further out. Goods and scrap fill the new hold. The next room you find may be more than the little balloon can lift | Oxygen, steering round storms, choosing what to carry |
-| 24 to 30 min | Back in the yard, a bigger balloon costs about as much as two or three jobs pay. With it there's lift for three or four more rooms | The yard, and that lift is what lets her grow |
+| About 20 to 28 min | More jobs, each a little deeper or further out. Goods and scrap fill the new hold. The next room you find may be more than the little balloon can lift | Oxygen, steering round storms, choosing what to carry |
+| About 28 to 34 min | Back in the yard, a bigger balloon costs about as much as two or three jobs pay. With it there's lift for three or four more rooms | The yard, and that lift is what lets her grow |
 
 The hook at 30 minutes: you owe less, your ship is a shape you chose, she has lift to spare, and there are better rooms out there to find.
 
@@ -110,7 +117,7 @@ An option for more to find without more classes: modules of the same class in a 
 
 ## Missions and patrons
 
-The city's board always shows three or four jobs and refreshes each time the player comes home. The player picks what to take, so no two runs need to go the same way.
+After the first three trips, which come one at a time, the city's board always shows three or four jobs and refreshes each time the player comes home. The player picks what to take, so no two runs need to go the same way.
 
 Most jobs are built from a small set of mission types. A few hand-written jobs from named patrons are mixed in to carry the characters and the story, the way Bess Holloway's search for the Tin Canary does today. Some jobs are the safety net for progress: the first cargo hold and the first filter room are guaranteed on job wrecks.
 

@@ -1,6 +1,7 @@
 # What people say
 
-**First draft for Steve, 2026-12-13.** This covers the first stretch: starting a new voyage, the first trip out, fitting
+**In the game since 2026-12-13.** main.gd starts every talk here the first time it matters (check "missions" plays the
+first ones), and the lines live in `prototypes/playable-ship/people.gd`, so change them there and here together. This covers the first stretch: starting a new voyage, the first trip out, fitting
 the first room, and the first time each danger or system matters. The people are in [characters.md](characters.md).
 
 ## How talking works
@@ -31,36 +32,134 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 
 ---
 
+## Part 0: the talks the first missions added (2026-12-13)
+
+These go with the new order of the first four missions, which is in
+[the progression proposal](../progression-proposal.md): Greta's test flight, heat for the Holloways, Marlow's lost crate and
+then the hold.
+
+### greta_early
+- **Who and where:** Greta, at the bottom of your gangway
+- **When:** you come home from the test flight and the tank still isn't nine tenths full
+- **Teaches:** keep at it, and nobody minds
+
+1. Greta: "Back already? I don't mind. But she isn't full yet and I said full. Have another go."
+
+### greta_flown
+- **Who and where:** Greta, at the bottom of your gangway
+- **When:** you come home with the tank filled. She pays you on the spot, so there's no going to the office
+- **Teaches:** who to see next, and that the station's free from now on
+
+1. Greta: "You came back! And she's full! I wasn't counting the minutes. Who told you I was counting?"
+2. Greta: "This is for your trouble. Go and see Marlow at the mission office. He's got somebody who needs you."
+3. Greta: "And Elias will fill her for nothing from now on. He's the one by the big tanks."
+
+### greta_hold
+- **Who and where:** Greta, at her yard
+- **When:** you come near her with the first three jobs done and the hold not taken yet
+- **Teaches:** growing the ship starts here
+
+1. Greta: "Three trips and you came back from every one. Right. Let's make her bigger."
+2. Greta: "She wants a hold and I know where there's one going spare. It's up on the board at the mission office."
+
+### marlow_kit
+- **Who and where:** Marlow, at the mission office
+- **When:** you use the office with his own job up (`survey_kit`), before the board opens
+- **Teaches:** there's a crate to fetch off a wreck
+
+1. Marlow: "Bess called in on the radio. She used the word lovely four times. I counted."
+2. Marlow: "Now I've one of my own for you. I signed for a survey kit and it's sitting on a wreck."
+
+### elias_wait
+- **Who and where:** Elias, at the Flue station
+- **When:** you use the station before Greta's test flight is done
+- **Teaches:** why he won't fill her yet
+
+1. Elias: "Not yet. Greta wants to see you fill her yourself first. Come and see me after that."
+
+### josie_full
+- **Who and where:** Josie, over the radio
+- **When:** the tank's nine tenths full on the test flight. **Now**
+- **Teaches:** time to climb and come home
+
+1. Josie: "You're full! Look at that bar! Now come up out of there and head for the lights. That's us."
+
+### josie_pier
+- **Who and where:** Josie, over the radio
+- **When:** the same moment as the tip `city`, once you've been away from the pier. **Now**
+- **Teaches:** how to tie up at home
+
+1. Josie: "Nearly home! Stop beside the pier and then throw your line from the bow. Greta's waving."
+
+### josie_under
+- **Who and where:** Josie, over the radio
+- **When:** you push against the city with the beacon on something east of it. **Now**
+- **Teaches:** the way east is underneath
+
+1. Josie: "You can't go through us! Drop down and go right under the city. There's plenty of room below."
+
+### josie_raft
+- **Who and where:** Josie, over the radio
+- **When:** you come near the raft the beacon's on. **Now**
+- **Teaches:** how to stop beside a raft
+
+1. Josie: "See the washing? That's the Holloways! Stop right beside them and they'll shout across to you."
+
+### bess_cold
+- **Who and where:** Bess, calling across from the Holloway raft
+- **When:** you stop beside her with the job `holloway_heat` taken
+- **Teaches:** hand it over from your own bow
+
+1. Bess: "You came! The burner's been out since last night and Tam's wearing every hat he owns."
+2. Bess: "Can you pass us forty from your tank, dear? Do it from your bow. We'll hold the pipe."
+
+### bess_short
+- **Who and where:** Bess, calling across from the Holloway raft
+- **When:** you try to hand the heat over with less than forty in the tank. After the first time it's a few words beside you
+- **Teaches:** go and scoop some more
+
+1. Bess: "You haven't enough to spare, dear. Go down and find a bit more. We've waited this long."
+
+### bess_thanks
+- **Who and where:** Bess, calling across from the Holloway raft
+- **When:** you hand the heat over. It takes the place of `bess_hello`
+- **Teaches:** they trade as well
+
+1. Bess: "Oh that's lovely. It's lit! Tam's taken a hat off. That money's yours and don't you argue."
+2. Bess: "We sell apples and pumpkins and we'd give a lot for fish or bottles. Just ask from your bow."
+
+---
+
 ## Part 1: before you go
 
 ### greta_hello
 - **Who and where:** Greta, on the pier at the bottom of your gangway
 - **When:** a new voyage has started (`new_voyage()`), you're tied up, `flight.standing` is 0, and you step off the ship
   within reach of her. **Needs:** her standing at the gangway until this is done, and at her yard after it
-- **Teaches:** you owe for the ship, and the first job's at the mission office
+- **Teaches:** you owe for the ship, the heat's in the storm, and scooping it is the first job
 - **Replaces:** no tip. It does the job of the robot's opening message in the logbook
 
 1. Greta: "There she is. Yours to fly today and yours for good once you've paid me the {debt}."
-2. Greta: "She's only got two rooms. I know! What she wants first is a hold and I know where there's one going spare."
-3. Greta: "I've put it up on the board at the mission office. Go and take it before somebody else does."
+2. Greta: "I haven't put much in her tank. I want to see you fill it yourself before you go anywhere far."
+3. Greta: "The heat's in the storm under the city. Find a streak that glows and put her bow in it."
+4. Greta: "Then bring her home. Cast off from the wheel when you're ready. I'll be stood right here."
 
 ### marlow_board
 - **Who and where:** Marlow, at the mission office
-- **When:** the first time you use the office (`_on_city("jobs")`), before the board opens
-- **Teaches:** you choose your own jobs
+- **When:** the first time you use the office with the Holloways' job up, before the board opens
+- **Teaches:** jobs come from here, and somebody's waiting on this one
 - **Replaces:** nothing
 
 1. Marlow: "Welcome. You'll be the new one in the shipwright's little boat, so I've started a page for you."
-2. Marlow: "Take whichever job you like. Strictly speaking you should ask me first, but nobody ever does."
+2. Marlow: "There's only the one job up today. The Holloways have no heat and they're a long way from anybody."
 
 ### marlow_fill
 - **Who and where:** Marlow, at the mission office
-- **When:** the board closes (`close_jobs()`) and you've taken your first job (`_job_taken()` has run), and you haven't
-  used the Flue station yet
+- **When:** the board closes with the Holloways' job taken, and you haven't used the Flue station yet
 - **Teaches:** fill up before you leave
 - **Replaces:** nothing
 
-1. Marlow: "Do see Elias at the Flue station before you go. He'll fill her up for nothing."
+1. Marlow: "Do see Elias at the Flue station before you go. Bess wants forty and you'll need the rest yourself."
 
 ### greta_cutting
 - **Who and where:** Greta, at her yard, which you pass on the way to the Flue station
@@ -75,12 +174,11 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 ### elias_fill
 - **Who and where:** Elias, at the Flue station
 - **When:** the first time you use the station (`_on_city("fuel")`), just after the tanks fill
-- **Teaches:** filling up is free, heat's down in the storm, and the scoop's at the bow
-- **Replaces:** `too_high`
+- **Teaches:** filling up is free, and one tank isn't enough for a long trip
 
 1. Elias: "That's her full. No charge. The heat comes up the Flue whether we sell it or not."
-2. Elias: "It won't last you. There's more down in the storm. Look for the streaks that glow."
-3. Elias: "Your scoop's under the bow. Put the bow in the streak. Then get out again."
+2. Elias: "It won't last you. Fill up again on the way out and again on the way back."
+3. Elias: "Carry more than you need. Everybody I ever went out to fetch was carrying just enough."
 
 ---
 
@@ -204,11 +302,12 @@ a small new thing, and those say **needs:**. The main ones are a person standing
 
 ### marlow_paid
 - **Who and where:** Marlow, at the mission office
-- **When:** the board closes after you've handed in your first job (`job_handed_in`, and `flight.standing` is 1)
-- **Teaches:** nothing. It's a pat on the back
+- **When:** the board closes after you've handed in his crate, which is the first job you hand in at the office
+- **Teaches:** Greta's next. The rest is a pat on the back
 - **Replaces:** nothing
 
-1. Marlow: "That's all in order. I've gone over your name in ink, by the way. It was only pencil until now."
+1. Marlow: "My survey kit! It's all here. I've gone over your name in ink. It was only pencil until now."
+2. Marlow: "Greta's been in twice asking for you. Something about a hold. She's at her yard."
 
 ### greta_debt
 - **Who and where:** Greta, at her yard

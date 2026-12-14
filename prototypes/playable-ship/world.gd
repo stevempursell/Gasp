@@ -11,6 +11,7 @@ extends RefCounted
 ## Old saves keep the fixed route.
 
 ## What kind of place it is. You winch salvage from a wreck. You only have to reach a light.
+const OpenSky := preload("res://open_sky.gd")
 const WRECK := "wreck"
 const LIGHT := "light"
 
@@ -197,6 +198,8 @@ static func reset() -> void:
 
 
 static func place() -> Dictionary:
+	if open and target < 0:
+		return _raft_place(-1 - target)
 	if open:
 		var p: Dictionary = live_place(target)
 		return p if not p.is_empty() else HOME
@@ -204,6 +207,30 @@ static func place() -> Dictionary:
 
 
 # --- The open sky ---
+
+## The beacon can be put on a raft, too. Those aren't in "live", as there's nothing to tie up to: "target" is -1 for the
+## first in open_sky.gd's RAFTS, -2 for the second, and so on.
+static func raft_target(key: String) -> int:
+	for i: int in OpenSky.RAFTS.size():
+		if OpenSky.RAFTS[i]["key"] == key:
+			return -1 - i
+	return 0
+
+
+static func raft_name(key: String) -> String:
+	return String(_raft_place(-1 - raft_target(key))["name"])
+
+
+static var _raft_places: Dictionary[int, Dictionary] = {}
+
+
+static func _raft_place(i: int) -> Dictionary:
+	if not _raft_places.has(i):
+		var r: Dictionary = OpenSky.RAFTS[clampi(i, 0, OpenSky.RAFTS.size() - 1)]
+		_raft_places[i] = {"name": r["name"], "at": Vector2(r["at"][0], r["at"][1]), "kind": "raft", "job": "", "salvage": [],
+			"key": -1, "gives": "", "finds": {}, "found": r["found"], "log": ""}
+	return _raft_places[i]
+
 
 static func live_place(id: int) -> Dictionary:
 	for p: Dictionary in live:

@@ -66,6 +66,8 @@ static var where: String = "raft"
 ## The tags of the kept-whole crates you have with you ("job:<key>", "ship:<mark>"). The game keeps this up to date,
 ## so a job can tell whether its crate's come home.
 static var aboard: Array[String] = []
+## The raft you've stopped beside, by its key, or "". Something promised to a raft can only be handed over there.
+static var beside: String = ""
 
 
 ## The jobs on the board now: the ones asked for here, and any you've taken elsewhere and could hand in. Those
@@ -98,7 +100,7 @@ static func job(key: String) -> Dictionary:
 	for j: Dictionary in JOBS:
 		if j["key"] == key:
 			return j
-	return World.made.get(key, {})
+	return World.made.get(key, OpenSky.story(key))
 
 
 static func state(f: Flight, key: String) -> int:
@@ -116,12 +118,18 @@ static func missing(f: Flight, key: String) -> String:
 	var j: Dictionary = job(key)
 	var bits: PackedStringArray = PackedStringArray()
 	var give: Dictionary = j.get("give", {})
+	if j.has("raft") and beside != String(j["raft"]):
+		for k: String in give:
+			bits.append("%d %s" % [int(give[k]), WORDS[k]])
+		return "%s brought out to %s" % [" and ".join(bits), World.raft_name(String(j["raft"]))]
 	for k: String in give:
 		if have(f, k) < int(give[k]):
 			bits.append("%d more %s" % [int(give[k]) - have(f, k), WORDS[k]])
 	var proof: Dictionary = j.get("proof", {})
 	if proof.has("depth") and f.deepest > float(proof["depth"]):
 		bits.append("a dive down to the third band, where the currents run white")
+	if proof.has("full") and f.fullest < float(proof["full"]):
+		bits.append("a tank filled out in the storm")
 	if proof.has("caught") and f.caught < int(proof["caught"]):
 		bits.append("%d more lightning strikes caught in a storm battery" % (int(proof["caught"]) - f.caught))
 	if j.has("page") and not World.pages.has(int(j["page"])):
@@ -160,6 +168,8 @@ static func take(f: Flight, key: String) -> bool:
 	if state(f, key) != NEW:
 		return false
 	f.jobs[key] = TAKEN
+	if job(key).get("proof", {}).has("full"):
+		f.fullest = 0.0
 	return true
 
 
@@ -205,6 +215,34 @@ static func line(f: Flight) -> String:
 	return "You've promised: %s." % ", ".join(open).to_lower()
 
 
+## Whether a story job's turn has come.
+static func _due(f: Flight, s: Dictionary) -> bool:
+	var key: String = s["key"]
+	var built: bool = World.mark == 4
+	if state(f, key) != NEW or World.mark < int(s.get("mark", 0)) or s.has("plans") and built:
+		return false
+	if s.get("lesson", false):
+		# One at a time, and only for somebody who's starting out: a voyage from before they were written goes on without.
+		return built and f.standing == int(s["after"]) and state(f, "first_room") == NEW and (f.standing == 0 or state(f, "test_flight") == DONE)
+	var old: bool = f.standing > 0 and state(f, "test_flight") == NEW
+	return f.standing >= (int(s.get("built", s["after"])) if built and not old else int(s["after"]))
+
+
+## Whether something's waiting to go up on the board that isn't there yet, because you've only just handed a job in.
+static func board_behind(f: Flight) -> bool:
+	return OpenSky.STORY.any(func(s: Dictionary) -> bool: return _due(f, s) and not World.board.has(String(s["key"])))
+
+
+## Whether you're still on the first trips, when there's one job at a time.
+static func learning(f: Flight) -> bool:
+	return OpenSky.STORY.any(func(s: Dictionary) -> bool: return s.get("lesson", false) and (state(f, s["key"]) == TAKEN or _due(f, s)))
+
+
+## Whether Greta's still waiting to see you fill the tank yourself.
+static func first_flight(f: Flight) -> bool:
+	return state(f, "test_flight") == TAKEN or _due(f, OpenSky.story("test_flight"))
+
+
 ## Makes the city's board up fresh: what's done comes off, along with any job nobody took, and new ones go up in
 ## their place. The jobs the game's growth hangs on go up once you've done enough to be trusted with them.
 static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
@@ -214,7 +252,7 @@ static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 			kept.append(key)
 	for s: Dictionary in OpenSky.STORY:
 		var key: String = s["key"]
-		if state(f, key) == NEW and f.standing >= int(s["after"]) and World.mark >= int(s.get("mark", 0)) and not (s.has("plans") and World.mark == 4) and not kept.has(key):
+		if not kept.has(key) and _due(f, s):
 			World.made[key] = s.duplicate(true)
 			kept.push_front(key)
 	var fresh: int = 0
@@ -222,9 +260,11 @@ static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 		if state(f, key) == NEW:
 			fresh += 1
 	var i: int = 0
-	while fresh < OpenSky.BOARD_SIZE:
+	# The first trips don't count towards how far out the work is.
+	var known: int = f.standing - (3 if state(f, "test_flight") == DONE else 0)
+	while fresh < OpenSky.BOARD_SIZE and not learning(f):
 		World.made_count += 1
-		var ring: int = clampi(f.standing - i, 0, OpenSky.RINGS.size() - 1)
+		var ring: int = clampi(known - i, 0, OpenSky.RINGS.size() - 1)
 		var j: Dictionary = OpenSky.make_job(World.made_count, ring, rng)
 		# No two jobs on the board send you to a wreck of the same name.
 		var names: Array = kept.map(func(k: String) -> String: return String(job(k).get("wreck", {}).get("name", "")))

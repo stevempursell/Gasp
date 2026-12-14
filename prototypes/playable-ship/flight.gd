@@ -112,6 +112,8 @@ var strikes: int = 0
 ## How many strikes the storm battery has kept, and the lowest the ship has ever been.
 var caught: int = 0
 var deepest: float = 999.0
+## The fullest her tank's been since somebody asked you to fill it, from 0 to 1.
+var fullest: float = 0.0
 ## Which band of the storm the ship has reached so far: 0 none, then 1, 2, 3.
 var band_reached: int = 0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.
@@ -517,6 +519,7 @@ func cost_of(what: int) -> float:
 func step(dt: float) -> void:
 	storm.step(dt)
 	deepest = minf(deepest, height)
+	fullest = maxf(fullest, tank / maxf(tank_holds(), 0.001))
 	_feel_storm(dt)
 	_step_scoop(dt)
 	_move_heat(dt)

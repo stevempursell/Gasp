@@ -131,6 +131,21 @@ static func do_word(s: Dictionary, sky_open: bool) -> String:
 	return String(s["trade_do"]) if sky_open and s.has("trade_do") else String(s["do"])
 
 
+## Where the people with something to say stand (docs/story/characters.md): the painted person, and how far along the pier.
+const STANDS: Dictionary[String, Array] = {"marlow": [0, 361.0], "greta": [12, 591.0], "elias": [2, 847.0], "pell": [14, 1018.0],
+	"sen": [6, 1104.0], "odile": [3, 1375.0]}
+## Painted once for the street, but they live somewhere else: Bess and Tam on their raft, and Josie up in the Watchtower.
+const ELSEWHERE: Array[int] = [4, 9, 11]
+## Where Greta waits at the bottom of your gangway, until you've made your first flight.
+const GANGWAY := 190.0
+var greta_waits: bool = false
+
+
+## How far along the pier somebody is, or INF if they're not out.
+func where(who: String) -> float:
+	return GANGWAY if who == "greta" and greta_waits else float(STANDS[who][1]) if STANDS.has(who) and int(STANDS[who][0]) < _people.size() else INF
+
+
 static func service(key: String) -> Dictionary:
 	for s: Dictionary in SERVICES:
 		if s["key"] == key:
@@ -152,7 +167,7 @@ func _ready() -> void:
 		_shaft = load("res://pictures/city/shaft.png")
 	if ResourceLoader.exists("res://pictures/city/upper.png"):
 		_upper = load("res://pictures/city/upper.png")
-	for i: int in 14:
+	for i: int in 15:
 		var path: String = "res://pictures/city/person_%d.png" % i
 		if ResourceLoader.exists(path):
 			_people.append(load(path))
@@ -224,10 +239,17 @@ func _people_out() -> void:
 		return
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
-	# The harbourmaster, the shipwright and the engineer keep to their own stalls.
-	for i: int in 3:
-		_folk.append({"who": i, "x": float(SERVICES[i]["x"]) + 56.0, "home": float(SERVICES[i]["x"]) + 56.0, "roam": 10.0, "v": 0.0, "wait": rng.randf_range(1.0, 4.0), "face": -1.0})
-	for i: int in range(3, _people.size()):
+	# The ones with something to say keep to their own places.
+	var kept: Array[int] = ELSEWHERE.duplicate()
+	for who: String in STANDS:
+		var at: float = where(who)
+		if at == INF:
+			continue
+		kept.append(int(STANDS[who][0]))
+		_folk.append({"who": int(STANDS[who][0]), "stands": who, "x": at, "home": at, "roam": 0.0, "v": 0.0, "wait": 0.0, "face": -1.0})
+	for i: int in _people.size():
+		if i in kept:
+			continue
 		var x: float = rng.randf_range(236.0, QUAY_RIGHT - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 
@@ -241,6 +263,9 @@ func _process(dt: float) -> void:
 	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
 	_bubble.modulate.a = 0.14 * clampf((1.2 - zoom) / 0.6, 0.0, 1.0)
 	for f: Dictionary in _folk:
+		if f.has("stands"):
+			f["x"] = where(f["stands"])
+			continue
 		f["wait"] = float(f["wait"]) - dt
 		if float(f["wait"]) <= 0.0:
 			if float(f["v"]) != 0.0:
@@ -251,12 +276,11 @@ func _process(dt: float) -> void:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
 				to = clampf(to, 215.0, QUAY_RIGHT - 30.0)
 				# Strollers stop beside a stall's counter, not on the spot where its customer stands.
-				if int(f["who"]) >= 3:
-					for sv: Dictionary in SERVICES:
-						if absf(to - float(sv["x"])) < 46.0:
-							# The last door's so near the end of the street that there's no room past it.
-							var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= QUAY_RIGHT - 30.0
-							to = float(sv["x"]) + (84.0 if past else -52.0)
+				for sv: Dictionary in SERVICES:
+					if absf(to - float(sv["x"])) < 46.0:
+						# The last door's so near the end of the street that there's no room past it.
+						var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= QUAY_RIGHT - 30.0
+						to = float(sv["x"]) + (84.0 if past else -52.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
 				f["wait"] = absf(to - float(f["x"])) / maxf(1.0, absf(float(f["v"])))

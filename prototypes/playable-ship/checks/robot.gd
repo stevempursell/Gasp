@@ -6764,6 +6764,8 @@ func _economy_check() -> void:
 		better = better and rates[i] > rates[i - 1]
 	say(better, "the further out a job is, the better it pays for your time (%s crowns a minute)" % ", ".join(rates.map(func(v: float) -> String: return "%.0f" % v)))
 	for s: Dictionary in OpenSky.STORY:
+		if not s.has("wreck"):
+			continue
 		var at: Array = s["wreck"]["at"]
 		var ring: int = OpenSky.ring_at(float(at[0]))
 		say(int(s["pay"]) >= int(OpenSky.RINGS[ring]["pay"][0]), "\"%s\" pays as well as any crate from out there (%d)" % [s["title"], s["pay"]])
@@ -8021,6 +8023,7 @@ func _firstroom_check() -> void:
 	game._random_wait = 99999.0
 	await wait(1.5)
 	var f: Flight = game.flight
+	past_lessons()
 	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
 	Jobs.take(f, "first_room")
 	game.hud.job_taken.emit("first_room")
@@ -8346,6 +8349,7 @@ func _film_set_up(design: int) -> void:
 		# So nothing typed or clicked elsewhere while it records ends up in the film.
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	game.new_voyage()
+	past_lessons()
 	game._random_wait = 99999.0
 
 
@@ -8962,6 +8966,7 @@ func _talk_check() -> void:
 	say(hud.dialogue.is_empty() and hud._who.met == (["robot"] as Array[String]), "nobody talks by themselves, and the robot's the only one you know")
 
 	# Face to face: it waits for you.
+	game.talks_in_checks = true
 	say(game.start_talk("greta_hello") and hud.dialogue["who"] == "greta", "Greta starts talking")
 	say(String(hud.dialogue["lines"][0]).contains(game.OpenSky.money(game.flight.debt)), "and says what you owe (%s)" % hud.dialogue["lines"][0])
 	await wait(0.4)
@@ -8981,7 +8986,7 @@ func _talk_check() -> void:
 	say(hud.is_talking() and hud.talk_held(), "unless it's danger, and then her box steps aside")
 	await shot("danger_first")
 	say(await until(func() -> bool: return not hud.talk_held(), 12.0) and hud.dialogue["at"] == 1, "and comes back where it was")
-	for i: int in 2:
+	for i: int in hud.dialogue["lines"].size() - 1:
 		press("next", true)
 		await frames(3)
 		press("next", false)
@@ -9045,6 +9050,213 @@ func _talk_check() -> void:
 	say(hud._who.met.size() == 4 and hud._who.heard == said and not game.start_talk("greta_hello"), "who you've met and what they said is saved")
 	game.trip_from_save({})
 	say(hud._who.met == (["robot"] as Array[String]), "an older voyage opens with nobody met")
+
+
+## As if the first three trips were done, so the job for a hold is on the board.
+func past_lessons() -> void:
+	for key: String in ["test_flight", "holloway_heat", "survey_kit"]:
+		game.flight.jobs[key] = Jobs.DONE
+	game.flight.standing = 3
+	game._city.greta_waits = false
+	Jobs.refresh_board(game.flight, game._rng)
+
+
+## Reads a talk to the end, and says whether it was the one that should have come.
+func hear(key: String) -> void:
+	var hud: Control = game.hud
+	var came: bool = await until(func() -> bool: return not hud.dialogue.is_empty() and hud.dialogue["key"] == key, 4.0)
+	say(came, "%s (%s)" % [key, hud.dialogue.get("key", "nobody's talking")])
+	await wait(0.5)
+	await until(func() -> bool: return not hud.talk_held(), 12.0)
+	await shot_once("say_" + key)
+	for i: int in 6:
+		if hud.dialogue.is_empty() or hud.dialogue["key"] != key:
+			break
+		await tap("next")
+		await wait(0.1)
+
+
+## The radio talks so far, off Josie's card.
+func heard_from(who: String, bit: String) -> bool:
+	return game.hud._who.heard.any(func(h: Dictionary) -> bool: return h["who"] == who and String(h["text"]).contains(bit))
+
+
+func _at_bow() -> void:
+	for attempt: int in 4:
+		await get_to(Vector2(Ship.LINE_AT.x - 64.0, 0.0))
+		await _face(Ship.LINE_AT.x - 64.0)
+		await wait(0.3)
+		if lit() == "trade":
+			break
+	say(lit() == "trade", "the bow's for passing things across (%s)" % lit())
+	await tap("grab")
+
+
+func _stop_beside(at: Vector2) -> bool:
+	var f: Flight = game.flight
+	for trip: int in 3:
+		if trip > 0:
+			await gather(0, 999.0, true, 120.0)
+		if not await take_wheel():
+			continue
+		var began: float = _time
+		while _time - began < 240.0 and not (f.tank < 0.3 and f.height < at.y - 14.0):
+			var across: float = at.x - f.x
+			steer_to(at.y, clampf(across * 0.035, -1.0, 1.0) if absf(across) > 3.0 else 0.0)
+			if game._raft >= 0:
+				await wait(1.0)
+				return true
+			await wait(0.1)
+	return false
+
+
+## A new voyage's first trips, played through: Greta's test flight, heat for the Holloways and Marlow's crate, with
+## everybody saying their piece, and then the job for a hold (docs/progression-proposal.md).
+func _missions_check() -> void:
+	const City := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.talks_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	await wait(1.5)
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	var began: float = _time
+	say(World.board == (["test_flight"] as Array[String]), "there's one job to start with, and it's the test flight (%s)" % [World.board])
+	say(f.tank < 20.0, "she's hardly any heat in her (%.0f)" % f.tank)
+	note("to do: " + game._sky_objective())
+	game._on_city("fuel")
+	say(f.tank < 20.0, "the station won't fill her yet")
+	await hear("elias_wait")
+	await run_to(game._city.position.x + City.GANGWAY - 40.0, 20.0)
+	await hear("greta_hello")
+	say(Jobs.state(f, "test_flight") == Jobs.TAKEN, "talking to Greta takes the test flight")
+	note("to do: " + game._sky_objective())
+	await _away()
+	note("to do: " + game._sky_objective())
+	await hear("josie_hello")
+	say(game._city.greta_waits, "Greta's still on the pier")
+	await gather(0, 999.0, true, 200.0)
+	say(heard_from("josie", "hot current"), "Josie says so when you find a current")
+	say(f.fullest >= 0.9 and Jobs.missing(f, "test_flight") == "", "her tank's full (%.0f of %.0f, after %.0fs)" % [f.tank, f.tank_holds(), _time - began])
+	say(heard_from("josie", "You're full"), "and Josie tells you to come home")
+	note("to do: " + game._sky_objective())
+	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat left)" % [_time - began, f.tank])
+	say(heard_from("josie", "Nearly home"), "Josie says how to tie up at the pier")
+	note("to do: " + game._sky_objective())
+	var money: int = f.money
+	await run_to(game._city.position.x + City.GANGWAY - 40.0, 20.0)
+	await hear("greta_flown")
+	say(Jobs.state(f, "test_flight") == Jobs.DONE and f.money > money and f.standing == 1, "Greta pays you on the pier (%d)" % f.money)
+	say(World.board == (["holloway_heat"] as Array[String]), "and the next job's up (%s)" % [World.board])
+	note("mission one took %.0fs" % (_time - began))
+
+	began = _time
+	note("to do: " + game._sky_objective())
+	await _counter("jobs")
+	await hear("marlow_board")
+	say(await until(func() -> bool: return hud.board != null and hud.board.visible, 2.0), "the board opens once Marlow's finished")
+	await shot("board_heat")
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, "holloway_heat") == Jobs.TAKEN and World.target == World.raft_target("holloway"), "the Holloways' job puts their raft on the dial")
+	await tap("grab")
+	await hear("marlow_fill")
+	say(Jobs.missing(f, "holloway_heat") != "", "you can't hand it in here (%s)" % Jobs.missing(f, "holloway_heat"))
+	await _counter("fuel")
+	await hear("elias_fill")
+	var left_with: float = f.tank
+	note("to do: " + game._sky_objective())
+	var packed: Variant = JSON.parse_string(JSON.stringify(preload("res://save.gd").pack(game)))
+	preload("res://save.gd").unpack(game, packed)
+	f = game.flight
+	await wait(0.5)
+	say(World.target == World.raft_target("holloway") and Jobs.state(f, "holloway_heat") == Jobs.TAKEN and Jobs.state(f, "test_flight") == Jobs.DONE, "it all comes back from a save")
+	await _away()
+	say(game._sky_objective().contains("won't have"), "the logbook says a full tank isn't enough for her and for you")
+	say(await _stop_beside(World.at()), "stopped beside the raft (%.0fs, %.0f heat, left with %.0f)" % [_time - began, f.tank, left_with])
+	say(heard_from("josie", "washing"), "Josie points them out")
+	await put_down()
+	await hear("bess_cold")
+	note("to do: " + game._sky_objective())
+	var had: float = f.tank
+	f.tank = 20.0
+	await _at_bow()
+	await hear("bess_short")
+	say(Jobs.state(f, "holloway_heat") == Jobs.TAKEN, "twenty isn't enough for them")
+	f.tank = maxf(had, 45.0)
+	had = f.tank
+	await _at_bow()
+	await hear("bess_thanks")
+	say(Jobs.state(f, "holloway_heat") == Jobs.DONE and f.tank < had - 39.0 and f.standing == 2, "they take forty and pay you (%.0f left)" % f.tank)
+	say(World.target == 0, "and the beacon turns for home")
+	say(game.hands.raft_trade.begins_with("Trade"), "now you can trade with them (%s)" % game.hands.raft_trade)
+	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat left)" % [_time - began, f.tank])
+	note("mission two took %.0fs" % (_time - began))
+
+	began = _time
+	say(World.board == (["survey_kit"] as Array[String]), "Marlow's own job is next (%s)" % [World.board])
+	await _counter("jobs")
+	await hear("marlow_kit")
+	await wait(0.4)
+	await tap("jump")
+	await wait(0.3)
+	await tap("grab")
+	await wait(0.3)
+	say(Jobs.state(f, "survey_kit") == Jobs.TAKEN and String(World.place()["name"]) == "the Plain Jane", "the wreck's on the dial")
+	game._on_city("fuel")
+	await _away()
+	say(await _fly_out(), "flew out to her (%.0fs, %.0f heat)" % [_time - began, f.tank])
+	say(heard_from("josie", "throw your line across"), "Josie says how to tie up to a wreck")
+	say(await _dock_wreck(), "alongside")
+	say(heard_from("josie", "Your mask"), "and tells you about the mask")
+	var kit: Crate = _wreck_crate(Crate.Kind.PARCEL) if Crate.Kind.has("PARCEL") else null
+	if kit == null:
+		for c: Crate in game.crates:
+			if c.tag == "job:survey_kit":
+				kit = c
+	say(kit != null and await carry_crate(kit, Ship.DECK_LEFT + 60.0), "carried the crate back")
+	await put_down()
+	await _away()
+	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat left)" % [_time - began, f.tank])
+	await _counter("jobs")
+	if not hud.board.visible:
+		say(false, "the board's open")
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, "survey_kit") == Jobs.DONE and f.standing == 3, "Marlow pays for his crate (%d in all)" % f.money)
+	await tap("grab")
+	await hear("marlow_paid")
+	note("mission three took %.0fs" % (_time - began))
+	await run_to(game._city.position.x + game._city.where("greta") - 20.0, 30.0)
+	await hear("greta_hold")
+	await _counter("jobs")
+	say(World.board.has("first_room") and World.board.size() == 3, "the hold's up on the board now, with other work beside it (%s)" % [World.board])
+	await shot("board_hold")
+	for key: String in World.board:
+		if Jobs.job(key).has("ring"):
+			say(int(Jobs.job(key)["ring"]) == 0, "and the other work's close in (%s)" % [Jobs.job(key)["wreck"]["at"]])
+	await tap("grab")
+	await wait(0.3)
+	Jobs.take(f, "first_room")
+	await run_to(game._city.position.x + game._city.where("greta") - 30.0, 30.0)
+	await hear("greta_cutting")
+	let_go()
+	game.talks_in_checks = false
+	game.open_sky = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+func _demo_missions() -> void:
+	await _missions_check()
 
 
 func _demo_talk() -> void:

@@ -26,7 +26,7 @@ Read with `team-rulebook.md`. Entry format: the rule; **Why**; **How to apply**;
   adding another. He mustn't be a nuisance, and he never leaves the ship.
 - **The big framed box is for character dialogue** (Steve's HUD picture, 2026-12-13), and nobody else uses it. The lines
   are in `people.gd`, from the drafts in `docs/story`. The box, the key for the next one and the Who's who page in the logbook
-  are built, but no talk starts by itself until Steve says the lines can go in.
+  start by themselves the first time each one matters (Steve said the first stretch could go in, 2026-12-13).
   P4.RR.0T doesn't use it. It should only be there while somebody's talking.
 - **How things work will probably be taught by characters talking, not by text on the HUD** (Steve, 2026-12-13: "I think the
   'how things work' will end up as speech but from characters not just hud text"). Don't add new teaching text to the HUD.

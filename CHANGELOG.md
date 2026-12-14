@@ -4,8 +4,14 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet: a new look on the screen, and crowns you can see
+## Not released yet: people to meet, a gentler start, and a new look on the screen
 
+- **The first trips teach you to fly.** You start with hardly any heat, and Greta wants to see you fill the tank yourself and
+  bring her ship home. After that there's a family whose burner has gone out, then your first wreck, and only then the job
+  that makes your ship bigger.
+- **People talk to you.** Greta, Marlow, Elias, Pell, Odile and Doctor Sen are out in the city, the Holloways shout across
+  from their raft, and Josie in the Watchtower talks to you over the radio while you fly. Q moves them on, or left on the
+  D-pad. They explain things the first time they matter, instead of the tips that used to.
 - **Everything round the edge of the screen has been redone** in worn brass and dark slate, so it all looks like it came off
   the same ship. Heat and oxygen are together at the top left with what your next ship needs under them, and your own air and
   the hull are two big dials at the bottom left.
@@ -16,8 +22,8 @@ what was uploaded where.
 - **P4.RR.0T says a lot less.** He only speaks up when it matters, like when the oxygen's low or lightning's about to hit,
   and you can turn him down further in the settings. The rest of the news goes in the logbook, and things like the sonar
   answer you right where you're standing.
-- **The logbook has a Who's who.** Turn to it with right, and it has a card for everybody you've met. The robot's the only one
-  in it so far.
+- **The logbook has a Who's who.** Turn to it with right, and it has a card for everybody you've met and what
+  they've told you.
 - **What to do next is easier to follow.** It says what's up first, then what to do about it, beside the key to press.
 - **New lettering** all through the game, menus included.
 - **Your crowns are easy to see now.** There's a big coin and a number under the bars, and it counts up when you're paid

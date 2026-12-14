@@ -1,7 +1,7 @@
 extends RefCounted
 ## The people in the game: who they are, for their cards in the logbook, and what they say in the big framed box.
-## Their notes are in docs/story. It's a draft until Steve has settled it, so nothing in the game starts one of these talks
-## by itself yet (main.gd, start_talk). Names, jobs and lines are only written here, so they're easy to change.
+## Their notes are in docs/story. main.gd starts each talk the first time it matters (start_talk, and everything
+## that calls it). Steve said the first stretch could go in on 2026-12-13, but names and lines are still easy to change. Names, jobs and lines are only written here, so they're easy to change.
 
 ## The order they're listed in. Each has a portrait in pictures/people/<key>.png and a face for the cog, <key>_face.png.
 ## "thing" is what's drawn on the scrap of paper, pictures/people/<key>_thing.png, or "" for none.
@@ -44,24 +44,44 @@ const PEOPLE: Dictionary[String, Dictionary] = {
 const TALKS: Dictionary[String, Dictionary] = {
 	"greta_hello": {"who": "greta", "when": "city", "lines": [
 		"There she is. Yours to fly today and yours for good once you've paid me the {debt}.",
-		"She's only got two rooms. I know! What she wants first is a hold and I know where there's one going spare.",
-		"I've put it up on the board at the mission office. Go and take it before somebody else does.",
+		"I haven't put much in her tank. I want to see you fill it yourself before you go anywhere far.",
+		"The heat's in the storm under the city. Find a streak that glows and put her bow in it.",
+		"Then bring her home. Cast off from the wheel when you're ready. I'll be stood right here.",
+	]},
+	"greta_early": {"who": "greta", "when": "city", "lines": [
+		"Back already? I don't mind. But she isn't full yet and I said full. Have another go.",
+	]},
+	"greta_flown": {"who": "greta", "when": "city", "lines": [
+		"You came back! And she's full! I wasn't counting the minutes. Who told you I was counting?",
+		"This is for your trouble. Go and see Marlow at the mission office. He's got somebody who needs you.",
+		"And Elias will fill her for nothing from now on. He's the one by the big tanks.",
+	]},
+	"greta_hold": {"who": "greta", "when": "city", "lines": [
+		"Three trips and you came back from every one. Right. Let's make her bigger.",
+		"She wants a hold and I know where there's one going spare. It's up on the board at the mission office.",
 	]},
 	"marlow_board": {"who": "marlow", "when": "city", "lines": [
 		"Welcome. You'll be the new one in the shipwright's little boat, so I've started a page for you.",
-		"Take whichever job you like. Strictly speaking you should ask me first, but nobody ever does.",
+		"There's only the one job up today. The Holloways have no heat and they're a long way from anybody.",
 	]},
 	"marlow_fill": {"who": "marlow", "when": "city", "lines": [
-		"Do see Elias at the Flue station before you go. He'll fill her up for nothing.",
+		"Do see Elias at the Flue station before you go. Bess wants forty and you'll need the rest yourself.",
+	]},
+	"marlow_kit": {"who": "marlow", "when": "city", "lines": [
+		"Bess called in on the radio. She used the word lovely four times. I counted.",
+		"Now I've one of my own for you. I signed for a survey kit and it's sitting on a wreck.",
 	]},
 	"greta_cutting": {"who": "greta", "when": "city", "lines": [
 		"You took the job? Good. Get the barge alongside and climb down her ladder. You want the room that's lit.",
 		"It'll come away as a crate when you cut it out. Don't try opening it out there. That's my job.",
 	]},
+	"elias_wait": {"who": "elias", "when": "city", "lines": [
+		"Not yet. Greta wants to see you fill her yourself first. Come and see me after that.",
+	]},
 	"elias_fill": {"who": "elias", "when": "city", "lines": [
 		"That's her full. No charge. The heat comes up the Flue whether we sell it or not.",
-		"It won't last you. There's more down in the storm. Look for the streaks that glow.",
-		"Your scoop's under the bow. Put the bow in the streak. Then get out again.",
+		"It won't last you. Fill up again on the way out and again on the way back.",
+		"Carry more than you need. Everybody I ever went out to fetch was carrying just enough.",
 	]},
 	"josie_hello": {"who": "josie", "when": "now", "lines": [
 		"Hello! This is the Watchtower. That's me. I can see the whole sky from up here and now I can see you.",
@@ -69,6 +89,18 @@ const TALKS: Dictionary[String, Dictionary] = {
 	]},
 	"josie_current": {"who": "josie", "when": "now", "lines": [
 		"That's it! You're in a hot current! Stay in it and watch your heat bar. I love this bit.",
+	]},
+	"josie_full": {"who": "josie", "when": "now", "lines": [
+		"You're full! Look at that bar! Now come up out of there and head for the lights. That's us.",
+	]},
+	"josie_under": {"who": "josie", "when": "now", "lines": [
+		"You can't go through us! Drop down and go right under the city. There's plenty of room below.",
+	]},
+	"josie_pier": {"who": "josie", "when": "now", "lines": [
+		"Nearly home! Stop beside the pier and then throw your line from the bow. Greta's waving.",
+	]},
+	"josie_raft": {"who": "josie", "when": "now", "lines": [
+		"See the washing? That's the Holloways! Stop right beside them and they'll shout across to you.",
 	]},
 	"josie_vent": {"who": "josie", "when": "later", "lines": [
 		"You're blowing heat out of your vent. Your tank must be full! You can come up out of there.",
@@ -108,7 +140,8 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"She won't lift much more on that balloon. Find another room you like and we'll talk about a bigger one.",
 	]},
 	"marlow_paid": {"who": "marlow", "when": "city", "lines": [
-		"That's all in order. I've gone over your name in ink, by the way. It was only pencil until now.",
+		"My survey kit! It's all here. I've gone over your name in ink. It was only pencil until now.",
+		"Greta's been in twice asking for you. Something about a hold. She's at her yard.",
 	]},
 	"greta_debt": {"who": "greta", "when": "city", "lines": [
 		"Thank you. You'd be amazed how many people sail off and forget that bit.",
@@ -170,6 +203,17 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"greta_lesson": {"who": "greta", "when": "city", "lines": [
 		"Josie says you found a lovely room and had to leave it there. That's horrible. I'm sorry.",
 		"I can teach you to cut the better ones. It isn't cheap but I only have to show you once.",
+	]},
+	"bess_cold": {"who": "bess", "when": "city", "lines": [
+		"You came! The burner's been out since last night and Tam's wearing every hat he owns.",
+		"Can you pass us forty from your tank, dear? Do it from your bow. We'll hold the pipe.",
+	]},
+	"bess_short": {"who": "bess", "when": "city", "lines": [
+		"You haven't enough to spare, dear. Go down and find a bit more. We've waited this long.",
+	]},
+	"bess_thanks": {"who": "bess", "when": "city", "lines": [
+		"Oh that's lovely. It's lit! Tam's taken a hat off. That money's yours and don't you argue.",
+		"We sell apples and pumpkins and we'd give a lot for fish or bottles. Just ask from your bow.",
 	]},
 	"bess_hello": {"who": "bess", "when": "city", "lines": [
 		"Hello! Mind the washing. We've apples and pumpkins to sell and we'd give a lot for fish or bottles.",
