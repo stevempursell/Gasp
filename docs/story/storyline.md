@@ -15,7 +15,10 @@ Also from Steve, 2026-12-14, on an earlier idea here that the falling diamonds m
 
 So **diamonds are a plain good thing.** Taking them never hurts anybody, and the story never tells the player off for it.
 
-That part is settled. **Everything below this line is a proposal** for Steve to change, and nothing from it is in the game.
+That part is settled.
+
+**The rising storm below was turned down too (Steve, 2026-12-14: "Still not it").** He hasn't said which part is wrong, so don't
+build or write anything from here down until he's picked a direction.
 
 ## The short version
 
