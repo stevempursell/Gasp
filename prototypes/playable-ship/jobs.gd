@@ -118,6 +118,8 @@ static func missing(f: Flight, key: String) -> String:
 	var j: Dictionary = job(key)
 	var bits: PackedStringArray = PackedStringArray()
 	var give: Dictionary = j.get("give", {})
+	if j.has("carry") and beside != String(j["raft"]):
+		return "the %s to get to %s" % [j["carry"], World.raft_name(String(j["raft"]))]
 	if j.has("raft") and beside != String(j["raft"]):
 		for k: String in give:
 			bits.append("%d %s" % [int(give[k]), WORDS[k]])
@@ -130,8 +132,9 @@ static func missing(f: Flight, key: String) -> String:
 		bits.append("a dive down to the third band, where the currents run white")
 	if proof.has("full") and f.fullest < float(proof["full"]):
 		bits.append("a tank filled out in the storm")
-	if proof.has("caught") and f.caught < int(proof["caught"]):
-		bits.append("%d more lightning strikes caught in a storm battery" % (int(proof["caught"]) - f.caught))
+	var strikes: int = strikes_left(f, j)
+	if strikes > 0:
+		bits.append("%d more lightning %s caught in a storm battery" % [strikes, "strike" if strikes == 1 else "strikes"])
 	if j.has("page") and not World.pages.has(int(j["page"])):
 		bits.append("the page from the Tin Canary's logbook")
 	if j.get("fetch", false) and not aboard.has("job:" + key):
@@ -141,6 +144,60 @@ static func missing(f: Flight, key: String) -> String:
 	if j.get("type", "") == "module" and not has_room(f, String(j["room"][0])):
 		bits.append("the %s from %s, fitted on your ship" % [String(preload("res://modules.gd").ROOMS[j["room"][0]]["name"]).to_lower(), String(j["wreck"]["name"])])
 	return " and ".join(bits)
+
+
+## How many more lightning strikes a job wants caught. "from" is how many you'd caught when you took it.
+static func strikes_left(f: Flight, j: Dictionary) -> int:
+	var want: int = int((j.get("proof", {}) as Dictionary).get("caught", 0))
+	return maxi(0, want - (f.caught - int(j.get("from_caught", 0)))) if want > 0 else 0
+
+
+## How the soup is: 0 hot, 1 warm, 2 cold.
+static func soup_is(f: Flight) -> int:
+	return 0 if f.soup >= OpenSky.SOUP_IS[0] else 1 if f.soup >= OpenSky.SOUP_IS[1] else 2
+
+
+## What a job pays if you hand it in now. Soup's worth less to them once it's gone cold.
+static func pays(f: Flight, j: Dictionary) -> int:
+	var pay: int = int(j.get("pay", 0))
+	return int(round(pay * OpenSky.SOUP_PAYS[soup_is(f)] / 5.0)) * 5 if j.get("carry", "") == "soup" else pay
+
+
+## The job of one of the kinds in OpenSky.TRIPS that you've taken, or "".
+static func trip_taken(f: Flight, trip: String) -> String:
+	for key: String in f.jobs:
+		if state(f, key) == TAKEN and OpenSky.trip_of(key) == trip and not job(key).is_empty():
+			return key
+	return ""
+
+
+## How many of one of those kinds you've done.
+static func trips_done(f: Flight, trip: String) -> int:
+	var n: int = 0
+	for key: String in f.jobs:
+		if state(f, key) == DONE and OpenSky.trip_of(key) == trip:
+			n += 1
+	return n
+
+
+## Whether there's other work than wrecks yet: once she has her hold, or you've got by without one.
+static func _trips_open(f: Flight) -> bool:
+	return World.open and not learning(f) and (state(f, "first_room") == DONE or f.standing >= 4)
+
+
+## Picks which kind goes up next. One you've never done is likelier, and the one you've just done has a rest.
+static func _pick_trip(f: Flight, rng: RandomNumberGenerator) -> Dictionary:
+	var last: String = ""
+	for key: String in f.jobs:
+		if state(f, key) == DONE and OpenSky.trip_of(key) != "":
+			last = OpenSky.trip_of(key)
+	var hat: Array[Dictionary] = []
+	for t: Dictionary in OpenSky.TRIPS:
+		if t.has("needs") and not has_room(f, t["needs"]) or trip_taken(f, t["trip"]) != "" or t["trip"] == last:
+			continue
+		for i: int in 3 if trips_done(f, t["trip"]) == 0 else 1:
+			hat.append(t)
+	return {} if hat.is_empty() else hat[rng.randi() % hat.size()]
 
 
 ## Whether there's still something out there to bring back for a job. A room you've got crated aboard is only waiting
@@ -170,6 +227,12 @@ static func take(f: Flight, key: String) -> bool:
 	f.jobs[key] = TAKEN
 	if job(key).get("proof", {}).has("full"):
 		f.fullest = 0.0
+	if job(key).get("fresh", false):
+		# What you did before anybody asked doesn't count.
+		f.deepest = 999.0
+		job(key)["from_caught"] = f.caught
+	if job(key).get("carry", "") == "soup":
+		f.soup = 1.0
 	return true
 
 
@@ -188,7 +251,7 @@ static func hand_in(f: Flight, key: String) -> bool:
 	var reward: Dictionary = j.get("reward", {})
 	for k: String in reward:
 		f.stores.add(k, int(reward[k]))
-	f.money += int(j.get("pay", 0))
+	f.money += pays(f, j)
 	f.jobs[key] = DONE
 	f.standing += 1
 	return true
@@ -230,6 +293,8 @@ static func _due(f: Flight, s: Dictionary) -> bool:
 
 ## Whether something's waiting to go up on the board that isn't there yet, because you've only just handed a job in.
 static func board_behind(f: Flight) -> bool:
+	if _trips_open(f) and not World.board.any(func(k: String) -> bool: return OpenSky.trip_of(k) != ""):
+		return true
 	return OpenSky.STORY.any(func(s: Dictionary) -> bool: return _due(f, s) and not World.board.has(String(s["key"])))
 
 
@@ -258,6 +323,14 @@ static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 	var fresh: int = 0
 	for key: String in kept:
 		if state(f, key) == NEW:
+			fresh += 1
+	if _trips_open(f) and fresh < OpenSky.BOARD_SIZE:
+		var t: Dictionary = _pick_trip(f, rng)
+		if not t.is_empty():
+			World.made_count += 1
+			var trip: Dictionary = OpenSky.make_trip(t, World.made_count, trips_done(f, t["trip"]))
+			World.made[trip["key"]] = trip
+			kept.append(trip["key"])
 			fresh += 1
 	var i: int = 0
 	# The first trips don't count towards how far out the work is.

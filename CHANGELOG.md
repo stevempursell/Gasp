@@ -9,6 +9,9 @@ what was uploaded where.
 - **The first trips teach you to fly.** You start with hardly any heat, and Greta wants to see you fill the tank yourself and
   bring her ship home. After that there's a family whose burner has gone out, then your first wreck, and only then the job
   that makes your ship bigger.
+- **Not every job's a wreck any more.** Once your ship has a hold, you might be asked to get a pot of soup to the Long Table
+  before it goes cold, take a reading from the third band, or let a storm battery catch three strikes of lightning. The soup
+  cools quickest up in the wind, and they pay less for it cold.
 - **People talk to you.** Greta, Marlow, Elias, Pell, Odile and Doctor Sen are out in the city, the Holloways shout across
   from their raft, and Josie in the Watchtower talks to you over the radio while you fly. Q moves them on, or left on the
   D-pad. They explain things the first time they matter, instead of the tips that used to.

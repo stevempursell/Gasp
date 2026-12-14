@@ -713,8 +713,21 @@ func _step_people() -> void:
 		return
 	if _by("greta"):
 		_greta_speaks()
-	elif _by("sen") and _told.has("foul_air"):
-		start_talk("sen_foul")
+	elif _by("sen"):
+		if not _speaks_of("reading", "sen_deep", "sen_read") and _told.has("foul_air"):
+			start_talk("sen_foul")
+	elif _by("odile"):
+		_speaks_of("soup", "odile_soup", "odile_fed")
+	elif _by("elias"):
+		_speaks_of("strikes", "elias_strikes", "elias_caught")
+
+
+## Somebody has a word about the work they've given you (one of OpenSky.TRIPS), or about how it went.
+func _speaks_of(trip: String, before: String, after: String) -> bool:
+	var key: String = Jobs.trip_taken(flight, trip)
+	if key != "" and Jobs.missing(flight, key) != "":
+		return start_talk(before)
+	return key == "" and Jobs.trips_done(flight, trip) > 0 and start_talk(after)
 
 
 func _greta_speaks() -> void:
@@ -769,7 +782,13 @@ func _step_radio() -> void:
 		start_talk("josie_hello")
 	if absf(flight.x - City.AT.x) > 60.0 or absf(flight.height - City.AT.y) > 22.0:
 		_told["ev_away"] = true
-	if _raft < 0 and World.target < 0 and absf(World.at().x - flight.x) < 45.0 and absf(World.at().y - flight.height) < 40.0:
+	for trip: String in ["reading", "strikes"]:
+		var key: String = Jobs.trip_taken(flight, trip)
+		if key != "" and Jobs.missing(flight, key) == "" and not _told.has("got_" + key):
+			_told["got_" + key] = true
+			_sounds.play("bell", 0.6, 1.3)
+			hud.say("That's what %s wanted. Home, then?" % Jobs.job(key)["short"], 6.0, "news")
+	if _raft < 0 and World.target == World.raft_target("holloway") and absf(World.at().x - flight.x) < 45.0 and absf(World.at().y - flight.height) < 40.0:
 		start_talk("josie_raft")
 	if _told.has("struck") and flight.charge < 0.05 and flight.rough <= 0.0:
 		start_talk("josie_struck")
@@ -808,7 +827,7 @@ func _raft_job() -> String:
 
 func _raft_word() -> String:
 	if _raft_job() != "":
-		return "Pass them the heat"
+		return "Pass them the %s" % Jobs.job(_raft_job()).get("carry", "heat")
 	return "Trade with %s" % OpenSky.RAFTS[_raft]["folk"]
 
 
@@ -822,14 +841,19 @@ func _at_raft() -> void:
 		return
 	var short: String = Jobs.missing(flight, key)
 	if short != "":
-		if not start_talk("bess_short"):
+		if key != "holloway_heat" or not start_talk("bess_short"):
 			hud.no("You need %s" % short)
 		return
+	var soup: bool = Jobs.job(key).get("carry", "") == "soup"
+	if soup:
+		hud.say(["They had the lid off before you'd let go of the pot, and it was still steaming.", "It's only warm, but they've put it straight on the stove and they're getting the bowls out.",
+			"It's stone cold. They've put it on the stove, and they say they've had worse."][Jobs.soup_is(flight)], 8.0, "done")
 	Jobs.hand_in(flight, key)
 	_sounds.play("clunk", 0.6, 0.9)
 	_fx.poof(Vector2(Ship.LINE_AT.x, -40.0))
-	hud.end_talk()
-	start_talk("bess_thanks")
+	if not soup:
+		hud.end_talk()
+		start_talk("bess_thanks")
 	hud.job_handed_in.emit(key)
 	hands.raft_trade = _raft_word()
 
@@ -2272,6 +2296,8 @@ func _dock_city() -> void:
 	_bump(0.2)
 	if World.open:
 		Jobs.refresh_board(flight, _rng)
+		if Jobs.trip_taken(flight, "soup") != "" and Jobs.soup_is(flight) > 0:
+			hud.say("Odile's taken the old pot back and sent down a hot one.", 6.0, "news")
 		var home: PackedStringArray = PackedStringArray()
 		for key: String in flight.jobs:
 			if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) == "" and not Jobs.job(key).has("with"):
@@ -3170,8 +3196,29 @@ func _job_done(key: String) -> void:
 	_aim(_next_target())
 
 
+## The soup's hot when you leave, because Odile keeps it on the stove while you're at the pier. After that it cools.
+func _step_soup(dt: float) -> void:
+	if at_city and docked:
+		flight.soup = 1.0
+	elif Jobs.trip_taken(flight, "soup") != "":
+		flight.soup = maxf(0.0, flight.soup - dt / OpenSky.SOUP_COLD_IN * (OpenSky.SOUP_KEEPS if flight.height < T.STORM_TOP else 1.0))
+
+
+## What to do about the work that isn't at any one place, or "".
+func _errand_step() -> String:
+	var key: String = Jobs.trip_taken(flight, "reading")
+	if key != "" and Jobs.missing(flight, key) != "":
+		return "Doctor Sen wants a reading. Take her down to the third band, where the currents run white."
+	key = Jobs.trip_taken(flight, "strikes")
+	if key != "" and Jobs.missing(flight, key) != "":
+		var n: int = Jobs.strikes_left(flight, Jobs.job(key))
+		return "Elias wants %s more %s. Stay close to a dark cloud and let the battery catch %s." % [["", "one", "two", "three"][n], "strike" if n == 1 else "strikes", "it" if n == 1 else "them"]
+	return ""
+
+
 func _step_sky(dt: float) -> void:
 	_step_home(dt)
+	_step_soup(dt)
 	_step_random(dt)
 	_step_trade(dt)
 	_step_islands(dt)
@@ -3271,6 +3318,14 @@ func _sky_objective() -> String:
 		if waiting.is_empty():
 			return "Take a job at the mission office."
 		return "You've taken on %s. Cast off from the wheel." % " and ".join(waiting)
+	if World.target < 0 and Jobs.trip_taken(flight, "soup") != "" and World.target == World.raft_target("long_table"):
+		var is_now: String = ["The soup's piping hot.", "The soup's only warm now.", "The soup's gone cold."][Jobs.soup_is(flight)]
+		if _raft_job() != "":
+			return is_now + " Pass it across from the bow."
+		var far: float = flight.heat_to_reach(World.at())
+		if far < 0.0 or flight.tank < far:
+			return is_now + " Scoop some heat on the way to the Long Table."
+		return is_now + " Follow the beacon to the Long Table and stop beside them."
 	if World.target < 0 and _raft_job() != "":
 		var need: String = Jobs.missing(flight, _raft_job())
 		return "Pass them the heat from the bow." if need == "" else "You need %s. Dive for some and come back." % need
@@ -3284,6 +3339,8 @@ func _sky_objective() -> String:
 	if World.target == 0:
 		if not ready.is_empty() or plans > 0 or loose != null:
 			return "Head home to %s with what you've got." % City.NAME
+		if _errand_step() != "":
+			return _errand_step()
 		return "Head home to %s for more work." % City.NAME
 	var p: Dictionary = World.place()
 	var job: Dictionary = Jobs.job(String(p["job"]))
@@ -4340,6 +4397,8 @@ func _step_home(dt: float) -> void:
 	flight.far = clampf(absf(flight.x - City.AT.x) / T.FAR_EDGE, 0.0, 1.0)
 	if at_city:
 		_home_need = -1.0
+		# So it's worked out afresh the moment you cast off, or the robot shouts about heat you have.
+		_home_wait = 0.0
 		hud.home_heat = -1.0
 		return
 	_home_wait -= dt

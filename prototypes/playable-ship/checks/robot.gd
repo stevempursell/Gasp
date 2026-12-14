@@ -9255,6 +9255,254 @@ func _missions_check() -> void:
 	game.restart()
 
 
+## Puts one of the trips on the board by itself, takes it the way a player does, and shuts the board.
+func _take_trip(trip: String) -> String:
+	const OpenSky := preload("res://open_sky.gd")
+	var f: Flight = game.flight
+	World.made_count += 1
+	var made: Dictionary = {}
+	for t: Dictionary in OpenSky.TRIPS:
+		if t["trip"] == trip:
+			made = OpenSky.make_trip(t, World.made_count, Jobs.trips_done(f, trip))
+	var key: String = made["key"]
+	World.made[key] = made
+	World.board.assign([key])
+	await _counter("jobs")
+	say(game.hud.board != null and game.hud.board.visible, "the board's open")
+	await shot("board_" + trip)
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.TAKEN, "took \"%s\"" % made["title"])
+	say(Jobs.missing(f, key) != "", "and there's something to do for it (%s)" % Jobs.missing(f, key))
+	await tap("grab")
+	await wait(0.4)
+	return key
+
+
+## The kinds of work on the board that aren't fetching something.
+func _trips_up() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in World.board:
+		var trip: String = Jobs.OpenSky.trip_of(k)
+		if trip != "":
+			out.append(trip)
+	return out
+
+
+## Under the city and off along the top of the storm, then up beside a raft out east.
+func _run_east(at: Vector2) -> bool:
+	const City := preload("res://city.gd")
+	var f: Flight = game.flight
+	var clear: bool = f.x > City.AT.x + 150.0
+	for trip: int in 3:
+		if trip > 0:
+			await gather(0, 45.0, true, 60.0)
+		if not await take_wheel():
+			continue
+		var began: float = _time
+		while _time - began < 240.0 and not (f.tank < 0.3 and f.height < 0.0):
+			var across: float = at.x - f.x
+			var low: bool = f.x < at.x - 90.0
+			clear = clear or f.height < City.AT.y - 36.0
+			steer_to(8.0 if not clear else safe_height(City.AT.y - 52.0) if low else at.y, (clampf(across * 0.035, -1.0, 1.0) if absf(across) > 3.0 else 0.0) if clear else 0.0)
+			if game._raft >= 0:
+				let_go()
+				await wait(1.0)
+				return true
+			await wait(0.1)
+		note("stopped short")
+	return false
+
+
+## The work that isn't fetching something off a wreck: soup that goes cold, a reading from the deep, and lightning.
+func _trips_check() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	const Built := preload("res://marks/built.gd")
+	const City := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.lightning_in_checks = true
+	game.talks_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	# Nobody who's had their say already speaks up here, so only the new talks come.
+	for key: String in game.People.TALKS:
+		if not key in ["odile_soup", "odile_fed", "sen_deep", "sen_read", "elias_strikes", "elias_caught"]:
+			game._told["talk_" + key] = true
+	await wait(1.0)
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	past_lessons()
+	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
+	f.jobs["first_room"] = Jobs.DONE
+	f.standing = 4
+	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
+	var seen: Dictionary = {}
+	var mixed: bool = true
+	for i: int in 40:
+		Jobs.refresh_board(f, game._rng)
+		mixed = mixed and _trips_up().size() == 1 and World.board.size() > 1
+		for k: String in _trips_up():
+			seen[k] = true
+	say(mixed and not Jobs.board_behind(f), "now there's always one on the board, beside the wrecks (%s)" % [World.board])
+	say(seen.has("soup") and seen.has("reading") and not seen.has("strikes"), "nobody asks for lightning until she has a storm battery (%s)" % [seen.keys()])
+
+	# Doctor Sen's reading. A dive from before she asked doesn't count.
+	f.deepest = -60.0
+	var money: int = f.money
+	var key: String = await _take_trip("reading")
+	await run_to(game._city.position.x + game._city.where("sen") - 20.0, 30.0)
+	await hear("sen_deep")
+	game._on_city("fuel")
+	var began: float = _time
+	await _away()
+	say(game._sky_objective().contains("third band"), "to do: " + game._sky_objective())
+	await wait(2.0)
+	await shot("to_the_deep")
+	while _time - began < 120.0 and Jobs.missing(f, key) != "":
+		steer_to(-58.0, 0.0)
+		await wait(0.1)
+	let_go()
+	say(Jobs.missing(f, key) == "", "down to the third band for her number (%.0f, %.0fs, %.0f heat)" % [f.deepest, _time - began, f.tank])
+	await shot("deep_enough")
+	await gather(1, 999.0, true, 90.0)
+	say(game._sky_objective().contains("Head home"), "then: " + game._sky_objective())
+	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat)" % [_time - began, f.tank])
+	await _counter("jobs")
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + 70, "she pays for it (%d)" % (f.money - money))
+	await tap("grab")
+	await run_to(game._city.position.x + game._city.where("sen") - 20.0, 30.0)
+	await hear("sen_read")
+	var again_so_soon: bool = false
+	for i: int in 30:
+		Jobs.refresh_board(f, game._rng)
+		again_so_soon = again_so_soon or _trips_up().has("reading")
+	say(not again_so_soon, "and she doesn't ask again straight away")
+
+	# The soup, flown out for real.
+	key = await _take_trip("soup")
+	say(World.target == World.raft_target("long_table"), "the soup puts the Long Table on the dial")
+	await run_to(game._city.position.x + game._city.where("odile") - 20.0, 30.0)
+	await hear("odile_soup")
+	say(f.soup == 1.0, "it stays hot while you're at the pier")
+	# Greta's had a look at what the deep did to her.
+	note("%d broken after the deep" % f.how_many_broken())
+	for part: int in f.parts.size():
+		if f.broken(part):
+			f.fit_new(part)
+	game._on_city("fuel")
+	began = _time
+	await _away()
+	await wait(2.0)
+	say(game._sky_objective().begins_with("The soup's piping hot."), "to do: " + game._sky_objective())
+	say(game._home_warned == 0, "and nobody shouts about heat with a full tank")
+	await shot("soup_hot")
+	f.soup = 0.3
+	await wait(0.4)
+	say(game._sky_objective().begins_with("The soup's only warm"), "to do: " + game._sky_objective())
+	await shot("soup_warm")
+	var packed: Variant = JSON.parse_string(JSON.stringify(preload("res://save.gd").pack(game)))
+	preload("res://save.gd").unpack(game, packed)
+	f = game.flight
+	say(absf(f.soup - 0.3) < 0.02 and Jobs.state(f, key) == Jobs.TAKEN and Jobs.job(key).get("carry", "") == "soup", "a save keeps the soup as hot as it was (%.2f)" % f.soup)
+	await wait(0.3)
+	f.soup = 1.0
+	var ok: bool = await _run_east(World.at())
+	say(ok, "stopped beside the Long Table (%.0fs, %.0f heat, soup %.2f)" % [_time - began, f.tank, f.soup])
+	say(Jobs.soup_is(f) < 2, "flown straight there, it isn't cold yet")
+	var hot: float = f.soup
+	say(game.hands.raft_trade == "Pass them the soup", "the bow says what it's for (%s)" % game.hands.raft_trade)
+	var pays: Array[int] = []
+	for s: float in [0.9, 0.3, 0.0]:
+		f.soup = s
+		pays.append(Jobs.pays(f, Jobs.job(key)))
+	say(pays[0] == 95 and pays[0] > pays[1] and pays[1] > pays[2] and pays[2] > 0, "it's worth less warm, and less again cold (%s)" % [pays])
+	f.soup = hot
+	money = f.money
+	var due: int = Jobs.pays(f, Jobs.job(key))
+	await put_down()
+	await wait(0.5)
+	await shot("long_table")
+	await _at_bow()
+	await wait(0.5)
+	await shot("soup_there")
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + due, "they take it and pay you (%d)" % (f.money - money))
+	say(World.target == 0 and game.hands.raft_trade.begins_with("Trade"), "then the beacon's for home, and you can trade (%s)" % game.hands.raft_trade)
+	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat)" % [_time - began, f.tank])
+	await run_to(game._city.position.x + game._city.where("odile") - 20.0, 30.0)
+	await hear("odile_fed")
+	# Turn back with it cold, and there's a hot pot waiting.
+	key = await _take_trip("soup")
+	say(String(Jobs.job(key)["ask"]).contains("last pot"), "the second time she asks another way")
+	await _away()
+	f.soup = 0.0
+	await wait(0.3)
+	say(game._sky_objective().begins_with("The soup's gone cold."), "to do: " + game._sky_objective())
+	say(await _fly_home(), "back at the pier")
+	await wait(0.3)
+	say(f.soup == 1.0 and Jobs.state(f, key) == Jobs.TAKEN, "there's a fresh pot, and the job's still yours")
+	f.jobs[key] = Jobs.DONE
+	game._aim(0)
+
+	# Elias's lightning, once she has a storm battery.
+	var d: RefCounted = Built.Design.new()
+	d.become(Built.design.copy())
+	for cell: Vector2i in d.rooms.keys():
+		if cell.y >= 0 and not d.rooms.has(cell + Vector2i(0, 1)):
+			d.rooms[cell + Vector2i(0, 1)] = "storm_d"
+			break
+	game.relayout(d)
+	await wait(0.5)
+	say(Jobs.has_room(f, "storm"), "she has a storm battery now")
+	seen.clear()
+	for i: int in 40:
+		Jobs.refresh_board(f, game._rng)
+		for k: String in _trips_up():
+			seen[k] = true
+	say(seen.has("strikes"), "so Elias asks (%s)" % [seen.keys()])
+	f.caught = 5
+	money = f.money
+	key = await _take_trip("strikes")
+	await run_to(game._city.position.x + game._city.where("elias") - 20.0, 30.0)
+	await hear("elias_strikes")
+	await _away()
+	say(game._sky_objective().contains("three more strikes"), "to do: " + game._sky_objective())
+	for i: int in 3:
+		say(await beside_patch(20.0) == 1 and Jobs.strikes_left(f, Jobs.job(key)) == 2 - i, "the battery caught one (%d to go)" % Jobs.strikes_left(f, Jobs.job(key)))
+		if i == 1:
+			await shot("one_to_go")
+			say(game._sky_objective().contains("one more strike."), "to do: " + game._sky_objective())
+	say(Jobs.missing(f, key) == "", "that's all three")
+	f.x = City.AT.x - 60.0
+	f.height = City.AT.y
+	say(await _fly_home(), "home, and tied up")
+	await _counter("jobs")
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + 90, "Elias pays for it (%d)" % (f.money - money))
+	await tap("grab")
+	await run_to(game._city.position.x + game._city.where("elias") - 20.0, 30.0)
+	await hear("elias_caught")
+	let_go()
+	game.lightning_in_checks = false
+	game.talks_in_checks = false
+	game.open_sky = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+func _demo_trips() -> void:
+	await _trips_check()
+
+
 func _demo_missions() -> void:
 	await _missions_check()
 

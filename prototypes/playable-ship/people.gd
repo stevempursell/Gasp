@@ -224,6 +224,30 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"The third one fills a tank faster than anything. Hits harder too. I never had the nerve.",
 		"Come back and tell me if you go. Was it loud? If it wasn't loud you can lie.",
 	]},
+	"odile_soup": {"who": "odile", "when": "city", "lines": [
+		"It's soup for the Long Table. Will it stay hot? Not for long. Why are you still here?",
+		"It keeps better down low where the storm's warm. I know it's rough down there. It's very good soup.",
+	]},
+	"odile_fed": {"who": "odile", "when": "city", "lines": [
+		"The Long Table sent my pot back clean! Nobody sends it back clean. Was it still hot when you got there?",
+		"No. Don't tell me. Let me enjoy the pot.",
+	]},
+	"sen_deep": {"who": "sen", "when": "city", "lines": [
+		"Go down to where the currents run white. Your gauges will remember how deep you went.",
+		"Could you also remember the smell? I haven't got a gauge for that.",
+	]},
+	"sen_read": {"who": "sen", "when": "city", "lines": [
+		"I've written your number on the wall. The book was upstairs and I couldn't wait.",
+		"And the smell? Eggs? Everybody says eggs. I was so hoping for something else.",
+	]},
+	"elias_strikes": {"who": "elias", "when": "city", "lines": [
+		"Stay close to a dark cloud until the rigging sparks. Then stay a bit longer.",
+		"I know what I've just asked you to do. I'd fix anything that's broken before you go.",
+	]},
+	"elias_caught": {"who": "elias", "when": "city", "lines": [
+		"Three strikes and it isn't even warm. I've been frightened of them all these years.",
+		"I'm still not going out there.",
+	]},
 	"greta_paid_off": {"who": "greta", "when": "city", "lines": [
 		"That's the last of it. She's yours. I can't even tell you off about the paintwork now.",
 		"You'll pay a fifth less here from today. Don't tell the others or they'll all want to be liked.",

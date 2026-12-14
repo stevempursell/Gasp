@@ -101,6 +101,49 @@ const STORY: Array[Dictionary] = [
 		"thanks": "The shipwright unrolled the plans on her bench and didn't say anything for a long while. Bring them ashore with the scrap, and she'll build the Pneuma Horizon for you."},
 ]
 
+## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and
+## they come round again. "asks" is how it's put the first time, and then every time after. "raft" is who it's for, and
+## "carry" is what you take them. "fresh" means only what you do after taking it counts, and "needs" is the room your ship
+## has to have before anybody asks.
+const TRIPS: Array[Dictionary] = [
+	{"trip": "soup", "from": "Odile at the Kettle", "short": "Odile", "title": "Supper for the Long Table", "raft": "long_table", "carry": "soup", "pay": 95,
+		"asks": ["There's a pot of soup going out to the Long Table and I want it to get there hot. It cools quickest up high in the wind, so don't dawdle. They'll pay you less for it cold.",
+			"The Long Table's finished the last pot and they're asking for more. Keep it out of the wind and be quick about it."],
+		"thanks": "The Long Table have their supper."},
+	{"trip": "reading", "from": "Doctor Sen", "short": "Doctor Sen", "title": "How far down?", "proof": {"depth": -45.0}, "fresh": true, "pay": 70,
+		"asks": ["Nobody's sure how deep the storm goes and I'd like a number. Take her down to the third band, where the currents run white, and your gauges will remember it for me.",
+			"One number on its own could just be a mistake, so I'd like another. Would you go down to the white currents again and bring me back a reading?"],
+		"thanks": "Doctor Sen copied the number off your gauges, read it back to you twice and paid you."},
+	{"trip": "strikes", "from": "Elias", "short": "Elias", "title": "Three strikes", "proof": {"caught": 3}, "fresh": true, "needs": "storm", "pay": 90,
+		"asks": ["I want to know what three strikes do to a storm battery, and I'm not going out there to find out. Let yours catch three and then bring it home so I can look at it.",
+			"Your battery looked all right after the last three. I'd like to see it after three more."],
+		"thanks": "Elias put his ear to the battery, nodded and paid you."},
+]
+## How long a pot of soup takes to go cold, up in the wind. It lasts twice as long down in the storm, where it's warm.
+const SOUP_COLD_IN := 170.0
+const SOUP_KEEPS := 0.5
+## What it fetches while it's hot, once it's only warm, and cold. It's warm below the first of SOUP_IS, and cold below the second.
+const SOUP_PAYS: Array[float] = [1.0, 0.75, 0.5]
+const SOUP_IS: Array[float] = [0.5, 0.12]
+
+
+## Which of TRIPS a job is, by its key, or "".
+static func trip_of(key: String) -> String:
+	for t: Dictionary in TRIPS:
+		if key.begins_with(String(t["trip"])) and key.trim_prefix(String(t["trip"])).is_valid_int():
+			return t["trip"]
+	return ""
+
+
+## One of TRIPS made into a job for the board. "n" numbers it, and "done" is how many times you've done it before.
+static func make_trip(t: Dictionary, n: int, done: int) -> Dictionary:
+	var j: Dictionary = t.duplicate(true)
+	j["key"] = "%s%d" % [t["trip"], n]
+	j["type"] = "trip"
+	j["ask"] = t["asks"][mini(done, t["asks"].size() - 1)]
+	j.erase("asks")
+	return j
+
 
 # --- Trade: goods from wrecks sell in the city and at the rafts, and each raft sells its own goods cheap ---
 

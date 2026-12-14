@@ -114,6 +114,8 @@ var caught: int = 0
 var deepest: float = 999.0
 ## The fullest her tank's been since somebody asked you to fill it, from 0 to 1.
 var fullest: float = 0.0
+## How hot the soup you're carrying for somebody still is, from 1 to 0.
+var soup: float = 1.0
 ## Which band of the storm the ship has reached so far: 0 none, then 1, 2, 3.
 var band_reached: int = 0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.

@@ -121,14 +121,16 @@ After the first three trips, which come one at a time, the city's board always s
 
 Most jobs are built from a small set of mission types. A few hand-written jobs from named patrons are mixed in to carry the characters and the story, the way Bess Holloway's search for the Tin Canary does today. Some jobs are the safety net for progress: the first cargo hold and the first filter room are guaranteed on job wrecks.
 
+**In the game since 2026-12-14:** a delivery (Odile's soup for the Long Table), a depth survey (Doctor Sen) and storm work (Elias). Once she has her hold, one of them is nearly always up beside the wrecks, and never the same kind twice running. The soup goes cold in just under three minutes up in the wind and half as fast down in the storm. Hot it pays 95, warm about three quarters of that and cold half, and you can always go home for a fresh pot. A first guess, like the rest of the prices.
+
 | Mission type | What the player does | Why it sends them into the storm | Needs |
 | --- | --- | --- | --- |
 | Salvage for a patron | Bring back a named crate from a derelict | Heat to reach the wreck and climb home with the weight | Nothing extra |
 | Delivery | Carry goods from the city to a raft or outpost | The route crosses rough weather | Nothing extra |
 | Bulk salvage | Bring back any 5 crates of a kind (scrap, bottles, fish) | More weight means more heat, so more dives | A cargo hold |
 | Recovery | Find a lost ship and bring back its logbook page | The wreck lies deeper than usual | Class C hull plating |
-| Depth survey | Take the ship down to a named band and come back | The depth is the job | Class C hull plating |
-| Storm work | Catch lightning strikes and store them | Lightning only happens down in the storm | Lightning rod and storm battery |
+| Depth survey | Take the ship down to a named band and come back | The depth is the job | Nothing extra for the third band. Class C hull plating for anything deeper |
+| Storm work | Catch lightning strikes and store them | Lightning only happens down in the storm | A storm battery room |
 
 **Job wrecks don't sink** until the job is done. Only random wrecks drift and sink.
 

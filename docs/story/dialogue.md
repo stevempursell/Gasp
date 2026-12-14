@@ -493,6 +493,59 @@ These can happen on the first trip or the tenth.
 1. Greta: "That's the last of it. She's yours. I can't even tell you off about the paintwork now."
 2. Greta: "You'll pay a fifth less here from today. Don't tell the others or they'll all want to be liked."
 
+## Part 5: work that isn't fetching (2026-12-13)
+
+These go with the jobs in `TRIPS` in open_sky.gd, which turn up once she has her hold. What each job asks for is on its card at
+the mission office, so you can do all three without hearing any of this.
+
+### odile_soup
+- **Who and where:** Odile, by the Kettle
+- **When:** you walk up to her with the soup job taken
+- **Teaches:** soup goes cold quicker up in the wind
+
+1. Odile: "It's soup for the Long Table. Will it stay hot? Not for long. Why are you still here?"
+2. Odile: "It keeps better down low where the storm's warm. I know it's rough down there. It's very good soup."
+
+### odile_fed
+- **Who and where:** Odile, by the Kettle
+- **When:** you walk up to her after the Long Table's had its soup
+- **Teaches:** nothing
+
+1. Odile: "The Long Table sent my pot back clean! Nobody sends it back clean. Was it still hot when you got there?"
+2. Odile: "No. Don't tell me. Let me enjoy the pot."
+
+### sen_deep
+- **Who and where:** Doctor Sen, in the street
+- **When:** you walk up to her with the reading taken and not made yet
+- **Teaches:** how deep to go
+
+1. Doctor Sen: "Go down to where the currents run white. Your gauges will remember how deep you went."
+2. Doctor Sen: "Could you also remember the smell? I haven't got a gauge for that."
+
+### sen_read
+- **Who and where:** Doctor Sen, in the street
+- **When:** you walk up to her once she's had a reading
+- **Teaches:** nothing
+
+1. Doctor Sen: "I've written your number on the wall. The book was upstairs and I couldn't wait."
+2. Doctor Sen: "And the smell? Eggs? Everybody says eggs. I was so hoping for something else."
+
+### elias_strikes
+- **Who and where:** Elias, by the Flue station
+- **When:** you walk up to him with the lightning job taken and not finished
+- **Teaches:** lightning builds up beside a dark cloud, and to mend her first
+
+1. Elias: "Stay close to a dark cloud until the rigging sparks. Then stay a bit longer."
+2. Elias: "I know what I've just asked you to do. I'd fix anything that's broken before you go."
+
+### elias_caught
+- **Who and where:** Elias, by the Flue station
+- **When:** you walk up to him after he's had his three strikes
+- **Teaches:** nothing
+
+1. Elias: "Three strikes and it isn't even warm. I've been frightened of them all these years."
+2. Elias: "I'm still not going out there."
+
 ---
 
 ## Every old tip, and where it went
