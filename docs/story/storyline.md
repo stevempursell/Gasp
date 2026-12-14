@@ -25,8 +25,9 @@ Now he's old enough, so he's come to Ember Reach to be a legend too.
 People here remember his parents. But the stories don't match the ones he was told, and nobody can say why they stopped
 flying. It turns out they found a way down to the core. Under the storm there's a clear, warm, quiet sky where it rains diamonds.
 
-They came home rich and told everybody. A whole convoy went down after them, and hardly anybody came back. So they stopped
-talking about it, and told their own son the nice version.
+They came home rich and wouldn't say where from. People guessed. A whole convoy followed their light down one night, and
+hardly anybody came back. After that they never spoke about it, and their own son got the nice version. Everybody else just
+has rumours.
 
 Now **the storm is rising.** It's a bit higher every year, and one day it'll reach the city. The only calm sky left will be the
 one underneath it, and the only people who ever knew the way are his mum and dad.
@@ -79,7 +80,7 @@ rises when the story moves on, so nothing's lost while you're off selling pumpki
 | | When | What you do | What you find out |
 |---|---|---|---|
 | **1. Start small** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People ask whose boy he is, and then they're a bit too interested |
-| **2. The stories** | After the hold | Ordinary jobs. Somebody tells you a story about your parents when you hand each one in, and you can call home to ask about it | The stories don't match. There were three people, and nobody knows where the money went |
+| **2. The stories** | After the hold | Ordinary jobs. Somebody tells you a story about your parents when you hand each one in, and you can call home to ask about it | The stories don't match. There were three people, and nobody can say where the money came from |
 | **3. Their mark** | You find a wreck with their mark in it | Cut out a room they fitted and bring it home | There's a diamond stuck in the filter. Pell nearly faints, and Grandma goes quiet on the radio |
 | **4. It's rising** | The Long Table calls for help | Get them up out of the weather, and take readings for Doctor Sen | The storm's higher than it's ever been, and it isn't stopping |
 | **5. The other ship** | A wreck you're sent to has been stripped already, very neatly | Race her to the last pieces of your parents' chart | Who the third one is, and what they want. What really happened to the convoy |
