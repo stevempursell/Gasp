@@ -1,142 +1,134 @@
-# Noodling on a story
+# The main story
 
-**Ideas for Steve, 2026-12-13.** None of this is decided. It starts after the first four missions, and the people are in
-[characters.md](characters.md).
+**Steve's story, 2026-12-14.** It replaces "The ships that are late" and the two other directions drafted on 2026-12-13. Steve
+turned that one down as the main story because it "lacks stakes". The old draft is in git history.
 
-**Already in the game:** the ship bought on credit, the debt, Greta teaching you to cut rooms, the Holloway raft, and the three
-bands of the storm.
-**Only in the old fixed voyage:** Will and the Tin Canary, Tam never daring the third band, the convoy's story, and the Deep Light.
-**From our drafts, not in the game's jobs yet:** Greta's two late ships, Josie's blank chart, and Elias's count.
-**Made up here:** everything else.
+## What Steve said
 
-## Who you are
+> My character should be a kid who was raised in a loving space ship home by his grandma and uncle and was told stories of how
+> his parents made their legend and money on the cloud seas. He's here to start his own legend and finds whispers of their being
+> involved in something mysterious that might indicate a path down into the core where rumors are the air is pure diamonds.
 
-You swept up in Greta's yard. You learned to cut rooms by watching her, and you wanted a ship of your own. You couldn't
-afford one. Then one came up cheap, because nobody else would have her. Greta built three little ships the same. The other
-two went out and didn't come back, and pilots are superstitious. So she let you have the third and pay it off as you go.
+That part is settled. **Everything below this line is a proposal** for Steve to change, and nothing from it is in the game.
 
-At first all you want is to own her and make her bigger.
+## The short version
 
-I'd keep the player with no name and no voice. The ship says who you are, and "swept up in the yard" only
-needs one line from Greta.
+He grew up on his grandma's old ship, on stories about his parents. They were the best there ever was and they came home rich.
+Now he's old enough, so he's come to Ember Reach to be a legend too.
 
-## Three directions
+People here remember his parents. But the stories don't match the ones he was told, and nobody can say what they spent the
+money on or why they stopped flying. It turns out they found a way down to the core, where it rains diamonds. Then they hid it.
 
-### 1. The ships that are late
+They hid it because **the diamonds falling are what make the heat.** Every current you scoop, every balloon in the sky
+and the Flue that holds the city up all come from that rain. Take enough diamonds and the heat goes out, and everything that
+floats comes down.
 
-**What happened to the other two?** Will Holloway went down to test the air and never came up. Greta's first ship went to look
-for him. Her second went to look for both of them. After that Marlow stopped anybody else going.
+And somebody else has found the way in.
 
-You find out they're alive. They're at the very bottom, where there's all the heat you could want, with torn balloons and no
-way to lift off. One ship had a filter room, so they can breathe, and they live on whatever sinks past. Everyone who went to
-help went in a ship that was too small. Yours is the same ship, but you can make her bigger. It ends when you go down in
-something huge and bring them home.
+## What's at stake
 
-### 2. Down after the light
+- **The city.** If the heat stops, Ember Reach falls, and the Holloways and the Long Table go with it. The player has been
+  living off that heat since the first five minutes, so it doesn't need explaining.
+- **His parents' name.** He has to find out whether they were heroes, thieves or both.
+- **Getting there first.** There's another ship after the same thing, and she's bigger than his.
+- **What he wants for himself.** He came to get rich and be remembered. At the bottom he can have that, or he can do what his
+  parents did and never be able to tell anybody why.
 
-**Why did everybody leave?** This is the old voyage, opened out. Most of the convoy went down into the storm following a light, and
-the rafts are the ones who stayed. You find pages in any order and work out where they went. At the bottom their biggest ship is
-still afloat, somewhere warm. It ends with a choice about whether to tell the others to come down.
+It isn't all made up, either. Scientists really do think it rains diamonds deep inside planets like this one, and things
+falling towards the middle of a planet do give off heat.
 
-Its wrecks and pages are already written. But it's about a fleet you've never met, and you could follow it in a small ship.
+## Why it fits the game we have
 
-### 3. The last blank bit of the chart
+| In the game now | What it becomes |
+|---|---|
+| You dive for heat | The heat is the thing that's in danger |
+| You grow the ship | Nothing small gets to the core and back |
+| A heavy hold makes it harder to climb | The last choice. Every diamond you keep is weight on the way up |
+| The Deep Flue goes down further than anybody knows | It's the way to the core, and it was under the city all along |
+| Doctor Sen wants to know how deep it goes | Her readings are the first real sign that the heat's fading |
+| The Holloways' burner goes out in mission two | It wasn't their burner |
+| Greta's two ships she won't talk about | One of them was his parents' |
+| Old Tam never dared the third band | He watched two people who did |
+| The player's already a kid with a backpack | He doesn't need repainting |
 
-**What's down there?** There's no mystery about a person. Josie wants the bottom of her chart, Tam wants to know about the third
-band, and Doctor Sen wants a number. Each trip down fills in a piece, with odd places to find. It ends when the chart's full and
-everybody comes round to look at it.
+## The people this adds
 
-It's the easiest to build, and it suits an open sky. But nobody's waiting for you, so it's easy to stop.
+**Grandma and his uncle** are still at home on the old ship, and he can call them on the radio, and fly home to see them once he can
+get that far. His uncle tells the stories, and tells them a bit bigger every time. Grandma corrects him. They love
+him and they've left something out, and they're both bad at hiding it.
 
-## The one I'd pick
+**His parents** are in other people's stories first, then in things he finds with their mark on. They shouldn't be saints.
 
-**The ships that are late.** You care about it because Bess and Greta do, and you know them by then. It also uses the
-game's own rules: weight costs heat, and a small ship can't lift much. Growing the ship is how you save somebody, so every
-room and balloon you were going to buy anyway counts towards it.
+**The third one.** The stories always have two people in them. Other people remember three. Somebody flew with his
+parents, wanted to go back for more and got left behind when they closed the way. That's who's in the other ship. They aren't
+wrong about everything. They did a third of the work and got written out, and they don't believe the bit about the heat.
 
-Josie's chart and Tam's third band fit in as help along the way. I've left out the light and the convoy. They could
-still be a second story later.
-
-I'd have them alive. It makes the ending a party instead of another sad logbook. The old voyage reads as if Will
-had died, so that would change.
+None of them have names yet. Those are for Steve.
 
 ## How it goes
 
-Each step turns up among ordinary jobs, and you can leave any of them as long as you like. Nobody gets worse while you're
-away, and nobody nags. The numbers are first guesses.
+It sits among the ordinary jobs, and you can leave any step as long as you like. The city won't fall while you're off
+selling pumpkins.
 
-| | When it turns up | What you do | Who tells you and what you learn | What opens up |
-|---|---|---|---|---|
-| 1. **The other two** | Four jobs done | Listen to Greta at the yard | Greta tells you yours is the third of three, and that the other two are late | She'll look at anything you find of theirs |
-| 2. **A little yellow ship** | Six jobs done | Find the Tin Canary in the second band and bring back her logbook page | Bess asks. The ship's empty, and somebody has cut her boiler out very neatly | Bess gets her page |
-| 3. **That's my cut** | You bring home the page, and a piece of her hull with it | Show the piece to Greta | She knows the cut, because she taught it. One of her crew was there after the crash | She'll teach you class C cutting for half price |
-| 4. **Tapping** | You've been to the third band | Go back down and hold still while Josie listens | Josie's been hearing a tapping on the radio when you're low. It's them, and they can count to five | The bottom of the chart has a mark on it |
-| 5. **Something bigger** | After the tapping | Grow the ship: lift to spare for five people, plus a class C tank room and a filter room so you can all breathe | Greta works out what it'd take and chalks it on the yard wall. It ticks off as you build | A list you can see getting shorter |
-| 6. **Down to get them** | The list's done | Dive to the very bottom, throw the line, get everybody aboard and climb out | Will and Greta's four crew. They've been there a year | See below |
+| | When | What you do | What you find out |
+|---|---|---|---|
+| **1. Start small** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People ask whose boy he is, and then they're a bit too interested |
+| **2. The stories** | After the hold | Ordinary jobs. Somebody tells you a story about your parents when you hand each one in, and you can call home to ask about it | The stories don't match. There were three people, and nobody knows where the money went |
+| **3. Their mark** | You find a wreck with their mark in it | Cut out a room they fitted and bring it home | There's a diamond stuck in the filter. Grandma goes quiet on the radio |
+| **4. The heat's going** | The Flue coughs and the city's lights dip | Readings for Doctor Sen, heat for the rafts, parts for Elias | The currents are weaker than they were. It isn't the season, whatever Marlow's written down |
+| **5. The other ship** | A wreck you're sent to has been stripped already, very neatly | Race her to the last pieces of your parents' chart | Who the third one is, and what they want |
+| **6. The way in** | You've got the chart | Build a ship that can take it: plates, filters, lift to spare. Then follow the Flue down past the third band | Your parents closed it themselves. They spent the money doing it |
+| **7. The core** | You're through | A long way down, then white and quiet, with diamonds coming down like rain. They ring on the hull and they tear balloons | The other ship's down there, taking it by the hold-full, and the heat's going out round her |
+| **8. Up again** | You've stopped her | Climb out with whatever you decided to keep | That's your legend, and it's up to you what you tell people |
 
-**Ways it can vary.** Step 5 says what she needs to be able to do, not what shape she is, so everybody's rescue ship is
-different. If you turn up early in a ship that's too small, you still find them. You can leave them some air and fish, and they
-tell you what's missing.
+**Between the steps** the thing he's after keeps changing: first a name, then the truth, then the diamonds, then saving
+everybody. The player should want the diamonds too, right up until step 7.
 
-**Paying off the debt** never holds the story up. If you've paid by step 6, Greta asks crossly whether there's room for her, and
-she comes along. If you haven't, she waits on the pier and crosses off what's left when you bring her people home.
+**Two pages in the logbook.** One has the stories he was told about his parents, and what he's found out gets written
+beside them. The other is his own. People in the city start telling stories about things the player
+really did, and his uncle gets hold of them and makes them bigger.
 
-**Afterwards.** Will goes home to Bess. Two of Greta's crew decide they like it down there and stay to run it as a stop, with
-warm berths and things to trade. Greta teaches you the class A cut for nothing. Elias crosses three ships off his list. Then
-the board's still there and you carry on.
+## How it sounds
 
-A few lines, to hear how it sounds:
+- Uncle: "Your mum flew through that storm backwards. I was there! I was nearly there."
+- Grandma: "It wasn't backwards. Eat something."
+- Greta: "I know that chin. Whose boy are you?"
+- Pell: "They paid me with a stone once. I've never shown it to anybody. Do you want to see it?"
+- Old Tam: "Two of them? There were three. Who told you two?"
+- Elias: "She coughed last night. The Flue doesn't cough."
+- Grandma: "We told you the good parts. We were going to tell you the rest."
 
-- Greta: "I built three of her. You've got the third. I should've said so before."
-- Greta: "Who cut this? I know who cut this. I taught her that!"
-- Josie: "There's a tapping on your radio. Is that you? Stop what you're doing for a minute."
-- Will: "You came in a big one! Nobody's ever come in a big one."
-- Will: "Did Bess send food? Please say it isn't pumpkin."
+## What changes in what's already built
 
-## Some jobs that aren't fetching a crate
-
-These would be on the board after mission 4. Two of them belong to the story, and the rest are just work.
-
-**1. Supper for the Long Table** (a delivery, from Odile). Get a pot of soup to the raft out east before it goes cold, through the
-rough patches or the long way round.
-- Odile: "It's soup for the Long Table. Will it stay hot? Not for long. Why are you still here?"
-
-**2. How far down?** (a deep reading, from Doctor Sen). Touch the third band and come home.
-- Sen: "Go down to where the currents run white. Your gauges will remember how deep you went."
-- Sen: "Could you also remember the smell? I haven't got a gauge for that."
-
-**3. Three strikes** (lightning, from Elias). It's only offered once you've fitted a storm battery. Hang about where
-anybody sensible would leave, and let it hit you three times.
-- Elias: "I want to know what three strikes do to a storm battery. I'm not going out there to find out."
-
-**4. A little yellow ship** (a logbook page, from Bess). This is step 2 above.
-- Bess: "My brother had a little yellow ship. Would you look for her? Look low. He always went too low."
-
-**5. Stuck** (finding somebody, from Marlow). A trader's run out of heat and is drifting. You find them and
-give them enough heat to get home. Later on you could tow one. It's practice for the ending.
-- Marlow: "There's a ship out there that isn't sinking. She's just stopped. I haven't got a form for that."
-
-**6. Hold still** (listening, from Josie). This is step 4 above. Stay in the third band for a minute without the current or the
-rough patches moving you off, while she works out where the tapping's coming from.
-- Josie: "Can you stay there for one minute? I know it's horrible. I've nearly got it."
+- **The first four missions stay.** Greta's and Marlow's lines need a little about where he's from.
+- **The ship on credit stays,** but it needs a reason his family's money didn't buy it. I'd have Grandma tell him there isn't any
+  left. It's true, and it's the first thing that doesn't fit.
+- **Greta's card** says two of her ships are missing. That can stay exactly as it is.
+- **Bess's brother Will** goes back to being a small story of his own.
+- **The Deep Light** from the old voyage: I'd fold it in. A glow at the bottom that people follow down and don't come
+  back from could be the light off the diamonds.
 
 ## What would have to be built
 
-I read the code for this and haven't played any of it.
+- Portraits and lines for Grandma, his uncle and the third one, and calling home on the radio.
+- The stories pages in the logbook.
+- His parents' mark, on rooms and wrecks.
+- The heat fading, so you can see it: the Flue's tanks filling slower, the glow under the city dimming. I wouldn't make the
+  everyday flying harder.
+- The other ship. She can start as something you only see leaving.
+- A fourth band below the third, and the core. These are the big ones, and need new art and new dangers.
 
-- **It already counts** jobs done, the band you've reached, the deepest you've been, strikes caught, debt, the class you can cut, and
-  which rooms are fitted. It can check a job by how deep you've been or by a logbook page, though the page check only knows the
-  Tin Canary's.
-- **It doesn't have** timed deliveries, staying still as a job, people on other ships, passengers, towing, or Greta's list.
-- Jobs can only be handed in at the city in a new voyage, so the raft would need to take Bess's.
-- Every wreck a job sends you to now lies above the second band. Tying up deeper than that needs trying
-  before we rely on it.
-- The filter room job comes up after four jobs, and it talks as if you already have a foul air tank. It would sit better after step 3.
+Steps 1 and 2 can be made with what we have, and steps 3 and 4 need a little more. That's enough for a playtest to find out whether
+people want to know what's down there.
 
 ## For Steve to decide
 
-1. **Is "the ships that are late" the one?** I'd say yes.
-2. **Are Will and the others alive?** I'd say yes, all five.
-3. **Does the player stay without a name or a voice?** I'd say yes, with "you swept up in Greta's yard" as the only history.
-4. **What happens to the Deep Light?** I'd keep it out of this one and save it for a second story.
-5. **Should people stay at the bottom afterwards?** I'd say yes. It gives you a reason to go back down once the story's over.
+1. **Is the diamonds making the heat the right stakes?** I'd say yes, because it puts everybody at risk and it's the thing
+   the player does all day.
+2. **What happened to his parents?** I'd say nobody knows at the start, only that they went down one last time. They'd turn up
+   alive at the core, where they've been keeping the way shut.
+3. **Is the other ship their old partner?** I'd say yes. It's more personal than a company or pirates.
+4. **Is home a ship on these clouds, or up in space?** I'd put it high up above the clouds, so he can look down at the place all the
+   stories are about and fly back later.
+5. **What's his name, and does he talk?** I'd let him talk now, in short lines, because he's got a family and something to
+   prove. The name is Steve's.

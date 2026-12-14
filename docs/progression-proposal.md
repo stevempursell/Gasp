@@ -299,7 +299,7 @@ Most of build 0.0.3 fits this plan. The table is a reading of the code, not a te
 - [ ] Failure: what's lost from the hold when a trip goes wrong
 - [ ] The edge of the map: ship range only, or a story reason as well
 - [ ] Long-term play: what keeps players going once they have a ship they like (a long-term balance question, TBD)
-- [ ] Whether the Deep Light stays the ending, or becomes one thread among several
+- [ ] Whether the Deep Light stays the ending, or becomes one thread among several. The main story is now Steve's of 2026-12-14 ([storyline](story/storyline.md)), which suggests folding the Deep Light into it
 
 ## Background: why change
 
