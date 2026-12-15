@@ -14,7 +14,8 @@ what was uploaded where.
 - **The missions ask more of you.** The Holloways' heat job ends with Tam leaving the valve open and draining your tank, so
   you find out what running dry is like while Josie talks you down to the heat at the bottom. Tam's keel has you fitting
   repair parts to it yourself from your bow. Your mother's tin box is three decks down in the Bramble, so you climb
-  down through her on your mask, forcing her stuck doors as you go, and get it back up before your air runs out. Josie wants you to learn to trade before she'll take the Sorrel's box, by
+  down through her on your mask, forcing her stuck doors as you go, and get it back up before your air runs out. Go with the oxygen tank full, because that's what fills your mask again
+  between goes, and if you tie up with it nearly empty you're told to scoop some first. Josie wants you to learn to trade before she'll take the Sorrel's box, by
   buying pumpkins cheap from the Holloways and selling them dear at the Long Table. Your gran's call only reaches you high
   up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
   Lantern Rock before she'll call your ship ready.

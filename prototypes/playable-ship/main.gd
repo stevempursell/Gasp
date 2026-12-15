@@ -2200,7 +2200,13 @@ func _dock() -> void:
 		_add_page(World.page_id())
 		var job: Dictionary = Jobs.job(String(World.place()["job"]))
 		if job.get("fetch", false):
-			hud.say(String(job.get("crate_say", "The sealed crate with %s's mark is the one we want. Watch your air over there." % String(job.get("short", job["from"])))), 7.0)
+			var words: String = String(job.get("crate_say", "The sealed crate with %s's mark is the one we want. Watch your air over there." % String(job.get("short", job["from"]))))
+			if _wreck.Wrecks.deep(World.place()) and Flight.AIR_HOLDS > 0.0 and flight.air_tank < flight.air_holds() * 0.25:
+				# On a deep wreck you may need more than one go, and only the oxygen tank fills your mask between them.
+				hud.say(words + " Your oxygen's nearly gone, mind, so your mask won't fill up again between goes. Scoop some from a pale patch first if you can.", 11.0, "danger")
+				_told["deep_no_oxygen"] = true
+			else:
+				hud.say(words, 7.0)
 			if String(World.place()["job"]) == "second_piece":
 				start_talk("vender_hail")
 			return

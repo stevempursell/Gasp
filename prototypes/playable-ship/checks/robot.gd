@@ -8219,7 +8219,11 @@ func _demo_bramble() -> void:
 	game._on_city("fuel")
 	await _away()
 	say(await _fly_out(), "flew out to the Bramble")
+	# Arrive with the oxygen tank empty, and you're told your mask won't fill up between goes.
+	f.air_tank = 0.0
 	say(await _dock_wreck(), "tied up to the Bramble")
+	say(game._told.has("deep_no_oxygen"), "tied up with no oxygen, you're told to scoop some first")
+	f.air_tank = f.air_holds()
 	game.zoom_fixed = 1.2
 	await wait(1.0)
 	await shot("bramble_tied")

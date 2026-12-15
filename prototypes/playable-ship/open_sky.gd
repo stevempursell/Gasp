@@ -102,7 +102,7 @@ const STORY: Array[Dictionary] = [
 		"thanks": "Tam's keel is sound again."},
 	{"key": "first_piece", "after": 99, "built": 6, "mark": 4, "story_after": "tams_keel", "type": "fetch", "fetch": true, "from": "Greta", "short": "Greta", "title": "Your mother's tin box",
 		"crate": "the tin box", "crate_say": "The tin box is right down in her map room, three decks under. Her doors will be stuck, so you'll have to force them, and you'll be on your mask the whole way. If it runs low get back up here and go again.",
-		"ask": "Your mum sold a hauler called the Bramble and had me fit her a little map room first, right down at the bottom of her. The Bramble went down a long while back, out east. There's a tin box bolted under the chart table. Bring it to me.",
+		"ask": "Your mum sold a hauler called the Bramble and had me fit her a little map room first, right down at the bottom of her. The Bramble went down a long while back, out east. There's a tin box bolted under the chart table. Bring it to me. You'll be on your mask the whole way down, so go with the oxygen full, because that's what fills your mask again if you have to come back up for another go.",
 		"pay": 70, "wreck": {"name": "the Bramble", "at": [470.0, 62.0], "deep": true, "found": "She's an old hauler, three decks deep, and her little map room at the bottom's still shut tight.",
 			"log": "Hauler Bramble. We bought her cheap off the Horizon's people. There's a tin box in the map room that came with her and nobody's got the key."},
 		"salvage": [["parcel", 300.0, 2], ["junk", 120.0, 0], ["junk", -40.0, 1], ["junk", 40.0]],
