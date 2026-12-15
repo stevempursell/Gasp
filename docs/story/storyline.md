@@ -112,7 +112,7 @@ slow. But you can look up at any time and see how close they are.
 
 | | When | What you do | What you find out |
 |---|---|---|---|
-| **1. Keep hold of your end** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People go quiet when he says who his parents were |
+| **1. Start small** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People go quiet when he says who his parents were |
 | **2. Whose boy are you?** | After the hold | Ordinary jobs, and people who remember his parents. Old Tam tells you the tale, or part of it | They didn't retire rich like his uncle said. They went after the core, and they never came back |
 | **3. The first piece** | You find a wreck with their mark in it | Bring home a room they fitted, with a scrap of their chart inside | It only makes sense if you know his uncle's stories. It's one piece of several |
 | **4. Company** | You go after the second piece | Somebody's been there already, and they're still there | The rival crew. They know who you are, and they tell you about the night it shut |
@@ -135,7 +135,7 @@ in front of you. Whether you can go down again before the next crossing is for l
 - Greta: "Your mother went for the tears. Didn't they ever tell you that?"
 - Uncle: "And then they flew off into the sunset! That's the end. It's a good end. Don't you like it?"
 - Old Tam: "I said it was a story for babies. Your mother said so was flying."
-- Doctor Sen: "The moons pull on the clouds. That's all it is. Don't ask me about the humming."
+- Doctor Sen: "The moons pull on the clouds a bit. That's all it is. I've told your mother the same."
 - Rival: "You've got his chin. I liked him. I'd still have beaten him down there."
 - Grandma: "I've been everywhere there is to go. I wasn't ever going back there."
 - Grandma: "I said I'd never come back to this planet. Well. Here I am."
