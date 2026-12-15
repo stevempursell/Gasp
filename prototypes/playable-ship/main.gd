@@ -545,6 +545,7 @@ func restart() -> void:
 	hands.trade_asked.connect(func() -> void:
 		_at_raft())
 	hands.grapple.connect(_grapple)
+	hands.mended_outside.connect(_on_mended_outside)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
 	hands.grapple_city.connect(_grapple_city)
@@ -845,6 +846,8 @@ func _raft_job() -> String:
 ## What a raft's job wants handed over, in a word: "heat", or "scrap" for Tam's keel.
 func _gives(key: String) -> String:
 	var give: Dictionary = Jobs.job(key).get("give", {})
+	if Jobs.job(key).has("patches"):
+		return "repair parts"
 	return "heat" if give.is_empty() or give.has("heat") else String(Jobs.WORDS[give.keys()[0]])
 
 
@@ -852,6 +855,34 @@ func _raft_word() -> String:
 	if _raft_job() != "":
 		return "Pass them the %s" % Jobs.job(_raft_job()).get("carry", _gives(_raft_job()))
 	return "Trade with %s" % OpenSky.RAFTS[_raft]["folk"]
+
+
+## A raft job that wants its keel patched shows the hands where the split is: just past the bow, below the rail.
+func _point_at_keel() -> void:
+	var key: String = _raft_job()
+	if key != "" and Jobs.job(key).has("patches") and flight.patched < int(Jobs.job(key)["patches"]):
+		hands.outside_mend = Vector2(Ship.LINE_AT.x + 34.0, 40.0)
+		hands.outside_stand = Vector2(Ship.LINE_AT.x - 64.0, 0.0)
+	else:
+		hands.outside_mend = Vector2.INF
+		hands.outside_stand = Vector2.INF
+
+
+func _on_mended_outside() -> void:
+	var key: String = _raft_job()
+	if key == "" or not Jobs.job(key).has("patches"):
+		return
+	flight.patched += 1
+	var left: int = int(Jobs.job(key)["patches"]) - flight.patched
+	if left > 0:
+		hud.say("That's one patch on. %s more to go." % ("One" if left == 1 else str(left)), 4.0, "done")
+		return
+	_point_at_keel()
+	_at_raft()
+
+
+## What the Holloways add for taking your whole tank.
+const HOLLOWAY_SORRY := 15
 
 
 ## What the key does at the bow beside a raft: hands over what you promised them, or opens the trade.
@@ -872,11 +903,20 @@ func _at_raft() -> void:
 		hud.say(["They had the lid off before you'd let go of the pot, and it was still steaming.", "It's only warm, but they've put it straight on the stove and they're getting the bowls out.",
 			"It's stone cold. They've put it on the stove, and they say they've had worse."][Jobs.soup_is(flight)], 8.0, "done")
 	Jobs.hand_in(flight, key)
+	if key == "holloway_heat":
+		# Tam leaves the valve open and has the lot. This is where you find out what an empty tank does, with Josie
+		# on the radio to talk you down to the heat at the bottom.
+		flight.tank = 0.0
+		flight.money += HOLLOWAY_SORRY
 	_sounds.play("clunk", 0.6, 0.9)
 	_fx.poof(Vector2(Ship.LINE_AT.x, -40.0))
 	if not soup:
 		hud.end_talk()
-		start_talk("tam_tale" if key == "tams_keel" else "bess_thanks")
+		if key == "holloway_heat":
+			# Josie comes on as soon as Bess has finished saying sorry.
+			_say_then("bess_thanks", func() -> void: start_talk("josie_sinking"))
+		else:
+			start_talk("tam_tale" if key == "tams_keel" else "bess_thanks")
 	hud.job_handed_in.emit(key)
 	hands.raft_trade = _raft_word()
 
@@ -3237,7 +3277,9 @@ func _step_soup(dt: float) -> void:
 ## What to do about the work that isn't at any one place, or "".
 func _errand_step() -> String:
 	if Jobs.state(flight, "call_home") == Jobs.TAKEN and Jobs.missing(flight, "call_home") != "":
-		return "Climb high over the weather and keep going up until Josie's long set reaches your gran."
+		return "Climb high over the weather and fly east past the Long Table until Josie's long set reaches your gran."
+	if Jobs.state(flight, "getting_ready") == Jobs.TAKEN and Jobs.missing(flight, "getting_ready").contains("amber crystals"):
+		return "Greta wants two amber crystals. They grow on the Lantern Rock, far out east and down in the deep. Tie up to it and dig them out."
 	var key: String = Jobs.trip_taken(flight, "reading")
 	if key != "" and Jobs.missing(flight, key) != "":
 		return "Doctor Sen wants a reading. Take her down to the third band, where the currents run white."
@@ -3326,6 +3368,23 @@ func _test_flight_step() -> String:
 
 
 ## What the logbook says to do now, in the open sky.
+## A job that wants some trading done, once what it sent you for is aboard: where the goods are cheap and where they sell.
+func _selling_step() -> String:
+	for key: String in flight.jobs:
+		var j: Dictionary = Jobs.job(key)
+		if Jobs.state(flight, key) != Jobs.TAKEN or not j.get("proof", {}).has("sold"):
+			continue
+		var want: int = int(j["proof"]["sold"]) - flight.sold
+		if want <= 0 or (j.get("fetch", false) and not Jobs.aboard.has("job:" + key)):
+			continue
+		if _market != "":
+			return "Buy what's cheap here and sell what's dear until you've made %s more for %s." % [OpenSky.money(want), j["short"]]
+		if flight.stores.count["pumpkin"] > 0:
+			return "Take the pumpkins to the Long Table, far out east, and sell them from your bow (%s more to make)." % OpenSky.money(want)
+		return "Buy pumpkins from the Holloways out west, then sell them to the Long Table far out east (%s more to make)." % OpenSky.money(want)
+	return ""
+
+
 func _sky_objective() -> String:
 	var ready: PackedStringArray = PackedStringArray()
 	var waiting: PackedStringArray = PackedStringArray()
@@ -3358,6 +3417,14 @@ func _sky_objective() -> String:
 		if far < 0.0 or flight.tank < far:
 			return is_now + " Scoop some heat on the way to the Long Table."
 		return is_now + " Follow the beacon to the Long Table and stop beside them."
+	var selling: String = _selling_step()
+	if selling != "":
+		return selling
+	if World.target < 0 and _raft_job() != "" and Jobs.job(_raft_job()).has("patches") and Jobs.missing(flight, _raft_job()) != "":
+		var left: int = int(Jobs.job(_raft_job())["patches"]) - flight.patched
+		if not flight.stores.has("part", 1):
+			return "You're out of repair parts. Greta sells them at her yard."
+		return "Stand at the bow and hold %s to fit a repair part to the split in their keel (%d to go)." % [hud.word_for("mend"), left]
 	if World.target < 0 and _raft_job() != "":
 		var need: String = Jobs.missing(flight, _raft_job())
 		if need == "":
@@ -4260,6 +4327,7 @@ func _step_trade(dt: float) -> void:
 	hud.rafts = marks
 	# Fly off and you're no longer beside her.
 	Jobs.beside = String(OpenSky.RAFTS[_raft]["key"]) if _raft >= 0 else ""
+	_point_at_keel()
 	if _raft >= 0:
 		var was: Vector2 = marks[_raft]
 		if absf(was.x - flight.x) > 30.0 or absf(was.y - flight.height) > 25.0:
@@ -4400,6 +4468,7 @@ func _sell(good: String) -> String:
 	if n <= 0 or price <= 0:
 		return ""
 	flight.money += n * price
+	flight.sold += n * price
 	flight.stores.count[good] = 0
 	for c: Crate in _goods_crates(good):
 		crates.erase(c)

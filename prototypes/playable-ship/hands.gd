@@ -440,6 +440,13 @@ func _find_target() -> void:
 
 # --- Mending: stand by a break and hold the mend key while the bar fills. No menu. ---
 
+## A break off the ship that you can reach from the deck, such as a raft's keel by the bow, and where you stand to
+## reach it. INF when there's none. Mending it takes a repair part and says so through mended_outside.
+var outside_mend: Vector2 = Vector2.INF
+var outside_stand: Vector2 = Vector2.INF
+signal mended_outside
+
+
 ## How far through a mend you are, from 0 to 1, or -1 when you're not mending.
 var mend_fill: float = -1.0
 var _mend_time: float = 0.0
@@ -464,6 +471,8 @@ func mend_spot() -> Dictionary:
 			var gap: float = absf(mid.x - player.position.x)
 			if gap < 110.0 and mid.y > player.feet().y - 300.0 and mid.y < player.feet().y + 190.0:
 				found.append({"id": "piece%d" % piece.get_instance_id(), "piece": piece, "at": mid, "needs": "pipe", "count": 1, "gap": gap})
+	if outside_mend != Vector2.INF and near(outside_stand, 110.0):
+		found.append({"id": "outside", "outside": true, "at": outside_mend, "needs": "part", "count": 1, "gap": absf(outside_stand.x - player.position.x)})
 	# The nearest one you have the spare for. Something you can't mend yet never stands in the way of something you can.
 	var best: Dictionary = {}
 	for s: Dictionary in found:
@@ -502,6 +511,11 @@ func _step_mend(dt: float, down: bool) -> void:
 	if _mend_time >= T.MEND_TIME:
 		if spot.has("piece"):
 			_mend_piece(spot["piece"])
+		elif spot.has("outside"):
+			flight.stores.take("part")
+			sounds.play("clang", 0.5, 1.1)
+			fx.sparkle(spot["at"])
+			mended_outside.emit()
 		else:
 			_fit(spot["part"])
 		mend_fill = -1.0

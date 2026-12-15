@@ -8140,6 +8140,86 @@ func _demo_firstroom() -> void:
 	await _firstroom_check()
 
 
+## Out east past the Long Table and up high, the way a player would: cruise below the top, scoop when the tank's
+## low, then climb at the far end. Gives back whether she got there.
+func far_and_high(far: float, high: float, limit: float = 600.0) -> bool:
+	const City := preload("res://city.gd")
+	var f: Flight = game.flight
+	var began: float = _time
+	if not await take_wheel():
+		return false
+	while _time - began < limit:
+		if f.x >= far and f.height >= high:
+			let_go()
+			return true
+		if f.tank < f.tank_holds() * 0.2 and f.x < far:
+			note("scooping on the way (%.0f out, %.0f heat)" % [f.x, f.tank])
+			await gather(0, 999.0, true, 120.0)
+			if not await take_wheel():
+				return false
+			continue
+		if f.x < City.AT.x + 140.0:
+			# The city's in the way, so she goes under it first.
+			steer_to(safe_height(City.AT.y - 52.0), 1.0 if f.height < City.AT.y - 30.0 else 0.0)
+		elif f.x < far:
+			steer_to(safe_height(62.0), 1.0)
+		else:
+			steer_to(high + 8.0, 0.0)
+		await wait(0.1)
+	let_go()
+	return false
+
+
+## Out east to a place in the sky and stopped there: under the city, along at cruising height, scooping when low, then
+## down or up to it.
+func east_to(x: float, h: float, limit: float = 600.0) -> bool:
+	const City := preload("res://city.gd")
+	var f: Flight = game.flight
+	var began: float = _time
+	if not await take_wheel():
+		return false
+	while _time - began < limit:
+		if absf(f.x - x) < 8.0 and absf(f.height - h) < 4.0 and absf(f.speed) < 0.5:
+			let_go()
+			return true
+		if f.tank < f.tank_holds() * 0.2 and f.x < x - 40.0:
+			note("scooping on the way (%.0f out, %.0f heat)" % [f.x, f.tank])
+			await gather(0, 999.0, true, 120.0)
+			if not await take_wheel():
+				return false
+			continue
+		if f.x < City.AT.x + 140.0:
+			steer_to(safe_height(City.AT.y - 52.0), 1.0 if f.height < City.AT.y - 30.0 else 0.0)
+		elif f.x < x - 60.0:
+			steer_to(safe_height(62.0), 1.0)
+		else:
+			steer_to(safe_height(h), clampf((x - f.x) * 0.03, -0.6, 0.6))
+		await wait(0.1)
+	let_go()
+	return false
+
+
+## Tries the far, high call on its own, from a full tank at the city.
+func _demo_far() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	await wait(1.5)
+	var f: Flight = game.flight
+	f.tank = f.tank_holds()
+	var began: float = _time
+	await run_to(Ship.HELM.x - 20.0, 20.0)
+	game._cast_off()
+	var got: bool = await far_and_high(850.0, 90.0)
+	say(got, "out past the Long Table and up high (%.0f out, %.0f up, %.0f heat, %.0f oxygen, %.0fs)" % [f.x, f.height, f.tank, f.air_tank, _time - began])
+
+
 ## A look at the HUD in a new game: tied up at the city, then out in the open sky.
 func _demo_hudsky() -> void:
 	game.city_in_checks = true
@@ -9252,11 +9332,17 @@ func _missions_check() -> void:
 	say(Jobs.state(f, "holloway_heat") == Jobs.TAKEN, "twenty isn't enough for them")
 	f.tank = maxf(had, 45.0)
 	had = f.tank
+	var paid_before: int = f.money
 	await _at_bow()
 	await hear("bess_thanks")
-	say(Jobs.state(f, "holloway_heat") == Jobs.DONE and f.tank < had - 39.0 and f.standing == 2, "they take forty and pay you (%.0f left)" % f.tank)
+	say(Jobs.state(f, "holloway_heat") == Jobs.DONE and f.tank == 0.0 and f.standing == 2, "Tam leaves the valve open and has the whole tank (%.0f left)" % f.tank)
+	say(f.money == paid_before + 35 + game.HOLLOWAY_SORRY, "and they pay a bit extra for it (%d)" % (f.money - paid_before))
 	say(World.target == 0, "and the beacon turns for home")
 	say(game.hands.raft_trade.begins_with("Trade"), "now you can trade with them (%s)" % game.hands.raft_trade)
+	await hear("josie_sinking")
+	say(true, "Josie talks you down to the heat at the bottom")
+	await gather(0, 999.0, true, 200.0)
+	say(f.tank > 10.0, "scooped some heat at the bottom (%.0f)" % f.tank)
 	say(await _fly_home(), "home, and tied up (%.0fs, %.0f heat left)" % [_time - began, f.tank])
 	note("mission two took %.0fs" % (_time - began))
 
@@ -9351,21 +9437,30 @@ func _story_check() -> void:
 	# Five: Tam's keel, and who your parents were.
 	clip("Mission 5, A patch for Tam's keel")
 	var began: float = _time
-	f.stores.add("scrap", 6)
+	var parts_before: int = f.stores.count["part"]
 	await _take_story("tams_keel")
+	say(f.stores.count["part"] == parts_before + 3, "Greta's three repair parts come with the job (%d)" % f.stores.count["part"])
 	say(World.target == World.raft_target("holloway"), "the Holloways are on the dial")
 	game._on_city("fuel")
 	await _away()
 	say(await _stop_beside(World.at()), "stopped beside the raft (%.0fs)" % (_time - began))
 	await put_down()
 	await hear("tam_gesta")
-	say(game._sky_objective().contains("scrap"), "the bow's for the scrap (%s)" % game._sky_objective())
+	say(game._sky_objective().contains("repair part"), "the bow's for fitting the patches (%s)" % game._sky_objective())
 	await _read_out()
 	var money: int = f.money
-	var scrap: int = f.stores.count["scrap"]
-	await _at_bow()
+	var parts: int = f.stores.count["part"]
+	await get_to(Vector2(Ship.LINE_AT.x - 64.0, 0.0))
+	await _face(Ship.LINE_AT.x)
+	say(not game.hands.mend_spot().is_empty() and game.hands.mend_spot().has("outside"), "from the bow you can reach the split in the keel")
+	for patch: int in 3:
+		hold("mend", true)
+		await until(func() -> bool: return f.patched > patch, 6.0)
+		hold("mend", false)
+		await wait(0.4)
+	say(f.patched == 3 and f.stores.count["part"] == parts - 3, "three patches fitted, one part each (%d)" % f.patched)
 	await hear("tam_tale")
-	say(Jobs.state(f, "tams_keel") == Jobs.DONE and f.money == money + 50 and f.stores.count["scrap"] == scrap - 6, "Tam takes the scrap and pays you (%d)" % (f.money - money))
+	say(Jobs.state(f, "tams_keel") == Jobs.DONE and f.money == money + 50, "with the last one on, Tam pays you (%d)" % (f.money - money))
 	say(String(hud.dialogue.get("lines", [""])[1]).begins_with("Once, there was one moon."), "and tells the tale in Steve's words")
 	await shot("tam_tale")
 	await _read_out()
@@ -9421,21 +9516,21 @@ func _story_check() -> void:
 	say(game._sky_objective().contains("long set"), "the objective says to climb (%s)" % game._sky_objective())
 	say(Jobs.missing(f, "call_home").contains("call home"), "it isn't done until you've climbed (%s)" % Jobs.missing(f, "call_home"))
 	await take_wheel()
-	var climbed: bool = await until(func() -> bool:
-		steer_to(100.0, 0.0)
-		return f.height >= 90.0, 150.0)
-	let_go()
-	say(climbed, "climbed high over the weather (%.0f, %.0fs)" % [f.height, _time - began])
+	var climbed: bool = await far_and_high(850.0, 90.0)
+	say(climbed, "climbed high over the weather and out past the Long Table (%.0f up, %.0f out, %.0f heat, %.0f oxygen, %.0fs)" % [f.height, f.x, f.tank, f.air_tank, _time - began])
 	await hear("nora_call")
 	await shot("nora_call")
 	await until(func() -> bool: return game.hud.dialogue.is_empty(), 90.0)
 	say(heard_from("nora", "You're not coming, are you?"), "your gran tells you all of it, and you don't go home")
+	if f.tank < f.tank_holds() * 0.4:
+		await gather(0, 999.0, true, 150.0)
 	say(await _fly_home(), "home (%.0fs)" % (_time - began))
 	await _hand_in_story("call_home", 0)
 	note("mission nine took %.0fs" % (_time - began))
 
 	# Ten: Greta wants her fit to go all the way down.
 	clip("Mission 10, Getting ready")
+	began = _time
 	f.standing += 1
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("getting_ready"), "\"Getting ready\" is on the board (%s)" % [World.board])
@@ -9450,7 +9545,31 @@ func _story_check() -> void:
 		else:
 			f.rooms[bay] = want
 	game.ship.refresh_built()
-	say(Jobs.missing(f, "getting_ready") == "", "with both fitted she'll do (%s)" % [f.rooms])
+	say(Jobs.missing(f, "getting_ready").contains("amber crystals"), "and two amber crystals off the Lantern Rock (%s)" % Jobs.missing(f, "getting_ready"))
+	game._on_city("fuel")
+	await _away()
+	var isle: Dictionary = preload("res://open_sky.gd").ISLANDS[1]
+	var rock: Vector2 = Vector2(isle["at"][0], isle["at"][1])
+	say(await east_to(rock.x - 30.0, rock.y), "flew out to the Lantern Rock (%.0f heat, %.0f oxygen, %.0fs)" % [f.tank, f.air_tank, _time - began])
+	say(await _dock_wreck() and game._wreck.island, "tied up to the Lantern Rock")
+	# The crystals nearest the ship first; one that's up out of reach on the rock is left for another time.
+	var lumps: Array[Crate] = []
+	for c: Crate in game.crates:
+		if c.kind == Crate.Kind.CRYSTAL and not c.gone() and c.position.x > Ship.DECK_RIGHT:
+			lumps.append(c)
+	lumps.sort_custom(func(a: Crate, b: Crate) -> bool: return a.position.x < b.position.x)
+	for lump: Crate in lumps:
+		if f.stores.count["crystal"] >= 2:
+			break
+		if await carry_crate(lump, Ship.DECK_RIGHT - 60.0):
+			await use_crate(lump, "open")
+			await wait(0.4)
+	say(f.stores.count["crystal"] >= 2, "dug two amber crystals and brought them aboard (%d)" % f.stores.count["crystal"])
+	await _away()
+	if f.tank < f.tank_holds() * 0.4:
+		await gather(0, 999.0, true, 150.0)
+	say(await _fly_home(), "home from the Lantern Rock (%.0fs)" % (_time - began))
+	say(Jobs.missing(f, "getting_ready") == "", "with both fitted and the crystals aboard she'll do (%s)" % [f.rooms])
 	await _hand_in_story("getting_ready", 0)
 	await hear("josie_where")
 	await shot("josie_where")
@@ -9521,6 +9640,16 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 			box = c
 	say(box != null and await carry_crate(box, Ship.DECK_LEFT + 60.0), "carried %s back" % Jobs.job(key)["crate"])
 	await put_down()
+	if Jobs.job(key).get("proof", {}).has("sold"):
+		# The trading itself is flown in the trade check. Here the pumpkins are bought and sold at the counters.
+		say(Jobs.missing(f, key).contains("selling goods"), "Josie wants some trading done too (%s)" % Jobs.missing(f, key))
+		game._market = "holloway"
+		for i: int in 2:
+			game._buy("pumpkin")
+		game._market = "long_table"
+		game._sell("pumpkin")
+		game._market = ""
+		say(f.sold >= 25 and not Jobs.missing(f, key).contains("selling"), "two pumpkins bought cheap and sold dear (%d)" % f.sold)
 	await _away()
 	say(await _fly_home(), "home (%.0fs, %.0f heat)" % [_time - began, f.tank])
 	var money: int = f.money

@@ -11,6 +11,12 @@ what was uploaded where.
   Josie checks against her chart. You'll meet your uncle Fig on the radio, and Captain Vender, who'd like you to do the
   finding for him. Then your gran calls, if you climb high enough for Josie's long set to reach her, and Greta gets your
   ship ready to go all the way down.
+- **The missions ask more of you.** The Holloways' heat job ends with Tam leaving the valve open and draining your tank, so
+  you find out what running dry is like while Josie talks you down to the heat at the bottom. Tam's keel has you fitting
+  repair parts to it yourself from your bow. Josie wants you to learn to trade before she'll take the Sorrel's box, by
+  buying pumpkins cheap from the Holloways and selling them dear at the Long Table. Your gran's call only reaches you high
+  up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
+  Lantern Rock before she'll call your ship ready.
 - **Two moons in the sky.** Look up from clear air and you'll see them. They come a little closer each time the story moves on.
 - **The first trips teach you to fly.** You start with hardly any heat, and Greta wants to see you fill the tank yourself and
   bring her ship home. After that there's a family whose burner has gone out, then your first wreck, and only then the job
@@ -22,8 +28,11 @@ what was uploaded where.
   from their raft, and Josie in the Watchtower talks to you over the radio while you fly. Q moves them on, or left on the
   D-pad. They explain things the first time they matter, instead of the tips that used to.
 - **Everything round the edge of the screen has been redone** in worn brass and dark slate, so it all looks like it came off
-  the same ship. Heat and oxygen are together at the top left with what your next ship needs under them, and your own air and
-  the hull are two big dials at the bottom left.
+  the same ship. Everything about the ship is in the top left: the hull, the Heat and Oxygen bars, your stores, and your
+  crowns and hold underneath. Everything about you is in the bottom left: the air you're breathing, with a mask on it, and
+  your health.
+- **The height tube is easier to read.** It's a little wider, and a small flame shows how high your heat could take you, so
+  you can see at a glance whether you'll reach the red flag where you're going.
 - **You can read how high you are.** The tube on the left has your height in feet at the top, counted from the bottom of the
   storm, so the number drops as you dive.
 - **The little Left, Right, Prop and Forge bars are gone.** They showed where your heat was going, but nothing on the

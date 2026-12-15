@@ -97,9 +97,9 @@ const STORY: Array[Dictionary] = [
 	# comes up for the ship you build ("mark" 4). "crate" is what the fetched crate is called, and "crate_say" what's
 	# said about it when you tie up.
 	{"key": "tams_keel", "after": 99, "built": 5, "mark": 4, "story_after": "first_room", "type": "deliver", "from": "Old Tam", "short": "Tam", "raft": "holloway", "title": "A patch for Tam's keel",
-		"ask": "There's a split in the raft's keel and I've nothing left to patch it with. Six scrap would see it mended. Bring it out yourself, would you? Bess says you've a look of somebody.",
-		"give": {"scrap": 6}, "pay": 50,
-		"thanks": "Tam's patching the keel already."},
+		"ask": "There's a split along the raft's keel and I can't get down to it any more. Greta's put three repair parts by for me. Would you bring them out and fit them from your bow? Bess says you've a look of somebody.",
+		"lend": {"part": 3}, "patches": 3, "pay": 50,
+		"thanks": "Tam's keel is sound again."},
 	{"key": "first_piece", "after": 99, "built": 6, "mark": 4, "story_after": "tams_keel", "type": "fetch", "fetch": true, "from": "Greta", "short": "Greta", "title": "Your mother's tin box",
 		"crate": "the tin box", "crate_say": "The tin box from her map room is the one we want. Watch your air over there.",
 		"ask": "Your mum sold a hauler called the Bramble and had me fit her a little map room first. The Bramble went down a long while back, out east. There's a tin box bolted under the chart table. Bring it to me.",
@@ -109,8 +109,8 @@ const STORY: Array[Dictionary] = [
 		"thanks": "Greta opened the tin with a screwdriver. There's a scrap of chart inside in two people's writing."},
 	{"key": "second_piece", "after": 99, "built": 8, "mark": 4, "story_after": "first_piece", "type": "fetch", "fetch": true, "from": "Josie", "short": "Josie", "title": "The wreck on the chart",
 		"crate": "the box from her chart room", "crate_say": "The box from her chart room is the one we want. Somebody's been aboard her.",
-		"ask": "Your scrap of chart has a wreck marked on it and I know her! She's the Sorrel, out west and down in the weather. If your mum and dad left you another piece it'll be on her. I've put her on the board so I can put her on your dial.",
-		"pay": 80, "wreck": {"name": "the Sorrel", "at": [-430.0, 46.0], "found": "She's a fast packet, and somebody's been aboard her not long ago. There are fresh boot marks on her deck.",
+		"ask": "Your scrap of chart has a wreck marked on it and I know her! She's the Sorrel, out west and down in the weather. If your mum and dad left you another piece it'll be on her. You'll want money where this is going, so learn to trade while you're out. The Holloways sell pumpkins for next to nothing and the Long Table pay a fortune for them. Sell them twenty-five crowns' worth and bring me whatever's on her.",
+		"proof": {"sold": 25}, "pay": 80, "wreck": {"name": "the Sorrel", "at": [-430.0, 46.0], "found": "She's a fast packet, and somebody's been aboard her not long ago. There are fresh boot marks on her deck.",
 			"log": "Packet Sorrel. A. and G. asked us to carry a box for them and not to open it. We haven't. It's in the chart room."},
 		"salvage": [["parcel", -150.0], ["junk", -50.0], ["junk", 40.0], ["junk", 110.0]],
 		"thanks": "The box was empty apart from a dent in the felt where something used to sit."},
@@ -123,13 +123,13 @@ const STORY: Array[Dictionary] = [
 		"thanks": "Josie had the bundle sent up the Watchtower stairs before you'd let go of it."},
 	# Nine: your gran wants you on Josie's long set, and it only reaches her from high over the weather.
 	{"key": "call_home", "after": 99, "built": 11, "mark": 4, "story_after": "notebook", "from": "Josie", "short": "Josie", "title": "Calling home",
-		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather, so take her up high over the top of it and wait. Don't look at me like that. Go on.",
-		"proof": {"high": 90.0}, "pay": 0,
+		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather or past all the iron in this city. Take her up high over the top of it and out east past the Long Table, then wait. It's a long way so go with full tanks. Don't look at me like that. Go on.",
+		"proof": {"high": 90.0, "far": 850.0}, "pay": 0,
 		"thanks": "Josie doesn't ask what your gran said. She puts the kettle on and finds you the good cup."},
 	# Ten: Greta makes her fit to go all the way down and bring people back up.
 	{"key": "getting_ready", "after": 99, "built": 12, "mark": 4, "story_after": "call_home", "from": "Greta", "short": "Greta", "title": "Getting ready",
-		"ask": "If you're going down there you want air for three on the way back up, so fit a tank room. And a forge, because the way down won't be kind to her. Come and show me when she's got both.",
-		"proof": {"rooms": ["tank", "forge"]}, "pay": 0,
+		"ask": "If you're going down there you want air for three on the way back up, so fit a tank room. And a forge, because the way down won't be kind to her. Her burners want two amber crystals as well if they're to take her that deep. They grow on the Lantern Rock, far out east and down in the deep, so fill up before you go. Come and show me when she's got the lot.",
+		"proof": {"rooms": ["tank", "forge"]}, "give": {"crystal": 2}, "pay": 0,
 		"thanks": "Greta went over every rivet twice and said she'd do."},
 	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
 	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",

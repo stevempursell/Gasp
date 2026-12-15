@@ -63,9 +63,16 @@ func _owed_words() -> String:
 	return "%d owed" % owed if owed > 0 else ""
 
 
+## How big the numbers are, and how wide its plate is at least. The HUD shows a smaller purse, the same size as the
+## hold beside it.
+var px: int = 25
+var min_wide: float = 0.0
+
+
 func size(font: Font) -> Vector2:
-	var number: float = maxf(_wide(font, str(roundi(shown)), 25), _wide(font, str(have), 25))
-	return Vector2(52.0 + number + (_wide(font, _owed_words(), 14) + 14.0 if owed > 0 else 0.0), 40.0)
+	var k: float = px / 25.0
+	var number: float = maxf(_wide(font, str(roundi(shown)), px), _wide(font, str(have), px))
+	return Vector2(maxf(min_wide, 52.0 * k + number + (_wide(font, _owed_words(), 14) + 14.0 if owed > 0 else 0.0)), maxf(32.0, 40.0 * k))
 
 
 ## The whole purse on its plate, with its top left corner at "at". The change shows under it, or to its left.
@@ -80,10 +87,12 @@ func draw(ci: CanvasItem, font: Font, at: Vector2, beside: bool = false) -> void
 	_plate.modulate_color = Color(lit, lit, lit)
 	ci.draw_style_box(_plate, box)
 	var bump: float = 1.0 + 0.22 * exp(-age * 4.0) * absf(cos(age * 11.0))
-	coin(ci, box.position + Vector2(22, 20), 14.0 * bump)
+	var k: float = px / 25.0
+	var mid: float = box.size.y * 0.5
+	coin(ci, box.position + Vector2(22.0 * k, mid), 14.0 * k * bump)
 	var colour: Color = CREAM if age > 1.0 else (GOLD if change > 0 else RED)
-	var base: float = 20.0 + (font.get_ascent(25) - font.get_descent(25)) * 0.5
-	ci.draw_string(font, box.position + Vector2(42, base), str(roundi(shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, colour)
+	var base: float = mid + (font.get_ascent(px) - font.get_descent(px)) * 0.5
+	ci.draw_string(font, box.position + Vector2(42.0 * k, base), str(roundi(shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
 	if owed > 0:
 		ci.draw_string(font, Vector2(box.end.x - 10.0 - _wide(font, _owed_words(), 14), at.y + base), _owed_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.7))
 	if age < SHOWS and change != 0:

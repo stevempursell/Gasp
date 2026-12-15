@@ -89,8 +89,8 @@ static func listed(f: Flight) -> Array[Dictionary]:
 			out.append(j)
 	return out
 const WORDS: Dictionary[String, String] = {"air": "seconds of air", "heat": "heat", "scrap": "scrap", "fish": "fish", "drawing": "ship drawings",
-	"sample": "air samples", "instrument": "instruments", "part": "repair parts"}
-const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part"}
+	"sample": "air samples", "instrument": "instruments", "part": "repair parts", "crystal": "amber crystals"}
+const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part", "crystal": "amber crystal"}
 const NEW := 0
 const TAKEN := 1
 const DONE := 2
@@ -118,6 +118,9 @@ static func missing(f: Flight, key: String) -> String:
 	var j: Dictionary = job(key)
 	var bits: PackedStringArray = PackedStringArray()
 	var give: Dictionary = j.get("give", {})
+	if j.has("patches") and f.patched < int(j["patches"]):
+		var left: int = int(j["patches"]) - f.patched
+		return "%s fitted to the keel at %s" % ["a repair part" if left == 1 else "%d repair parts" % left, World.raft_name(String(j["raft"]))]
 	if j.has("carry") and beside != String(j["raft"]):
 		return "the %s to get to %s" % [j["carry"], World.raft_name(String(j["raft"]))]
 	if j.has("raft") and beside != String(j["raft"]):
@@ -132,7 +135,11 @@ static func missing(f: Flight, key: String) -> String:
 		bits.append("a dive down to the third band, where the currents run white")
 	if proof.has("full") and f.fullest < float(proof["full"]):
 		bits.append("a tank filled out in the storm")
-	if proof.has("high") and f.highest < float(proof["high"]):
+	if proof.has("sold") and f.sold < int(proof["sold"]):
+		bits.append("%s more from selling goods at a market" % OpenSky.money(int(proof["sold"]) - f.sold))
+	if proof.has("far") and f.high_out < float(proof["high"]):
+		bits.append("a call home from high over the weather, out east past the Long Table")
+	elif proof.has("high") and not proof.has("far") and f.highest < float(proof["high"]):
 		bits.append("a call home from high over the weather")
 	for room: String in proof.get("rooms", []):
 		if not has_room(f, room):
@@ -234,12 +241,22 @@ static func take(f: Flight, key: String) -> bool:
 		f.fullest = 0.0
 	if job(key).get("proof", {}).has("high"):
 		f.highest = -999.0
+	if job(key).get("proof", {}).has("far"):
+		f.far_line = float(job(key)["proof"]["far"])
+		f.high_out = -999.0
 	if job(key).get("fresh", false):
 		# What you did before anybody asked doesn't count.
 		f.deepest = 999.0
 		job(key)["from_caught"] = f.caught
 	if job(key).get("carry", "") == "soup":
 		f.soup = 1.0
+	# What they give you to do it with.
+	for k: String in job(key).get("lend", {}):
+		f.stores.add(k, int(job(key)["lend"][k]))
+	if job(key).has("patches"):
+		f.patched = 0
+	if job(key).get("proof", {}).has("sold"):
+		f.sold = 0
 	return true
 
 

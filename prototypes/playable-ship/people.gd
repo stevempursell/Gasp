@@ -222,8 +222,10 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"You haven't enough to spare, dear. Go down and find a bit more. We've waited this long.",
 	]},
 	"bess_thanks": {"who": "bess", "when": "city", "lines": [
-		"Oh that's lovely. It's lit! Tam's taken a hat off. That money's yours and don't you argue.",
-		"We sell apples and pumpkins and we'd give a lot for fish or bottles. Just ask from your bow.",
+		"Oh that's lovely. It's lit! Tam's taken a hat off.",
+		"Tam! You've left the valve open and had the whole tank off them!",
+		"I'm so sorry dear. Here's a bit extra for it and don't you argue. Josie will know what to do.",
+		"We sell apples and pumpkins and we'd give a lot for fish or bottles. Just ask from your bow when you're back.",
 	]},
 	"bess_hello": {"who": "bess", "when": "city", "lines": [
 		"Hello! Mind the washing. We've apples and pumpkins to sell and we'd give a lot for fish or bottles.",
@@ -262,7 +264,7 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"tam_gesta": {"who": "tam", "when": "city", "lines": [
 		"Bess says you're Gesta's boy. I told her she wants her eyes testing.",
 		"Then you came out on deck and I saw your chin. Sit down a minute. Mind the teapot.",
-		"Pass the scrap across from your bow first. I'm old but I'm not daft.",
+		"Fit those patches to the keel from your bow first. I'm old but I'm not daft.",
 	]},
 	"tam_tale": {"who": "tam", "when": "city", "lines": [
 		"Your mother sat on that crate every time they tied up here. She always wanted the same story.",

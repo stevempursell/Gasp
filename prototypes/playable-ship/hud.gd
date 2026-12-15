@@ -151,20 +151,36 @@ const Purse := preload("res://purse.gd")
 var wallet: Purse = Purse.new()
 
 
+## The money and the hold sit side by side under the stores, on plates of the same size, lined up with the panel's
+## right-hand end.
+func _pair_wide() -> float:
+	wallet.px = 17
+	var w: float = maxf(wallet.size(_font).x, _text_width(_hold_words(), 15) + 50.0)
+	wallet.px = 25
+	return w
+
+
 func _purse_box() -> Rect2:
 	var y: float = (_goal_box().end.y + 6.0) if goal_line != "" else _bars_end()
-	return Rect2(Vector2(16.0, y), wallet.size(_font))
+	var w: float = _pair_wide()
+	return Rect2(Vector2(SUPPLIES.end.x - w * 2.0 - 6.0, y), Vector2(w, 32.0))
 
 
 func _draw_purse() -> void:
-	wallet.draw(self, _font, _purse_box().position)
+	var box: Rect2 = _purse_box()
+	# Other counters share the purse at full size.
+	wallet.px = 17
+	wallet.min_wide = box.size.x
+	wallet.draw(self, _font, box.position)
+	wallet.px = 25
+	wallet.min_wide = 0.0
 
 
 ## The hold, with a crate, beside the money: how many crates' worth is aboard, of how many she carries. It turns
 ## amber when she's full, and red when she's too full to cast off.
 func _hold_box() -> Rect2:
 	var p: Rect2 = _purse_box()
-	return Rect2(p.end.x + 6.0, p.position.y + 4.0, _text_width(_hold_words(), 15) + 50.0, 32.0)
+	return Rect2(p.end.x + 6.0, p.position.y, p.size.x, 32.0)
 
 
 func _hold_words() -> String:
@@ -188,11 +204,12 @@ func _draw_hold() -> void:
 	_frame(box, 0.28)
 	if over:
 		draw_rect(box.grow(-5.0), Color(0.5, 0.1, 0.08, 0.5))
-	var c: Vector2 = box.position + Vector2(20.0, box.size.y * 0.5)
+	var left: float = box.position.x + (box.size.x - _text_width(_hold_words(), 15) - 50.0) * 0.5
+	var c: Vector2 = Vector2(left + 20.0, box.get_center().y)
 	if ResourceLoader.exists("res://pictures/props/crate.png"):
 		draw_texture_rect(_crate_icon(), Rect2(c - Vector2(9, 8), Vector2(18, 16)), false)
 	var col: Color = Color("e8a39a") if over else (AMBER if full else CREAM)
-	draw_string(_font, Vector2(box.position.x + 35.0, _base(box.get_center().y, 15)), _hold_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
+	draw_string(_font, Vector2(left + 35.0, _base(box.get_center().y, 15)), _hold_words(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 
 
 var _crate_tex: Texture2D = null
@@ -1572,7 +1589,7 @@ func _dial(c: Vector2, full: float, col: Color, inside: String, under: String, a
 
 # --- The depth tube: blue is clear sky, red is deep in the storm ---
 
-const CHART := Rect2(45, 262, 14, 330)
+const CHART := Rect2(43, 262, 18, 330)
 ## One step of height in feet, counted up from the deepest the storm goes.
 const FEET := 20.0
 const CHART_TOP := 122.0
@@ -1609,14 +1626,14 @@ func _draw_height() -> void:
 		draw_rect(Rect2(CHART.position.x, at_y, CHART.size.x, 10.5), _depth_colour(lerpf(CHART_TOP, CHART_BOTTOM, (float(i) + 0.5) / 33.0)))
 	draw_rect(Rect2(CHART.position, Vector2(4.0, CHART.size.y)), Color(1, 1, 1, 0.22))
 	var tube: Texture2D = _pic("depth_tube")
-	var k: float = 27.0 / float(tube.get_width())
+	var k: float = 33.0 / float(tube.get_width())
 	var cap: float = 70.0
-	var tx: float = CHART.get_center().x - 13.5
+	var tx: float = CHART.get_center().x - 16.5
 	var tall: float = float(tube.get_height())
 	var around: float = float(tube.get_width())
-	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0, 27.0, cap * k), Rect2(0, 0, around, cap))
-	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0 + cap * k, 27.0, CHART.size.y + 12.0 - cap * k * 2.0 + 6.0), Rect2(0, cap, around, tall - cap * 2.0 - 20.0))
-	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y + 10.0 - cap * k, 27.0, (cap + 20.0) * k), Rect2(0, tall - cap - 20.0, around, cap + 20.0))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0, 33.0, cap * k), Rect2(0, 0, around, cap))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.position.y - 8.0 + cap * k, 33.0, CHART.size.y + 12.0 - cap * k * 2.0 + 6.0), Rect2(0, cap, around, tall - cap * 2.0 - 20.0))
+	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y + 10.0 - cap * k, 33.0, (cap + 20.0) * k), Rect2(0, tall - cap - 20.0, around, cap + 20.0))
 	# How high you are, on the plate at the top.
 	var head: Rect2 = _piece("depth_head", Vector2(CHART.get_center().x, CHART.position.y - 48.0), 108.0)
 	var feet: float = maxf(0.0, (flight.height - CHART_BOTTOM) * FEET)
@@ -1628,26 +1645,14 @@ func _draw_height() -> void:
 		# A small red flag marks how deep the wreck is.
 		var gy: float = _chart_y(goal.y)
 		_piece("flag", Vector2(right + 9.0, gy - 9.0), 24.0)
-	# Where the ship will settle. It takes a moment to get there, so this shows what W and S are doing.
-	var settle: float = flight.height_with(minf(flight.set_left + flight.set_right, flight.usable()))
-	if absf(settle - flight.height) > 7.0:
-		var to_y: float = _chart_y(settle)
-		draw_line(Vector2(CHART.position.x - 4.0, to_y), Vector2(right + 2.0, to_y), INK, 5.0)
-		draw_line(Vector2(CHART.position.x - 4.0, to_y), Vector2(right + 2.0, to_y), AMBER, 2.5)
-		draw_dashed_line(Vector2(right + 9.0, now_y), Vector2(right + 9.0, to_y), Color(CREAM, 0.8), 2.0, 5.0)
-		if at_wheel:
-			var here_words: String = "You'll level off here"
-			var hs: Vector2 = _text_size(here_words, 14)
-			var hbox: Rect2 = _make_room(Rect2(Vector2(right + 30.0, to_y - hs.y * 0.5 - 4.0), hs + Vector2(16, 8)))
-			draw_rect(hbox, Color(INK, 0.5))
-			_text(here_words, hbox.position + Vector2(8, 4), 14, AMBER, _own_room(here_words, hbox.position + Vector2(8, 4), 14))
-	# A hollow pointer shows how high your heat could take you. You need it level with the wreck.
+	# A little flame shows how high your heat could take you. You need it level with the flag.
 	if show_beacon:
 		var best: float = flight.reach(goal.x)
 		var ghost_y: float = _chart_y(best)
 		var p: Vector2 = Vector2(right + 2.0, ghost_y)
-		draw_polyline(PackedVector2Array([p, p + Vector2(10, -7), p + Vector2(10, 7), p]), INK, 4.0)
-		draw_polyline(PackedVector2Array([p, p + Vector2(10, -7), p + Vector2(10, 7), p]), CREAM, 1.5)
+		draw_line(Vector2(CHART.position.x - 3.0, ghost_y), Vector2(right, ghost_y), INK, 4.0)
+		draw_line(Vector2(CHART.position.x - 3.0, ghost_y), Vector2(right, ghost_y), Color("e88a2c"), 2.0)
+		_piece("flame_medal", p + Vector2(13.0, 0.0), 24.0)
 		if at_wheel:
 			var enough: bool = best > goal.y
 			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and World.target == 0 else "the raft" if World.open and World.target < 0 else "the wreck")
