@@ -23,25 +23,30 @@ placeholders.
 
 ## The tale of the string
 
-**Second try, 2026-12-14.** Steve said the first one was "closer but not quite there". He wanted an older, stranger tone, moons
-that aren't two playmates, and different ways it shows in everyday life. The planet sitting down between them stays.
+**Third try, 2026-12-14.** On the second, Steve said: "I like the parable but not the plan seeking warmth. The planet is a
+falling out, and the thread is the connection the two halves share of both desiring reconciliation but neither being willing to
+concede. Also I preferred when this being a real opening was a mystery or old wives tale."
 
 Nobody tells this to children. Old pilots say it, usually late, and usually only part of it.
 
 > At first there was one moon, and it was whole.
 >
-> The planet came out of the dark. It was vast and it was alone and it wanted to be warm. It settled down where the moon was and
-> the moon broke on it.
+> Then it fell out with itself. Nobody remembers what about. It was long ago and it was probably something small.
 >
-> One half went one way and one half went the other. They call them the Lamp and the Ash. The Lamp is pale and the Ash is dark,
-> and each one is only half of something.
+> But the quarrel grew. It grew till it was bigger than both of them and pushed them apart, and it's still there between them.
+> That's the planet. All of it. The storm and the deep and us on top.
 >
-> When it broke it left a thread running from one half to the other, through the heart of the planet. The planet doesn't feel it.
-> The halves feel nothing else.
+> One half went one way and one half went the other. They call them the Lamp and the Ash.
 >
-> They go round. They will always go round. Once in a long age they come to opposite sides, and then the thread is drawn tight
-> and the storm has to part for it. For one night there's a road down the thread to the middle of everything, where the broken
-> pieces fell. That's where the diamonds are.
+> They never quite let go, though. There's a thread from one to the other, right through the heart of the quarrel. It's the part
+> of each of them that wants to make it up. Neither one will go first. So they go round, and the thread hangs slack, and you'd
+> never know it was there.
+>
+> Once in a long age they come to opposite sides, and both of them pull at the same time. Then the thread goes tight and the storm
+> has to part for it. For one night there's a road down the middle of the quarrel to where the pieces fell when it started. That's
+> where the diamonds are.
+>
+> Then one of them lets go a little, the way they always do. And round they go again.
 >
 > What goes down the thread on that night belongs to the moon. Some of it comes back.
 
@@ -57,20 +62,23 @@ Nobody tells this to children. Old pilots say it, usually late, and usually only
 
 His parents went down the thread. Everybody here knows that phrase, and nobody tells him what it means.
 
-## What's really there
+## Is any of it true?
 
-When the Lamp and the Ash are on exactly opposite sides, one's right overhead and the other's straight under your feet, with the
-whole planet in between. The storm draws back in a ring and leaves a still, round shaft going down out of sight, with moonlight
-falling to the bottom of it. It hums. It lasts one night and then it closes.
+**Nobody knows, and the game doesn't say until the very end.**
 
-**The game never explains it.** Doctor Sen has a sensible idea about the moons pulling on the clouds, and it doesn't account for the
-humming. She knows that and it annoys her.
+The moons are real, and so is the crossing. Anybody with a chart can tell you the Lamp and the Ash come to opposite sides about
+**once in twelve years**, and when one's overhead the other's under your feet. Everything else is talk.
 
-A full opening only comes about **once in twelve years**. Last time, his parents went down it. It shut behind them.
-He was three.
+- **Most people call it an old wives' tale.** It's a story about a quarrel, and the storm doesn't open for anybody.
+- **Doctor Sen** says the moons pull on the clouds a bit, and that's all there is to it.
+- **A few old pilots** swear the storm draws back on a crossing night. None of them saw it. They all heard it from somebody.
+- **Nobody can check,** because nobody flies on a crossing night.
+- **The ones who went down the thread** on the last one, his parents among them, never came back to say. That was twelve years ago, when he was three.
 
-Now and then the moons nearly line up, and the storm opens a crack for a minute or two and shuts again. You might see one a long way off
-early on and not know what it was.
+His parents believed it. That's half of why people here don't like talking about them.
+
+For the player it stays a maybe. Once, a long way off on a night when the moons are nearly across, the storm might seem to draw back
+for a minute. Or it might be a downdraft. There might be a diamond in the scoop afterwards, and that proves nothing either.
 
 ## His family
 
@@ -113,7 +121,7 @@ slow. But you can look up at any time and see how close they are.
 | **2. Whose boy are you?** | After the hold | Ordinary jobs, and people who remember his parents. Old Tam tells you the tale, or part of it | They didn't retire rich like his uncle said. They went after the core, and they never came back |
 | **3. The first knot** | You find a wreck with their mark in it | Bring home a room they fitted, with a length of knotted thread inside | The knots are a chart, if you know his uncle's stories. It's one piece of several |
 | **4. Company** | You go after the second piece | Somebody's been there already, and they're still there | The rival crew. They know who you are, and they tell you about the night it shut |
-| **5. A crack in the storm** | The moons nearly line up | Get close before it closes. There's time to grab something | It's true. It hums, and there's a diamond in your scoop |
+| **5. Maybe** | The moons are nearly across | Somebody swears they saw the storm open. Go and look | Something drew back for a minute, a long way off. Or it was a downdraft. There's a diamond in your scoop |
 | **6. Grandma** | You call home with the diamond | She hears where you are | She tells him all of it. Then she tells him to come home, and he doesn't |
 | **7. Getting ready** | You've got every piece, so you know where | Build a ship that can go all the way down and lift more people back up | They might be alive. There's air down there |
 | **8. The night** | The moons line up | Race the other crew down the shaft | See below |
@@ -124,8 +132,8 @@ your hold. Somewhere in it there's a light, and a ship tied up with a piece of t
 **Getting out again** before the thread goes slack is the last big climb, with a full hold, two more people aboard, and the other
 crew in trouble because they took too much. You can help them or not.
 
-**Afterwards** there's a second ship in the sky over the city. Grandma came. From then on the cracks open every so often, and you know
-how to read the moons, so you can go back down for diamonds whenever one does.
+**Afterwards** there's a second ship in the sky over the city. Grandma came. You've been down the thread and back, so nobody can call it an old wives' tale
+in front of you. Whether you can go down again before the next crossing is for later.
 
 ## How it sounds
 
@@ -145,7 +153,7 @@ how to read the moons, so you can go back down for diamonds whenever one does.
 - Portraits and lines for his uncle, Grandma, his parents and the rival crew.
 - The knotted strings as something you find, and a logbook page where the pieces join up.
 - The rival ship.
-- The crack, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
+- The maybe, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
   drop, so it could be built before the rest of the map grows.
 
 The four missions in the game now stay as they are. Bess's brother Will can be a small story of his own. The old voyage's
@@ -153,6 +161,6 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 
 ## For Steve to decide
 
-1. **Is this the story?** And is the tale closer now?
+1. **Is this the story?** And is the tale right now?
 2. **Names:** the kid, the two moons and the planet. The Lamp and the Ash are only there so the tale can be read out.
 3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
