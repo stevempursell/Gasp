@@ -54,6 +54,7 @@ There's one ship and it's yours for the whole voyage. She's a layout on a grid, 
 - **Coming back for it.** With a map room, a module you can't cut yet is marked if it's on a job wreck or a landmark. Random wrecks sink, so those finds are now or never.
 - **One loose module** can ride in the hold, to install later.
 - **Swapping.** The module you replace is scrapped for materials.
+- **Class A rooms are the reward for the final story mission (Steve, 2026-12-14).** They don't turn up on wrecks before that. To do when the final mission is built: take class A out of the stray wrecks' odds in `open_sky.gd`, and decide whether they can turn up after the story ends.
 - **Weight keeps it honest.** Higher-class modules are heavier, so a bigger hold needs more lift.
 
 **How rooms work:**
