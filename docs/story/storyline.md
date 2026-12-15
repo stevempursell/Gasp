@@ -32,19 +32,7 @@ placeholders.
 > appear and it is said they both cry diamond tears of regret at what they've become. Then the regret turns back to rage and the
 > storm ignites once again.
 
-**How an old pilot might tell it,** late at night. This is only a suggestion for how it could sound in the game:
-
-> Once there was one moon. It was two lovers really, wound so close you'd have sworn they were one.
->
-> They didn't break. Nothing hit them. They just drifted. One of them moved off a little at a time, and the other stayed put and
-> wouldn't follow. The Seeker and the Solid, we call them.
->
-> The quarrel between them got so fierce it turned into a storm. That's the planet. All of it, and us on top of it.
->
-> But once in a great while their eyes meet across it. Then a path opens down through the storm, and the sky goes calm. They say
-> they both cry for what they've turned into, and the tears are diamonds.
->
-> Then it turns back into rage, and the storm comes in again.
+**This is how it's told in the game too.** Steve's wording stays as it is, and nobody retells it in their own words.
 
 **What people make of it.**
 
@@ -156,6 +144,6 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 
 ## For Steve to decide
 
-1. **Is this the story?** And does the old pilot's version sound right?
+1. **Is this the story?**
 2. **Names:** the kid, the two moons and the planet. The Seeker and the Solid come from Steve's tale and may be enough.
 3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
