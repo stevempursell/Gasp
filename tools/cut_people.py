@@ -53,7 +53,8 @@ def face(im, c, r):
 # The middle of each face and how much round it to show, in the painting's own pixels.
 K = 1856 / 410
 FACES = {"josie": (228, 135, 112), "greta": (222, 112, 108), "elias": (218, 118, 108), "marlow": (225, 112, 102), "pell": (218, 148, 106),
-         "odile": (222, 125, 124), "sen": (232, 112, 108), "bess": (225, 112, 110), "tam": (230, 165, 122)}
+         "odile": (222, 125, 124), "sen": (232, 112, 108), "bess": (225, 112, 110), "tam": (230, 165, 122),
+         "fig": (224, 130, 106), "vender": (230, 124, 106)}
 for who, (x, y, r) in FACES.items():
     im = Image.open(IN + who + ".png").convert("RGB")
     if who == "josie":

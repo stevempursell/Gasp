@@ -746,6 +746,10 @@ func _greta_speaks() -> void:
 		return
 	if _city.greta_waits:
 		return
+	if Jobs.state(flight, "first_piece") == Jobs.DONE and start_talk("greta_piece"):
+		return
+	if Jobs.state(flight, "tams_keel") == Jobs.DONE and Jobs.state(flight, "first_piece") != Jobs.DONE and start_talk("greta_horizon"):
+		return
 	if not _crated_rooms().is_empty() and start_talk("greta_crate"):
 		return
 	if _told.has("ev_fitted") and start_talk("greta_fitted", [] if Jobs.state(flight, "first_room") == Jobs.TAKEN and Jobs.missing(flight, "first_room") == "" else [1]):
@@ -794,6 +798,12 @@ func _step_radio() -> void:
 		start_talk("josie_struck")
 	if not docked and not grappled and not _told.has("talk_josie_random") and _random_seen() != Vector2.INF:
 		start_talk("josie_random")
+	# Fig calls once you're well away from the city, after each turn in the story.
+	if _told.has("ev_away") and not at_city and not docked and _raft < 0 and hud.dialogue.is_empty():
+		if Jobs.state(flight, "notebook") == Jobs.DONE:
+			start_talk("fig_sums")
+		elif Jobs.state(flight, "tams_keel") == Jobs.DONE:
+			start_talk("fig_hello")
 
 
 ## Whoever's on the raft you've stopped beside.
@@ -802,6 +812,8 @@ func _raft_speaks() -> void:
 		return
 	if Jobs.state(flight, "holloway_heat") == Jobs.TAKEN:
 		start_talk("bess_cold")
+	elif Jobs.state(flight, "tams_keel") == Jobs.TAKEN:
+		start_talk("tam_gesta")
 	elif flight.band_reached >= 2 and (_told.has("talk_bess_hello") or _told.has("talk_bess_thanks")):
 		start_talk("tam_bands")
 	elif not _told.has("talk_bess_thanks"):
@@ -853,7 +865,7 @@ func _at_raft() -> void:
 	_fx.poof(Vector2(Ship.LINE_AT.x, -40.0))
 	if not soup:
 		hud.end_talk()
-		start_talk("bess_thanks")
+		start_talk("tam_tale" if key == "tams_keel" else "bess_thanks")
 	hud.job_handed_in.emit(key)
 	hands.raft_trade = _raft_word()
 
@@ -2120,7 +2132,9 @@ func _dock() -> void:
 		_add_page(World.page_id())
 		var job: Dictionary = Jobs.job(String(World.place()["job"]))
 		if job.get("fetch", false):
-			hud.say("The sealed crate with %s's mark is the one we want. Watch your air over there." % String(job.get("short", job["from"])), 7.0)
+			hud.say(String(job.get("crate_say", "The sealed crate with %s's mark is the one we want. Watch your air over there." % String(job.get("short", job["from"])))), 7.0)
+			if String(World.place()["job"]) == "second_piece":
+				start_talk("vender_hail")
 			return
 		if job.get("type", "") == "plans":
 			hud.say("The plans are in the long crate amidships. Grab the scrap too, if you can.", 7.0)
@@ -2385,7 +2399,11 @@ func _on_city(key: String) -> void:
 func _on_jobs_closed() -> void:
 	if not at_city or not docked:
 		return
-	if Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
+	if Jobs.state(flight, "notebook") == Jobs.DONE:
+		start_talk("josie_sums")
+	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
+		start_talk("marlow_vender")
+	elif Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
 		start_talk("marlow_paid")
 	elif Jobs.state(flight, "holloway_heat") == Jobs.TAKEN and not _told.has("talk_elias_fill"):
 		start_talk("marlow_fill")
@@ -3361,7 +3379,7 @@ func _sky_objective() -> String:
 		return _module_step()
 	if docked:
 		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
-			return "Carry the sealed crate back from %s." % p["name"]
+			return "Carry %s back from %s." % [String(job.get("crate", "the sealed crate")), p["name"]]
 		if job.get("type", "") == "plans" and plans == 0:
 			return "Carry the long crate of ship plans back aboard."
 		if job.get("type", "") == "module" and Jobs.to_fetch(flight, String(p["job"])):

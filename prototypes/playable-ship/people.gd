@@ -36,6 +36,13 @@ const PEOPLE: Dictionary[String, Dictionary] = {
 	"robot": {"name": "P4.RR.0T", "says": "P4.RR.0T", "job": "Ship's robot", "thing": "",
 		"about": "Nobody's sure what he was built for. He floats along behind you, shines his lamp on whatever's broken and stays there until you've mended it, and shouts if there's lightning about. He won't leave the ship. When you go across to a wreck he waits by the bow, and he's still there when you come back.",
 		"good": "Finding what's broken", "bad": "Getting off"},
+	# Ansel's family and Captain Vender, who only ever talk to you over the radio.
+	"fig": {"name": "Uncle Fig", "says": "Fig", "job": "Your uncle, on the radio", "thing": "",
+		"about": "Fig brought you up with your gran on her ship, up in orbit. He told you every story there is about your mum and dad, a bit bigger every time, and he always stopped at the same place. He's the one who got you down here. He calls when your gran's asleep.",
+		"good": "A good story", "bad": "Your gran finding out"},
+	"vender": {"name": "Captain Vender", "says": "Vender", "job": "Captain of a much bigger ship", "thing": "",
+		"about": "Vender's ship is three times the size of anything at the pier and he'd like you to notice. He was after the same thing as your parents twelve years ago, and he never stopped. He buys everybody's supper and he remembers all their names.",
+		"good": "Letting other people do the finding", "bad": "Coming second"},
 }
 
 ## What they say. "when" is "city" for somebody standing in front of you, where you press a key for the next box. The others
@@ -247,6 +254,69 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"elias_caught": {"who": "elias", "when": "city", "lines": [
 		"Three strikes and it isn't even warm. I've been frightened of them all these years.",
 		"I'm still not going out there.",
+	]},
+	# The story, missions 5 to 8 (docs/story/storyline.md). Old Tam's tale is Steve's own words, as he wrote it.
+	"tam_gesta": {"who": "tam", "when": "city", "lines": [
+		"Bess says you're Gesta's boy. I told her she wants her eyes testing.",
+		"Then you came out on deck and I saw your chin. Sit down a minute. Mind the teapot.",
+		"Pass the scrap across from your bow first. I'm old but I'm not daft.",
+	]},
+	"tam_tale": {"who": "tam", "when": "city", "lines": [
+		"Your mother sat on that crate every time they tied up here. She always wanted the same story.",
+		"Once, there was one moon. Two lovers so closely intertwined to appear as one. Soul mates.",
+		"But over time there was a falling out, not an asteroid or an explosion but a drift in orbit.",
+		"One moved away a little at a time, the other stayed firm and resolute. The seeker, and the solid.",
+		"Eventually this conflict between them grew so fierce that it became the storm planet itself.",
+		"But once in a great while these two quarreling lovers eyes' meet and a path through the storm appears,",
+		"where calm skies appear and it is said they both cry diamond tears of regret at what they've become.",
+		"Then the regret turns back to rage and the storm ignites once again.",
+		"I said it was a story for babies. Your mother said so was flying.",
+		"Most people laugh at the next bit. Your mum and dad thought the path was real.",
+		"They worked out when it would open and they went. Nobody's seen them since.",
+		"Go and ask Greta about them. She knows more than she lets on.",
+	]},
+	"fig_hello": {"who": "fig", "when": "now", "lines": [
+		"Is this thing on? Ansel! It's Fig. Your gran's asleep so I've got the radio.",
+		"How's the sky down there? Is it all clouds? Tell me it's all clouds.",
+		"Somebody's told you about your mum and dad. I can hear it in how you're breathing.",
+		"I always stopped the story early. Your gran made me promise. Don't tell her I called.",
+	]},
+	"greta_horizon": {"who": "greta", "when": "city", "lines": [
+		"Tam's told you, then. I could see it on you from the end of the pier.",
+		"I knew you the first day. I helped build your parents' ship when I was an apprentice. The Pneuma Horizon.",
+		"Best thing I ever put a hammer to. She's one of the two I can't tell you where she is now.",
+		"The week before they went your mum sold an old hauler. She had me fit a little map room in her first.",
+		"She hid something in it. I've put it up on the board. I'm still not sure I ought to have.",
+	]},
+	"greta_piece": {"who": "greta", "when": "city", "lines": [
+		"It's a bit of chart. That's your dad's writing and that's your mum crossing it out.",
+		"There's a wreck marked on it. Josie will know her. Josie knows every wreck there is.",
+		"Don't go showing it round the city. People will only talk.",
+	]},
+	"vender_hail": {"who": "vender", "when": "now", "lines": [
+		"Ahoy the little boat! Don't trouble yourself with the box. We had it open an hour ago.",
+		"Captain Vender. You'll have heard of me. No? You will.",
+		"You've got his chin. I liked him. I'd still have beaten him down there.",
+		"We were out there the same night they went, twelve years back. We were late.",
+		"Whatever they found they found it without us.",
+		"Keep looking for the rest. I'll be along behind you. Most kind.",
+	]},
+	"marlow_vender": {"who": "marlow", "when": "city", "lines": [
+		"Your box was empty? I'm sorry. Captain Vender's been in the Kettle all afternoon buying everybody's supper.",
+		"He asked after you by name. I didn't like the way he said it.",
+		"Josie's been asking after you too. She sounded excited. She always sounds excited.",
+	]},
+	"josie_sums": {"who": "josie", "when": "now", "lines": [
+		"I've got their notebook open on my chart. It's all sums. Pages and pages of moons.",
+		"I checked them three times. They're right. Ilo and Maren come round to opposite sides again soon.",
+		"Not in years. Soon.",
+		"I told Marlow and he laughed. I told Doctor Sen and she went for a lie down.",
+		"I'm not saying I believe it. I'm saying I'm watching.",
+	]},
+	"fig_sums": {"who": "fig", "when": "now", "lines": [
+		"Josie got through to me. Lovely woman. She talks faster than I do.",
+		"She read me your mum's sums. I had to sit down and I was already sitting down.",
+		"I'm going to have to tell your gran. I'm sorry. Fly carefully for a day or two.",
 	]},
 	"greta_paid_off": {"who": "greta", "when": "city", "lines": [
 		"That's the last of it. She's yours. I can't even tell you off about the paintwork now.",

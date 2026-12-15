@@ -9255,6 +9255,158 @@ func _missions_check() -> void:
 	game.restart()
 
 
+## Missions 5 to 8, the story's start (docs/story/storyline.md): Old Tam's keel and his tale, Greta's tin box, the wreck on
+## the chart where Vender's been first, and the notebook Josie checks. Each is flown for real, with everybody talking.
+func _story_check() -> void:
+	const City := preload("res://city.gd")
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.talks_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 7
+	game.new_voyage()
+	game._random_wait = 99999.0
+	# Only the story's own talks come, so nobody else holds them up.
+	for key: String in game.People.TALKS:
+		if not key in ["tam_gesta", "tam_tale", "fig_hello", "greta_horizon", "greta_piece", "vender_hail", "marlow_vender", "josie_sums", "fig_sums"]:
+			game._told["talk_" + key] = true
+	await wait(1.0)
+	var f: Flight = game.flight
+	var hud: Control = game.hud
+	past_lessons()
+	f.jobs["first_room"] = Jobs.DONE
+	f.standing = 4
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("tams_keel"), "Tam waits until you've done a job of your own after the hold (%s)" % [World.board])
+	f.standing = 5
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("tams_keel") and not World.board.has("first_piece"), "then his keel's on the board, and nothing after it yet (%s)" % [World.board])
+
+	# Five: Tam's keel, and who your parents were.
+	var began: float = _time
+	f.stores.add("scrap", 6)
+	await _take_story("tams_keel")
+	say(World.target == World.raft_target("holloway"), "the Holloways are on the dial")
+	game._on_city("fuel")
+	await _away()
+	say(await _stop_beside(World.at()), "stopped beside the raft (%.0fs)" % (_time - began))
+	await put_down()
+	await hear("tam_gesta")
+	await _read_out()
+	var money: int = f.money
+	var scrap: int = f.stores.count["scrap"]
+	await _at_bow()
+	await hear("tam_tale")
+	say(Jobs.state(f, "tams_keel") == Jobs.DONE and f.money == money + 50 and f.stores.count["scrap"] == scrap - 6, "Tam takes the scrap and pays you (%d)" % (f.money - money))
+	say(String(hud.dialogue.get("lines", [""])[1]).begins_with("Once, there was one moon."), "and tells the tale in Steve's words")
+	await shot("tam_tale")
+	await _read_out()
+	await _away()
+	say(await _fly_home(), "home (%.0fs)" % (_time - began))
+	say(heard_from("fig", "It's Fig"), "Fig called on the way")
+	note("mission five took %.0fs" % (_time - began))
+	await run_to(game._city.position.x + game._city.where("greta") - 20.0, 30.0)
+	await hear("greta_horizon")
+	await _read_out()
+	say(World.board.has("first_piece") or Jobs.board_behind(f), "Greta's tin box is going up")
+
+	# Six: the tin box off the Bramble.
+	await _fetch_story("first_piece", "", 70)
+	await run_to(game._city.position.x + game._city.where("greta") - 20.0, 30.0)
+	await hear("greta_piece")
+	await _read_out()
+
+	# Seven: the wreck on the chart, and Vender. An ordinary job comes between.
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("second_piece"), "Josie's wreck waits for one more job")
+	f.standing += 1
+	await _fetch_story("second_piece", "vender_hail", 80)
+	await hear("marlow_vender")
+	await _read_out()
+
+	# Eight: their notebook, and Josie's sums.
+	f.standing += 1
+	await _fetch_story("notebook", "", 90)
+	await hear("josie_sums")
+	await shot("josie_sums")
+	await _read_out()
+	await _away()
+	await until(func() -> bool: return heard_from("fig", "tell your gran"), 30.0)
+	say(heard_from("fig", "tell your gran"), "and Fig has to tell your gran")
+	var met: Array[String] = hud._who.met
+	say(met.has("fig") and met.has("vender") and met.has("tam"), "Fig, Vender and Tam are all in the Who's who (%s)" % [met])
+	let_go()
+	game.talks_in_checks = false
+	game.open_sky = false
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## Takes one of the story's jobs off the board, the way a player does, and shuts the board.
+func _take_story(key: String) -> void:
+	var f: Flight = game.flight
+	await _counter("jobs")
+	say(game.hud.board != null and game.hud.board.visible, "the board's open")
+	var rows: Array = Jobs.listed(f)
+	await _pick_row(game.hud.board, rows, func(j: Dictionary) -> bool: return j["key"] == key)
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.TAKEN, "took \"%s\"" % Jobs.job(key)["title"])
+	await tap("grab")
+	await wait(0.4)
+
+
+## Lets whoever's talking finish.
+func _read_out() -> void:
+	for i: int in 20:
+		if game.hud.dialogue.is_empty():
+			return
+		await tap("grab")
+		await wait(0.4)
+
+
+## One of the story's crates: taken at the board, flown out for, carried back and handed in.
+func _fetch_story(key: String, talk: String, pay: int) -> void:
+	var f: Flight = game.flight
+	var began: float = _time
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has(key), "\"%s\" is on the board (%s)" % [Jobs.job(key)["title"], World.board])
+	await _take_story(key)
+	say(World.place_for_job(key).size() > 0, "%s is on the dial" % Jobs.job(key)["wreck"]["name"])
+	game._on_city("fuel")
+	await _away()
+	say(await _fly_out(), "flew out to %s (%.0fs, %.0f heat)" % [Jobs.job(key)["wreck"]["name"], _time - began, f.tank])
+	say(await _dock_wreck(), "alongside")
+	if talk != "":
+		await hear(talk)
+		await shot(talk)
+		# The radio goes by itself. It doesn't reach you over on the wreck, so you'd wait to hear him out.
+		await until(func() -> bool: return game.hud.dialogue.is_empty(), 60.0)
+		say(heard_from("vender", "Whatever they found"), "and you hear him out before you go across")
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if c.tag == "job:" + key:
+			box = c
+	say(box != null and await carry_crate(box, Ship.DECK_LEFT + 60.0), "carried %s back" % Jobs.job(key)["crate"])
+	await put_down()
+	await _away()
+	say(await _fly_home(), "home (%.0fs, %.0f heat)" % [_time - began, f.tank])
+	var money: int = f.money
+	await _counter("jobs")
+	var rows: Array = Jobs.listed(f)
+	await _pick_row(game.hud.board, rows, func(j: Dictionary) -> bool: return j["key"] == key)
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + pay, "handed in and paid (%d)" % (f.money - money))
+	await tap("grab")
+	await wait(0.4)
+	note("\"%s\" took %.0fs" % [Jobs.job(key)["title"], _time - began])
+
+
 ## Puts one of the trips on the board by itself, takes it the way a player does, and shuts the board.
 func _take_trip(trip: String) -> String:
 	const OpenSky := preload("res://open_sky.gd")
@@ -9341,6 +9493,9 @@ func _trips_check() -> void:
 	past_lessons()
 	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
 	f.jobs["first_room"] = Jobs.DONE
+	# The story's missions (check "story") are done already, so they don't come up on the board here.
+	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook"]:
+		f.jobs[key] = Jobs.DONE
 	f.standing = 4
 	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
 	var seen: Dictionary = {}
@@ -9505,6 +9660,10 @@ func _demo_trips() -> void:
 
 func _demo_missions() -> void:
 	await _missions_check()
+
+
+func _demo_story() -> void:
+	await _story_check()
 
 
 func _demo_talk() -> void:

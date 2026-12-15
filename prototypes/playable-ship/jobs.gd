@@ -138,7 +138,7 @@ static func missing(f: Flight, key: String) -> String:
 	if j.has("page") and not World.pages.has(int(j["page"])):
 		bits.append("the page from the Tin Canary's logbook")
 	if j.get("fetch", false) and not aboard.has("job:" + key):
-		bits.append("the sealed crate from %s" % String(j["wreck"]["name"]))
+		bits.append("%s from %s" % [String(j.get("crate", "the sealed crate")), String(j["wreck"]["name"])])
 	if j.get("type", "") == "plans" and not aboard.has("ship:%d" % int(j.get("plans", 0))):
 		bits.append("the plans from %s" % String(j["wreck"]["name"]))
 	if j.get("type", "") == "module" and not has_room(f, String(j["room"][0])):
@@ -283,6 +283,8 @@ static func _due(f: Flight, s: Dictionary) -> bool:
 	var key: String = s["key"]
 	var built: bool = World.mark == 4
 	if state(f, key) != NEW or World.mark < int(s.get("mark", 0)) or s.has("plans") and built:
+		return false
+	if s.has("story_after") and state(f, String(s["story_after"])) != DONE:
 		return false
 	if s.get("lesson", false):
 		# One at a time, and only for somebody who's starting out: a voyage from before they were written goes on without.

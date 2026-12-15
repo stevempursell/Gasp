@@ -107,6 +107,19 @@ legend and the first pick of the diamonds are theirs, and nobody in that ship is
 It sits among the ordinary jobs. **The moons move when the story does, not by the clock,** so nobody can miss the night by being
 slow. But you can look up at any time and see how close they are.
 
+**In the game now (2026-12-14):** steps 2 to 5 are missions 5 to 8, with an ordinary job or so between each. They're in
+`open_sky.gd` (STORY) and the talks are in `people.gd`. Check "story" plays them.
+
+- **Mission 5, A patch for Tam's keel.** Take six scrap out to the Holloway raft. Tam knows whose boy you are, tells you the
+  tale in Steve's words, and says your parents thought the path was real. On the way home Fig calls for the first time.
+  Greta tells you she helped build the Pneuma Horizon.
+- **Mission 6, Your mother's tin box.** Greta sends you to the Bramble, a hauler your mother sold, for a tin box in its map
+  room. Inside is a scrap of chart in both their hands, with a wreck marked on it.
+- **Mission 7, The wreck on the chart.** Josie knows the wreck, the Sorrel. When you tie up, Vender hails you on the radio:
+  he's had the box open already. Back in the city Marlow says Vender's buying everybody's supper and asked after you.
+- **Mission 8, Their notebook.** Josie finds the Wagtail, their first boat. Their notebook's aboard, and Josie checks the
+  sums: the moons come round soon. Marlow laughs and Doctor Sen goes for a lie down. Then Fig calls: he has to tell your gran.
+
 | | When | What you do | What you find out |
 |---|---|---|---|
 | **1. Start small** | Missions 1 to 4, as they are now | Learn to fly, scoop, salvage and grow her | He's here to make a name. People go quiet when he says who his parents were |
