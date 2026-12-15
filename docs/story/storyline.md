@@ -78,6 +78,10 @@ helped him get here, and he's the voice on the radio. For the first stretch Gran
 
 **His parents** believed the theory and went down. If they're alive, they've been waiting twelve years for the path to open again.
 
+**Their ship is the Pneuma Horizon (Steve, 2026-12-14).** It's the ship he finds tied up at the bottom, and the reward for the
+last mission is her class A rooms. An idea to go with it: Greta helped build her when she was an apprentice, which would be why
+she knows Ansel's face the moment he walks into the yard.
+
 ## The race
 
 The stories about his parents are famous here, and everybody knows they were after the core. So when a kid turns up with their
