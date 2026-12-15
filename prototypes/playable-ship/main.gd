@@ -806,6 +806,9 @@ func _step_radio() -> void:
 				start_talk("fig_sums")
 		elif Jobs.state(flight, "tams_keel") == Jobs.DONE:
 			start_talk("fig_hello")
+	# Your gran comes through on Josie's long set once you're high enough.
+	if Jobs.state(flight, "call_home") == Jobs.TAKEN and Jobs.missing(flight, "call_home") == "" and not docked:
+		start_talk("nora_call")
 
 
 ## Whoever's on the raft you've stopped beside.
@@ -1320,6 +1323,7 @@ func _process(dt: float) -> void:
 	_weather.deep = clampf((T.FLOOR_TOP + 14.0 - flight.height) / 14.0, 0.0, 1.0)
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
+	_sky.moons_near = Jobs.moons_near(flight) if open_sky else 0.0
 	_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
 	var holder: Node2D = _front.get_parent()
 	holder.position = get_viewport_rect().size * 0.5
@@ -2407,7 +2411,9 @@ func _on_city(key: String) -> void:
 func _on_jobs_closed() -> void:
 	if not at_city or not docked:
 		return
-	if Jobs.state(flight, "second_piece") == Jobs.DONE:
+	if Jobs.state(flight, "getting_ready") == Jobs.DONE:
+		start_talk("josie_where")
+	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
 		start_talk("marlow_vender")
 	elif Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
 		start_talk("marlow_paid")
@@ -3230,6 +3236,8 @@ func _step_soup(dt: float) -> void:
 
 ## What to do about the work that isn't at any one place, or "".
 func _errand_step() -> String:
+	if Jobs.state(flight, "call_home") == Jobs.TAKEN and Jobs.missing(flight, "call_home") != "":
+		return "Climb high over the weather and keep going up until Josie's long set reaches your gran."
 	var key: String = Jobs.trip_taken(flight, "reading")
 	if key != "" and Jobs.missing(flight, key) != "":
 		return "Doctor Sen wants a reading. Take her down to the third band, where the currents run white."
@@ -3363,6 +3371,8 @@ func _sky_objective() -> String:
 			return "You won't have %d heat to spare by the time you get to %s. Scoop some more on the way." % [wants, World.place()["name"]]
 		return "Follow the beacon to %s and stop beside them." % World.place()["name"]
 	if World.target == 0:
+		if ready.size() == 1 and plans == 0 and loose == null and Jobs.state(flight, "call_home") == Jobs.TAKEN and Jobs.missing(flight, "call_home") == "":
+			return "Head home to %s and tell Josie you've spoken to your gran." % City.NAME
 		if not ready.is_empty() or plans > 0 or loose != null:
 			return "Head home to %s with what you've got." % City.NAME
 		if _errand_step() != "":

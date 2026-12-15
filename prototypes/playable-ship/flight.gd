@@ -112,6 +112,8 @@ var strikes: int = 0
 ## How many strikes the storm battery has kept, and the lowest the ship has ever been.
 var caught: int = 0
 var deepest: float = 999.0
+## The highest she's been since somebody asked you to climb.
+var highest: float = -999.0
 ## The fullest her tank's been since somebody asked you to fill it, from 0 to 1.
 var fullest: float = 0.0
 ## How hot the soup you're carrying for somebody still is, from 1 to 0.
@@ -521,6 +523,7 @@ func cost_of(what: int) -> float:
 func step(dt: float) -> void:
 	storm.step(dt)
 	deepest = minf(deepest, height)
+	highest = maxf(highest, height)
 	fullest = maxf(fullest, tank / maxf(tank_holds(), 0.001))
 	_feel_storm(dt)
 	_step_scoop(dt)

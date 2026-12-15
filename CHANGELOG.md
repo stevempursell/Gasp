@@ -9,7 +9,9 @@ what was uploaded where.
 - **A story starts after the hold.** Old Tam knows whose boy you are, and tells you the tale of the two lovers. From there
   four missions follow your parents' trail: a tin box on an old hauler, a wreck somebody else got to first, and the notebook
   Josie checks against her chart. You'll meet your uncle Fig on the radio, and Captain Vender, who'd like you to do the
-  finding for him.
+  finding for him. Then your gran calls, if you climb high enough for Josie's long set to reach her, and Greta gets your
+  ship ready to go all the way down.
+- **Two moons in the sky.** Look up from clear air and you'll see them. They come a little closer each time the story moves on.
 - **The first trips teach you to fly.** You start with hardly any heat, and Greta wants to see you fill the tank yourself and
   bring her ship home. After that there's a family whose burner has gone out, then your first wreck, and only then the job
   that makes your ship bigger.

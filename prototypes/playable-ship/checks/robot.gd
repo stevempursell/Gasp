@@ -91,6 +91,7 @@ func wait(seconds: float) -> void:
 		_time += 1.0 / 120.0
 		_measure_text()
 		_watch_weather()
+		_film_marks()
 		if game.flight.rough > 0.05:
 			_hit_time += 1.0 / 120.0
 
@@ -418,6 +419,27 @@ func hold_use(seconds: float) -> void:
 	await wait(seconds)
 	press("grab", false)
 	await wait(0.06)
+
+
+## For cutting a film into clips afterwards: prints the frame whenever somebody starts or stops talking or the board
+## opens or shuts, so the clip can run the talking at its own pace and hurry the flying.
+var _was_busy: bool = false
+
+
+func _film_marks() -> void:
+	if not _film:
+		return
+	var hud: Control = game.hud
+	var busy: bool = not hud.dialogue.is_empty() or (hud.board != null and hud.board.visible)
+	if busy != _was_busy:
+		_was_busy = busy
+		print("FILM %s %d" % ["busy" if busy else "free", Engine.get_frames_drawn()])
+
+
+## Where one clip of the film starts, or "" where the last one ends.
+func clip(name: String) -> void:
+	if _film:
+		print("FILM clip %d %s" % [Engine.get_frames_drawn(), name])
 
 
 func shot(label: String) -> void:
@@ -9259,6 +9281,7 @@ func _missions_check() -> void:
 ## the chart where Vender's been first, and the notebook Josie checks. Each is flown for real, with everybody talking.
 func _story_check() -> void:
 	const City := preload("res://city.gd")
+	const OpenSky := preload("res://open_sky.gd")
 	game.city_in_checks = true
 	game.air_in_checks = true
 	game.voyage_in_checks = true
@@ -9272,7 +9295,7 @@ func _story_check() -> void:
 	game._random_wait = 99999.0
 	# Only the story's own talks come, so nobody else holds them up.
 	for key: String in game.People.TALKS:
-		if not key in ["tam_gesta", "tam_tale", "fig_hello", "greta_horizon", "greta_piece", "vender_hail", "marlow_vender", "josie_sums", "fig_sums"]:
+		if not key in ["tam_gesta", "tam_tale", "fig_hello", "greta_horizon", "greta_piece", "vender_hail", "marlow_vender", "josie_sums", "fig_sums", "nora_call", "josie_where"]:
 			game._told["talk_" + key] = true
 	await wait(1.0)
 	var f: Flight = game.flight
@@ -9287,6 +9310,7 @@ func _story_check() -> void:
 	say(World.board.has("tams_keel") and not World.board.has("first_piece"), "then his keel's on the board, and nothing after it yet (%s)" % [World.board])
 
 	# Five: Tam's keel, and who your parents were.
+	clip("Mission 5, A patch for Tam's keel")
 	var began: float = _time
 	f.stores.add("scrap", 6)
 	await _take_story("tams_keel")
@@ -9316,12 +9340,14 @@ func _story_check() -> void:
 	say(World.board.has("first_piece") or Jobs.board_behind(f), "Greta's tin box is going up")
 
 	# Six: the tin box off the Bramble.
+	clip("Mission 6, Your mother's tin box")
 	await _fetch_story("first_piece", "", 70)
 	await run_to(game._city.position.x + game._city.where("greta") - 20.0, 30.0)
 	await hear("greta_piece")
 	await _read_out()
 
 	# Seven: the wreck on the chart, and Vender. An ordinary job comes between.
+	clip("Mission 7, The wreck on the chart")
 	Jobs.refresh_board(f, game._rng)
 	say(not World.board.has("second_piece"), "Josie's wreck waits for one more job")
 	f.standing += 1
@@ -9330,6 +9356,7 @@ func _story_check() -> void:
 	await _read_out()
 
 	# Eight: their notebook, and Josie's sums.
+	clip("Mission 8, Their notebook")
 	f.standing += 1
 	await _fetch_story("notebook", "", 90)
 	say(game.hud.dialogue.is_empty(), "Josie waits until you're back aboard and out")
@@ -9340,8 +9367,67 @@ func _story_check() -> void:
 	await until(func() -> bool: return heard_from("fig", "tell your gran"), 90.0)
 	await shot("fig_sums")
 	say(heard_from("fig", "tell your gran"), "and Fig has to tell your gran")
+	await _read_out()
+	say(await _fly_home(), "home again")
+
+	# Nine: your gran, on Josie's long set from high over the weather.
+	clip("Mission 9, Calling home")
+	began = _time
+	f.standing += 1
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("call_home"), "\"Calling home\" is on the board (%s)" % [World.board])
+	await _take_story("call_home")
+	game._on_city("fuel")
+	await _away()
+	say(game._sky_objective().contains("long set"), "the objective says to climb (%s)" % game._sky_objective())
+	say(Jobs.missing(f, "call_home").contains("call home"), "it isn't done until you've climbed (%s)" % Jobs.missing(f, "call_home"))
+	await take_wheel()
+	var climbed: bool = await until(func() -> bool:
+		steer_to(100.0, 0.0)
+		return f.height >= 90.0, 150.0)
+	let_go()
+	say(climbed, "climbed high over the weather (%.0f, %.0fs)" % [f.height, _time - began])
+	await hear("nora_call")
+	await shot("nora_call")
+	await until(func() -> bool: return game.hud.dialogue.is_empty(), 90.0)
+	say(heard_from("nora", "You're not coming, are you?"), "your gran tells you all of it, and you don't go home")
+	say(await _fly_home(), "home (%.0fs)" % (_time - began))
+	await _hand_in_story("call_home", 0)
+	note("mission nine took %.0fs" % (_time - began))
+
+	# Ten: Greta wants her fit to go all the way down.
+	clip("Mission 10, Getting ready")
+	f.standing += 1
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("getting_ready"), "\"Getting ready\" is on the board (%s)" % [World.board])
+	await _take_story("getting_ready")
+	var wants: String = Jobs.missing(f, "getting_ready")
+	say(wants.contains("tank room") and wants.contains("forge"), "she wants a tank room and a forge (%s)" % wants)
+	# Fitting rooms is checked on its own ("rooms"). Here they're simply put in.
+	for want: Dictionary in [{"room": "tank", "class": "c"}, {"room": "forge", "class": "d"}]:
+		var bay: int = f.rooms.find({})
+		if bay < 0:
+			f.rooms.append(want)
+		else:
+			f.rooms[bay] = want
+	game.ship.refresh_built()
+	say(Jobs.missing(f, "getting_ready") == "", "with both fitted she'll do (%s)" % [f.rooms])
+	await _hand_in_story("getting_ready", 0)
+	await hear("josie_where")
+	await shot("josie_where")
+	await _read_out()
+	say(Jobs.moons_near(f) > 0.8, "the moons are nearly lined up (%.2f)" % Jobs.moons_near(f))
+	await _away()
+	await take_wheel()
+	await until(func() -> bool:
+		steer_to(70.0, 0.0)
+		return f.height >= 62.0, 40.0)
+	let_go()
+	await wait(4.0)
+	await shot("moons")
+	clip("")
 	var met: Array[String] = hud._who.met
-	say(met.has("fig") and met.has("vender") and met.has("tam"), "Fig, Vender and Tam are all in the Who's who (%s)" % [met])
+	say(met.has("fig") and met.has("vender") and met.has("tam") and met.has("nora"), "Fig, Vender, Tam and your gran are all in the Who's who (%s)" % [met])
 	let_go()
 	game.talks_in_checks = false
 	game.open_sky = false
@@ -9408,6 +9494,20 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 	await tap("grab")
 	await wait(0.4)
 	note("\"%s\" took %.0fs" % [Jobs.job(key)["title"], _time - began])
+
+
+## Hands in one of the story's jobs at the board, the way a player does.
+func _hand_in_story(key: String, pay: int) -> void:
+	var f: Flight = game.flight
+	var money: int = f.money
+	await _counter("jobs")
+	var rows: Array = Jobs.listed(f)
+	await _pick_row(game.hud.board, rows, func(j: Dictionary) -> bool: return j["key"] == key)
+	await tap("jump")
+	await wait(0.3)
+	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + pay, "handed in \"%s\"" % Jobs.job(key)["title"])
+	await tap("grab")
+	await wait(0.4)
 
 
 ## Puts one of the trips on the board by itself, takes it the way a player does, and shuts the board.

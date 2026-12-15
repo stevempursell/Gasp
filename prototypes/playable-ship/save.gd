@@ -84,6 +84,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["charge"] = f.charge
 	flight["caught"] = f.caught
 	flight["deepest"] = f.deepest
+	flight["highest"] = f.highest
 	flight["fullest"] = f.fullest
 	flight["soup"] = f.soup
 	flight["band_reached"] = f.band_reached
@@ -219,6 +220,7 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	f.charge = float(flight.get("charge", 0.0))
 	f.caught = int(flight.get("caught", 0))
 	f.deepest = float(flight.get("deepest", 999.0))
+	f.highest = float(flight.get("highest", -999.0))
 	f.fullest = float(flight.get("fullest", 0.0))
 	f.soup = float(flight.get("soup", 1.0))
 	f.band_reached = int(flight.get("band_reached", 0))

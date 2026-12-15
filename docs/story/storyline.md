@@ -119,6 +119,15 @@ slow. But you can look up at any time and see how close they are.
   he's had the box open already. Back in the city Marlow says Vender's buying everybody's supper and asked after you.
 - **Mission 8, Their notebook.** Josie finds the Wagtail, their first boat. Their notebook's aboard, and Josie checks the
   sums: the moons come round soon. Marlow laughs and Doctor Sen goes for a lie down. Then Fig calls: he has to tell your gran.
+- **Mission 9, Calling home** (2026-12-15). Josie sends you up high over the weather, where her long set reaches your gran. Gran
+  tells you all of it: they called her from up high like this, the night they went down, and she thinks they're alive. She tells
+  you to come home and you don't. Her lines are mine, written from Steve's outline, so they're his to change.
+- **Mission 10, Getting ready** (2026-12-15). Greta wants a tank room fitted, for air for three on the way back up, and a forge.
+  When you show her, Josie has laid all three pieces over her chart: it's a line straight down, far out west, and the moons are
+  nearly there.
+- **The two moons** are in the clear sky. They come nearer with each of these six missions, and on the night they line up.
+- **Still to build:** the night itself (the opening, the shaft, the core, the Horizon, the climb out, and Vender), and Artimus and
+  Gesta.
 
 | | When | What you do | What you find out |
 |---|---|---|---|

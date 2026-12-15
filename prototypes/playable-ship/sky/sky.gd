@@ -102,6 +102,14 @@ var _calm: bool = false
 var _violet: Color = Color.WHITE
 var _bolt_show: float = 1.0
 var _glow: GradientTexture2D = GradientTexture2D.new()
+## The two moons from Tam's tale, high in the clear sky: the solid one stays put and the seeker comes back to her.
+var _moons: Node2D
+var _solid: Sprite2D
+var _seeker: Sprite2D
+## How near the moons are to lining up, from 0 (far apart) to 1 (the seeker's gone behind the solid one). The story
+## moves it, not the clock, and it glides there.
+var moons_near: float = 0.0
+var _near_shown: float = -1.0
 
 
 func _ready() -> void:
@@ -116,6 +124,17 @@ func _ready() -> void:
 	_glow.height = 256
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_backdrop = _layer({"depth": 0.02, "top": -WIDE * 0.5, "size": Vector2(WIDE, WIDE)}, BACKDROP)
+	_moons = Node2D.new()
+	add_child(_moons)
+	_seeker = Sprite2D.new()
+	_solid = Sprite2D.new()
+	for pair: Array in [[_seeker, "moon-seeker", 0.17], [_solid, "moon-solid", 0.21]]:
+		var s: Sprite2D = pair[0]
+		var path: String = "res://pictures/sky/%s.png" % pair[1]
+		if ResourceLoader.exists(path):
+			s.texture = load(path)
+		s.scale = Vector2.ONE * float(pair[2])
+		_moons.add_child(s)
 	for info: Dictionary in LAYERS:
 		if info["name"] == "lightning":
 			var l: Layer = Layer.new()
@@ -204,6 +223,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	b.set_shader_parameter("radius", lerpf(PLANET, 860.0, title))
 	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title))
 	b.set_shader_parameter("turned", x * 0.0011 + _t * 0.0016)
+	_show_moons(dt, middle, look, lift, shown - lean, clear, zoomed)
 	var haze: Color = _mix(SKY["haze"], height)
 	for l: Layer in layers:
 		if l.rect == null:
@@ -233,6 +253,25 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	_violet = _mix(SKY["violet"], height)
 	_bolt_show = lerpf(0.7, 1.0, storm) * (1.0 if height > -45.0 else 0.4)
 	_step_bolts(dt)
+
+
+## The moons sit high up and hardly move as you fly, like the planet. You only see them where the sky's clear.
+func _show_moons(dt: float, middle: Vector2, look: Vector2, lift: float, turn: float, clear: float, zoomed: float) -> void:
+	_near_shown = moons_near if _near_shown < 0.0 else move_toward(_near_shown, moons_near, dt * 0.08)
+	_moons.visible = ready_to_show and clear > 0.05 and title < 0.5
+	if not _moons.visible:
+		return
+	_moons.position = middle
+	_moons.rotation = turn
+	_moons.scale = Vector2.ONE * pow(zoomed, 0.1)
+	var at: Vector2 = Vector2(-middle.x * 0.42, -middle.y * 0.62 + clampf(lift, -1500.0, 1500.0) * 0.03) - look * 0.02
+	_solid.position = at
+	# Far apart she's off to the right and lower. When they line up she's right behind the solid one.
+	var k: float = smoothstep(0.0, 1.0, _near_shown)
+	_seeker.position = at + Vector2(lerpf(middle.x * 0.62, 0.0, k), lerpf(middle.y * 0.22, 0.0, k))
+	var a: float = clampf((clear - 0.05) / 0.4, 0.0, 1.0)
+	_solid.modulate = Color(1, 1, 1, a * 0.92)
+	_seeker.modulate = Color(1, 1, 1, a * 0.92)
 
 
 # --- Distant lightning. It's thin, soft and violet, and always behind the clouds. Weather that can hurt the

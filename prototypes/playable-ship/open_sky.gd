@@ -121,6 +121,16 @@ const STORY: Array[Dictionary] = [
 			"log": "Tender Wagtail. We're leaving her here and taking the Horizon on. The workings are in the bundle under the bench, wrapped up dry. A. and G."},
 		"salvage": [["parcel", -150.0], ["junk", -50.0], ["junk", 40.0]],
 		"thanks": "Josie had the bundle sent up the Watchtower stairs before you'd let go of it."},
+	# Nine: your gran wants you on Josie's long set, and it only reaches her from high over the weather.
+	{"key": "call_home", "after": 99, "built": 11, "mark": 4, "story_after": "notebook", "from": "Josie", "short": "Josie", "title": "Calling home",
+		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather, so take her up high over the top of it and wait. Don't look at me like that. Go on.",
+		"proof": {"high": 90.0}, "pay": 0,
+		"thanks": "Josie doesn't ask what your gran said. She puts the kettle on and finds you the good cup."},
+	# Ten: Greta makes her fit to go all the way down and bring people back up.
+	{"key": "getting_ready", "after": 99, "built": 12, "mark": 4, "story_after": "call_home", "from": "Greta", "short": "Greta", "title": "Getting ready",
+		"ask": "If you're going down there you want air for three on the way back up, so fit a tank room. And a forge, because the way down won't be kind to her. Come and show me when she's got both.",
+		"proof": {"rooms": ["tank", "forge"]}, "pay": 0,
+		"thanks": "Greta went over every rivet twice and said she'd do."},
 	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
 	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",
 		"ask": "When I was an apprentice I helped build a ship called the Pneuma Horizon, and her plans went down with the Gallant Reach, far out to the west and deep in the weather. Bring them home with thirty-six scrap for her frame, and I'll build her for you. She takes the best rooms there are.",
@@ -129,6 +139,10 @@ const STORY: Array[Dictionary] = [
 		"salvage": [["ship_plans", -140.0], ["junk", -50.0], ["junk", 30.0], ["junk", 100.0]], "plans": 3,
 		"thanks": "The shipwright unrolled the plans on her bench and didn't say anything for a long while. Bring them ashore with the scrap, and she'll build the Pneuma Horizon for you."},
 ]
+
+## The story's steps in order. The moons come nearer with each one you finish, and they line up on the night.
+const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "call_home", "getting_ready"]
+
 
 ## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and
 ## they come round again. "asks" is how it's put the first time, and then every time after. "raft" is who it's for, and

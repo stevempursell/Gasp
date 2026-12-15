@@ -132,6 +132,11 @@ static func missing(f: Flight, key: String) -> String:
 		bits.append("a dive down to the third band, where the currents run white")
 	if proof.has("full") and f.fullest < float(proof["full"]):
 		bits.append("a tank filled out in the storm")
+	if proof.has("high") and f.highest < float(proof["high"]):
+		bits.append("a call home from high over the weather")
+	for room: String in proof.get("rooms", []):
+		if not has_room(f, room):
+			bits.append("a %s fitted on your ship" % String(preload("res://modules.gd").ROOMS[room]["name"]).to_lower())
 	var strikes: int = strikes_left(f, j)
 	if strikes > 0:
 		bits.append("%d more lightning %s caught in a storm battery" % [strikes, "strike" if strikes == 1 else "strikes"])
@@ -227,6 +232,8 @@ static func take(f: Flight, key: String) -> bool:
 	f.jobs[key] = TAKEN
 	if job(key).get("proof", {}).has("full"):
 		f.fullest = 0.0
+	if job(key).get("proof", {}).has("high"):
+		f.highest = -999.0
 	if job(key).get("fresh", false):
 		# What you did before anybody asked doesn't count.
 		f.deepest = 999.0
@@ -298,6 +305,12 @@ static func board_behind(f: Flight) -> bool:
 	if _trips_open(f) and not World.board.any(func(k: String) -> bool: return OpenSky.trip_of(k) != ""):
 		return true
 	return OpenSky.STORY.any(func(s: Dictionary) -> bool: return _due(f, s) and not World.board.has(String(s["key"])))
+
+
+## How near the moons are to lining up, from 0 to 1, by how far into the story you are.
+static func moons_near(f: Flight) -> float:
+	var done: int = OpenSky.STORY_STEPS.filter(func(k: String) -> bool: return state(f, k) == DONE).size()
+	return float(done) / float(OpenSky.STORY_STEPS.size() + 1)
 
 
 ## Whether you're still on the first trips, when there's one job at a time.
