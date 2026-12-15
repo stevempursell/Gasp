@@ -18,8 +18,9 @@ trail) and **the race** (other people want the way down too). Then:
 > the planet having a parable or something by the locals. And yeah the kid was raised in the ship all around but maybe grandma
 > never wanted to come to this planet after all that happened.
 
-That part is settled. **Everything below this line is a proposal**, and nothing from it is in the game. The moons' names are
-placeholders.
+**Names settled by Steve, 2026-12-14:** the moons are Ilo and Maren, and the planet is Hesper.
+
+That part is settled. **Everything below this line is a proposal**, and nothing from it is in the game.
 
 ## The tale of the two lovers
 
@@ -145,6 +146,6 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 ## For Steve to decide
 
 1. **Is this the story?**
-2. **Names:** the kid, the two moons and the planet. "The seeker, and the solid" in the tale is a way of describing them, not
-   their names (Steve, 2026-12-14).
+2. **The kid's name.** The moons are **Ilo and Maren** and the planet is **Hesper** (Steve, 2026-12-14). He wants the kid's
+   name "unassuming but unique. A good protagonist name". Wren was turned down.
 3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
