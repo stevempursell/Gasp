@@ -20,6 +20,9 @@ trail) and **the race** (other people want the way down too). Then:
 
 **Names settled by Steve, 2026-12-14:** the kid is **Ansel**, the moons are Ilo and Maren, and the planet is Hesper.
 
+**More names, Steve 2026-12-14:** Grandma is **Nora**, his uncle is **Fig**, and his parents are **Artimus** and **Gesta**. They're alive.
+The rival crew belong to **Vender**, and he's the baddie.
+
 **Where people came from (Steve, 2026-12-14):** "of course life couldn't have originated here. So there should still in all this
 lore be some awareness of 'when the first colonists built the sky cities, after finding orbit life too empty' or whatever." 
 
@@ -76,7 +79,7 @@ never told him so, and she's never told him about the core. He only got the good
 **His uncle** told him the good stories, and always stopped at the same place. He never believed they were gone. He's the one who
 helped him get here, and he's the voice on the radio. For the first stretch Grandma doesn't know he's come.
 
-**His parents** believed the theory and went down. If they're alive, they've been waiting twelve years for the path to open again.
+**His parents, Artimus and Gesta,** believed the theory and went down. They're alive, and they've been waiting twelve years for the path to open again.
 
 **Their ship is the Pneuma Horizon (Steve, 2026-12-14).** It's the ship he finds tied up at the bottom, and the reward for the
 last mission is her class A rooms. **Greta helped build her when she was an apprentice** (Steve, 2026-12-14), which is why
@@ -87,12 +90,12 @@ she knows Ansel's face the moment he walks into the yard.
 The stories about his parents are famous here, and everybody knows they were after the core. So when a kid turns up with their
 chin and starts asking questions, word gets about.
 
-**The rival crew** were there that night too. They got to the opening too late and watched it shut. They've waited
+**Vender's crew** were there that night too. They got to the opening too late and watched it shut. They've waited
 twelve years, they've got a much bigger ship, and they know **when**. They don't know **where**, because his parents' notes were
 split up and hidden, and some of them will only make sense to somebody who grew up on his uncle's stories.
 
-So they let him do the finding. They turn up where he's just been. They buy people drinks. They aren't cruel, and they
-might even be good company, but they mean to get there first.
+So they let him do the finding. They turn up where he's just been. Vender buys people drinks and he's easy company, and he's the
+baddie (Steve, 2026-12-14): he means to get there first, and he doesn't much care who it costs.
 
 ## What he stands to lose
 
@@ -130,7 +133,7 @@ in front of you. Whether you can go down again before the moons line up next is 
 - Uncle: "And then they flew off into the sunset! That's the end. It's a good end. Don't you like it?"
 - Old Tam: "I said it was a story for babies. Your mother said so was flying."
 - Doctor Sen: "The moons pull on the clouds a bit. That's all it is. I've told your mother the same."
-- Rival: "You've got his chin. I liked him. I'd still have beaten him down there."
+- Vender: "You've got his chin. I liked him. I'd still have beaten him down there."
 - Grandma: "I've been everywhere there is to go. I wasn't ever going back there."
 - Grandma: "I said I'd never come back to this planet. Well. Here I am."
 
@@ -152,4 +155,4 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 1. **Is this the story?**
 2. **Is the colonists' part right?** I've kept it to a few lines: they lived in orbit, came down, built the cities and named the
    moons, and nobody knows where the tale started.
-3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
+3. **Are his parents alive down there?** Settled by Steve, 2026-12-14: yes.

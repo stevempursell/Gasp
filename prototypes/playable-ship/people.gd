@@ -12,7 +12,7 @@ const PEOPLE: Dictionary[String, Dictionary] = {
 	"josie": {"name": "Josie Tuck", "says": "Josie", "job": "The Watchtower", "thing": "Her unfinished chart",
 		"about": "Josie watches the sky from the top of the tallest tower and talks to every ship that's out in it. She has a telescope, a radio and a chart she's drawn herself. She's cheerful about storms and cross about smudges. The bottom of the chart is still blank because nobody can see that far down. She'd love you to tell her what's there.",
 		"good": "Reading weather, and getting ships home", "bad": "Sending somebody the wrong way"},
-	"elias": {"name": "Elias Thorne", "says": "Elias", "job": "Chief Engineer", "thing": "His claw, the Iron Finch",
+	"elias": {"name": "Elias Scrubbar", "says": "Elias", "job": "Chief Engineer", "thing": "His claw, the Iron Finch",
 		"about": "Elias keeps the heat running under the city. Before that he spent years taking wrecks apart, until lightning came down on his own ship and he decided to work indoors. He doesn't say much, and most of what he does say is about valves. He won't take money for a full tank, because he's seen what happens to people who tried to save on one.",
 		"good": "Tinkering, gas and heat, grabbing hooks", "bad": "Lightning, and hulls that creak"},
 	"marlow": {"name": "Harbourmaster Marlow", "says": "Marlow", "job": "Mission Office", "thing": "His ledger",

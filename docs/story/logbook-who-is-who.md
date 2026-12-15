@@ -54,7 +54,7 @@ size.
 
 1. **Josie Tuck.** She talks more than anybody, and she's the face in Steve's HUD picture. Red hair, goggles up, cream jacket
 2. **Greta Hobb.** First person you meet. Start from person_12
-3. **Elias Thorne.** Start from Steve's card. He needs a little standing figure as well, because nobody in the street fits
+3. **Elias Scrubbar.** Start from Steve's card. He needs a little standing figure as well, because nobody in the street fits
 4. **Marlow.** Start from person_0
 5. **Pell.** No picture to start from, so he needs a portrait and later a standing figure
 6. **Odile.** Start from person_3

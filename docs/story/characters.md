@@ -9,7 +9,7 @@ how the cards work in the logbook is in [logbook-who-is-who.md](logbook-who-is-w
 the end of this page.
 
 There are nine people and one robot. Six were already in the game with a name, one was there without a name (the
-shipwright), one comes from Steve's character card (Elias Thorne), and one comes from Steve's HUD picture (the Navigator, who now runs the Watchtower).
+shipwright), one comes from Steve's character card (Elias Scrubbar), and one comes from Steve's HUD picture (the Navigator, who now runs the Watchtower).
 Everybody is there because they do a job the player needs done.
 
 Two words used below: **already in the game** means the code says so today, and I've kept it. **Made up here** means I
@@ -21,7 +21,7 @@ and the game fills it in.
 |---|---|---|---|
 | Greta Hobb | Shipwright | Her yard, and at the gangway when you start | Cutting rooms, crates, building, balloons, mending, the debt |
 | Josie Tuck | The Watchtower | Over the radio, from the tallest tower | Everything you meet in the sky |
-| Elias Thorne | Chief engineer | The Flue station | Filling up, where heat comes from, lightning |
+| Elias Scrubbar | Chief engineer | The Flue station | Filling up, where heat comes from, lightning |
 | Marlow | Harbourmaster | The mission office | Jobs and getting paid |
 | Pell | Chandler | His shop | Selling things, ember gas |
 | Odile | Cook | The Kettle | That some people pay more than others |
@@ -147,7 +147,7 @@ she only needs the portrait.
 
 ---
 
-## Elias Thorne, chief engineer
+## Elias Scrubbar, chief engineer
 
 **Already in the game:** the Flue station, which fills your tanks for nothing, and an unnamed engineer who stands there.
 **From Steve's card:** his face and clothes, few words, happiest in his engine room, knows gas and clockwork, used to do
@@ -190,7 +190,7 @@ chest plate. The young engineer who stands there now (person_2) can be his appre
 
 **Card**
 
-> **Elias Thorne**
+> **Elias Scrubbar**
 > Chief Engineer
 >
 > Elias keeps the heat running under the city. Before that he spent years taking wrecks apart, until lightning
@@ -484,9 +484,7 @@ ever want a tenth character, the lamplighter's the one I'd pick, because he has 
 ## For Steve to decide
 
 1. **Does the Navigator fly with you?** Settled by Steve, 2026-12-13: no. She runs the Watchtower and talks to you over the radio.
-2. **Is Elias the man at the Flue station, and does he keep his name?** I'd put him there for the reasons above. I'd also
-   think about changing the surname, because "Elias Thorne" is a name AI tools hand out very often and players may have seen it
-   before. "Elias Budd" would do, and the lines only ever say "Elias", so nothing else changes.
+2. **Is Elias the man at the Flue station, and does he keep his name?** Settled by Steve, 2026-12-14: he's Elias Scrubbar.
 3. **Is the shipwright Greta Hobb?** She's the one person you deal with all game and she has no name yet. If you like the name,
    the other thing to agree is the swap: the woman with the wrench goes to the yard and the man who's there now joins her crew.
 4. **How much talking in the air is right?** I've written it so each thing's explained once, with at least 45 seconds between
