@@ -264,7 +264,7 @@ static func add_job_place(job: Dictionary) -> int:
 	var p: Dictionary = {"id": next_id, "job": String(job["key"]), "name": String(w["name"]),
 		"at": Vector2(float(w["at"][0]), float(w["at"][1])), "kind": WRECK, "salvage": salvage, "key": key, "gives": gives,
 		"finds": {}, "found": String(w["found"]), "log": String(w["log"]), "plans": int(job.get("plans", 0)),
-		"left": range(salvage.size())}
+		"left": range(salvage.size()), "deep": bool(w.get("deep", false)), "forced": []}
 	next_id += 1
 	live.append(p)
 	target = int(p["id"])

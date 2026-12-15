@@ -127,7 +127,9 @@ slow. But you can look up at any time and see how close they are.
   nearly there.
 - **Steve's rule for missions (2026-12-15):** each one teaches something by fixing or building, and pays more than the parts
   cost (or the parts come with it). Mission 2 now ends with Tam draining your tank, so you learn what running dry does.
-  Still to build: mission 6 as a climb through the Bramble's shut rooms and ladders against your mask's air.
+  Mission 6 is now a climb: the Bramble is three decks deep with ladders at alternate ends and two stuck doors on each
+  deck (hold the mend key to force one), and the tin box is in the map room at the bottom, all on your mask. Doors you
+  force stay open if you black out and have to go again.
 - **The two moons** are in the clear sky. They come nearer with each of these six missions, and on the night they line up.
 - **Still to build:** the night itself (the opening, the shaft, the core, the Horizon, the climb out, and Vender), and Artimus and
   Gesta.

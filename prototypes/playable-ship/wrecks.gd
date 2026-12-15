@@ -54,7 +54,55 @@ static func _last(p: Dictionary) -> float:
 	return far
 
 
+# --- Deep wrecks: decks of rooms one under another, that you climb right down through ---
+
+## How many rooms across and how many decks down a deep wreck is.
+const DEEP_WIDE := 5
+const DEEP_ROWS := 3
+## How tall each of her decks is.
+const DECK_HIGH := View.CELL.y * SCALE
+## The rooms on each deck of a deep wreck, top first. The bottom one ends in the map room.
+const DEEP_ROOMS: Array[Array] = [
+	["cargo_d", "cargo_c", "boiler_d", "cargo_d", "storm_d"],
+	["tank_d", "cargo_d", "cargo_c", "forge_d", "cargo_d"],
+	["cargo_c", "boiler_c", "cargo_d", "sonar_d", "map_c"],
+]
+## On each deck, the walls between rooms where a door's stuck shut, counted from her first room.
+const DEEP_DOORS: Array[Array] = [[2, 4], [1, 3], [2, 4]]
+
+
+## Whether you go right down into her rather than only along her deck.
+static func deep(p: Dictionary) -> bool:
+	return p.get("deep", false)
+
+
+## The floor of one of her decks below, from her middle: 0 is the first one down.
+static func floor_of(row: int) -> float:
+	return FLOOR_BELOW + row * DECK_HIGH
+
+
+## Where the ladder down onto each deck is, from her middle. They're at alternate ends, so you cross every deck.
+static func deep_ladder_x(row: int) -> float:
+	return START + ROOM * (0.35 if row % 2 == 0 else DEEP_WIDE - 0.35)
+
+
+## Her stuck doors: "x" from her middle and "row".
+static func deep_doors() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: int in DEEP_ROWS:
+		for k: int in DEEP_DOORS[row]:
+			out.append({"x": START + k * ROOM, "row": row})
+	return out
+
+
 static func layout(p: Dictionary) -> Design:
+	if deep(p):
+		var dd := Design.new()
+		dd.balloons.clear()
+		for row: int in DEEP_ROWS:
+			for col: int in DEEP_WIDE:
+				dd.rooms[Vector2i(col, row)] = DEEP_ROOMS[row][col]
+		return dd
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(String(p["name"])) + int(p.get("id", 0)) * 7919
 	var d := Design.new()

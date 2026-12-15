@@ -8199,6 +8199,44 @@ func east_to(x: float, h: float, limit: float = 600.0) -> bool:
 	return false
 
 
+## Mission six on its own: tied up to the Bramble, down through her three decks for the tin box and back up.
+func _demo_bramble() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	await wait(1.5)
+	var f: Flight = game.flight
+	Jobs.take(f, "first_piece")
+	game._job_taken("first_piece")
+	var p: Dictionary = World.place_for_job("first_piece")
+	say(not p.is_empty() and preload("res://wrecks.gd").deep(p), "the Bramble's a deep wreck")
+	game._on_city("fuel")
+	await _away()
+	say(await _fly_out(), "flew out to the Bramble")
+	say(await _dock_wreck(), "tied up to the Bramble")
+	game.zoom_fixed = 1.2
+	await wait(1.0)
+	await shot("bramble_tied")
+	say(Ship.extra_ladders.size() == 2 and game.hands.stuck_doors.size() == 6, "three ladders down and six stuck doors (%d, %d)" % [Ship.extra_ladders.size() + 1, game.hands.stuck_doors.size()])
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if c.tag == "job:first_piece":
+			box = c
+	say(box != null and Ship.in_wreck(box.position), "the tin box is down inside her (%s)" % [box.position.round() if box != null else "none"])
+	if box == null:
+		return
+	var began: float = _time
+	say(await deep_fetch(box), "brought the tin box up (%.0fs, %.0f%% of the mask left)" % [_time - began, game.player.air * 100.0])
+	await shot("bramble_up")
+	say(await carry_crate(box, Ship.DECK_LEFT + 60.0), "and carried it aboard")
+
+
 ## Tries the far, high call on its own, from a full tank at the city.
 func _demo_far() -> void:
 	game.city_in_checks = true
@@ -9638,6 +9676,12 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 	for c: Crate in game.crates:
 		if c.tag == "job:" + key:
 			box = c
+	if box != null and preload("res://wrecks.gd").deep(World.place()):
+		if f.air_tank < f.air_holds() * 0.5:
+			# Scooping oxygen out of the pale patches is flown in the air check. Here she's topped up as if she had.
+			note("oxygen tank at %.0f of %.0f after the flight out, so topped up as if scooped" % [f.air_tank, f.air_holds()])
+			f.air_tank = f.air_holds()
+		say(await deep_fetch(box), "went right down through her and brought %s up on your mask (%.0f%% of the mask left)" % [Jobs.job(key)["crate"], game.player.air * 100.0])
 	say(box != null and await carry_crate(box, Ship.DECK_LEFT + 60.0), "carried %s back" % Jobs.job(key)["crate"])
 	await put_down()
 	if Jobs.job(key).get("proof", {}).has("sold"):
@@ -9662,6 +9706,98 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 	await tap("grab")
 	await wait(0.4)
 	note("\"%s\" took %.0fs" % [Jobs.job(key)["title"], _time - began])
+
+
+## Down through a deep wreck to a crate on one of her lower decks, the way a player does: down each ladder, along
+## each deck forcing the stuck doors, then back up every ladder with the crate over your head.
+func deep_fetch(box: Crate) -> bool:
+	for attempt: int in 3:
+		if game.player.air < 0.97:
+			await _fill_mask()
+		if await _deep_try(box):
+			return true
+		note("blacked out or lost it on go %d, so back aboard and again (doors forced: %s)" % [attempt + 1, World.place().get("forced", [])])
+		await wait(3.0)
+	return false
+
+
+## Stands somewhere with good air aboard until the mask's full again.
+func _fill_mask() -> void:
+	var best: Rect2 = Ship.INDOORS[0]
+	for r: Rect2 in Ship.INDOORS:
+		if absf(r.end.y) < absf(best.end.y):
+			best = r
+	await get_to(Vector2(best.get_center().x, best.end.y))
+	await until(func() -> bool: return game.player.air > 0.97, 40.0)
+	note("mask topped up aboard (%.0f%%)" % (game.player.air * 100.0))
+
+
+func _deep_try(box: Crate) -> bool:
+	var began: float = _time
+	var downs: Array[Vector3] = [Ship.extra_ladder]
+	downs.append_array(Ship.extra_ladders)
+	var forced: int = 0
+	# Down only as far as the deck the box is on: after a blackout it may be lying part way up.
+	var deepest: int = -1
+	for row: int in downs.size():
+		if box.position.y > downs[row].y + 4.0:
+			deepest = row
+	for row: int in deepest + 1:
+		if row == 0:
+			if not await climb(Ship.LADDERS.find(downs[row]), false):
+				return false
+		elif not await _down_ladder(downs[row]):
+			return false
+		var along: float = downs[row + 1].x if row < deepest else box.position.x - signf(box.position.x - float(game.player.position.x)) * 40.0
+		forced += await _through_doors(along)
+	note("down to the box with %d doors forced (%.0fs, %.0f%% of the mask left)" % [forced, _time - began, game.player.air * 100.0])
+	await shot("deep_bottom")
+	if not await pick_up(box):
+		return false
+	for row: int in range(deepest, -1, -1):
+		var l: Vector3 = downs[row]
+		await run_to(l.x, 5.0)
+		press("up", true)
+		await until(func() -> bool: return game.player.feet().y < l.y + 6.0 and game.player.ladder < 0 and game.player.grounded, 5.0)
+		press("up", false)
+		await wait(0.2)
+		if game.player.held != box:
+			note("dropped it on the way up from deck %d (at %s)" % [row, game.player.position.round()])
+			return false
+	note("back up on her deck (%.0fs, %.0f%% of the mask left)" % [_time - began, game.player.air * 100.0])
+	return not Ship.in_wreck(box.position)
+
+
+## Down one of a deep wreck's inner ladders, from the deck you're on to the one below.
+func _down_ladder(l: Vector3) -> bool:
+	for attempt: int in 3:
+		await run_to(l.x, 4.0)
+		if absf(float(game.player.position.x) - l.x) > T.LADDER_CATCH - 2.0:
+			await _face(l.x)
+		press("down", true)
+		await until(func() -> bool: return absf(float(game.player.feet().y) - l.z) < 10.0 and game.player.ladder < 0 and game.player.grounded, 4.0)
+		press("down", false)
+		await wait(0.2)
+		if absf(float(game.player.feet().y) - l.z) < 10.0:
+			return true
+	note("couldn't get down the ladder at %.0f (at %s)" % [l.x, game.player.position.round()])
+	return false
+
+
+## Along a deck to x, forcing any stuck door in the way with the mend key. Gives back how many it forced.
+func _through_doors(x: float) -> int:
+	var forced: int = 0
+	for attempt: int in 5:
+		await run_to(x, 4.0)
+		if absf(float(game.player.position.x) - x) < 8.0:
+			return forced
+		if not game.hands.mend_spot().has("door"):
+			continue
+		hold("mend", true)
+		await until(func() -> bool: return not game.hands.mend_spot().has("door"), 6.0)
+		hold("mend", false)
+		forced += 1
+	return forced
 
 
 ## Hands in one of the story's jobs at the board, the way a player does.

@@ -262,6 +262,7 @@ const HANG_ON := 7000.0         # How hard you hang on to whatever you've grabbe
 const REACH := 34.0             # How close you need to be to a crate.
 const GRAB_EARLY := 0.25        # Press grab this early, and you'll still grab what you're running to.
 const CLIMB_CARRY := 99.0       # Any crate you can carry goes up and down ladders over your head, now there is no hook to lift the heavy ones.
+const FORCE_TIME := 2.5          # Hold the mend key at a stuck door on a deep wreck this long to force it open.
 const MEND_TIME := 1.6		   # Hold the mend key by a break this long to fix it.
 const UNPACK_TIME := 0.6        # Hold the use key on a crate this long to unpack it into the stores.
 # --- One use key (version 6) ---

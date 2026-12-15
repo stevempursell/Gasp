@@ -546,6 +546,7 @@ func restart() -> void:
 		_at_raft())
 	hands.grapple.connect(_grapple)
 	hands.mended_outside.connect(_on_mended_outside)
+	hands.door_forced.connect(_on_door_forced)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
 	hands.grapple_city.connect(_grapple_city)
@@ -566,6 +567,7 @@ func restart() -> void:
 		_wreck = WreckDeck.new()
 		add_child(_wreck)
 	_wreck.set_docked(false)
+	hands.stuck_doors.clear()
 	_wreck.visible = false
 	at_city = false
 	if _city == null:
@@ -1519,7 +1521,7 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 	var want: Vector2 = Vector2(Ship.VIEW_REST.x + at.x * T.LOOK_AHEAD, Ship.VIEW_REST.y).lerp(Vector2(at.x, at.y - 50.0), close)
 	if on_wreck():
 		# Down inside her, the view comes down with you, so what's said on screen isn't over the room you're in.
-		want = Vector2(at.x - 60.0, 100.0 if Ship.in_wreck(player.position) else -90.0)
+		want = Vector2(at.x - 60.0, maxf(100.0, at.y) if Ship.in_wreck(player.position) else -90.0)
 	elif at_wheel or choice != "":
 		want = Vector2(flight.speed / T.FULL_SPEED * 520.0, -110.0 - flight.climb_speed * 32.0 + 160.0 * flight.scoop_out)
 	elif hands.is_holding("winch"):
@@ -1724,6 +1726,8 @@ func _update_prompts() -> void:
 		_tell("pipes_full", "The %s is taking heat the burners want. Shut its valve when we need to climb fast." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"), 9.0)
 	hud.goal_ready = hud.goal_line != "" and grow_missing() == ""
 	var spot: Dictionary = hands.mend_spot()
+	if spot.has("door"):
+		_tell("stuck_door", "Her doors have swollen shut in the damp. Hold %s by one to force it open." % hud.word_for("mend"), 7.0)
 	if not spot.is_empty() and choice == "" and not hud.is_menu_open():
 		hud.mend_item = {"point": _screen(spot["at"]), "fill": hands.mend_fill, "ready": spot["ready"], "needs": spot["needs"], "count": spot["count"]}
 	var t: Hands.Thing = hands.pressing if hands.pressing != null else hands.target
@@ -2004,6 +2008,7 @@ func grow() -> bool:
 	grappled = false
 	docked = false
 	_wreck.set_docked(false)
+	hands.stuck_doors.clear()
 	_wreck.visible = false
 	winch.salvage_left.clear()
 	_rebuild_as(to, "You salvaged enough of that wreck to turn your ship into something new.")
@@ -2147,6 +2152,12 @@ func _step_dock(dt: float) -> void:
 		flight.lean_v = 0.0
 
 
+## A stuck door on a deep wreck's been forced open.
+func _on_door_forced(i: int) -> void:
+	_wreck.force(i)
+	_bump(0.12)
+
+
 ## How much was aboard when you tied up to the wreck you're beside.
 var _had_aboard: float = 0.0
 
@@ -2159,11 +2170,16 @@ func _dock() -> void:
 	_wreck.place = World.place() if World.open else {}
 	_wreck.position = Ship.DOCK
 	_wreck.set_docked(true)
+	hands.stuck_doors = _wreck.shut_doors()
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, Ship.DOCK.x + _wreck.deck_right() - Ship.DECK_RIGHT + 10.0, 930.0)
 	var below: Dictionary = _wreck.Wrecks.below(World.place()) if World.open else {}
 	for i: int in winch.salvage_left.duplicate():
 		var c: Crate = _add_crate(Winch.salvage_kind(i), Ship.DOCK + Vector2(World.salvage()[i][1], -14.0))
 		c.tag = _tag_for(i)
+		var row: Array = World.salvage()[i]
+		if World.open and _wreck.Wrecks.deep(World.place()) and row.size() == 3:
+			# On a deep wreck, some of it's down on one of her decks below.
+			c.position.y += _wreck.Wrecks.floor_of(int(row[2])) - _wreck.Wrecks.FLOOR
 		if below.get("i", -1) == i:
 			# It's one of her rooms until it's cut out, and then it's a crate standing in the empty bay.
 			c.position += Vector2(float(below["x"]) - float(World.salvage()[i][1]), _wreck.Wrecks.FLOOR_BELOW - _wreck.Wrecks.FLOOR)
@@ -2511,6 +2527,7 @@ func _cast_off(forced: bool = false) -> void:
 		player.leave_ladder()
 		player.in_hold = false
 	_wreck.set_docked(false)
+	hands.stuck_doors.clear()
 	_wreck.visible = false
 	_view.hide_wreck = false
 	flight.set_speed = 0.0

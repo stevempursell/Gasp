@@ -445,6 +445,10 @@ func _find_target() -> void:
 var outside_mend: Vector2 = Vector2.INF
 var outside_stand: Vector2 = Vector2.INF
 signal mended_outside
+## The stuck doors on a deep wreck you're tied to, by number, and where the middle of each is. Forcing one open
+## needs nothing but time, and says so through door_forced.
+var stuck_doors: Dictionary[int, Vector2] = {}
+signal door_forced(i: int)
 
 
 ## How far through a mend you are, from 0 to 1, or -1 when you're not mending.
@@ -473,10 +477,14 @@ func mend_spot() -> Dictionary:
 				found.append({"id": "piece%d" % piece.get_instance_id(), "piece": piece, "at": mid, "needs": "pipe", "count": 1, "gap": gap})
 	if outside_mend != Vector2.INF and near(outside_stand, 110.0):
 		found.append({"id": "outside", "outside": true, "at": outside_mend, "needs": "part", "count": 1, "gap": absf(outside_stand.x - player.position.x)})
+	for i: int in stuck_doors:
+		var d: Vector2 = stuck_doors[i]
+		if absf(d.x - player.position.x) < 46.0 and absf(d.y + 40.0 - player.feet().y) < 24.0:
+			found.append({"id": "door%d" % i, "door": i, "at": d, "needs": "", "count": 0, "gap": absf(d.x - player.position.x)})
 	# The nearest one you have the spare for. Something you can't mend yet never stands in the way of something you can.
 	var best: Dictionary = {}
 	for s: Dictionary in found:
-		s["ready"] = flight.stores.has(s["needs"], s["count"])
+		s["ready"] = s["needs"] == "" or flight.stores.has(s["needs"], s["count"])
 		if best.is_empty() or (s["ready"] and not best["ready"]) or (s["ready"] == best["ready"] and float(s["gap"]) < float(best["gap"])):
 			best = s
 	return best
@@ -505,11 +513,17 @@ func _step_mend(dt: float, down: bool) -> void:
 		return
 	if absf((spot["at"] as Vector2).x - player.position.x) > 4.0:
 		player.facing = signf((spot["at"] as Vector2).x - player.position.x)
+	var takes: float = T.FORCE_TIME if spot.has("door") else T.MEND_TIME
 	_mend_time += dt
-	mend_fill = clampf(_mend_time / T.MEND_TIME, 0.0, 1.0)
+	mend_fill = clampf(_mend_time / takes, 0.0, 1.0)
 	_click()
-	if _mend_time >= T.MEND_TIME:
-		if spot.has("piece"):
+	if _mend_time >= takes:
+		if spot.has("door"):
+			var i: int = int(spot["door"])
+			stuck_doors.erase(i)
+			sounds.play("thump", 0.6, 0.75)
+			door_forced.emit(i)
+		elif spot.has("piece"):
 			_mend_piece(spot["piece"])
 		elif spot.has("outside"):
 			flight.stores.take("part")

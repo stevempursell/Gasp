@@ -74,6 +74,9 @@ func set_docked(on: bool) -> void:
 		return
 	var left: float = Ship.DECK_RIGHT - 4.0 - position.x
 	var right: float = deck_right()
+	if not place.is_empty() and Wrecks.deep(place):
+		_build_deep(left, right)
+		return
 	var down: Dictionary = {} if place.is_empty() else Wrecks.below(place)
 	if down.is_empty():
 		_solid(Rect2(left, -14.0, right - left, 16.0), Ship.L_WALL)
@@ -88,6 +91,70 @@ func set_docked(on: bool) -> void:
 	for side: float in [rooms.position.x - 10.0, rooms.end.x - 2.0]:
 		_solid(Rect2(side, rooms.position.y, 12.0, rooms.size.y), Ship.L_WALL)
 	Ship.open_below(Rect2(rooms.position + position, rooms.size), Vector3(x + position.x, 0.0, rooms.end.y + position.y))
+
+
+## A deep wreck: her deck, then a floor under each deck of rooms with a hole where the next ladder goes down, walls at
+## her ends, and a stuck door wherever one hasn't been forced yet.
+func _build_deep(left: float, right: float) -> void:
+	var tops: Array[float] = [-14.0]
+	for row: int in Wrecks.DEEP_ROWS:
+		tops.append(Wrecks.floor_of(row))
+	var ladders: Array[Vector3] = []
+	for line: int in tops.size():
+		var y: float = tops[line]
+		var from: float = left if line == 0 else Wrecks.START
+		var to: float = right if line == 0 else Wrecks.START + Wrecks.ROOM * Wrecks.DEEP_WIDE
+		if line < Wrecks.DEEP_ROWS:
+			var x: float = Wrecks.deep_ladder_x(line)
+			_solid(Rect2(from, y, x - 17.0 - from, 16.0), Ship.L_WALL)
+			_solid(Rect2(x - 19.0, y, 38.0, 8.0), Ship.L_PLANK | Ship.L_GRATING)
+			_solid(Rect2(x + 17.0, y, to - x - 17.0, 16.0), Ship.L_WALL)
+			ladders.append(Vector3(x + position.x, y + position.y, tops[line + 1] + position.y))
+		else:
+			_solid(Rect2(from, y, to - from, 16.0), Ship.L_WALL)
+	var rooms: Rect2 = Rect2(Wrecks.START, 2.0, Wrecks.ROOM * Wrecks.DEEP_WIDE, tops[-1] - 2.0)
+	for side: float in [rooms.position.x - 10.0, rooms.end.x - 2.0]:
+		_solid(Rect2(side, rooms.position.y, 12.0, rooms.size.y), Ship.L_WALL)
+	_door_bodies.clear()
+	var doors: Array[Dictionary] = Wrecks.deep_doors()
+	for i: int in doors.size():
+		if i in place.get("forced", []):
+			continue
+		var d: Dictionary = doors[i]
+		var floor_y: float = Wrecks.floor_of(int(d["row"]))
+		_solid(Rect2(float(d["x"]) - 6.0, floor_y - Wrecks.DECK_HIGH + 16.0, 12.0, Wrecks.DECK_HIGH - 16.0), Ship.L_WALL)
+		_door_bodies[i] = _floors[-1]
+	# The deck's ladder top is level with your own deck; the rest are where each floor is.
+	ladders[0].y = 0.0
+	var first: Vector3 = ladders.pop_front()
+	Ship.open_below(Rect2(rooms.position + position, rooms.size), first, ladders)
+
+
+## The stuck doors still shut, by number, and their bodies.
+var _door_bodies: Dictionary[int, StaticBody2D] = {}
+
+
+## Where each stuck door that's still shut is, for the hands: number to the middle of the door, on the ship.
+func shut_doors() -> Dictionary[int, Vector2]:
+	var out: Dictionary[int, Vector2] = {}
+	var doors: Array[Dictionary] = Wrecks.deep_doors()
+	for i: int in _door_bodies:
+		out[i] = position + Vector2(float(doors[i]["x"]), Wrecks.floor_of(int(doors[i]["row"])) - 40.0)
+	return out
+
+
+## You've forced a door: it swings open and stays open, even if you have to come back for another go.
+func force(i: int) -> void:
+	if not _door_bodies.has(i):
+		return
+	var b: StaticBody2D = _door_bodies[i]
+	_door_bodies.erase(i)
+	_floors.erase(b)
+	b.queue_free()
+	if not place.has("forced"):
+		place["forced"] = []
+	(place["forced"] as Array).append(i)
+	queue_redraw()
 
 
 func _solid(r: Rect2, layer: int) -> void:
@@ -123,6 +190,8 @@ func _draw() -> void:
 		draw_texture_rect(_island, ISLAND_PICTURE, false)
 	elif _view == null and _picture != null:
 		draw_texture_rect(_picture, PICTURE, false)
+	if not place.is_empty() and Wrecks.deep(place) and not island:
+		_draw_deep()
 	if not docked:
 		return
 	# The gangplank: boards from the ship's bow to the wreck's deck, with a rope rail.
@@ -145,3 +214,29 @@ func _draw() -> void:
 		rail.append(Vector2(lerpf(a.x + 6.0, b.x - 6.0, q2), -47.0 + 12.0 * sin(q2 * PI) + sin(_t * 1.3 + q2 * 4.0) * 1.2))
 	draw_polyline(rail, Color("2a1d22"), 4.0)
 	draw_polyline(rail, Color("b89a6a"), 2.0)
+
+
+## A deep wreck's ladders, one down from each deck, and her doors: shut, or hanging open where you forced them.
+func _draw_deep() -> void:
+	const View := preload("res://ship_view.gd")
+	var ladder: Texture2D = View.part_picture("ladder")
+	var shut: Texture2D = View.part_picture("door_shut")
+	var forced: Texture2D = View.part_picture("door_forced")
+	var top: float = -14.0
+	for row: int in Wrecks.DEEP_ROWS:
+		var x: float = Wrecks.deep_ladder_x(row)
+		var from: float = top - (34.0 if row == 0 else 4.0)
+		draw_texture_rect(ladder, Rect2(x - 11.0, from, 22.0, Wrecks.floor_of(row) - from), false)
+		top = Wrecks.floor_of(row)
+	var doors: Array[Dictionary] = Wrecks.deep_doors()
+	var open: Array = place.get("forced", [])
+	for i: int in doors.size():
+		var x2: float = float(doors[i]["x"])
+		var floor_y: float = Wrecks.floor_of(int(doors[i]["row"]))
+		var high: float = Wrecks.DECK_HIGH - 18.0
+		if i in open:
+			var w: float = forced.get_width() * high / forced.get_height()
+			draw_texture_rect(forced, Rect2(x2 - w * 0.3, floor_y - high, w, high), false)
+		else:
+			var w2: float = shut.get_width() * high / shut.get_height()
+			draw_texture_rect(shut, Rect2(x2 - w2 * 0.5, floor_y - high, w2, high), false)

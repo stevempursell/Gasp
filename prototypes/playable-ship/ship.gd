@@ -518,16 +518,22 @@ static var extra_deck: Rect2 = Rect2()
 ## The rooms you can go down into on her, and the ladder down to them. The ladder's in LADDERS too while she's alongside.
 static var extra_hold: Rect2 = Rect2()
 static var extra_ladder: Vector3 = Vector3.ZERO
+## On a deep wreck, the ladders from each of her decks down to the next.
+static var extra_ladders: Array[Vector3] = []
 
 
 ## Opens the way below on a wreck, or shuts it again with no rect.
-static func open_below(rooms: Rect2 = Rect2(), ladder: Vector3 = Vector3.ZERO) -> void:
+static func open_below(rooms: Rect2 = Rect2(), ladder: Vector3 = Vector3.ZERO, deeper: Array[Vector3] = []) -> void:
 	if extra_hold.has_area():
 		LADDERS.erase(extra_ladder)
+		for l: Vector3 in extra_ladders:
+			LADDERS.erase(l)
 	extra_hold = rooms
 	extra_ladder = ladder
+	extra_ladders = deeper.duplicate()
 	if rooms.has_area():
 		LADDERS.append(ladder)
+		LADDERS.append_array(deeper)
 
 
 ## Whether something's down inside the wreck alongside.
