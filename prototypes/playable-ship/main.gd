@@ -801,7 +801,9 @@ func _step_radio() -> void:
 	# Fig calls once you're well away from the city, after each turn in the story.
 	if _told.has("ev_away") and not at_city and not docked and _raft < 0 and hud.dialogue.is_empty():
 		if Jobs.state(flight, "notebook") == Jobs.DONE:
-			start_talk("fig_sums")
+			# Josie's checked their sums by the time you're out again, and Fig hears about it after.
+			if not start_talk("josie_sums") and _told.has("talk_josie_sums") and _talk_gap <= TALK_GAP - 20.0:
+				start_talk("fig_sums")
 		elif Jobs.state(flight, "tams_keel") == Jobs.DONE:
 			start_talk("fig_hello")
 
@@ -837,9 +839,15 @@ func _raft_job() -> String:
 	return ""
 
 
+## What a raft's job wants handed over, in a word: "heat", or "scrap" for Tam's keel.
+func _gives(key: String) -> String:
+	var give: Dictionary = Jobs.job(key).get("give", {})
+	return "heat" if give.is_empty() or give.has("heat") else String(Jobs.WORDS[give.keys()[0]])
+
+
 func _raft_word() -> String:
 	if _raft_job() != "":
-		return "Pass them the %s" % Jobs.job(_raft_job()).get("carry", "heat")
+		return "Pass them the %s" % Jobs.job(_raft_job()).get("carry", _gives(_raft_job()))
 	return "Trade with %s" % OpenSky.RAFTS[_raft]["folk"]
 
 
@@ -2399,9 +2407,7 @@ func _on_city(key: String) -> void:
 func _on_jobs_closed() -> void:
 	if not at_city or not docked:
 		return
-	if Jobs.state(flight, "notebook") == Jobs.DONE:
-		start_talk("josie_sums")
-	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
+	if Jobs.state(flight, "second_piece") == Jobs.DONE:
 		start_talk("marlow_vender")
 	elif Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
 		start_talk("marlow_paid")
@@ -3346,7 +3352,9 @@ func _sky_objective() -> String:
 		return is_now + " Follow the beacon to the Long Table and stop beside them."
 	if World.target < 0 and _raft_job() != "":
 		var need: String = Jobs.missing(flight, _raft_job())
-		return "Pass them the heat from the bow." if need == "" else "You need %s. Dive for some and come back." % need
+		if need == "":
+			return "Pass them the %s from the bow." % _gives(_raft_job())
+		return "You need %s. Dive for some and come back." % need if _gives(_raft_job()) == "heat" else "You need %s." % need
 	if World.target < 0:
 		# They want some of it, so there has to be enough for them on top of getting there.
 		var wants: float = float((Jobs.job(_job_for_raft()).get("give", {}) as Dictionary).get("heat", 0.0))

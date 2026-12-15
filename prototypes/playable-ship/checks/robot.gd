@@ -9296,6 +9296,7 @@ func _story_check() -> void:
 	say(await _stop_beside(World.at()), "stopped beside the raft (%.0fs)" % (_time - began))
 	await put_down()
 	await hear("tam_gesta")
+	say(game._sky_objective().contains("scrap"), "the bow's for the scrap (%s)" % game._sky_objective())
 	await _read_out()
 	var money: int = f.money
 	var scrap: int = f.stores.count["scrap"]
@@ -9331,11 +9332,13 @@ func _story_check() -> void:
 	# Eight: their notebook, and Josie's sums.
 	f.standing += 1
 	await _fetch_story("notebook", "", 90)
-	await hear("josie_sums")
-	await shot("josie_sums")
-	await _read_out()
+	say(game.hud.dialogue.is_empty(), "Josie waits until you're back aboard and out")
 	await _away()
-	await until(func() -> bool: return heard_from("fig", "tell your gran"), 30.0)
+	# Out of the city and down for some heat, the way you'd go out again.
+	await gather(0, 999.0, true, 40.0)
+	say(heard_from("josie", "Not in years"), "out in the sky, Josie tells you their sums are right")
+	await until(func() -> bool: return heard_from("fig", "tell your gran"), 90.0)
+	await shot("fig_sums")
 	say(heard_from("fig", "tell your gran"), "and Fig has to tell your gran")
 	var met: Array[String] = hud._who.met
 	say(met.has("fig") and met.has("vender") and met.has("tam"), "Fig, Vender and Tam are all in the Who's who (%s)" % [met])
