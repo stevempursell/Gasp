@@ -25,13 +25,15 @@ placeholders.
 
 **Third try, 2026-12-14.** On the second, Steve said: "I like the parable but not the plan seeking warmth. The planet is a
 falling out, and the thread is the connection the two halves share of both desiring reconciliation but neither being willing to
-concede. Also I preferred when this being a real opening was a mystery or old wives tale."
+concede. Also I preferred when this being a real opening was a mystery or old wives tale." And then: "There was one moon
+representing two soul mates intertwined."
 
 Nobody tells this to children. Old pilots say it, usually late, and usually only part of it.
 
-> At first there was one moon, and it was whole.
+> At first there was one moon. It was two of them really, wound so close together that nobody could say where one stopped and
+> the other started. Not even them.
 >
-> Then it fell out with itself. Nobody remembers what about. It was long ago and it was probably something small.
+> Then they fell out. Nobody remembers what about. It was long ago and it was probably something small.
 >
 > But the quarrel grew. It grew till it was bigger than both of them and pushed them apart, and it's still there between them.
 > That's the planet. All of it. The storm and the deep and us on top.
