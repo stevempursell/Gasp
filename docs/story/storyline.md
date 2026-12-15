@@ -36,7 +36,7 @@ placeholders.
 
 **What people make of it.**
 
-- **They count in crossings, not years.** A crossing is when the Seeker and the Solid are on opposite sides. Somebody's "two crossings
+- **They count in crossings, not years.** A crossing is when the two moons are on opposite sides. Somebody's "two crossings
   old", and a ship is "older than the last crossing". It's the only calendar the cloud seas have ever agreed on.
 - **The Watchtower** was built to watch for the crossing, long before it was used for ships. Josie's chart has the moons on it in
   old ink that she didn't put there and won't rub out.
@@ -49,7 +49,7 @@ His parents went for the tears. Everybody here knows that phrase, and nobody tel
 
 **Nobody knows, and the game doesn't say until the very end.**
 
-The moons are real, and so is the crossing. Anybody with a chart can tell you the Seeker and the Solid come to opposite sides about
+The moons are real, and so is the crossing. Anybody with a chart can tell you the two moons come to opposite sides about
 **once in twelve years**, and when one's overhead the other's under your feet. Everything else is talk.
 
 - **Most people call it an old wives' tale.** It's a story about a quarrel, and the storm doesn't open for anybody.
@@ -145,5 +145,6 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 ## For Steve to decide
 
 1. **Is this the story?**
-2. **Names:** the kid, the two moons and the planet. The Seeker and the Solid come from Steve's tale and may be enough.
+2. **Names:** the kid, the two moons and the planet. "The seeker, and the solid" in the tale is a way of describing them, not
+   their names (Steve, 2026-12-14).
 3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
