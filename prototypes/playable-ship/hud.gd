@@ -109,12 +109,21 @@ func _draw_air_tank() -> void:
 	if air_tank < 0.3:
 		col = col.lerp(Color("ff8f7a"), 0.5 + 0.5 * sin(_t * 6.0))
 	_fill_gauge(OXYGEN, air_tank, col)
+	_bar_label("Oxygen", OXYGEN)
 	if air_tank_filling:
 		draw_rect(OXYGEN.grow(-4.0), Color(Color("d8f4ff"), 0.4 + 0.4 * sin(_t * 8.0)), false, 1.5)
 	if scoop_to >= 0:
 		var dot: Vector2 = Vector2(OXYGEN.end.x + 7.0, (OXYGEN if scoop_to == 1 else _heat_bar()).get_center().y)
 		draw_circle(dot, 4.5, INK)
 		draw_circle(dot, 3.0, Color("9fe6ff") if scoop_to == 1 else AMBER)
+
+
+## A bar's name, small, at its left end inside it.
+func _bar_label(words: String, bar: Rect2) -> void:
+	var fs: int = 12
+	var at: Vector2 = Vector2(bar.position.x + bar.size.y * 1.05, _base(bar.get_center().y, fs))
+	draw_string_outline(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(INK, 0.85))
+	draw_string(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CREAM)
 
 
 ## The next ship, and what she still needs, tucked under the stores in the top corner.
@@ -692,7 +701,7 @@ func _draw_warned() -> void:
 			var beat: float = 0.5 + 0.5 * sin(_t * 9.0)
 			var col: Color = Color(1.0, 0.45, 0.3, (0.35 + 0.65 * beat) * minf(1.0, _warned[gauge]))
 			if gauge == "hull":
-				draw_arc(_hull_at(), DIAL * 0.5 + 3.0 + 2.0 * beat, 0.0, TAU, 56, col, 3.0)
+				draw_arc(_hull_at(), HULL_MEDAL * 0.5 + 3.0 + 2.0 * beat, 0.0, TAU, 56, col, 3.0)
 			else:
 				draw_rect((OXYGEN if gauge == "oxygen" else _heat_bar()).grow(1.0 + 2.0 * beat), col, false, 3.0)
 
@@ -1501,36 +1510,64 @@ func _sky_text(text: String, p: Vector2, font_size: int, color: Color, box: Rect
 const DIAL := 116.0
 
 
+## The two dials in the bottom corner are the person: the air you're breathing and your health. The ship's own
+## gauges are all in the top corner.
+const VITAL := DIAL * 0.5
+## Your health, 0 to 1. Nothing hurts you yet, so it stays full until that's built.
+var health: float = 1.0
+
+
 func _air_at() -> Vector2:
-	return Vector2(74.0, size.y - 90.0)
+	return Vector2(66.0, size.y - 66.0)
+
+
+func _health_at() -> Vector2:
+	return Vector2(178.0, size.y - 66.0)
+
+
+## The hull's medal sits where the flame used to, at the head of the ship's gauges.
+const HULL_MEDAL := 70.0
 
 
 func _hull_at() -> Vector2:
-	return Vector2(192.0, size.y - 90.0)
+	return Vector2(47.0, 45.0)
 
 
 func _draw_vitals() -> void:
-	boxes.append(Rect2(12.0, size.y - 152.0, 242.0, 144.0))
+	boxes.append(Rect2(12.0, size.y - 104.0, 232.0, 96.0))
 	var low: bool = air_shown and air < 0.3
 	var air_col: Color = Color("5cc0c4") if not low else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
-	_dial(_air_at(), air, air_col, "O₂", air_from)
+	_dial(_air_at(), air, air_col, "", air_from, VITAL, "mask")
+	var hurt: bool = health < 0.3
+	var health_col: Color = Color("c8483c") if not hurt else Color("e0705a").lerp(CREAM, 0.5 + 0.5 * sin(_t * 9.0))
+	_dial(_health_at(), health, health_col, "", "Health", VITAL, "heart")
+
+
+## The hull, as a medal at the top left: how much of her is whole.
+func _draw_hull_medal() -> void:
 	var hull_col: Color = Color("e08a35") if integrity > 0.5 else Color("d2603f").lerp(CREAM, 0.25 + 0.25 * sin(_t * 6.0))
-	_dial(_hull_at(), integrity, hull_col, "%d%%" % roundi(clampf(integrity, 0.0, 1.0) * 100.0), "Hull")
+	_dial(_hull_at(), integrity, hull_col, "%d%%" % roundi(clampf(integrity, 0.0, 1.0) * 100.0), "", HULL_MEDAL)
 
 
-func _dial(c: Vector2, full: float, col: Color, inside: String, under: String) -> void:
-	_piece("ring", c, DIAL)
+func _dial(c: Vector2, full: float, col: Color, inside: String, under: String, across: float = DIAL, icon: String = "") -> void:
+	_piece("ring", c, across)
 	var k: float = clampf(full, 0.0, 1.0)
-	var mid: float = DIAL * 0.332
-	var wide: float = DIAL * 0.076
+	var mid: float = across * 0.332
+	var wide: float = across * 0.076
 	if k > 0.005:
 		draw_arc(c, mid, -PI * 0.5, -PI * 0.5 + TAU * k, 64, col, wide)
-		draw_arc(c, mid + wide * 0.3, -PI * 0.5, -PI * 0.5 + TAU * k, 64, Color(1, 1, 1, 0.22), 2.0)
-	_centered(inside, c, 22, INK)
-	var w: float = _text_width(under, 15) + 30.0
-	var plate_box: Rect2 = Rect2(maxf(6.0, c.x - w * 0.5), c.y + DIAL * 0.5 - 8.0, w, 27.0)
+		draw_arc(c, mid + wide * 0.3, -PI * 0.5, -PI * 0.5 + TAU * k, 64, Color(1, 1, 1, 0.22), maxf(1.0, across / 58.0))
+	if icon != "":
+		_piece(icon, c, across * 0.5)
+	if inside != "":
+		_centered(inside, c, roundi(across * 0.19), INK)
+	if under == "":
+		return
+	var fs: int = 15 if across >= DIAL else 13
+	var w: float = _text_width(under, fs) + 26.0
+	var plate_box: Rect2 = Rect2(maxf(6.0, c.x - w * 0.5), c.y + across * 0.5 - 6.0, w, 24.0 if fs < 15 else 27.0)
 	_stretched("nameplate", plate_box, 40.0, 40.0)
-	_centered(under, plate_box.get_center(), 15, CREAM)
+	_centered(under, plate_box.get_center(), fs, CREAM)
 
 
 # --- The depth tube: blue is clear sky, red is deep in the storm ---
@@ -1641,10 +1678,11 @@ func _draw_fed() -> void:
 	var box: Rect2 = SUPPLIES
 	boxes.append(box)
 	_frame(box, 0.36)
-	_piece("flame_medal", Vector2(47, 45), 70.0)
+	_draw_hull_medal()
 	var gauge: Rect2 = _heat_bar()
 	var k: float = clampf(flight.tank / maxf(flight.tank_holds(), 0.001), 0.0, 1.0)
 	_fill_gauge(gauge, k, Color("e88a2c"))
+	_bar_label("Heat", gauge)
 	var bar: Rect2 = gauge.grow_individual(-gauge.size.y * 0.56, -gauge.size.y * 0.25, -gauge.size.y * 0.56, -gauge.size.y * 0.25)
 	if home_heat > 0.0:
 		# The heat she needs to get home: below it the bar goes red.

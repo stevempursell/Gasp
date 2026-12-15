@@ -8039,17 +8039,23 @@ func _firstroom_check() -> void:
 	game.open_sky = true
 	game.start_design = 0
 	game.start_mark = Marks.BUILT
-	game._rng.seed = 5
-	game.new_voyage()
-	# No wrecks passing by, or she could tie up to one of those on the way.
-	game._random_wait = 99999.0
-	await wait(1.5)
 	var f: Flight = game.flight
-	past_lessons()
-	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
-	Jobs.take(f, "first_room")
-	game.hud.job_taken.emit("first_room")
-	await wait(0.5)
+	if not _chain:
+		game._rng.seed = 5
+		game.new_voyage()
+		# No wrecks passing by, or she could tie up to one of those on the way.
+		game._random_wait = 99999.0
+		await wait(1.5)
+		f = game.flight
+		past_lessons()
+		say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
+		Jobs.take(f, "first_room")
+		game.hud.job_taken.emit("first_room")
+		await wait(0.5)
+	else:
+		# Taken on the pier by hand, so the dial's not on the barge yet.
+		game.hud.job_taken.emit("first_room")
+		await wait(0.5)
 
 	await run_to(Ship.HELM.x - 20.0, 20.0)
 	game._cast_off()
@@ -8132,6 +8138,37 @@ func _firstroom_check() -> void:
 
 func _demo_firstroom() -> void:
 	await _firstroom_check()
+
+
+## A look at the HUD in a new game: tied up at the city, then out in the open sky.
+func _demo_hudsky() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+	await wait(2.0)
+	await shot("docked")
+	game.flight.tank = game.flight.tank_holds() * 0.7
+	await run_to(Ship.HELM.x - 20.0, 20.0)
+	game._cast_off()
+	await take_wheel()
+	await _hover(70.0, 30.0)
+	await shot("flying")
+
+
+## Missions 1 to 4 from a new game, one after another, for filming: the test flight, heat for the Holloways,
+## Marlow's crate, then the hold cut from the barge and built in at the yard.
+var _chain: bool = false
+func _demo_first4() -> void:
+	_chain = true
+	await _missions_check()
+	await _firstroom_check()
+	_chain = false
 
 
 func _spot(screen: Control, what: String) -> int:
@@ -9271,6 +9308,8 @@ func _missions_check() -> void:
 	await run_to(game._city.position.x + game._city.where("greta") - 30.0, 30.0)
 	await hear("greta_cutting")
 	let_go()
+	if _chain:
+		return
 	game.talks_in_checks = false
 	game.open_sky = false
 	game.start_mark = Marks.FIRST
