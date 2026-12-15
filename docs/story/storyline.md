@@ -46,34 +46,24 @@ here know all of that, the way you know your great-grandparents' names, and it d
 Grandma's ship is the other way of living. She and his uncle never came down, and Ansel grew up the way the first colonists
 did before they gave up on it.
 
-**What people make of it.**
-
-- **They count in crossings, not years.** A crossing is when the two moons are on opposite sides. Somebody's "two crossings
-  old", and a ship is "older than the last crossing". It's the only calendar the cloud seas have ever agreed on.
-- **The Watchtower** was built to watch for the crossing, long before it was used for ships. Josie's chart has the moons on it in
-  old ink that she didn't put there and won't rub out.
-- **Nobody flies on the night of a crossing.** Lamps go out, the pier is empty and every ship's tied up.
-- **The ones who do go** are spoken of as "gone for the tears". It isn't quite saying they're dead, and that's on purpose.
-
-His parents went for the tears. Everybody here knows that phrase, and nobody tells him what it means.
-
 ## Is any of it true?
 
-**Nobody knows, and the game doesn't say until the very end.**
+**Steve, 2026-12-14:** "The Crossings idea is dropped. I'd really like the fact that these openings is a real phenomenon to be
+unexpected and deemed nearly a crackpot theory by most on Hesper."
 
-The moons are real, and so is the crossing. Anybody with a chart can tell you the two moons come to opposite sides about
-**once in twelve years**, and when one's overhead the other's under your feet. Everything else is talk.
+Everybody knows the tale. It's a story, the way any old story is, and nobody lives by it.
 
-- **Most people call it an old wives' tale.** It's a story about a quarrel, and the storm doesn't open for anybody.
-- **Doctor Sen** says the moons pull on the clouds a bit, and that's all there is to it.
-- **A few old pilots** swear the storm draws back on a crossing night. None of them saw it. They all heard it from somebody.
-- **Nobody can check,** because nobody flies on a crossing night.
-- **The ones who went for the tears** on the last one, his parents among them, never came back to say. That was twelve years ago, when he was three.
+The moons do line up now and then, about once in twelve years, and Josie can tell you when. But the idea that the storm actually
+opens when they do is **nearly a crackpot theory**.
 
-His parents believed it. That's half of why people here don't like talking about them.
+- **Almost everybody** thinks it's nonsense, the sort of thing you hear from somebody who's been down in the storm too long.
+- **Doctor Sen** has heard it more times than she can count, and it makes her tired.
+- **His parents** believed it. They worked out when the moons would next line up, and they went to be there. That's a big part
+  of why people here don't like talking about them, and why the stories Ansel grew up on leave it out.
+- **Nobody saw** what happened to them. That was twelve years ago, when he was three.
+- **The rival crew** are the only others who take it seriously.
 
-For the player it stays a maybe. Once, a long way off on a night when the moons are nearly across, the storm might seem to draw back
-for a minute. Or it might be a downdraft. There might be a diamond in the scoop afterwards, and that proves nothing either.
+For the player it stays a crackpot theory right up until it happens. Finding out it's real should come as a shock.
 
 ## His family
 
@@ -86,7 +76,7 @@ never told him so, and she's never told him about the core. He only got the good
 **His uncle** told him the good stories, and always stopped at the same place. He never believed they were gone. He's the one who
 helped him get here, and he's the voice on the radio. For the first stretch Grandma doesn't know he's come.
 
-**His parents** went for the tears. If they're alive, they've been waiting twelve years for the path to open again.
+**His parents** believed the theory and went down. If they're alive, they've been waiting twelve years for the path to open again.
 
 ## The race
 
@@ -116,8 +106,8 @@ slow. But you can look up at any time and see how close they are.
 | **2. Whose boy are you?** | After the hold | Ordinary jobs, and people who remember his parents. Old Tam tells you the tale, or part of it | They didn't retire rich like his uncle said. They went after the core, and they never came back |
 | **3. The first piece** | You find a wreck with their mark in it | Bring home a room they fitted, with a scrap of their chart inside | It only makes sense if you know his uncle's stories. It's one piece of several |
 | **4. Company** | You go after the second piece | Somebody's been there already, and they're still there | The rival crew. They know who you are, and they tell you about the night it shut |
-| **5. Maybe** | The moons are nearly across | Somebody swears they saw the storm open. Go and look | Something drew back for a minute, a long way off. Or it was a downdraft. There's a diamond in your scoop |
-| **6. Grandma** | You call home with the diamond | She hears where you are | She tells him all of it. Then she tells him to come home, and he doesn't |
+| **5. Their sums** | You find their notebook | Get it to Josie, who checks it against her chart | It says when the moons line up next, and it's soon. Everybody who hears about it laughs |
+| **6. Grandma** | You call home and tell her what you're going to do | She hears where you are | She tells him all of it. Then she tells him to come home, and he doesn't |
 | **7. Getting ready** | You've got every piece, so you know where | Build a ship that can go all the way down and lift more people back up | They might be alive. There's air down there |
 | **8. The night** | The moons line up | Race the other crew down the shaft | See below |
 
@@ -127,12 +117,12 @@ your hold. Somewhere in it there's a light, and a ship tied up that he's only ev
 **Getting out again** before the storm comes back in is the last big climb, with a full hold, two more people aboard, and the other
 crew in trouble because they took too much. You can help them or not.
 
-**Afterwards** there's a second ship in the sky over the city. Grandma came. You've been down the path and back, so nobody can call it an old wives' tale
-in front of you. Whether you can go down again before the next crossing is for later.
+**Afterwards** there's a second ship in the sky over the city. Grandma came. You've been down the path and back, so nobody can call it a crackpot theory
+in front of you. Whether you can go down again before the moons line up next is for later.
 
 ## How it sounds
 
-- Greta: "Your mother went for the tears. Didn't they ever tell you that?"
+- Greta: "Your mother had a theory about the moons. Didn't they ever tell you that?"
 - Uncle: "And then they flew off into the sunset! That's the end. It's a good end. Don't you like it?"
 - Old Tam: "I said it was a story for babies. Your mother said so was flying."
 - Doctor Sen: "The moons pull on the clouds a bit. That's all it is. I've told your mother the same."
@@ -144,11 +134,10 @@ in front of you. Whether you can go down again before the next crossing is for l
 
 - **The two moons** in the painted sky, getting nearer to opposite as the story moves. You can only ever see one of them when they're
   right across from each other.
-- The lamps out on a crossing night, counting in crossings, and the moons on Josie's chart. These are small and could go in early.
 - Portraits and lines for his uncle, Grandma, his parents and the rival crew.
 - The pieces of their chart as something you find, and a logbook page where the pieces join up.
 - The rival ship.
-- The maybe, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
+- The opening, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
   drop, so it could be built before the rest of the map grows.
 
 The four missions in the game now stay as they are. Bess's brother Will can be a small story of his own. The old voyage's
