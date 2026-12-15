@@ -18,7 +18,10 @@ trail) and **the race** (other people want the way down too). Then:
 > the planet having a parable or something by the locals. And yeah the kid was raised in the ship all around but maybe grandma
 > never wanted to come to this planet after all that happened.
 
-**Names settled by Steve, 2026-12-14:** the moons are Ilo and Maren, and the planet is Hesper.
+**Names settled by Steve, 2026-12-14:** the kid is **Ansel**, the moons are Ilo and Maren, and the planet is Hesper.
+
+**Where people came from (Steve, 2026-12-14):** "of course life couldn't have originated here. So there should still in all this
+lore be some awareness of 'when the first colonists built the sky cities, after finding orbit life too empty' or whatever." 
 
 That part is settled. **Everything below this line is a proposal**, and nothing from it is in the game.
 
@@ -34,6 +37,14 @@ That part is settled. **Everything below this line is a proposal**, and nothing 
 > storm ignites once again.
 
 **This is how it's told in the game too.** Steve's wording stays as it is, and nobody retells it in their own words.
+
+**Who tells it.** Everybody on Hesper comes from the first colonists, who lived in orbit for a long time before they came down.
+They found life up there too empty, so they built the sky cities on the heat coming up out of the storm. They named the moons, and
+the tale is theirs too. Nobody knows whether they brought it with them or made it up when they first looked down at the storm. People
+here know all of that, the way you know your great-grandparents' names, and it doesn't stop them half believing it.
+
+Grandma's ship is the other way of living. She and his uncle never came down, and Ansel grew up the way the first colonists
+did before they gave up on it.
 
 **What people make of it.**
 
@@ -146,6 +157,6 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 ## For Steve to decide
 
 1. **Is this the story?**
-2. **The kid's name.** The moons are **Ilo and Maren** and the planet is **Hesper** (Steve, 2026-12-14). He wants the kid's
-   name "unassuming but unique. A good protagonist name". Wren was turned down.
+2. **Is the colonists' part right?** I've kept it to a few lines: they lived in orbit, came down, built the cities and named the
+   moons, and nobody knows where the tale started.
 3. **Are his parents alive down there?** I'd say yes. "Some of it comes back" is the line the whole story's built on.
