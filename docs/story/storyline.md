@@ -165,7 +165,9 @@ Deep Light could be the light at the bottom, and its convoy might be people who 
 
 ## For Steve to decide
 
-1. **Is this the story?**
-2. **Is the colonists' part right?** I've kept it to a few lines: they lived in orbit, came down, built the cities and named the
-   moons, and nobody knows where the tale started.
+1. **Is this the story?** Settled by Steve, 2026-12-15: yes.
+2. **Is the colonists' part right?** Settled by Steve, 2026-12-15: yes, a few lines is the right amount.
 3. **Are his parents alive down there?** Settled by Steve, 2026-12-14: yes.
+4. **Do Nora and his parents mirror the moons?** Settled by Steve, 2026-12-15: yes. Artimus and Gesta are the ones who drifted
+   off, and Nora is the one who stayed firm. Nobody says so out loud. It's there for anybody who notices.
+5. **The robot.** Settled by Steve, 2026-12-15: Ansel got P4.RR.0T from his dad. He's aboard from the start, as he is now.
