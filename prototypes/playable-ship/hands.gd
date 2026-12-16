@@ -341,7 +341,7 @@ func action_words(t: Thing) -> String:
 		"scoop":
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
 		"line":
-			return "Throw the line"
+			return "Cast off" if grappled or docked else "Throw the line"
 		"room":
 			return String(Modules.USES.get(String(flight.rooms[int(t.menu)].get("room", "")), "Look round the room")) if Ship.BUILT != null and int(t.menu) < flight.rooms.size() else "Look round the room"
 		var k when k.begins_with("city_"):
@@ -1721,12 +1721,9 @@ func slow_enough() -> bool:
 
 ## With no crane, you throw a grappling line from the bow and haul the wreck in by hand.
 func _throw_line() -> void:
-	if docked and city_docked:
-		hud.no("You're tied up already")
-	elif docked:
-		hud.no("She's alongside already")
-	elif grappled:
-		return
+	if grappled or docked:
+		# The line that tied her up lets her go again.
+		cast_off.emit()
 	elif city_close and not wreck_close():
 		if slow_enough():
 			grapple_city.emit()

@@ -19,6 +19,9 @@ what was uploaded where.
   buying pumpkins cheap from the Holloways and selling them dear at the Long Table. Your gran's call only reaches you high
   up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
   Lantern Rock before she'll call your ship ready.
+- **The line lets you go again.** Use the grappling line while you're tied up, and it casts you off, whether you're at the
+  pier or alongside a wreck. Your ship's lights sit where they're painted now too, so there are no odd flares off her ends
+  any more, and the lanterns and fires in her rooms glow.
 - **Two moons in the sky.** Look up from clear air and you'll see them. They come a little closer each time the story moves on.
 - **The first trips teach you to fly.** You start with hardly any heat, and Greta wants to see you fill the tank yourself and
   bring her ship home. After that there's a family whose burner has gone out, then your first wreck, and only then the job
