@@ -19,6 +19,12 @@ what was uploaded where.
   buying pumpkins cheap from the Holloways and selling them dear at the Long Table. Your gran's call only reaches you high
   up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
   Lantern Rock before she'll call your ship ready.
+- **New controls that make sense on a controller.** Jump only jumps, or steps you off the wheel, a crank or the winch.
+  The use button (E, or X on a controller) does whatever the thing you're at is for: cast off at the wheel, hook a crate,
+  lay pipe, put down what you're carrying. Hold it to unpack a crate, turn a valve a little at a time, or mend what's
+  broken, so there's no separate mend key any more (F still works). Back (Esc, or B) puts things down and cancels
+  building, the build list moved to Y, and you hold the left trigger to name things nearby. Every crate you put down ties
+  itself once it lands, and picking it up again unties it. Menus all choose with use or jump and close with back.
 - **The line lets you go again.** Use the grappling line while you're tied up, and it casts you off, whether you're at the
   pier or alongside a wreck. Your ship's lights sit where they're painted now too, so there are no odd flares off her ends
   any more, and the lanterns and fires in her rooms glow.

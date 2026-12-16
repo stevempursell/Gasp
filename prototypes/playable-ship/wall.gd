@@ -105,9 +105,9 @@ func take(event: InputEvent) -> void:
 		move(Vector2i(0, -1))
 	elif event.is_action("ui_down") or event.is_action("climb_down"):
 		move(Vector2i(0, 1))
-	elif event.is_action("ui_accept") or event.is_action("jump"):
+	elif event.is_action("ui_accept") or event.is_action("jump") or event.is_action("grab"):
 		choose()
-	elif event.is_action("ui_cancel") or event.is_action("grab") or event.is_action("pause"):
+	elif event.is_action("ui_cancel") or event.is_action("pause"):
 		closed.emit()
 	get_viewport().set_input_as_handled()
 

@@ -23,7 +23,7 @@ var fresh: Dictionary[String, bool] = {}
 var pick: int = 0
 var left_word: String = "A D"
 var up_word: String = "W S"
-var back_word: String = "E"
+var back_word: String = "Esc"
 var _rects: Array[Rect2] = []
 var _scroll: float = 0.0
 var _most: float = 0.0
@@ -73,7 +73,7 @@ func take(event: InputEvent) -> void:
 			_turn(pick - 1)
 		elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
 			_turn(pick + 1)
-		elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("grab") or event.is_action_pressed("menu"):
+		elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 			closed.emit()
 	get_viewport().set_input_as_handled()
 

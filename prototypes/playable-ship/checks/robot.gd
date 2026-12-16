@@ -20,11 +20,11 @@ const Player := preload("res://player.gd")
 
 const KEYS: Dictionary[String, Key] = {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "jump": KEY_SPACE, "grab": KEY_E,
-	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "next": KEY_Q, "inventory": KEY_TAB, "logbook": KEY_L, "mend": KEY_F}
+	"build": KEY_B, "restart": KEY_R, "menu": KEY_ESCAPE, "pause": KEY_P, "labels": KEY_ALT, "next": KEY_Q, "inventory": KEY_TAB, "logbook": KEY_L, "mend": KEY_F, "back": KEY_ESCAPE}
 const PADS: Dictionary[String, JoyButton] = {
-	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_Y, "build": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
-	"pause": JOY_BUTTON_START, "labels": JOY_BUTTON_X, "next": JOY_BUTTON_DPAD_LEFT, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER,
-	"mend": JOY_BUTTON_RIGHT_STICK}
+	"jump": JOY_BUTTON_A, "grab": JOY_BUTTON_X, "build": JOY_BUTTON_Y, "back": JOY_BUTTON_B, "restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START,
+	"pause": JOY_BUTTON_START, "next": JOY_BUTTON_DPAD_LEFT, "inventory": JOY_BUTTON_LEFT_SHOULDER, "logbook": JOY_BUTTON_RIGHT_SHOULDER,
+	"mend": JOY_BUTTON_X}
 
 var game: Node
 var mode: String = ""
@@ -115,6 +115,8 @@ func press(what: String, down: bool) -> void:
 		_axis(JOY_AXIS_LEFT_X, (-1.0 if what == "left" else 1.0) if down else 0.0)
 	elif use_pad and what in ["up", "down"]:
 		_axis(JOY_AXIS_LEFT_Y, (-1.0 if what == "up" else 1.0) if down else 0.0)
+	elif use_pad and what == "labels":
+		_axis(JOY_AXIS_TRIGGER_LEFT, 1.0 if down else 0.0)
 	elif use_pad:
 		_button(PADS[what], down)
 	else:
@@ -288,8 +290,14 @@ var PLACES: Dictionary[String, Vector2]:
 
 func put_down() -> void:
 	let_go()
+	# A screen the game opened by itself (the board after somebody's talked) is closed first.
+	var hud: Control = game.hud
+	for screen: Control in [hud.board, hud.yard, hud.wall, hud.fitter, hud.room_screen]:
+		if screen != null and screen.visible:
+			await tap("back")
+			await wait(0.2)
 	if game.hands.held != null:
-		await tap("grab")
+		await tap("back")
 	# A crate you're carrying is let go of where you are, and it falls. Give it a moment to land.
 	if game.hands.carrying() != null:
 		await tap("grab")
@@ -568,7 +576,8 @@ func repair(p: int, limit: float = 60.0) -> bool:
 		if spot.has("part") and int(spot["part"]) == p:
 			await shot_once("mending-pipe" if pipe else "fitting-a-new-part")
 		hold("mend", true)
-		await wait(T.MEND_TIME + 0.3)
+		# On a controller mending is holding the use button, which waits a moment to see it's a hold.
+		await wait(T.MEND_TIME + T.HOLD_TIME + 0.3)
 		hold("mend", false)
 		await wait(0.2)
 	await put_down()
@@ -1040,7 +1049,7 @@ func move_crate(which: Callable, to_x: float, label: String = "") -> bool:
 			lowering += 1.0 / 120.0
 		let_go()
 		await wait(0.4)
-		await tap("jump")
+		await tap("grab")
 		await wait(0.3)
 		if game.winch.crate == null:
 			return true
@@ -1945,7 +1954,7 @@ func _prompt_check() -> void:
 	say(await use_crate(c, "carry"), with + "a tap of the use key on a crate picks it up")
 	await wait(0.3)
 	items = game.hud.grab_items
-	say(c.carried and c.in_use and items.size() == 1 and items[0]["name"] == "Let go", with + "carrying it, it's teal, and the prompt says Let go (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
+	say(c.carried and c.in_use and items.size() == 1 and items[0]["name"] == "Put it down", with + "carrying it, it's teal, and the prompt says Put it down (%s)" % [items.map(func(i: Dictionary) -> String: return i["name"])])
 	say(not game.hud.grab_box.intersects(game.hud.grab_avoid), with + "and the prompt doesn't cover you")
 	await shot_once("teal-carrying-crate")
 	await put_down()
@@ -2287,7 +2296,7 @@ func _controls_check() -> void:
 	var feet: float = game.player.feet().y
 	await tap("jump")
 	say(f.queue.size() == queued + 1 and absf(feet - float(game.player.feet().y)) < 2.0 and menu_open("forge"), with + "confirming makes something without jumping, and the panel stays open")
-	await tap("grab")
+	await tap("back")
 	await wait(0.3)
 	await tap("jump")
 	say(game.player.feet().y < feet - 8.0, with + "jump works again once your hands are free")
@@ -2352,8 +2361,8 @@ func _crate_controls(with: String) -> void:
 	press("right", false)
 	say(bottles.position.x > was + 40.0 and bottles.carried, with + "carries it along (%.0f)" % (bottles.position.x - was))
 	items = game.hud.grab_items
-	say(game.hands.things().is_empty() and items.size() == 1 and items[0]["name"] == "Let go" and items[0].get("title", "") == "Crate of bottles (4)",
-		with + "while you carry it, nothing else lights up, and its one prompt says Let go, under what's in it (%s)" % [items])
+	say(game.hands.things().is_empty() and items.size() == 1 and items[0]["name"] == "Put it down" and items[0].get("title", "") == "Crate of bottles (4)",
+		with + "while you carry it, nothing else lights up, and its one prompt says Put it down, under what's in it (%s)" % [items])
 	say(game.ship.outline.is_empty(), with + "there's no outline of where it'll go")
 	# It can be let go of anywhere, even at the bottom of the ladder, and it falls where it is.
 	await run_to(Ship.LADDER_X - 50.0)
@@ -2388,8 +2397,10 @@ func _crate_controls(with: String) -> void:
 	await lean_on(bottles)
 	items = game.hud.grab_items
 	say(items.size() == 1 and items[0]["name"] == "Pick up", with + "a crate that's tied down can still be picked up (%s)" % [items])
-	say(await use_crate(bottles, "untie"), with + "a tap unties and lifts it, and another puts it back down")
-	say(not bottles.tied and not bottles.carried and game.hands.held == null, with + "so it's untied where it was")
+	say(await use_crate(bottles, "carry") and not bottles.tied, with + "a tap unties and lifts it")
+	await tap("grab")
+	await until(func() -> bool: return bottles.tied, 2.0)
+	say(bottles.tied and not bottles.carried and game.hands.held == null, with + "and another puts it down, tied again where it lands")
 	await pick_up(bottles)
 	await tap("grab")
 	await wait(0.2)
@@ -3893,7 +3904,8 @@ func _demo_board() -> void:
 	say(await take("winch"), "took the winch")
 	await wait(0.5)
 	await shot("at-winch")
-	tap("jump")
+	if Ship.HAS_CRANE:
+		tap("grab")
 	await wait(1.0)
 	say(game.grappled, "got a line on the wreck")
 	await shot("hauling")
@@ -3937,7 +3949,9 @@ func _dock_wreck() -> bool:
 	if not await take("winch" if Ship.HAS_CRANE else "line"):
 		return false
 	await wait(0.3)
-	tap("jump")
+	# The line's thrown as you take it. A winch needs another press.
+	if Ship.HAS_CRANE:
+		tap("grab")
 	for i: int in 60:
 		if game.docked:
 			break
@@ -3974,7 +3988,7 @@ func _demo_boardsalvage() -> void:
 	await shot("boiler-home")
 	say(await take("wheel"), "took the wheel")
 	await wait(0.3)
-	tap("jump")
+	tap("grab")
 	await wait(1.0)
 	say(not game.docked and not game.grappled, "cast off")
 	print("LEAN after cast off ", rad_to_deg(game.flight.lean))
@@ -3994,7 +4008,8 @@ func _demo_boardtour() -> void:
 	await wait(2.0)
 	await take("winch")
 	await wait(1.0)
-	tap("jump")
+	if Ship.HAS_CRANE:
+		tap("grab")
 	for i: int in 60:
 		if game.docked:
 			break
@@ -4699,7 +4714,7 @@ func _demo_city() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(game.flight.jobs.get("city_iron", 0) == 1, "took the harbourmaster's mission")
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 	await run_to(dock.x + 535.0, 20.0)
 	await wait(0.4)
@@ -4721,7 +4736,7 @@ func _demo_city() -> void:
 	await run_to(100.0, 40.0)
 	say(await take("wheel"), "back aboard at the wheel")
 	await wait(0.3)
-	tap("jump")
+	tap("grab")
 	await wait(1.0)
 	say(not game.docked and not game.at_city, "cast off from the city")
 	await put_down()
@@ -4760,7 +4775,7 @@ func _demo_mission() -> void:
 	await wait(3.5)
 	say(await take("wheel"), "took the wheel")
 	await wait(0.3)
-	tap("jump")
+	tap("grab")
 	await wait(1.5)
 	await put_down()
 	say(await take("bench"), "went to the forge")
@@ -6069,7 +6084,7 @@ func _demo_opensky() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.TAKEN, "took the first job (%s)" % Jobs.job(key).get("title", "?"))
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 	say(_not_islands().size() == 1 and World.target == int(_not_islands()[0]["id"]), "the job put its wreck in the sky (%s)" % World.place()["name"])
 	await shot("taken")
@@ -6125,7 +6140,7 @@ func _demo_opensky() -> void:
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == pay, "handed it in and was paid %d (%d)" % [pay, f.money])
 	say(_not_islands().is_empty(), "the job's wreck has left the sky")
 	await shot("paid")
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 	await run_to(dock.x + 535.0, 20.0)
 	await wait(0.4)
@@ -6322,7 +6337,7 @@ func _take_from_board(dock: Vector2, key: String) -> void:
 	await wait(2.5)
 	await tap("jump")
 	await wait(1.5)
-	await tap("grab")
+	await tap("back")
 	await wait(0.6)
 
 
@@ -6910,7 +6925,7 @@ func _demo_economy() -> void:
 	await wait(0.4)
 	say(game.hud.fitter._asks("small") == 48, "for what you build with, too")
 	await shot("shipyard")
-	await tap("grab")
+	await tap("back")
 	await wait(0.3)
 	game._show_market("city")
 	await wait(0.3)
@@ -7912,13 +7927,13 @@ func _builder_check() -> void:
 	var was_size: Vector2 = screen._view.scale
 	var was_at: Vector2 = screen._view.position
 	# Back out: nothing has changed.
-	await tap("grab")
+	await tap("back")
 	await wait(0.5)
 	say(screen._view.scale.is_equal_approx(was_size) and screen._view.position.is_equal_approx(was_at), "she doesn't move or change size when you put a room down (%s)" % was_size)
 	say(screen.visible and screen.hand.is_empty() and screen.crated.size() == 1, "backing out puts the room in its crate again")
 	say(screen.spots.any(func(p: Dictionary) -> bool: return p["do"] == "unpack"), "and the crate's on the shelf")
 	await shot("built-crate-shelf")
-	await tap("grab")
+	await tap("back")
 	await wait(0.2)
 	say(not screen.visible and f.rooms.size() == 2 and not hold_room.gone(), "leaving changes nothing")
 	game._on_sealed(hold_room)
@@ -8350,9 +8365,9 @@ func _shipstats_check() -> void:
 		var s: Control = game.hud.room_screen
 		say(s != null and s.visible and get_tree().paused and s.room == kind + "_c", "the %s room opens its screen" % kind)
 		await shot("room-" + kind)
-		await tap("grab")
+		await tap("back")
 		await wait(0.2)
-		say(not s.visible and not get_tree().paused, "and the same key closes it")
+		say(not s.visible and not get_tree().paused, "and back closes it")
 	# The forge, by keys.
 	f.rooms[0] = {"room": "forge", "class": "d"}
 	f.stores.count["scrap"] = 1
@@ -8365,7 +8380,7 @@ func _shipstats_check() -> void:
 	await tap("jump")
 	await wait(0.2)
 	say(f.stores.count["scrap"] == 0 and f.stores.count["part"] == parts + 1 and game.hud.room_screen.note.contains("scrap"), "and says when you haven't enough")
-	await tap("grab")
+	await tap("back")
 	await wait(0.2)
 	# The map room sets the beacon, and it stays where you put it.
 	var id: int = game.World.add_random_place(game.OpenSky.make_random(f.x + 60.0, f.height, game._rng))
@@ -8380,7 +8395,7 @@ func _shipstats_check() -> void:
 	await tap("jump")
 	await wait(0.2)
 	say(game.World.target == id, "you set the beacon on a wreck from the chart")
-	await tap("grab")
+	await tap("back")
 	await wait(3.0)
 	say(game.World.target == id, "and it stays there")
 	# Lightning goes into the storm battery.
@@ -8636,7 +8651,7 @@ func _pick_row(list: Control, rows: Array, which: Callable) -> bool:
 func _away() -> void:
 	await take_wheel()
 	await wait(0.8)
-	await tap("jump")
+	await tap("grab")
 	await wait(1.2)
 	say(not game.docked, "cast off from the wheel")
 
@@ -8716,7 +8731,7 @@ func _demo_gameplay() -> void:
 	await tap("jump")
 	await wait(2.0)
 	say(Jobs.state(f, "first_room") == Jobs.TAKEN, "took the shipwright's job")
-	await tap("grab")
+	await tap("back")
 	await wait(0.6)
 	_mark("play back aboard")
 	await _away()
@@ -8751,7 +8766,7 @@ func _demo_gameplay() -> void:
 	await tap("jump")
 	await wait(3.0)
 	say(Jobs.state(f, "first_room") == Jobs.DONE and f.money > 0, "handed in and paid (%d crowns)" % f.money)
-	await tap("grab")
+	await tap("back")
 	await wait(1.5)
 
 	# The second part. She refuels, and flies out with nothing in mind.
@@ -8808,7 +8823,7 @@ func _demo_gameplay() -> void:
 		await wait(1.5)
 		await tap("jump")
 		await wait(2.2)
-	await tap("grab")
+	await tap("back")
 	await wait(0.5)
 	say(World.target == id, "the beacon's on her")
 	await get_to(Vector2(0, 0))
@@ -8932,7 +8947,7 @@ func _demo_editor() -> void:
 	await _face(Ship.HELM.x)
 	await tap("grab")
 	await wait(1.0)
-	await tap("jump")
+	await tap("grab")
 	await wait(1.0)
 	say(not game.docked, "cast off from her new wheelhouse")
 	if not holding("wheel"):
@@ -9212,9 +9227,9 @@ func _talk_check() -> void:
 	press("left", false)
 	await frames(3)
 	say(hud._who.met[hud._who.pick] == "marlow", "left picks the one before")
-	press("grab", true)
+	press("back", true)
 	await frames(3)
-	press("grab", false)
+	press("back", false)
 	await frames(3)
 	say(not hud._who.visible and hud._logbook.visible and get_tree().paused, "back goes to the front of the logbook")
 	press("logbook", true)
@@ -9348,7 +9363,7 @@ func _missions_check() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, "holloway_heat") == Jobs.TAKEN and World.target == World.raft_target("holloway"), "the Holloways' job puts their raft on the dial")
-	await tap("grab")
+	await tap("back")
 	await hear("marlow_fill")
 	say(Jobs.missing(f, "holloway_heat") != "", "you can't hand it in here (%s)" % Jobs.missing(f, "holloway_heat"))
 	await _counter("fuel")
@@ -9395,7 +9410,7 @@ func _missions_check() -> void:
 	await wait(0.4)
 	await tap("jump")
 	await wait(0.3)
-	await tap("grab")
+	await tap("back")
 	await wait(0.3)
 	say(Jobs.state(f, "survey_kit") == Jobs.TAKEN and String(World.place()["name"]) == "the Plain Jane", "the wreck's on the dial")
 	game._on_city("fuel")
@@ -9419,7 +9434,7 @@ func _missions_check() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, "survey_kit") == Jobs.DONE and f.standing == 3, "Marlow pays for his crate (%d in all)" % f.money)
-	await tap("grab")
+	await tap("back")
 	await hear("marlow_paid")
 	note("mission three took %.0fs" % (_time - began))
 	await run_to(game._city.position.x + game._city.where("greta") - 20.0, 30.0)
@@ -9430,7 +9445,7 @@ func _missions_check() -> void:
 	for key: String in World.board:
 		if Jobs.job(key).has("ring"):
 			say(int(Jobs.job(key)["ring"]) == 0, "and the other work's close in (%s)" % [Jobs.job(key)["wreck"]["at"]])
-	await tap("grab")
+	await tap("back")
 	await wait(0.3)
 	Jobs.take(f, "first_room")
 	await run_to(game._city.position.x + game._city.where("greta") - 30.0, 30.0)
@@ -9645,7 +9660,7 @@ func _take_story(key: String) -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.TAKEN, "took \"%s\"" % Jobs.job(key)["title"])
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 
 
@@ -9707,7 +9722,7 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + pay, "handed in and paid (%d)" % (f.money - money))
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 	note("\"%s\" took %.0fs" % [Jobs.job(key)["title"], _time - began])
 
@@ -9814,7 +9829,7 @@ func _hand_in_story(key: String, pay: int) -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + pay, "handed in \"%s\"" % Jobs.job(key)["title"])
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 
 
@@ -9837,7 +9852,7 @@ func _take_trip(trip: String) -> String:
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.TAKEN, "took \"%s\"" % made["title"])
 	say(Jobs.missing(f, key) != "", "and there's something to do for it (%s)" % Jobs.missing(f, key))
-	await tap("grab")
+	await tap("back")
 	await wait(0.4)
 	return key
 
@@ -9944,7 +9959,7 @@ func _trips_check() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + 70, "she pays for it (%d)" % (f.money - money))
-	await tap("grab")
+	await tap("back")
 	await run_to(game._city.position.x + game._city.where("sen") - 20.0, 30.0)
 	await hear("sen_read")
 	var again_so_soon: bool = false
@@ -10054,7 +10069,7 @@ func _trips_check() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(Jobs.state(f, key) == Jobs.DONE and f.money == money + 90, "Elias pays for it (%d)" % (f.money - money))
-	await tap("grab")
+	await tap("back")
 	await run_to(game._city.position.x + game._city.where("elias") - 20.0, 30.0)
 	await hear("elias_caught")
 	let_go()

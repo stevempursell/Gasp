@@ -260,17 +260,19 @@ func _near_clouds() -> ColorRect:
 
 
 func _add_controls() -> void:
-	# One use key uses whatever is highlighted. The movement controls work what you hold, and jump confirms.
+	# One use key uses whatever is highlighted, and does what the thing you're at is for. Jump only jumps, or steps
+	# off what you're at. Back puts things down and cancels.
 	_bind("move_left", [KEY_A, KEY_LEFT], [], JOY_AXIS_LEFT_X, -1.0)
 	_bind("move_right", [KEY_D, KEY_RIGHT], [], JOY_AXIS_LEFT_X, 1.0)
 	_bind("climb_up", [KEY_W, KEY_UP], [], JOY_AXIS_LEFT_Y, -1.0)
 	_bind("climb_down", [KEY_S, KEY_DOWN], [], JOY_AXIS_LEFT_Y, 1.0)
 	_bind("jump", [KEY_SPACE], [JOY_BUTTON_A])
-	_bind("grab", [KEY_E], [JOY_BUTTON_Y])
+	_bind("grab", [KEY_E], [JOY_BUTTON_X])
 	# Hold to see the name of everything you can use nearby.
-	_bind("labels", [KEY_ALT], [JOY_BUTTON_X])
-	_bind("build", [KEY_B], [JOY_BUTTON_B])
-	_bind("mend", [KEY_F], [JOY_BUTTON_RIGHT_STICK], JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_bind("labels", [KEY_ALT], [], JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_bind("build", [KEY_B], [JOY_BUTTON_Y])
+	# Holding the use key mends too. F still does it on its own, for anyone who learned it.
+	_bind("mend", [KEY_F], [])
 	_bind("inventory", [KEY_TAB, KEY_I], [JOY_BUTTON_LEFT_SHOULDER])
 	_bind("logbook", [KEY_L], [JOY_BUTTON_RIGHT_SHOULDER])
 	# Opens and shuts the note of what to do next, which otherwise tucks itself behind its "!".
@@ -549,6 +551,7 @@ func restart() -> void:
 	hands.door_forced.connect(_on_door_forced)
 	hands.refit.connect(_on_refit)
 	hands.cast_off.connect(_cast_off)
+	hud.back_held = hands.back
 	hands.grapple_city.connect(_grapple_city)
 	hands.city_use.connect(_on_city)
 	boarding = not checking or boarding_in_checks
@@ -1752,7 +1755,9 @@ func _update_prompts() -> void:
 			_prompt("left_right", "Speed")
 			_prompt("zoom", "Zoom")
 			if docked:
-				_prompt("jump", "Cast off from the pier" if at_city else "Cast off the wreck")
+				_prompt("grab", "Cast off from the pier" if at_city else "Cast off the wreck")
+				_prompt("jump", "Step off")
+				return
 		"crank_left", "crank_right":
 			_prompt("up_down", "More or less heat")
 		"menu":
@@ -1761,35 +1766,35 @@ func _update_prompts() -> void:
 			_prompt("move_all", "Move the hook")
 			if boarding and winch.crate == null and winch.can_hook == null:
 				if not grappled and hands.wreck_close():
-					_prompt("jump", "Haul the wreck alongside")
+					_prompt("grab", "Haul the wreck alongside")
 			if winch.crate != null and winch.is_resting():
-				_prompt("jump", "Unhook it")
+				_prompt("grab", "Unhook it")
 			elif winch.crate == null and winch.can_hook != null:
-				_prompt("jump", "Hook it")
+				_prompt("grab", "Hook it")
 		"crate":
 			_prompt_crate(h.crate)
 			return
 		"fit_valve":
 			if hands.valve_on != null:
-				_prompt("jump", "Build the valve here")
+				_prompt("grab", "Build the valve here")
 			else:
 				_prompt("", "Walk to some pipe you've laid that you can reach")
-			_prompt("build", "Cancel")
+			_prompt("back", "Cancel")
 			return
 		"place":
 			_prompt_place()
-			_prompt("build", "Cancel")
+			_prompt("back", "Cancel")
 			return
 		"mend":
 			if hands.mending >= 0:
-				_prompt("jump", "Fit the repair part")
+				_prompt("grab", "Fit the repair part")
 			else:
 				_prompt("", "Walk to something that's broken")
-			_prompt("build", "Cancel")
+			_prompt("back", "Cancel")
 			return
 		"pipe":
 			_prompt_pipe()
-			_prompt("build", "Stop")
+			_prompt("back", "Stop")
 			return
 	_prompt("grab", "Let go")
 
@@ -1806,7 +1811,7 @@ func _prompt(action: String, text: String, progress: float = -1.0) -> void:
 ## Letting go always works, so there's never a reason it can't.
 func _prompt_crate(c: Crate) -> void:
 	var p: Vector2 = _screen(c.position + Vector2(0, -c.size.y * 0.5))
-	hud.grab_items.append({"action": "grab", "name": "Let go", "hold": "%s: let go and tie it" % hud.word_for("jump"), "fill": -1.0, "point": p,
+	hud.grab_items.append({"action": "grab", "name": "Put it down", "hold": "", "fill": -1.0, "point": p,
 		"title": c.describe()})
 	hud.grab_at = Vector2(p.x, p.y - 14.0)
 
@@ -1818,7 +1823,7 @@ func _prompt_place() -> void:
 	if s["why"] != "":
 		_prompt("", s["why"])
 		return
-	_prompt("jump", "Build it here")
+	_prompt("grab", "Build it here")
 	var tip: float = s["tip"]
 	_prompt("", "Keeps you level" if absf(tip) < 0.15 else ("Tips you left" if tip < 0.0 else "Tips you right"))
 	if int(s["pipe"]) > 0:
@@ -1831,16 +1836,16 @@ func _prompt_pipe() -> void:
 			_prompt("", "Walk to the tank, the boiler or the end of a pipe")
 		else:
 			var s: Dictionary = hands.starts[0]
-			_prompt("jump", "Start here" if s.has("node") else "Lay a new piece here")
+			_prompt("grab", "Start here" if s.has("node") else "Lay a new piece here")
 		return
 	var next: Dictionary = hands.pipe_next()
 	_prompt("move_all", "Aim")
 	if next.is_empty():
 		return
 	if next["take"]:
-		_prompt("jump", "Take it up")
+		_prompt("grab", "Take it up")
 	elif next["why"] == "":
-		_prompt("jump", "Lay a piece (hold for more)")
+		_prompt("grab", "Lay a piece (hold for more)")
 	else:
 		_prompt("", next["why"])
 

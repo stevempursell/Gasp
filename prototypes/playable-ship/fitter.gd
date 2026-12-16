@@ -461,9 +461,9 @@ func take(event: InputEvent) -> void:
 		if event.is_action(d[0]) or event.is_action(d[1]):
 			_step(d[2])
 			return
-	if event.is_action("ui_accept") or event.is_action("jump"):
+	if event.is_action("ui_accept") or event.is_action("jump") or event.is_action("grab"):
 		choose()
-	elif event.is_action("ui_cancel") or event.is_action("grab") or event.is_action("pause"):
+	elif event.is_action("ui_cancel") or event.is_action("pause"):
 		_back()
 
 

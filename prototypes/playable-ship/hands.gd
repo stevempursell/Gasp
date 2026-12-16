@@ -96,7 +96,7 @@ var steering: Vector2 = Vector2.ZERO
 ## How many parts have been replaced.
 var replaced: int = 0
 var next_seen: bool = false
-## Crates let go of with jump, to tie down once they have landed, and how long each has been falling.
+## Crates you put down, to tie down once they have landed, and how long each has been falling.
 var _to_tie: Dictionary[Crate, float] = {}
 
 ## The use key is down on this thing, and how long it's been down. A short press is a tap, a long one a hold.
@@ -537,6 +537,10 @@ func _step_mend(dt: float, down: bool) -> void:
 		_mend_id = ""
 
 
+## How long the use key has been held by a break with something else lit up, or -1. A tap uses what's lit.
+var _mend_hold: float = -1.0
+
+
 func step(dt: float, locked: bool) -> void:
 	_click_wait = maxf(0.0, _click_wait - dt)
 	_rope_wait = maxf(0.0, _rope_wait - dt)
@@ -548,10 +552,34 @@ func step(dt: float, locked: bool) -> void:
 	_step_tying(dt)
 	# So the press that confirms something never makes you jump too.
 	player.no_jump = held != null or _quiet > 0.0 or pressing != null
-	_step_mend(dt, Input.is_action_pressed("mend") and not locked and _quiet <= 0.0 and not in_menu() and not inventory_open())
 	var down: bool = Input.is_action_pressed("grab") or mouse_down
 	var pressed: bool = down and not _down_was and _quiet <= 0.0
 	_down_was = down
+	# Holding the use key by something broken mends it. If something else is lit up too, a tap uses that and a hold
+	# mends, unless it's a crate, which has a hold of its own (unpacking).
+	var free: bool = not locked and _quiet <= 0.0 and not in_menu() and not inventory_open()
+	var mend_by_use: bool = false
+	var tap_lit: bool = false
+	if free and held == null and pressing == null and (down or _mend_hold >= 0.0):
+		var spot: Dictionary = mend_spot()
+		var own_hold: bool = target != null and target.crate != null
+		if spot.is_empty() or own_hold and _mend_id == "":
+			if _mend_hold >= 0.0 and not down:
+				tap_lit = true
+			_mend_hold = -1.0
+		elif not down:
+			tap_lit = _mend_hold >= 0.0 and _mend_id == ""
+			_mend_hold = -1.0
+		elif target == null or _mend_id != "":
+			mend_by_use = true
+		elif pressed:
+			_mend_hold = 0.0
+		elif _mend_hold >= 0.0:
+			_mend_hold += dt
+			mend_by_use = _mend_hold > T.HOLD_TIME
+	elif not down:
+		_mend_hold = -1.0
+	_step_mend(dt, free and (Input.is_action_pressed("mend") or mend_by_use))
 	var build: bool = Input.is_action_just_pressed("build") and _quiet <= 0.0
 	var inventory: bool = Input.is_action_just_pressed("inventory") and _quiet <= 0.0
 	if locked:
@@ -578,16 +606,21 @@ func step(dt: float, locked: bool) -> void:
 		return
 	if held != null:
 		target = null
-		if pressed:
-			_release()
+		_use(dt, pressed)
+		if held == null:
 			_find_target()
-			return
-		_use(dt)
 		return
 	if pressing != null:
 		_step_press(dt, down)
 		return
 	_find_target()
+	if mend_by_use or _mend_hold >= 0.0:
+		# Mending, or waiting to see whether it's a tap or a hold.
+		_wanted = 0.0
+		return
+	if tap_lit and target != null:
+		_begin(target, false)
+		return
 	if pressed:
 		# Press a little early on the way to something, and you'll use it when you get there.
 		_wanted = T.GRAB_EARLY
@@ -738,7 +771,7 @@ func _puff(t: Thing) -> void:
 func _say_why_not() -> void:
 	for p: int in Flight.Part.size():
 		if flight.broken(p) and near(ship.part_stand(p)):
-			hud.no("Hold %s to mend it" % hud.word_for("mend"))
+			hud.no("Hold %s to mend it" % hud.word_for("grab"))
 			return
 
 
@@ -808,29 +841,33 @@ func _walked_off(dt: float, move: Vector2) -> bool:
 
 # --- Using what you're holding ---
 
-func _use(dt: float) -> void:
+## The use key does what the thing you're at is for (cast off, hook a crate, lay a piece, put a crate down), or
+## lets go of it if there's nothing to do. Jump steps off it.
+func _use(dt: float, confirm: bool = false) -> void:
 	var move: Vector2 = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("climb_up", "climb_down"))
-	var confirm: bool = Input.is_action_just_pressed("jump") and _quiet <= 0.0
+	var leave: bool = Input.is_action_just_pressed("jump") and _quiet <= 0.0
 	if absf(move.x) < 0.3 or signf(move.x) != _ran_in:
 		_side_free = true
 	if held.crate != null:
-		_use_crate(confirm)
+		_use_crate(confirm or leave)
 		return
 	if player.overboard or player.hauling:
 		let_go()
 		return
+	# Building, there's nothing to step off, so jump does the same as the use key.
+	var build_go: bool = confirm or leave
 	match held.key:
 		"fit_valve":
-			_use_valve(confirm)
+			_use_valve(build_go)
 			return
 		"place":
-			_use_place(confirm)
+			_use_place(build_go)
 			return
 		"pipe":
-			_use_pipe(dt, move, confirm)
+			_use_pipe(dt, move, build_go)
 			return
 		"mend":
-			_use_mend(confirm)
+			_use_mend(build_go)
 			return
 	if not near(held.stand, 110.0):
 		let_go()
@@ -838,19 +875,26 @@ func _use(dt: float) -> void:
 	match held.key:
 		"wheel":
 			steering = Vector2(move.x, -move.y)
-			# Jump steps away from the wheel, the same as pressing the use key again.
 			if confirm and docked:
-				# Lashed to a wreck, jump at the wheel lets it go.
+				# Tied up, the use key at the wheel casts off.
 				cast_off.emit()
-			elif confirm:
+			elif confirm or leave:
 				let_go()
 		"crank_left", "crank_right":
-			if absf(move.y) > 0.15:
+			if confirm or leave:
+				let_go()
+			elif absf(move.y) > 0.15:
 				_crank(dt, 0 if held.key == "crank_left" else 1, -move.y)
 			elif _walked_off(dt, move):
 				let_go()
 		"winch":
-			_use_winch(confirm)
+			if leave:
+				let_go()
+			else:
+				_use_winch(confirm)
+		_:
+			if confirm or leave:
+				let_go()
 
 
 func _click() -> void:
@@ -1536,7 +1580,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 			sounds.play("clunk", 0.5, 1.2)
 			starts.clear()
 		elif not s.has("piece"):
-			hud.no("That's her own pipe. Hold %s to mend it" % hud.word_for("mend"))
+			hud.no("That's her own pipe. Hold %s to mend it" % hud.word_for("grab"))
 		elif not flight.stores.has("pipe", 1):
 			hud.no(_still_needs("pipe"))
 		else:
@@ -1551,7 +1595,7 @@ func _use_pipe(dt: float, move: Vector2, confirm: bool) -> void:
 	player.hold_at = end_at
 	var floor_y: float = Place.floor_of(player.feet().y)
 	player.follow_x = clampf(end_at.x, -500.0, -254.0) if floor_y == Ship.UPPER_Y else clampf(end_at.x, -490.0, 490.0)
-	var go: bool = confirm or Input.is_action_pressed("jump") and _lay_wait <= 0.0
+	var go: bool = confirm or (Input.is_action_pressed("grab") or Input.is_action_pressed("jump")) and _lay_wait <= 0.0
 	if not go:
 		return
 	# A tap lays one piece. Keep holding, and after a moment they go down one after another.
@@ -1631,12 +1675,16 @@ func carrying() -> Crate:
 
 
 ## The use key lets go of a crate you're carrying. It always works: the crate drops where you are.
-func _release() -> void:
+## The back button: puts down what you're carrying (tied, where it lands), or stops what you're doing. True if it did.
+func back() -> bool:
+	if held == null or held.key == "menu":
+		return false
 	var c: Crate = carrying()
-	if c != null and held != null and held.crate == c:
-		_drop(c)
-		return
-	let_go()
+	if c != null and held.crate == c:
+		_drop(c, true)
+	else:
+		let_go()
+	return true
 
 
 ## Lets go of a crate. It falls from your hands and lands wherever it lands. With "tie_it", it's tied down once it's
@@ -1651,7 +1699,7 @@ func _drop(c: Crate, tie_it: bool = false) -> void:
 		player.tie_started.emit()
 
 
-## Ties down the crates you let go of with jump, once each has landed and stopped. One that never settles, such as
+## Ties down the crates you put down, once each has landed and stopped. One that never settles, such as
 ## one that's gone over the side, isn't tied.
 func _step_tying(dt: float) -> void:
 	for c: Crate in _to_tie.keys():
@@ -1664,7 +1712,7 @@ func _step_tying(dt: float) -> void:
 			player.tied_down.emit(c)
 
 
-## Carrying a crate: the use key lets go of it, and jump lets go of it and ties it down where it lands.
+## Carrying a crate: the use key or jump puts it down, and it's tied down where it lands.
 func _use_crate(confirm: bool) -> void:
 	var c: Crate = held.crate
 	# The body lets go by itself if the crate gets away from you.
@@ -1744,13 +1792,14 @@ func _use_winch(confirm: bool) -> void:
 	if not confirm:
 		return
 	if boarding and winch.crate == null and winch.can_hook == null:
-		if docked:
-			hud.no("She's alongside already")
-		elif not grappled and wreck_close():
+		if not grappled and not docked and wreck_close():
 			if slow_enough():
 				grapple.emit()
 			else:
 				hud.no("Too fast for the line")
+		else:
+			# Nothing for the winch to do, so the use key steps away from it.
+			let_go()
 		return
 	if winch.crate != null:
 		if winch.is_resting():
@@ -1761,6 +1810,8 @@ func _use_winch(confirm: bool) -> void:
 	elif winch.can_hook == null:
 		if boiler_close() and winch.salvage_left.has(World.key_crate()):
 			hud.no("Nothing under the hook")
+		else:
+			let_go()
 	elif winch.can_hook.on_wreck and not slow_enough():
 		hud.no("Too fast for the hook")
 	else:

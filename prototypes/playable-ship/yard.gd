@@ -111,9 +111,9 @@ func take(event: InputEvent) -> void:
 	elif event.is_action("ui_down") or event.is_action("ui_right") or event.is_action(on):
 		pick = mini(_count() - 1, pick + 1)
 		note = ""
-	elif event.is_action("ui_accept") or event.is_action("jump"):
+	elif event.is_action("ui_accept") or event.is_action("jump") or event.is_action("grab"):
 		choose()
-	elif event.is_action("ui_cancel") or event.is_action("grab") or event.is_action("pause"):
+	elif event.is_action("ui_cancel") or event.is_action("pause"):
 		closed.emit()
 	get_viewport().set_input_as_handled()
 

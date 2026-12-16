@@ -42,10 +42,11 @@ const LABELS: Dictionary[String, Array] = {
 	"up": ["W", "Stick", "Stick"],
 	"move_all": ["W A S D", "Stick", "Stick"],
 	"jump": ["Space", "A", "Cross"],
-	"grab": ["E", "Y", "Triangle"],
-	"labels": ["Alt", "X", "Square"],
-	"build": ["B", "B", "Circle"],
-	"mend": ["F", "RT", "R2"],
+	"grab": ["E", "X", "Square"],
+	"back": ["Esc", "B", "Circle"],
+	"labels": ["Alt", "LT", "L2"],
+	"build": ["B", "Y", "Triangle"],
+	"mend": ["E", "X", "Square"],
 	"zoom": ["Scroll", "D-pad", "D-pad"],
 	"restart": ["R", "View", "Create"],
 	"menu": ["Esc", "Menu", "Options"],
@@ -250,6 +251,8 @@ var labels: Array[Dictionary] = []
 var pops: Array[Dictionary] = []
 ## Turns a place on the ship into a place on the screen.
 var to_screen: Callable
+## The back button out on deck: puts down what you carry, or stops what you're doing. True if there was something.
+var back_held: Callable
 ## The machine a panel is open beside, on the screen. The panel goes next to it.
 var panel_near: Rect2 = Rect2()
 ## Where you are on the screen, so the line above what's in reach never covers you.
@@ -839,6 +842,9 @@ func _input(event: InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and pause_rect.has_point(click.position) and not _menu.visible:
 		get_tree().paused = not get_tree().paused
 		get_viewport().set_input_as_handled()
+	elif (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")) and not _menu.visible and not get_tree().paused \
+			and back_held.is_valid() and back_held.call():
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("menu"):
 		if _menu.visible or not get_tree().paused:
 			toggle_menu()
@@ -1054,15 +1060,17 @@ func _change_setting(key: String, way: int) -> void:
 const CONTROL_ROWS: Array[Array] = [
 	["Walk left", "move_left", "", "Left stick", "Left stick"],
 	["Walk right", "move_right", "", "Left stick", "Left stick"],
-	["Climb up. Holding a control: push it up", "climb_up", "", "Left stick", "Left stick"],
-	["Climb down. Holding a control: push it down", "climb_down", "", "Left stick", "Left stick"],
-	["Use what's lit up, or let go. Hold: unpack, turn a valve", "grab", "", "Y", "Triangle"],
-	["Jump. Holding something: confirm", "jump", "", "A", "Cross"],
+	["Climb up. At the wheel or a crank: push it up", "climb_up", "", "Left stick", "Left stick"],
+	["Climb down. At the wheel or a crank: push it down", "climb_down", "", "Left stick", "Left stick"],
+	["Use what's lit up. At something: cast off, hook, fit, put down, or step away", "grab", "", "X", "Square"],
+	["Hold use: unpack a crate, turn a valve, mend what's broken", "", "Hold E", "Hold X", "Hold Square"],
+	["Jump, or step off the wheel, a crank or the winch", "jump", "", "A", "Cross"],
+	["Back: put down what you carry, cancel building", "", "Esc", "B", "Circle"],
 	["Next thing somebody has to say", "next", "", "D-pad left", "D-pad left"],
-	["Open the build list, or stop building", "build", "", "B", "Circle"],
+	["Open the build list, or stop building", "build", "", "Y", "Triangle"],
 	["Stores, and what you're carrying", "inventory", "", "LB", "L1"],
 	["Logbook", "logbook", "", "RB", "R1"],
-	["Hold to name everything nearby", "labels", "", "X", "Square"],
+	["Hold to name everything nearby", "labels", "", "LT", "L2"],
 	["Pause", "pause", "", "Menu", "Options"],
 	["Menu", "", "Esc", "Menu", "Options"],
 	["Zoom in and out", "", "Scroll wheel", "D-pad up and down", "D-pad up and down"],
@@ -1197,6 +1205,9 @@ func _on_quit_pressed() -> void:
 
 
 func word_for(action: String) -> String:
+	# Mending is holding the use key.
+	if action == "mend":
+		action = "grab"
 	if device != Device.KEYS:
 		return LABELS[action][device]
 	# The keyboard's names follow whatever the keys are set to.
@@ -2288,7 +2299,7 @@ func _draw_inventory() -> void:
 	var hold_w: float = _text_width(heads[2], head_size)
 	for line: String in hold_lines:
 		hold_w = maxf(hold_w, _text_width(line, line_size))
-	var footer: Array[Array] = [["jump", "use"], ["inventory", "close"]]
+	var footer: Array[Array] = [["grab", "use"], ["inventory", "close"]]
 	var columns_w: float = hands_w + gap + stores_w + gap + hold_w
 	var w: float = maxf(maxf(columns_w, ts.x + APART + _pause_size().x), _hints_width(footer)) + SIDE * 2.0
 	var hold_h: float = float(hold_lines.size()) * (line_h + APART) - APART
@@ -2385,7 +2396,7 @@ func _draw_panel() -> void:
 	var row_w: float = PICTURE + APART + name_w + (24.0 + needs_w if needs_w > 0.0 else 0.0) + (24.0 + note_w if note_w > 0.0 else 0.0)
 	var pause_w: float = _pause_size().x
 	var extra: Vector2 = _panel_extra_size()
-	var footer: Array[Array] = [["jump", "choose"], ["grab", "close"]]
+	var footer: Array[Array] = [["grab", "choose"], ["back", "close"]]
 	var footer_w: float = _hints_width(footer)
 	var message: Array[String] = []
 	var w: float = maxf(maxf(maxf(row_w, ts.x + APART + pause_w), maxf(extra.x, footer_w)) + SIDE * 2.0, PANEL_W)
@@ -3020,7 +3031,7 @@ var _who_button: Button
 func _show_who() -> void:
 	_who.left_word = word_for("left_right")
 	_who.up_word = word_for("up_down")
-	_who.back_word = word_for("grab")
+	_who.back_word = word_for("back")
 	_who.open()
 
 
@@ -3050,8 +3061,8 @@ func show_jobs(at_raft: bool, raft: String = "") -> void:
 	board.raft = raft
 	board.note = ""
 	board.pick = 0
-	board.ok_word = word_for("jump")
-	board.back_word = word_for("grab")
+	board.ok_word = word_for("grab")
+	board.back_word = word_for("back")
 	board.visible = true
 	get_tree().paused = true
 
@@ -3090,8 +3101,8 @@ func show_yard(line: String, rows: Array[Dictionary], plans: int = 0, needs: Arr
 	yard.pick = maxi(0, rows.find_custom(func(row: Dictionary) -> bool: return row["do"] == on))
 	if plans > 0:
 		yard.show_plans(plans, needs)
-	yard.ok_word = word_for("jump")
-	yard.back_word = word_for("grab")
+	yard.ok_word = word_for("grab")
+	yard.back_word = word_for("back")
 	yard.visible = true
 	get_tree().paused = true
 
@@ -3120,8 +3131,8 @@ func show_fitter(design: RefCounted, crated: Array[String] = [], room: String = 
 	fitter.crowns = flight.money
 	fitter.debt = flight.debt
 	fitter.scrap = flight.stores.count["scrap"]
-	fitter.ok_word = word_for("jump")
-	fitter.back_word = word_for("grab")
+	fitter.ok_word = word_for("grab")
+	fitter.back_word = word_for("back")
 	fitter.open(design, crated, room)
 	get_tree().paused = true
 
@@ -3156,8 +3167,8 @@ func show_room(room: String, title: String, line: String, now: Dictionary, rows:
 	room_screen.rows = rows
 	room_screen.note = note
 	room_screen.chart.ship = Vector2(flight.x, flight.height)
-	room_screen.ok_word = word_for("jump")
-	room_screen.back_word = word_for("grab")
+	room_screen.ok_word = word_for("grab")
+	room_screen.back_word = word_for("back")
 	room_screen.visible = true
 	get_tree().paused = true
 
@@ -3182,8 +3193,8 @@ func show_wall() -> void:
 		wall.closed.connect(close_wall)
 	wall.flight = flight
 	wall.note = ""
-	wall.ok_word = word_for("jump")
-	wall.back_word = word_for("grab")
+	wall.ok_word = word_for("grab")
+	wall.back_word = word_for("back")
 	wall.visible = true
 	get_tree().paused = true
 

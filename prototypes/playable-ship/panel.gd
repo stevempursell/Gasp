@@ -163,9 +163,9 @@ func _input(event: InputEvent) -> void:
 		set_paused(not paused)
 	elif _ignore > 0.0:
 		handled = event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")
-	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("jump") or event.is_action_pressed("grab") or event.is_action_pressed("ui_accept"):
 		_choose()
-	elif event.is_action_pressed("grab") or event.is_action_pressed("inventory") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
+	elif event.is_action_pressed("inventory") or event.is_action_pressed("build") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		close()
 	else:
 		handled = false
