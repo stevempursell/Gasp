@@ -1094,7 +1094,7 @@ func _build_controls() -> void:
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 30)
-	grid.add_theme_constant_override("v_separation", 4)
+	grid.add_theme_constant_override("v_separation", 2)
 	list.add_child(grid)
 	for head: String in ["", "Keyboard and mouse", "Controller"]:
 		var h: Label = Label.new()
@@ -1111,8 +1111,8 @@ func _build_controls() -> void:
 		var action: String = row[1]
 		if action != "":
 			var b: Button = Button.new()
-			b.custom_minimum_size = Vector2(190, 32)
-			b.add_theme_font_size_override("font_size", 17)
+			b.custom_minimum_size = Vector2(190, 28)
+			b.add_theme_font_size_override("font_size", 16)
 			b.mouse_entered.connect(b.grab_focus)
 			var focus: StyleBoxFlat = StyleBoxFlat.new()
 			focus.draw_center = false
