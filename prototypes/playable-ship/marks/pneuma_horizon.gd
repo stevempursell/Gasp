@@ -34,7 +34,8 @@ static func fit() -> void:
 	Ship.RAIL_H = 46.0
 	Ship.BENCH = Rect2(-432, -60, 74, 60)
 	Ship.DECK_AREA = Rect2(-446, -900, 890, 930)
-	Ship.LAMPS = [Vector2(-250, -156), Vector2(40, -104), Vector2(-200, 24), Vector2(170, 24)]
+	# The drawn hanging lamps were placed for the old drawn hull; her painting has its own lamps.
+	Ship.LAMPS = []
 	Ship.CRANK_LEFT = Vector2(-215, Ship.UPPER_Y)
 	Ship.CRANK_RIGHT = Vector2(270, 0)
 	Ship.WORKBENCH = Vector2(-336, 0)

@@ -704,12 +704,18 @@ func _draw_lights() -> void:
 		_light(glow_at, 90.0 + 120.0 * full, Color(1, 0.8, 0.6, (0.3 + 0.35 * full) * dark_boost * (0.35 if TANK_ROUND else 1.0)))
 	for s: float in ([-1.0] if BAG_COUNT == 1 else [-1.0, 1.0]) as Array[float]:
 		var heat: float = fullness(s)
-		_light(_balloon_at(s) + Vector2(0, 70), 130.0, Color(1, 0.8, 0.6, heat * heat * 0.5))
+		# A painted ship's balloon is lit from its burner by the bag glow instead, and this big soft light
+		# only washed over her deck.
+		if _painted == null:
+			_light(_balloon_at(s) + Vector2(0, 70), 130.0, Color(1, 0.8, 0.6, heat * heat * 0.5))
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
 		var burner: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 24.0)
 		if _painted != null:
 			burner = _burner_at(s)
-		_light(burner, 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
+			# Just a little firelight round the flame, so it doesn't flare white over the painting.
+			_light(burner, 24.0 + 30.0 * flame, Color(1, 0.7, 0.4, 0.12 + 0.25 * flame))
+		else:
+			_light(burner, 60.0 + 70.0 * flame, Color(1, 0.8, 0.5, 0.3 + 0.6 * flame))
 	if flight.flow_scoop > 0.05:
 		_light(scoop_point(), 130.0 + 14.0 * flight.flow_scoop, Color(1, 0.8, 0.5, 0.75 + 0.1 * sin(_t * 13.0)))
 	for p: int in flight.leaks.size():
@@ -717,7 +723,9 @@ func _draw_lights() -> void:
 			_light(part_point(p), 110.0, Color(1, 0.75, 0.45, 0.7 + 0.2 * sin(_t * 19.0)))
 	if flight.flow_workshop > 0.01:
 		_light(BENCH.get_center(), 130.0, Color(1, 0.7, 0.5, 0.8 + 0.2 * sin(_t * 17.0)))
-	if flight.warmth > 0.01:
+	# The string of fairy lights and the boiler's glow were placed for the old drawn ship. A painted ship has her
+	# own lit windows, and on her these hung off both ends of the hull and washed the deck orange.
+	if flight.warmth > 0.01 and _painted == null:
 		_light(flight.boiler_at + Vector2(0, -35), 250.0, Color(1, 0.85, 0.6, home_glow * (0.85 + 0.08 * sin(_t * 5.0))))
 		for i: int in 14:
 			_light(_fairy_light(i), 26.0, Color(1, 0.9, 0.7, home_glow * (0.7 + 0.3 * sin(_t * 2.0 + float(i)))))
