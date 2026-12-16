@@ -691,6 +691,7 @@ func _draw_bag_glow() -> void:
 
 func _draw_lights() -> void:
 	var dark_boost: float = 1.0 + flight.in_storm() * 0.9
+	_room_lights(dark_boost)
 	for i: int in LAMPS.size():
 		var r: float = (150.0 if i == 0 else 110.0) * (1.0 + 0.8 * home_glow) * (1.0 + sin(_t * 9.0 + float(i) * 4.0) * 0.02)
 		_light(_lamp_end(i), r, Color(1, 1, 1, (0.35 + 0.2 * home_glow) * dark_boost))
@@ -1183,6 +1184,42 @@ func _room_picture(path: String) -> Texture2D:
 	return _room_pictures[path]
 
 
+## Which part of a room picture shows in a bay: a bay a different shape from the picture shows the middle of
+## it, so it's never stretched, and a wider bay keeps the floor and loses a little of the ceiling.
+static func _shown_part(size: Vector2, r: Rect2) -> Rect2:
+	var want: float = r.size.x / r.size.y
+	if size.x / size.y > want + 0.01:
+		return Rect2((size.x - size.y * want) * 0.5, 0.0, size.y * want, size.y)
+	if size.x / size.y < want - 0.01:
+		return Rect2(0.0, size.y - size.x / want, size.x, size.x / want)
+	return Rect2(Vector2.ZERO, size)
+
+
+## The lanterns and fires painted in her rooms give off a little light, and the fires flicker.
+func _room_lights(dark_boost: float) -> void:
+	const RoomLights := preload("res://room_lights.gd")
+	for i: int in ROOM_SLOTS.size():
+		var m: Dictionary = flight.rooms[i] if i < flight.rooms.size() else {}
+		if m.is_empty():
+			continue
+		var spots: Array = RoomLights.SPOTS.get("%s_%s" % [m["room"], m["class"]], [])
+		if spots.is_empty():
+			continue
+		var r: Rect2 = ROOM_SLOTS[i]
+		var src: Rect2 = _shown_part(RoomLights.SIZE, r)
+		var k: Vector2 = r.size / src.size
+		for j: int in spots.size():
+			var at: Vector2 = r.position + (Vector2(spots[j][0]) - src.position) * k
+			if not r.grow(-2.0).has_point(at):
+				continue
+			if spots[j][1] == "fire":
+				var flick: float = PixelFx.flick(_t + float(i * 3 + j))
+				_light(at, 70.0 * k.x * (0.9 + 0.15 * flick), Color(1, 0.6, 0.3, 0.42 * flick * dark_boost))
+			else:
+				var sway: float = 0.92 + 0.08 * sin(_t * 2.3 + float(i * 5 + j))
+				_light(at, 38.0 * k.x, Color(1, 0.82, 0.55, 0.3 * sway * dark_boost))
+
+
 func _draw_rooms() -> void:
 	const Modules := preload("res://modules.gd")
 	for i: int in ROOM_SLOTS.size():
@@ -1192,14 +1229,7 @@ func _draw_rooms() -> void:
 		if pic != null:
 			# A built ship's rooms are drawn with the rest of her, so only what moves in them is drawn here.
 			# A bay a different shape from the picture shows the middle of it, so it's never stretched.
-			var size: Vector2 = pic.get_size()
-			var want: float = r.size.x / r.size.y
-			var src: Rect2 = Rect2(Vector2.ZERO, size)
-			if size.x / size.y > want + 0.01:
-				src = Rect2((size.x - size.y * want) * 0.5, 0.0, size.y * want, size.y)
-			elif size.x / size.y < want - 0.01:
-				# Wider than the picture: keep its floor, and lose a little of its ceiling.
-				src = Rect2(0.0, size.y - size.x / want, size.x, size.x / want)
+			var src: Rect2 = _shown_part(pic.get_size(), r)
 			if BUILT == null:
 				draw_texture_rect_region(pic, r, src)
 			if not m.is_empty() and String(m["room"]) == "tank" and flight != null:
