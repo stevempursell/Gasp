@@ -6,7 +6,7 @@ extends RefCounted
 ## notices come straight from Godot, so they always match the engine the game was built with.
 
 ## Who made the game, and what it was made with. Short lines, top of the screen.
-const MADE := "GASP
+const MADE := "Skies of Hesper
 A game about keeping a home aloft.
 
 Designed and directed by stevemp.

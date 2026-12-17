@@ -2754,7 +2754,7 @@ func _build_title() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title.add_child(shade)
-	# Warm motes drifting up past the camera, and the chains the name plate hangs from.
+	# Warm motes drifting up past the camera.
 	_title_motes = Control.new()
 	_title_motes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_title_motes.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2831,24 +2831,19 @@ func _build_title() -> void:
 	_title_credits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_credits_box.add_child(_title_credits)
 	_title_button(_title_extras, "Back", func() -> void: _title_page(_title_main))
-	# The name plate hangs under the menu.
-	var plate: PanelContainer = PanelContainer.new()
-	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var brass: StyleBoxFlat = StyleBoxFlat.new()
-	brass.bg_color = Color(0.11, 0.14, 0.2, 0.9)
-	brass.border_color = Color("c9a66b")
-	brass.set_border_width_all(3)
-	brass.set_corner_radius_all(12)
-	brass.content_margin_left = 30.0
-	brass.content_margin_right = 30.0
-	brass.content_margin_top = 2.0
-	brass.content_margin_bottom = 4.0
-	plate.add_theme_stylebox_override("panel", brass)
-	column.add_child(plate)
-	_title_plate = plate
-	var name_list: VBoxContainer = VBoxContainer.new()
-	plate.add_child(name_list)
-	_label(name_list, "GASP", 40, Color("e8cf9a"))
+	# The game's name, painted, in the open sky above the menu.
+	if ResourceLoader.exists("res://pictures/brand/name.png"):
+		var name_art: TextureRect = TextureRect.new()
+		name_art.texture = load("res://pictures/brand/name.png")
+		name_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		name_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		name_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_art.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		name_art.offset_left = -610.0
+		name_art.offset_right = -50.0
+		name_art.offset_top = 36.0
+		name_art.offset_bottom = 233.0
+		_title.add_child(name_art)
 	var motto: VBoxContainer = VBoxContainer.new()
 	column.add_child(motto)
 	_label(motto, "Salvage  •  Craft  •  Survive", 17, PAPER)
@@ -2858,7 +2853,6 @@ func _build_title() -> void:
 
 var _title_main: VBoxContainer
 var _title_motes: Control
-var _title_plate: PanelContainer
 var _title_panel: PanelContainer
 
 
@@ -2873,16 +2867,6 @@ func _draw_title_motes() -> void:
 		var a: float = 0.35 + 0.35 * sin(_t * 1.3 + seed)
 		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r) * 2.2, Vector2(r, r) * 4.4), false, Color(1.0, 0.62, 0.30, a * 0.35))
 		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.62, a))
-	if _title_plate != null and _title_panel != null and _title_plate.is_visible_in_tree():
-		var top: Rect2 = _title_panel.get_global_rect()
-		var plate: Rect2 = _title_plate.get_global_rect()
-		for sx: float in [plate.position.x + 16.0, plate.end.x - 16.0]:
-			var from: Vector2 = Vector2(sx, top.end.y - 1.0) - _title_motes.global_position
-			var to: Vector2 = Vector2(sx, plate.position.y + 3.0) - _title_motes.global_position
-			var links: int = maxi(1, int((to.y - from.y) / 6.0))
-			for k: int in links:
-				var p: Vector2 = from.lerp(to, (float(k) + 0.5) / float(links))
-				_title_motes.draw_arc(p, 2.6, 0.0, TAU, 8, Color("c9a66b") if k % 2 == 0 else Color("7d6641"), 1.4)
 var _title_extras: VBoxContainer
 var _title_book: PanelContainer
 var _title_credits_box: ScrollContainer

@@ -136,6 +136,8 @@ var _ending_shown: bool = false
 
 
 func _ready() -> void:
+	# The release name. The project keeps its old name inside, so everyone's saves stay where they are.
+	get_window().title = "Skies of Hesper"
 	Marks.fit(World.mark)
 	_add_controls()
 	var behind: CanvasLayer = CanvasLayer.new()

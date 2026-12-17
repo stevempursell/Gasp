@@ -19,6 +19,7 @@ what was uploaded where.
   buying pumpkins cheap from the Holloways and selling them dear at the Long Table. Your gran's call only reaches you high
   up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
   Lantern Rock before she'll call your ship ready.
+- **The game has its name: Skies of Hesper.** It's painted across the sky on the title screen, and the game has its own icon and a splash picture while it loads. Your saves carry on as before.
 - **New controls that make sense on a controller.** Jump only jumps, or steps you off the wheel, a crank or the winch.
   The use button (E, or X on a controller) does whatever the thing you're at is for: cast off at the wheel, hook a crate,
   lay pipe, put down what you're carrying. Hold it to unpack a crate, turn a valve a little at a time, or mend what's
