@@ -2786,12 +2786,25 @@ func _build_title() -> void:
 		sheet.set_texture_margin_all(24.0)
 		sheet.set_content_margin_all(18.0)
 		book.add_theme_stylebox_override("panel", sheet)
-	book.custom_minimum_size = Vector2(300, 190)
+	if ResourceLoader.exists("res://pictures/people/scrap.png"):
+		# A torn scrap of parchment, the same as the wiki's, tipped a little as if it was tucked in by hand.
+		var scrap: StyleBoxTexture = StyleBoxTexture.new()
+		scrap.texture = load("res://pictures/people/scrap.png")
+		scrap.set_texture_margin_all(44.0)
+		scrap.content_margin_left = 34.0
+		scrap.content_margin_right = 34.0
+		scrap.content_margin_top = 28.0
+		scrap.content_margin_bottom = 30.0
+		book.add_theme_stylebox_override("panel", scrap)
+		corner.sort_children.connect(func() -> void:
+			book.pivot_offset = book.size * 0.5
+			book.rotation = deg_to_rad(-1.2))
+	book.custom_minimum_size = Vector2(320, 200)
 	corner.add_child(book)
 	var book_list: VBoxContainer = VBoxContainer.new()
 	book.add_child(book_list)
-	_label(book_list, "Recent log", 19, Color("4a3426"))
-	_title_note = _label(book_list, "", 15, Color("5b4636"))
+	_label(book_list, "Recent log", 22, Color("3b2a1d"))
+	_title_note = _label(book_list, "", 16, Color("4a3628"))
 	_title_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_note.custom_minimum_size = Vector2(266, 0)
 	_title_book = book
