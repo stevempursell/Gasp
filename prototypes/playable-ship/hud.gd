@@ -2769,44 +2769,32 @@ func _build_title() -> void:
 	corner.alignment = BoxContainer.ALIGNMENT_END
 	corner.add_theme_constant_override("separation", -8)
 	_title.add_child(corner)
-	# The open logbook.
-	var book: PanelContainer = PanelContainer.new()
+	# The open logbook, painted, lying tipped a little beside the menu: where you are on the left page, what to
+	# do next on the right.
+	var book: Control = Control.new()
 	book.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var page: StyleBoxFlat = StyleBoxFlat.new()
-	page.bg_color = Color("efe2c4")
-	page.border_color = Color("6e2f2a")
-	page.set_border_width_all(5)
-	page.set_corner_radius_all(5)
-	page.set_content_margin_all(16)
-	book.add_theme_stylebox_override("panel", page)
-	if ResourceLoader.exists("res://pictures/hud/page.png"):
-		# A real sheet of parchment, with its edges browned.
-		var sheet: StyleBoxTexture = StyleBoxTexture.new()
-		sheet.texture = load("res://pictures/hud/page.png")
-		sheet.set_texture_margin_all(24.0)
-		sheet.set_content_margin_all(18.0)
-		book.add_theme_stylebox_override("panel", sheet)
-	if ResourceLoader.exists("res://pictures/people/scrap.png"):
-		# A torn scrap of parchment, the same as the wiki's, tipped a little as if it was tucked in by hand.
-		var scrap: StyleBoxTexture = StyleBoxTexture.new()
-		scrap.texture = load("res://pictures/people/scrap.png")
-		scrap.set_texture_margin_all(44.0)
-		scrap.content_margin_left = 34.0
-		scrap.content_margin_right = 34.0
-		scrap.content_margin_top = 28.0
-		scrap.content_margin_bottom = 30.0
-		book.add_theme_stylebox_override("panel", scrap)
-		corner.sort_children.connect(func() -> void:
-			book.pivot_offset = book.size * 0.5
-			book.rotation = deg_to_rad(-1.2))
-	book.custom_minimum_size = Vector2(320, 200)
+	book.custom_minimum_size = BOOK_SIZE
+	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner.add_child(book)
-	var book_list: VBoxContainer = VBoxContainer.new()
-	book.add_child(book_list)
-	_label(book_list, "Recent log", 22, Color("3b2a1d"))
-	_title_note = _label(book_list, "", 16, Color("4a3628"))
+	var cover: TextureRect = TextureRect.new()
+	if ResourceLoader.exists("res://pictures/hud/logbook_open.png"):
+		cover.texture = load("res://pictures/hud/logbook_open.png")
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.stretch_mode = TextureRect.STRETCH_SCALE
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	book.add_child(cover)
+	var left: VBoxContainer = _book_page(book, LEFT_PAGE)
+	left.add_theme_constant_override("separation", 6)
+	_label(left, "Recent log", 21, PAGE_INK)
+	_title_where = _label(left, "", 15, PAGE_INK_FADED)
+	_title_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var right: VBoxContainer = _book_page(book, RIGHT_PAGE)
+	_title_note = _label(right, "", 14, PAGE_INK_FADED)
 	_title_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_note.custom_minimum_size = Vector2(266, 0)
+	corner.sort_children.connect(func() -> void:
+		book.pivot_offset = book.size * 0.5
+		book.rotation = deg_to_rad(-2.5))
 	_title_book = book
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 26)
@@ -2881,7 +2869,25 @@ func _draw_title_motes() -> void:
 		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r) * 2.2, Vector2(r, r) * 4.4), false, Color(1.0, 0.62, 0.30, a * 0.35))
 		_title_motes.draw_texture_rect(puff, Rect2(Vector2(x, y) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.62, a))
 var _title_extras: VBoxContainer
-var _title_book: PanelContainer
+var _title_book: Control
+## Where the voyage got to, on the left-hand page of the logbook.
+var _title_where: Label
+## The open logbook on the title screen, and where its two pages are, as parts of the picture.
+const BOOK_SIZE := Vector2(424, 297)
+const LEFT_PAGE := Rect2(0.11, 0.11, 0.34, 0.63)
+const RIGHT_PAGE := Rect2(0.545, 0.11, 0.33, 0.63)
+const PAGE_INK := Color("3b2a1d")
+const PAGE_INK_FADED := Color("4a3628")
+
+
+## One page of the open logbook: the words sit inside the painted page.
+func _book_page(book: Control, part: Rect2) -> VBoxContainer:
+	var page: VBoxContainer = VBoxContainer.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.position = BOOK_SIZE * part.position
+	page.size = BOOK_SIZE * part.size
+	book.add_child(page)
+	return page
 var _title_credits_box: ScrollContainer
 var _title_credits: Label
 
@@ -2972,7 +2978,8 @@ func show_title(saved: String) -> void:
 	_confirming = false
 	_new_button.text = "New Expedition"
 	_continue_button.visible = saved != ""
-	_title_note.text = saved.replace("  ·  ", "\n") + ("\n\n" + objective if objective != "" else "")
+	_title_where.text = saved.replace("  ·  ", "\n")
+	_title_note.text = objective
 	_title_book.visible = saved != ""
 	_title.visible = true
 	_title_page(_title_main)
