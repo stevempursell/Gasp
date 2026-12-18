@@ -3149,16 +3149,23 @@ func _on_title() -> void:
 
 
 ## The game is stopped behind the title screen, so this keeps the sky alive there: the clouds drift, the planet
-## sits where the title wants it, and the ship bobs a little.
+## sits where the title wants it, and the ship idles, rising and falling and rolling gently with her lamps
+## swinging, her burners low and her propeller turning over.
 func _title_tick() -> void:
 	var on: bool = hud.is_title()
 	_sky.title = 1.0 if on else 0.0
+	ship.idling = on
+	ship.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 	if not on:
 		return
 	var dt: float = get_process_delta_time()
 	_drift += dt * 14.0
 	_dark.color = Color.WHITE
-	_sky.show_at(dt, flight.x, flight.height, Vector2.ZERO, _zoom, 0.0, 0.0, 0.0, true)
+	var secs: float = Time.get_ticks_msec() * 0.001
+	# With the steady view on, she stays level, as she does in flight.
+	var roll: float = 0.0 if steady else deg_to_rad(2.2) * sin(secs * 0.55) + deg_to_rad(0.6) * sin(secs * 1.3)
+	ship.lean = roll
+	_sky.show_at(dt, flight.x, flight.height, Vector2.ZERO, _zoom, roll, roll, 0.0, true)
 	var holder: Node2D = _front.get_parent()
 	holder.position = get_viewport_rect().size * 0.5
 	holder.rotation = 0.0
@@ -3169,7 +3176,8 @@ func _title_tick() -> void:
 	mat.set_shader_parameter("storm", 0.0)
 	mat.set_shader_parameter("cover", 1.0)
 	mat.set_shader_parameter("flash", 0.0)
-	_camera.position = Vector2(560.0, 60.0 + sin(Time.get_ticks_msec() * 0.0007) * 10.0)
+	_camera.position = Vector2(560.0, 60.0 + sin(secs * 0.7) * 18.0)
+	_camera.rotation = -roll
 	_camera.force_update_scroll()
 
 

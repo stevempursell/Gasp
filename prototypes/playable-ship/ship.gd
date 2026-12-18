@@ -236,6 +236,8 @@ var lean: float = 0.0
 var hook_from: Vector2 = Vector2.ZERO
 var hook_at: Vector2 = Vector2.ZERO
 var home_glow: float = 0.0
+## On the title screen she's shown idling: her burners low and her propeller turning slowly.
+var idling: bool = false
 ## The ship's fixed structure, painted. It covers this much of the world.
 static var PAINTED_FILE := "res://pictures/ship.png"
 ## Where her wheel is, in words: "Take the wheel <where>", and "<go> and press E to take it".
@@ -608,7 +610,7 @@ func _process(dt: float) -> void:
 	_flow[4] += flight.flow_propeller * dt * 40.0
 	_flow[5] += minf(30.0, flight.flow_boiler * 12.0) * dt
 	var power: float = flight.set_speed * flight.propeller_power * (T.BROKEN_PROPELLER if flight.broken(Flight.Part.PROPELLER) else 1.0)
-	_prop_turn += power * dt * 22.0
+	_prop_turn += (0.18 if idling else power) * dt * 22.0
 	_wheel_turn = lerpf(_wheel_turn, flight.set_speed * 2.6, 1.0 - exp(-12.0 * dt))
 	queue_redraw()
 	_lights.queue_redraw()
@@ -678,6 +680,8 @@ func _draw_bag_glow() -> void:
 	var dark: float = 1.0 + flight.in_storm() * 0.6
 	for s: float in ([-1.0] if BAG_COUNT == 1 else [-1.0, 1.0]) as Array[float]:
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
+		if idling:
+			flame = maxf(flame, 0.35)
 		var flicker: float = 1.0 + 0.07 * sin(_t * 11.0 + s) + 0.05 * sin(_t * 23.0 + s * 2.0)
 		var key: String = "a" if s < 0.0 else "b"
 		_bag_glow_mat.set_shader_parameter("at_" + key, (_burner_at(s) - PAINTED_AT.position) / PAINTED_AT.size)
@@ -710,6 +714,8 @@ func _draw_lights() -> void:
 		if _painted == null:
 			_light(_balloon_at(s) + Vector2(0, 70), 130.0, Color(1, 0.8, 0.6, heat * heat * 0.5))
 		var flame: float = clampf((flight.flow_left if s < 0.0 else flight.flow_right) / T.BURNER_SPEED, 0.0, 1.0)
+		if idling:
+			flame = maxf(flame, 0.35)
 		var burner: Vector2 = Vector2(s * T.BALLOON_X, BEAM_Y - 24.0)
 		if _painted != null:
 			burner = _burner_at(s)
