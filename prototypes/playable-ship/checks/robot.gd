@@ -9276,13 +9276,11 @@ func hear(key: String) -> void:
 	await wait(0.5)
 	await until(func() -> bool: return not hud.talk_held(), 12.0)
 	await shot_once("say_" + key)
-	if _trailer:
-		await wait(3.2)
 	for i: int in 6:
 		if hud.dialogue.is_empty() or hud.dialogue["key"] != key:
 			break
 		await tap("next")
-		await wait(3.4 if _trailer else 0.1)
+		await wait(0.1)
 
 
 ## The radio talks so far, off Josie's card.
@@ -9653,13 +9651,6 @@ func _story_check() -> void:
 	let_go()
 	await wait(4.0)
 	await shot("moons")
-	if _trailer:
-		game.hud.visible = false
-		await wait(0.5)
-		_tr_mark("18_moons_sky", "in", 0)
-		await wait(10.0)
-		_tr_mark("18_moons_sky", "out", 0)
-		game.hud.visible = true
 	clip("")
 	var met: Array[String] = hud._who.met
 	say(met.has("fig") and met.has("vender") and met.has("tam") and met.has("nora"), "Fig, Vender, Tam and your gran are all in the Who's who (%s)" % [met])
@@ -9690,7 +9681,7 @@ func _read_out() -> void:
 		if game.hud.dialogue.is_empty():
 			return
 		await tap("grab")
-		await wait(3.4 if _trailer else 0.4)
+		await wait(0.4)
 
 
 ## One of the story's crates: taken at the board, flown out for, carried back and handed in.
@@ -9720,19 +9711,9 @@ func _fetch_story(key: String, talk: String, pay: int) -> void:
 			# Scooping oxygen out of the pale patches is flown in the air check. Here she's topped up as if she had.
 			note("oxygen tank at %.0f of %.0f after the flight out, so topped up as if scooped" % [f.air_tank, f.air_holds()])
 			f.air_tank = f.air_holds()
-		_tr_mark("06_wreck_explore", "in", -60)
 		say(await deep_fetch(box), "went right down through her and brought %s up on your mask (%.0f%% of the mask left)" % [Jobs.job(key)["crate"], game.player.air * 100.0])
-	var was_zoom: float = game.zoom_fixed
-	if _trailer:
-		game.zoom_fixed = 1.3
-		await wait(1.0)
-		_tr_mark("05_crate_pickup_" + key, "in", -60)
 	say(box != null and await carry_crate(box, Ship.DECK_LEFT + 60.0), "carried %s back" % Jobs.job(key)["crate"])
 	await put_down()
-	if _trailer:
-		await wait(2.0)
-		_tr_mark("05_crate_pickup_" + key, "out", 0)
-		game.zoom_fixed = was_zoom
 	if Jobs.job(key).get("proof", {}).has("sold"):
 		# The trading itself is flown in the trade check. Here the pumpkins are bought and sold at the counters.
 		say(Jobs.missing(f, key).contains("selling goods"), "Josie wants some trading done too (%s)" % Jobs.missing(f, key))
@@ -9801,13 +9782,8 @@ func _deep_try(box: Crate) -> bool:
 		forced += await _through_doors(along)
 	note("down to the box with %d doors forced (%.0fs, %.0f%% of the mask left)" % [forced, _time - began, game.player.air * 100.0])
 	await shot("deep_bottom")
-	_tr_mark("06_wreck_explore", "out", 0)
-	_tr_mark("16_tin_box", "in", -180)
 	if not await pick_up(box):
 		return false
-	if _trailer:
-		await wait(3.0)
-		_tr_mark("16_tin_box", "out", 0)
 	for row: int in range(deepest, -1, -1):
 		var l: Vector3 = downs[row]
 		await run_to(l.x, 5.0)
@@ -10198,344 +10174,3 @@ func _demo_carryroom() -> void:
 		await shot(stop[1])
 	let_go()
 	say(game.player.held == room, "still carrying it")
-
-
-
-# --- Trailer shots (docs: Steve's trailer shot list, 2026-12-18) ---
-# Each run is recorded with --write-movie. "FILM shot <frame> <name> in|out" marks where each shot starts and ends,
-# and tools/cut_shots.py cuts them out. Talks wait about three seconds a box while filming.
-
-var _trailer: bool = false
-## Talks to mark as shots when they come up, by talk: shot name.
-var _tr_watch: Dictionary = {}
-
-
-func _tr_mark(name: String, which: String, offset: int) -> void:
-	if _trailer:
-		print("FILM shot %d %s %s" % [maxi(0, Engine.get_frames_drawn() + offset), name, which])
-
-
-## Marks the talks in _tr_watch from the moment they start to two seconds after they finish.
-func _tr_watcher() -> void:
-	var on: String = ""
-	while _trailer:
-		var k: String = "" if game.hud.dialogue.is_empty() else String(game.hud.dialogue.get("key", ""))
-		if k != on:
-			if _tr_watch.has(on):
-				_tr_mark(_tr_watch[on], "out", 60)
-			if _tr_watch.has(k):
-				_tr_mark(_tr_watch[k], "in", -60)
-			on = k
-		await frames(1)
-
-
-## A new voyage in the open sky, with the early jobs and talks behind her.
-func _tr_setup(design: int, seed: int = 5) -> void:
-	_trailer = true
-	game.city_in_checks = true
-	game.air_in_checks = true
-	game.voyage_in_checks = true
-	game.talks_in_checks = true
-	game.open_sky = true
-	game.start_design = design
-	game.start_mark = Marks.BUILT
-	game._rng.seed = seed
-	game.new_voyage()
-	game._random_wait = 99999.0
-	for key: String in game.People.TALKS:
-		game._told["talk_" + key] = true
-	past_lessons()
-	var f: Flight = game.flight
-	for key: String in ["first_room"]:
-		f.jobs[key] = Jobs.DONE
-	f.standing = 4
-	Jobs.refresh_board(f, game._rng)
-	f.money = 600
-	f.stores.add("scrap", 40)
-	await wait(2.0)
-
-
-## One talk, at reading pace.
-func _tr_talk(key: String, shot_name: String) -> void:
-	_tr_mark(shot_name, "in", -60)
-	game._told.erase("talk_" + key)
-	say(game.start_talk(key) or game.hud.dialogue.get("key", "") == key, "%s starts" % key)
-	await wait(3.5)
-	for i: int in 8:
-		if game.hud.dialogue.is_empty():
-			break
-		await tap("next")
-		await wait(3.4)
-	await wait(2.0)
-	_tr_mark(shot_name, "out", 0)
-
-
-## Moves the building screen's pick one place at a time to the spot that fits, as you would with the keys.
-func _tr_pick(screen: Control, which: Callable) -> bool:
-	var want: int = -1
-	for k: int in screen.spots.size():
-		if which.call(screen.spots[k]):
-			want = k
-			break
-	if want < 0:
-		say(false, "nothing on the building screen fits")
-		return false
-	var steps: int = 0
-	while screen.pick != want and steps < 8:
-		screen.pick += signi(want - screen.pick) * maxi(1, absi(want - screen.pick) / 4)
-		screen.queue_redraw()
-		steps += 1
-		await wait(0.25)
-	screen.pick = want
-	screen.queue_redraw()
-	await wait(0.8)
-	screen.choose()
-	await wait(1.4)
-	return true
-
-
-## The city: the street, Marlow, the board, Greta, the building screen, and the deck to the wheel.
-func _demo_tra() -> void:
-	await _tr_setup(1)
-	var f: Flight = game.flight
-	var dock: float = game._city_dock().x
-	# Two rooms in their crates on deck, for the building screen.
-	for room: String in ["room:cargo:c", "room:sonar:c"]:
-		var c: Crate = game._add_crate(Crate.Kind.MODULE, Vector2(Ship.DECK_LEFT + 40.0 + (60.0 if room.contains("sonar") else 0.0), -20.0))
-		c.tag = room
-	await get_to(Vector2(dock + 120.0, 0.0))
-	await wait(1.0)
-	# 13: along the street.
-	_tr_mark("13_street_walk", "in", 0)
-	await wait(2.0)
-	await run_to(dock + 820.0, 20.0)
-	await wait(2.0)
-	_tr_mark("13_street_walk", "out", 0)
-	# 12: Marlow at the mission office.
-	await get_to(Vector2(dock + 330.0, 0.0))
-	await _face(dock + 305.0)
-	await wait(1.0)
-	await _tr_talk("marlow_board", "12_marlow_dialogue")
-	# 11: the board.
-	await _counter("jobs")
-	if game.hud.board != null and game.hud.board.visible:
-		_tr_mark("11_job_board", "in", -45)
-		await wait(2.5)
-		for i: int in 2:
-			await tap("down")
-			await wait(2.4)
-		await wait(1.5)
-		_tr_mark("11_job_board", "out", 0)
-		await tap("back")
-		await wait(1.0)
-	# 07: Greta at her yard.
-	var greta: float = game._city.position.x + game._city.where("greta")
-	if is_finite(greta):
-		await get_to(Vector2(greta - 50.0, 0.0))
-		await _face(greta)
-	else:
-		await get_to(Vector2(dock + 520.0, 0.0))
-	await wait(1.0)
-	await _tr_talk("greta_crate", "07_greta_dialogue")
-	# 08 and 09: the building screen.
-	await _counter("repair")
-	var screen: Control = null
-	if game.hud.yard != null and game.hud.yard.visible:
-		_tr_mark("08_builder_place", "in", -60)
-		await wait(1.5)
-		game._on_yard("ship")
-		await wait(2.0)
-		screen = game.hud.fitter
-		for n: int in 2:
-			await _tr_pick(screen, func(p: Dictionary) -> bool: return p["do"] == "unpack")
-			await _tr_pick(screen, func(p: Dictionary) -> bool: return p["do"] == "room" and not p.get("swap", false))
-			await wait(1.0)
-		await wait(2.0)
-		_tr_mark("08_builder_place", "out", 0)
-		_tr_mark("09_builder_balloon", "in", -60)
-		await _tr_pick(screen, func(p: Dictionary) -> bool: return p["do"] == "take_balloon")
-		await _tr_pick(screen, func(p: Dictionary) -> bool: return p["do"] == "off")
-		await _tr_pick(screen, func(p: Dictionary) -> bool: return p.get("id", "") == "large")
-		await tap("jump")
-		await wait(1.5)
-		await _tr_pick(screen, func(p: Dictionary) -> bool: return p["do"] == "done")
-		await wait(2.0)
-		_tr_mark("09_builder_balloon", "out", 0)
-		note("builder: %s, fitter open %s, note %s" % [Built_design_words(), screen.visible, screen.note])
-		if screen != null and screen.visible:
-			game.hud.close_fitter()
-		if game.hud.yard != null and game.hud.yard.visible:
-			game.hud.close_yard()
-	await wait(1.0)
-	# 04: along the deck, down a ladder and up again to the wheel.
-	game.zoom_fixed = 1.1
-	await get_to(Vector2(Ship.DECK_RIGHT - 30.0, 0.0))
-	await wait(1.0)
-	_tr_mark("04_deck_walk", "in", 0)
-	await wait(2.0)
-	if Ship.LADDERS.size() > 0:
-		var l: Vector3 = Ship.LADDERS[0]
-		await get_to(Vector2(l.x + 30.0, l.z))
-	await take_wheel()
-	await wait(2.0)
-	_tr_mark("04_deck_walk", "out", 0)
-	let_go()
-	game.zoom_fixed = 0.0
-	await wait(1.0)
-
-
-func Built_design_words() -> String:
-	const Built := preload("res://marks/built.gd")
-	return JSON.stringify(Built.design.to_save())
-
-
-## The sky: sailing out over the gas giant, the storm and its hot currents, and back in sight of the city.
-func _demo_trb() -> void:
-	await _tr_setup(1)
-	var f: Flight = game.flight
-	f.tank = f.tank_holds() * 0.9
-	await _away()
-	await take_wheel()
-	# Up and away to the left first, out of sight of the city.
-	game.zoom_fixed = 0.32
-	await until(func() -> bool:
-		steer_to(62.0, -1.0)
-		return f.height > 58.0, 30.0)
-	await until(func() -> bool:
-		steer_to(62.0, -1.0)
-		return false, 12.0)
-	# 01: back the other way, steady, left to right.
-	await until(func() -> bool:
-		steer_to(62.0, 1.0)
-		return f.speed > 0.0 and absf(f.speed - f.full_speed()) < 0.3, 25.0)
-	_tr_mark("01_sail_gasgiant", "in", 0)
-	await until(func() -> bool:
-		steer_to(62.0, 1.0)
-		return false, 12.0)
-	_tr_mark("01_sail_gasgiant", "out", 0)
-	# 02: on towards the city, which comes in from the right.
-	const City := preload("res://city.gd")
-	_tr_mark("02_city_wide", "in", 0)
-	await until(func() -> bool:
-		steer_to(City.AT.y, 1.0 if f.x < City.AT.x - 40.0 else 0.0)
-		return false, 12.0)
-	_tr_mark("02_city_wide", "out", 0)
-	game.zoom_fixed = 0.0
-	let_go()
-	# 03: down into the storm and along a hot current. She starts just over it, so the dive fits the shot.
-	await _hover(T.CURRENTS[3][1] + 45.0, f.x)
-	f.tank = f.tank_holds() * 0.25
-	game.zoom_fixed = 0.55
-	_tr_mark("03_storm_dive", "in", 0)
-	_tr_mark("20_lightning_strike", "in", 0)
-	_fixes = false
-	await gather(1, f.tank_holds() * 0.85, false, 30.0)
-	_tr_mark("03_storm_dive", "out", 0)
-	_tr_mark("20_lightning_strike", "out", 0)
-	note("heat after the dive %.0f of %.0f" % [f.tank, f.tank_holds()])
-	await reel_scoop()
-	game.zoom_fixed = 0.0
-	await wait(2.0)
-
-
-## 10: a well-built ship, class A fittings, two balloons, sailing.
-func _demo_trc() -> void:
-	await _tr_setup(3)
-	var f: Flight = game.flight
-	for k: String in f.fittings:
-		f.fittings[k] = "a"
-	f.tank = f.tank_holds() * 0.9
-	game._leave_city()
-	await wait(0.5)
-	await _hover(66.0, f.x - 260.0)
-	await take_wheel()
-	game.zoom_fixed = 0.42
-	await until(func() -> bool:
-		steer_to(66.0, 1.0)
-		return f.speed > f.full_speed() * 0.8, 40.0)
-	_tr_mark("10_bigger_ship_flying", "in", 0)
-	await until(func() -> bool:
-		steer_to(66.0, 1.0)
-		return false, 12.0)
-	_tr_mark("10_bigger_ship_flying", "out", 0)
-	game.zoom_fixed = 0.0
-	let_go()
-
-
-## 14: buying a crate at the Holloway raft.
-func _demo_trd() -> void:
-	const OpenSky := preload("res://open_sky.gd")
-	await _tr_setup(1)
-	var f: Flight = game.flight
-	f.tank = f.tank_holds() * 0.9
-	await _away()
-	let_go()
-	var at: Array = OpenSky.RAFTS[0]["at"]
-	f.x = float(at[0])
-	f.height = float(at[1])
-	f.speed = 0.0
-	f.set_speed = 0.0
-	var each: float = ((f.height - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5
-	for side: String in ["left", "right", "set_left", "set_right"]:
-		f.set(side, maxf(0.0, each))
-	await wait(3.0)
-	await get_to(Vector2(Ship.LINE_AT.x - 90.0, 0.0))
-	_tr_mark("14_trade_menu", "in", 0)
-	await wait(2.0)
-	await _at_bow()
-	await wait(3.0)
-	if game.hud.yard != null and game.hud.yard.visible:
-		var rows: Array = game.hud.yard.rows
-		for i: int in rows.size():
-			if String(rows[i]["do"]) == "buy:apples":
-				while game.hud.yard.pick != i:
-					await tap("down")
-					await wait(0.6)
-				break
-		await wait(1.5)
-		await tap("jump")
-		await wait(2.5)
-		await tap("back")
-	await wait(2.0)
-	_tr_mark("14_trade_menu", "out", 0)
-
-
-## The story, Missions 5 to 10, with its talks at reading pace: Tam's tale, the tin box, Fig, Vender and the moons.
-func _demo_trstory() -> void:
-	_trailer = true
-	_tr_watch = {"tam_tale": "15_tam_tale", "fig_hello": "17_fig_radio", "vender_hail": "19_vender_hail", "greta_piece": "16b_greta_piece"}
-	_tr_watcher()
-	await _story_check()
-	_trailer = false
-
-
-## 13 again, a longer walk down the street; then 18, the moons nearly lined up over the storm, with the HUD hidden.
-func _demo_tre() -> void:
-	const OpenSky := preload("res://open_sky.gd")
-	await _tr_setup(1)
-	var f: Flight = game.flight
-	var dock: float = game._city_dock().x
-	await get_to(Vector2(dock + 90.0, 0.0))
-	await wait(1.0)
-	_tr_mark("13_street_walk", "in", 0)
-	await wait(2.0)
-	await run_to(dock + 1450.0, 30.0)
-	await wait(2.0)
-	_tr_mark("13_street_walk", "out", 0)
-	for key: String in OpenSky.STORY_STEPS.slice(0, OpenSky.STORY_STEPS.size() - 1):
-		f.jobs[key] = Jobs.DONE
-	note("moons %.2f" % Jobs.moons_near(f))
-	f.tank = f.tank_holds() * 0.9
-	game._leave_city()
-	await wait(0.5)
-	await _hover(70.0, f.x - 200.0)
-	await take_wheel()
-	let_go()
-	game.zoom_fixed = 0.3
-	game.hud.visible = false
-	await wait(3.0)
-	_tr_mark("18_moons_sky", "in", 0)
-	await wait(12.0)
-	_tr_mark("18_moons_sky", "out", 0)
-	game.hud.visible = true
-	game.zoom_fixed = 0.0
