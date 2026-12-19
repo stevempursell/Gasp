@@ -7895,6 +7895,17 @@ func _built_check() -> void:
 	say(Built.design.to_save() != was, "a new voyage starts in a small ship")
 	say(game.Save.unpack(game, packed), "a built ship's save loads")
 	say(JSON.stringify(Built.design.to_save()) == JSON.stringify(was) and game.flight.rooms.size() == 6, "and she comes back as she was laid out")
+	# A better balloon, propeller and plating show on her, each finer than the last.
+	const View := preload("res://ship_view.gd")
+	var view: Node2D = game.ship._view
+	for cls: String in ["d", "c", "b", "a"]:
+		for k: String in game.flight.fittings:
+			game.flight.fittings[k] = cls
+		await frames(2)
+		var tail: String = "" if cls == "d" else "_" + cls
+		say(view.classed("balloon_small", "balloon") == View.part_picture("balloon_small" + tail)
+			and view.classed("propeller", "propeller") == View.part_picture("propeller" + tail)
+			and view.classed("plate", "plating") == View.part_picture("plate" + tail), "class %s fittings have their own pictures on her" % cls.to_upper())
 	game.start_design = 0
 	game.start_mark = Marks.FIRST
 	game.restart()

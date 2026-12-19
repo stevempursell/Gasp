@@ -591,6 +591,11 @@ func part_stand(part: int) -> Vector2:
 
 func _process(dt: float) -> void:
 	signalling = maxf(0.0, signalling - dt)
+	# A better balloon, propeller or plating fitted shows on the ship you build.
+	if flight != null and not View.fitted.recursive_equal(flight.fittings, 1):
+		View.fitted = flight.fittings.duplicate()
+		if _view != null:
+			_view.rebuild()
 	_t += dt
 	var was: float = gate
 	gate = move_toward(gate, 1.0 if gate_down else 0.0, dt / 0.9)

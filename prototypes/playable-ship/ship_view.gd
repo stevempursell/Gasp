@@ -45,6 +45,21 @@ static func part_picture(n: String) -> Texture2D:
 	return picture("parts/" + n)
 
 
+## The classes of her fittings on deck ({"balloon": "c", ...}, modules.gd), kept up to date by ship.gd. A ship you
+## build shows them: a class C, B or A balloon, propeller or plating has its own picture, finer the better it is.
+## Wrecks are drawn with class D ones.
+static var fitted: Dictionary = {}
+
+
+## The picture for a piece of her that comes in classes: "balloon_large" becomes "balloon_large_b" when her balloons
+## are class B, if there's a picture for it.
+func classed(n: String, kind: String) -> Texture2D:
+	var cls: String = String(fitted.get(kind, "d"))
+	if ruin == 0 and cls != "d" and cls != "" and ResourceLoader.exists("res://pictures/parts/%s_%s.png" % [n, cls]):
+		return part_picture("%s_%s" % [n, cls])
+	return part_picture(n)
+
+
 ## How far her bow runs on past her rooms.
 func bow_length() -> float:
 	return BOW + deep * 0.12
@@ -172,7 +187,7 @@ func propellers_at() -> Array[Vector2]:
 
 ## The propeller and rudder, then her deck and every roof, each with its far rail and what stands on it.
 func _draw_back(n: Node2D) -> void:
-	var prop: Texture2D = part_picture("propeller")
+	var prop: Texture2D = classed("propeller", "propeller")
 	var at: Array[Vector2] = propellers_at()
 	if ruin > 0:
 		prop = part_picture("wreck_propeller")
@@ -271,7 +286,7 @@ func _draw_plates(n: Node2D) -> void:
 	if ruin > 0:
 		_draw_holes(n)
 		return
-	var tex: Texture2D = part_picture("plate")
+	var tex: Texture2D = classed("plate", "plating")
 	var spots: Array[Vector3] = [Vector3(left - 66.0, 92.0, -0.05), Vector3(right + 74.0, 84.0, 0.07)]
 	for y: int in range(1, Design.DEEPEST + 1):
 		for col: int in range(ship.first(), ship.last() + 1):
@@ -437,7 +452,7 @@ func _draw_balloon(n: Node2D, b: Dictionary) -> void:
 		n.draw_line(from, to, Color("3a2226"), 7.0, true)
 		n.draw_line(from, to, Color("8a6444"), 3.5, true)
 	_draw_hose(n, Vector2(r.position.x + r.size.x * 0.5685, r.end.y - 3.0))
-	n.draw_texture(part_picture("balloon_" + String(b["size"])), r.position)
+	n.draw_texture(classed("balloon_" + String(b["size"]), "balloon"), r.position)
 
 
 ## A copper hose to a burner from the nearest heat tank.
