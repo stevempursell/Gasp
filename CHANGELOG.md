@@ -4,7 +4,9 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet: people to meet, a gentler start, and a new look on the screen
+## v0.0.8, 2026-12-18: people to meet, a gentler start, and a new look on the screen
+
+A voyage saved in an earlier version still loads.
 
 - **A story starts after the hold.** Old Tam knows whose boy you are, and tells you the tale of the two lovers. From there
   four missions follow your parents' trail: a tin box on an old hauler, a wreck somebody else got to first, and the notebook
@@ -20,6 +22,11 @@ what was uploaded where.
   up and far out east past the Long Table, so you need full tanks to get there. And Greta wants two amber crystals off the
   Lantern Rock before she'll call your ship ready.
 - **The game has its name: Skies of Hesper.** It's painted across the sky on the title screen, and the game has its own icon and a splash picture while it loads. Your saves carry on as before.
+- **The title screen has more life in it.** Your ship idles behind the menu, rising and falling and rolling gently, with her
+  lamps swinging, her burners low and her propeller turning over. Where you are and what to do next are written in an open
+  logbook lying beside the menu.
+- **The game's made by KnotTheory Games**, and their knot shows when the game starts, before the Skies of Hesper picture, and any
+  key or button skips past that one. The credits, in Extras, have the knot at the top.
 - **New controls that make sense on a controller.** Jump only jumps, or steps you off the wheel, a crank or the winch.
   The use button (E, or X on a controller) does whatever the thing you're at is for: cast off at the wheel, hook a crate,
   lay pipe, put down what you're carrying. Hold it to unpack a crate, turn a valve a little at a time, or mend what's
