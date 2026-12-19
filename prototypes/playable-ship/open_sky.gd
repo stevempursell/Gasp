@@ -284,7 +284,7 @@ static func make_job(n: int, ring: int, rng: RandomNumberGenerator) -> Dictionar
 		# The yard always wants iron: a wreck full of junk, and any scrap will do.
 		var want: int = 4 + ring * 2
 		return {"key": key, "type": "bulk", "from": "the shipwright", "title": "Iron for the yard",
-			"ask": "The %s broke up out there with a hold full of iron. Bring me %d scrap off her, or off anywhere, and I'll pay %s." % [name, want, money(pay)],
+			"ask": "%s broke up out there with a hold full of iron. Bring me %d scrap off her, or off anywhere, and I'll pay %s." % ["The " + name.trim_prefix("the "), want, money(pay)],
 			"give": {"scrap": want}, "pay": pay, "ring": ring,
 			"wreck": {"name": name, "at": at, "found": "She's lying low in the water with her hold stove in, and it's all iron in there.",
 				"log": "Ore barge %s. We were carrying iron up to Ember Reach when the bottom went out of the balloon." % name.trim_prefix("the ")},
