@@ -7,13 +7,15 @@ extends RefCounted
 
 ## Who made the game, and what it was made with. Short lines, top of the screen.
 const MADE := "Skies of Hesper
-A game about keeping a home aloft.
+A game about keeping a home aloft, from KnotTheory Games.
 
 Designed and directed by stevemp.
 
 The code was written with Claude, from Anthropic. The ship, the sailor, the little robot and the painted skies were made with Gemini, from Google, after the designer's concept art. The music was made with Lyria, from Google.
 
-Thank you for playing."
+Thank you for playing.
+
+© 2026 KnotTheory Games"
 
 ## Things by other people that are in the game.
 const BORROWED := "Sound effects

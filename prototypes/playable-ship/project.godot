@@ -9,9 +9,10 @@ config/version="0.0.7"
 run/max_fps=120
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-boot_splash/image="res://pictures/brand/splash.png"
+boot_splash/image="res://pictures/brand/studio_splash.png"
 boot_splash/fullsize=true
-boot_splash/bg_color=Color(0.16, 0.24, 0.38, 1)
+boot_splash/bg_color=Color(0.18, 0.17, 0.157, 1)
+boot_splash/minimum_display_time=1500
 
 [display]
 

@@ -240,6 +240,8 @@ func _ready() -> void:
 		get_tree().paused = true
 		hud.show_title(Save.summary())
 		_title_view()
+		# After the studio's boot splash, the game's own splash for a moment, fading into the title.
+		add_child((load("res://splash_card.gd") as GDScript).new())
 
 
 ## Thin clouds that pass in front of the ship.

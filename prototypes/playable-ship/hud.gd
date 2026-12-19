@@ -2824,13 +2824,26 @@ func _build_title() -> void:
 	_title_credits_box.custom_minimum_size = Vector2(320, 300)
 	_title_credits_box.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_title_extras.add_child(_title_credits_box)
+	# The studio's knot sits at the top of the credits, above the words.
+	var credits_column: VBoxContainer = VBoxContainer.new()
+	credits_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	credits_column.add_theme_constant_override("separation", 10)
+	_title_credits_box.add_child(credits_column)
+	if ResourceLoader.exists("res://pictures/brand/studio_logo.png"):
+		var studio: TextureRect = TextureRect.new()
+		studio.texture = load("res://pictures/brand/studio_logo.png")
+		studio.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		studio.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		studio.custom_minimum_size = Vector2(0, 184)
+		studio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		credits_column.add_child(studio)
 	_title_credits = Label.new()
 	_title_credits.add_theme_font_size_override("font_size", 14)
 	_title_credits.add_theme_color_override("font_color", PAPER)
 	_title_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_credits.custom_minimum_size = Vector2(300, 0)
 	_title_credits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_credits_box.add_child(_title_credits)
+	credits_column.add_child(_title_credits)
 	_title_button(_title_extras, "Back", func() -> void: _title_page(_title_main))
 	# The game's name, painted, in the open sky above the menu.
 	if ResourceLoader.exists("res://pictures/brand/name.png"):

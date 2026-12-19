@@ -3634,7 +3634,7 @@ func _credits_check() -> void:
 	await frames(3)
 	say(game.hud.credits_open(), "controller: Extras opens the credits and licences")
 	var words: String = game.hud.credits_text()
-	for name: String in ["Godot Engine", "Sonniss", "Lyria", "Gemini", "Claude", "Hugo Duprez", "FreeType", "Permission is hereby granted"]:
+	for name: String in ["KnotTheory Games", "© 2026 KnotTheory Games", "Godot Engine", "Sonniss", "Lyria", "Gemini", "Claude", "Hugo Duprez", "FreeType", "Permission is hereby granted"]:
 		say(words.contains(name), "the credits name %s" % name)
 	say(words.contains(Engine.get_license_text().substr(0, 60)), "they carry the engine's own licence text")
 	Input.action_press("ui_down")
