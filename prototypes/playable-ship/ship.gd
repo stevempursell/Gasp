@@ -1401,7 +1401,7 @@ func _draw_scoop() -> void:
 		mouth = PackedVector2Array([Vector2(-10, -6), Vector2(10, -6), Vector2(wide * 0.4, 18), Vector2(wide * 0.9, 34), Vector2(-wide, 24)])
 	var edge: PackedVector2Array = mouth.duplicate()
 	edge.append(mouth[0])
-	var bell: Texture2D = _prop("scoop")
+	var bell: Texture2D = _scoop()
 	if ok and bell != null:
 		draw_texture_rect(bell, Rect2(-wide, -10.0, wide * 2.0, 52.0), false, Color(1.25, 1.12, 0.95) if big > 1.0 else Color.WHITE)
 	else:
@@ -1539,11 +1539,11 @@ func _draw_glass_tank() -> void:
 ## A scoop bolted under the bow. Heat streams into its mouth when you fly it through a current.
 func _draw_fixed_scoop() -> void:
 	var mouth: Vector2 = Flight.SCOOP_ANCHOR
-	if BUILT != null and _prop("scoop") != null:
+	if BUILT != null and _scoop() != null:
 		# Hers hangs on a short chain from the tip of the bow.
 		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), DARK, 4.0)
 		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), Color("8c8478"), 1.6)
-		draw_texture_rect(_prop("scoop"), Rect2(mouth + Vector2(-22, -10), Vector2(44, 40)), false)
+		draw_texture_rect(_scoop(), Rect2(mouth + Vector2(-22, -10), Vector2(44, 40)), false)
 	if flight.flow_scoop > 0.02:
 		for k: int in clampi(int(4.0 + flight.flow_scoop * 4.0), 0, 22):
 			var q: float = fmod(_t * 1.1 + float(k) * 0.618, 1.0)
@@ -2691,6 +2691,14 @@ func _arrow_mark(at: Vector2, way: Vector2, col: Color) -> void:
 
 ## One piece of the painted structure, drawn again over what\'s in front of the rest.
 ## A painted prop, or null while the ship is still the drawn one.
+## The scoop's bell: the painting for the class that's fitted, on the ship you build.
+func _scoop() -> Texture2D:
+	var cls: String = String(flight.fittings.get("scoop", "d")) if flight != null else "d"
+	if BUILT != null and cls != "d" and cls != "" and ResourceLoader.exists("res://pictures/props/scoop_%s.png" % cls):
+		return _prop("scoop_" + cls)
+	return _prop("scoop")
+
+
 func _prop(what: String) -> Texture2D:
 	if _painted == null:
 		return null

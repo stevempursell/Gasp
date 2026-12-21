@@ -7906,6 +7906,13 @@ func _built_check() -> void:
 		say(view.classed("balloon_small", "balloon") == View.part_picture("balloon_small" + tail)
 			and view.classed("propeller", "propeller") == View.part_picture("propeller" + tail)
 			and view.classed("plate", "plating") == View.part_picture("plate" + tail), "class %s fittings have their own pictures on her" % cls.to_upper())
+		say(view.classed("burner", "burner") == View.part_picture("burner" + tail)
+			and game.ship._scoop() == game.ship._prop("scoop" + tail), "and so do her burner and her scoop")
+		if not DisplayServer.get_name() == "headless":
+			game.zoom_fixed = 1.2
+			await wait(1.2)
+			await shot("class-" + cls)
+			game.zoom_fixed = 0.0
 	game.start_design = 0
 	game.start_mark = Marks.FIRST
 	game.restart()
@@ -10235,3 +10242,14 @@ func _naming_check() -> void:
 
 func _demo_naming() -> void:
 	await _naming_check()
+
+
+## Pictures of the ship you build with every fitting at each class, D to A, near enough to see the burner and scoop.
+func _demo_classes() -> void:
+	await _in_built(1)
+	for cls: String in ["d", "c", "b", "a"]:
+		for k: String in game.flight.fittings:
+			game.flight.fittings[k] = cls
+		game.zoom_fixed = 1.0
+		await wait(1.5)
+		await shot("class-" + cls)

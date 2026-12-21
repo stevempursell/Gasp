@@ -454,6 +454,10 @@ func _draw_balloon(n: Node2D, b: Dictionary) -> void:
 		n.draw_line(from, to, Color("8a6444"), 3.5, true)
 	_draw_hose(n, Vector2(r.position.x + r.size.x * 0.5685, r.end.y - 3.0))
 	n.draw_texture(classed("balloon_" + String(b["size"]), "balloon"), r.position)
+	# Her burner hangs under it on its chains, a part of its own: a better one is a different painting.
+	var burner: Texture2D = classed("burner", "burner")
+	var across: Vector2 = burner.get_size() * r.size.x / part_picture("balloon_large").get_width()
+	n.draw_texture_rect(burner, Rect2(r.position.x + r.size.x * 0.5685 - across.x * 0.5, r.end.y - across.y, across.x, across.y), false)
 
 
 ## A copper hose to a burner from the nearest heat tank.
