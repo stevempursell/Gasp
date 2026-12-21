@@ -185,6 +185,7 @@ func _ready() -> void:
 	set_steady(settings.steady)
 	hud.restart_chosen.connect(new_voyage)
 	hud.yard_chosen.connect(_on_yard)
+	hud.ship_named.connect(_on_ship_named)
 	hud.room_chosen.connect(_on_room_row)
 	hud.ship_changed.connect(_on_ship_changed)
 	hud.continue_chosen.connect(_on_continue)
@@ -3670,6 +3671,8 @@ func _show_yard(note: String = "") -> void:
 	if World.mark == Marks.BUILT:
 		rows.push_front({"title": "Work on your ship", "do": "ship", "ready": true,
 			"words": "Move her rooms about, and buy balloons and things for the deck. A bigger balloon lifts more rooms."})
+		rows.append({"title": "Name your ship" if Built.design.called == "" else "Give her a new name", "do": "name", "ready": true,
+			"words": "She hasn't got one yet." if Built.design.called == "" else "She's %s for now." % Built.design.called})
 		if flight.cut_rank < OpenSky.LESSONS.size():
 			var lesson: int = OpenSky.at_yard(OpenSky.LESSONS[flight.cut_rank], flight.debt)
 			var next: String = Modules.class_word(Modules.CLASSES[flight.cut_rank])
@@ -3710,6 +3713,18 @@ func _job_wants(kind: String) -> bool:
 	return false
 
 
+## The name comes back from the box at the yard: "" if you backed out, and then nothing changes.
+func _on_ship_named(called: String) -> void:
+	get_tree().paused = false
+	if called == "" or called == Built.design.called:
+		_show_yard()
+		return
+	Built.design.called = called
+	ship.rebuild()
+	_sounds.play("clang", 0.5, 1.3)
+	hud.christen(called, "is her name now")
+
+
 func _on_yard(what: String) -> void:
 	var note: String = ""
 	match what:
@@ -3740,6 +3755,10 @@ func _on_yard(what: String) -> void:
 		"ship":
 			hud.close_yard()
 			hud.show_fitter(Built.design, _crated_rooms())
+			return
+		"name":
+			hud.close_yard()
+			hud.show_naming(Built.design.called)
 			return
 		"lesson":
 			flight.money -= OpenSky.at_yard(OpenSky.LESSONS[flight.cut_rank], flight.debt)

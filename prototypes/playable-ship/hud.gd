@@ -346,6 +346,7 @@ func _ready() -> void:
 	_build_title()
 	_build_settings()
 	_build_controls()
+	_build_naming()
 	_build_logbook()
 	panel = MenuPanel.new()
 	add_child(panel)
@@ -757,7 +758,7 @@ func is_title() -> bool:
 
 
 func is_menu_open() -> bool:
-	return _menu.visible or _title.visible or _logbook.visible or _controls.visible or _settings_panel.visible
+	return _menu.visible or _title.visible or _logbook.visible or _controls.visible or _settings_panel.visible or _naming.visible
 
 
 func _input(event: InputEvent) -> void:
@@ -771,6 +772,11 @@ func _input(event: InputEvent) -> void:
 		device = Device.KEYS
 	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 6.0:
 		device = Device.KEYS
+	if _naming.visible:
+		if event.is_action_pressed("ui_cancel"):
+			_close_naming("")
+			get_viewport().set_input_as_handled()
+		return
 	if wall != null and wall.visible:
 		wall.take(event)
 		return
@@ -1170,6 +1176,64 @@ func _build_controls() -> void:
 	_controls_back.mouse_entered.connect(_controls_back.grab_focus)
 	_controls_back.pressed.connect(_close_controls)
 	foot.add_child(_controls_back)
+
+
+# --- Naming her: a box at the shipwright's yard to type a name in, or have one suggested ---
+
+signal ship_named(called: String)   ## "" if you backed out.
+var _naming: PanelContainer
+var _name_edit: LineEdit
+var _name_idea: int = -1
+const NAME_IDEAS: Array[String] = ["The Marigold", "The Copper Gull", "The Late Supper", "The Thimble", "The Borrowed Hour",
+	"The Lucky Rivet", "The Nightjar", "The Small Mercy", "The Plain Jane", "The Good Enough", "The Second Helping", "The Ember Moth"]
+
+
+func _build_naming() -> void:
+	_naming = _menu_box()
+	var list: VBoxContainer = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	_naming.add_child(list)
+	_label(list, "Name your ship", 28, Color("e8cf9a"))
+	_label(list, "The yard will letter it along her balloon.", 15, Color("a99c8c"))
+	_name_edit = LineEdit.new()
+	_name_edit.max_length = 22
+	_name_edit.custom_minimum_size = Vector2(440, 50)
+	_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_edit.placeholder_text = "Type her name"
+	_name_edit.add_theme_font_size_override("font_size", 24)
+	_name_edit.add_theme_color_override("font_color", Color("f2e6c8"))
+	_name_edit.add_theme_color_override("font_placeholder_color", Color("8c8296"))
+	_name_edit.add_theme_color_override("caret_color", Color("e9b84e"))
+	for state: Array in [["normal", Color("c08a55"), 2], ["focus", Color("e9b84e"), 3]]:
+		var slate: StyleBoxFlat = StyleBoxFlat.new()
+		slate.bg_color = Color("3a3346")
+		slate.border_color = state[1]
+		slate.set_border_width_all(int(state[2]))
+		slate.set_corner_radius_all(5)
+		slate.set_content_margin_all(8.0)
+		_name_edit.add_theme_stylebox_override(String(state[0]), slate)
+	_name_edit.text_submitted.connect(func(_text: String) -> void: _close_naming(_name_edit.text))
+	list.add_child(_name_edit)
+	_button(list, "Suggest one", func() -> void:
+		_name_idea = (_name_idea + 1) % NAME_IDEAS.size()
+		_name_edit.text = NAME_IDEAS[_name_idea]
+		_name_edit.caret_column = _name_edit.text.length())
+	_button(list, "Paint it on", func() -> void: _close_naming(_name_edit.text))
+	_button(list, "Back", func() -> void: _close_naming(""))
+
+
+## Asks for her name, starting from the one she has.
+func show_naming(now: String) -> void:
+	_name_edit.text = now
+	_name_edit.caret_column = now.length()
+	_naming.visible = true
+	get_tree().paused = true
+	_name_edit.grab_focus()
+
+
+func _close_naming(called: String) -> void:
+	_naming.visible = false
+	ship_named.emit(called.strip_edges())
 
 
 ## Shows the controls, over the settings.

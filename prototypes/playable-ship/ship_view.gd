@@ -299,6 +299,7 @@ func _draw_plates(n: Node2D) -> void:
 	n.draw_set_transform(Vector2.ZERO)
 
 
+
 ## The rooms, in one frame of timber: each beam and post is drawn once, however many rooms share it.
 func _draw_rooms(n: Node2D) -> void:
 	var posts: Dictionary[Vector2i, bool] = {}
@@ -453,6 +454,14 @@ func _draw_balloon(n: Node2D, b: Dictionary) -> void:
 		n.draw_line(from, to, Color("8a6444"), 3.5, true)
 	_draw_hose(n, Vector2(r.position.x + r.size.x * 0.5685, r.end.y - 3.0))
 	n.draw_texture(classed("balloon_" + String(b["size"]), "balloon"), r.position)
+	# Her name, once she has one, is lettered along the flank of her first balloon, the way airships carry theirs.
+	if ship.called != "" and is_same(b, ship.balloons[0]):
+		var font: Font = ThemeDB.fallback_font
+		var px: int = 44
+		while px > 14 and font.get_string_size(ship.called, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > r.size.x * 0.5:
+			px -= 2
+		var wide: float = font.get_string_size(ship.called, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		n.draw_string(font, Vector2(r.position.x + r.size.x * 0.54 - wide * 0.5, r.position.y + r.size.y * 0.66), ship.called, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0.17, 0.10, 0.13, 0.78))
 
 
 ## A copper hose to a burner from the nearest heat tank.

@@ -3788,7 +3788,7 @@ func _demo_wreckview() -> void:
 
 ## Close views of each deck, to judge the props against the painting.
 func _demo_decks() -> void:
-	game.zoom_fixed = 1.5
+	game.zoom_fixed = 1.1
 	await run_to(300.0)
 	await wait(1.5)
 	await shot("fore")
@@ -6397,7 +6397,7 @@ func _demo_rooms() -> void:
 		"a boiler room and two empty bays (%s)" % [f.rooms])
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("first_room"), "the shipwright's job for a hold is on the board (%s)" % [World.board])
-	game.zoom_fixed = 1.5
+	game.zoom_fixed = 1.1
 	await wait(1.5)
 	await shot("bays")
 	game.zoom_fixed = 0.55
@@ -6441,7 +6441,7 @@ func _demo_rooms() -> void:
 	await put_down()
 	await wait(0.6)
 	say(Ship.in_hold(room.position), "set it down below deck (%s)" % room.position.round())
-	game.zoom_fixed = 1.5
+	game.zoom_fixed = 1.1
 	await wait(1.0)
 	await shot("below")
 	var weight_was: float = f.extra_weight()
@@ -10174,3 +10174,64 @@ func _demo_carryroom() -> void:
 		await shot(stop[1])
 	let_go()
 	say(game.player.held == room, "still carrying it")
+
+
+## Naming your ship at the shipwright's yard: the row, the box, the lettering on her balloon, the save and the title's log.
+func _naming_check() -> void:
+	const Built := preload("res://marks/built.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = game.Marks.BUILT
+	game.new_voyage()
+	await wait(1.0)
+	say(Built.design.called == "", "a new ship has no name yet")
+	game._show_yard()
+	await frames(3)
+	var rows: Array = game.hud.yard.rows
+	var at: int = rows.find_custom(func(r: Dictionary) -> bool: return r["do"] == "name")
+	say(at >= 0 and rows[at]["title"] == "Name your ship", "the shipwright's yard offers to name her")
+	game._on_yard("name")
+	await frames(3)
+	var hud: Control = game.hud
+	say(hud._naming.visible and not hud.yard.visible and hud.is_menu_open(), "choosing it opens a box to type her name in")
+	hud._name_edit.text = "  The Marigold "
+	await frames(3)
+	await shot("box")
+	hud._close_naming(hud._name_edit.text)
+	await frames(3)
+	say(Built.design.called == "The Marigold" and not hud._naming.visible, "the name you type is hers, without the spare spaces")
+	say(not get_tree().paused, "and the game goes on")
+	game.zoom_fixed = 0.6
+	await wait(1.0)
+	await shot("christened")
+	await wait(7.0)
+	game.zoom_fixed = 1.1
+	game._cast_off()
+	await wait(2.0)
+	await shot("on-her-balloon")
+	game.zoom_fixed = 0.0
+	# Backing out changes nothing, and an empty name isn't taken.
+	game._on_yard("name")
+	await frames(3)
+	say(hud._name_edit.text == "The Marigold", "asking again starts from the name she has")
+	hud._close_naming("")
+	await frames(3)
+	say(Built.design.called == "The Marigold" and hud.yard.visible, "backing out leaves her name alone and puts you back at the yard")
+	say(String(hud.yard.rows[hud.yard.rows.find_custom(func(r: Dictionary) -> bool: return r["do"] == "name")]["title"]) == "Give her a new name", "where the row now offers a new name")
+	hud.close_yard()
+	# The name lives with her layout: through the building screen's copies, and through a save.
+	var copy: RefCounted = Built.design.get_script().new()
+	copy.become(Built.design.copy())
+	say(copy.called == "The Marigold", "the building screen's copy of her keeps the name")
+	var again: RefCounted = Built.design.get_script().new()
+	say(again.from_save(JSON.parse_string(JSON.stringify(Built.design.to_save()))) and again.called == "The Marigold", "and so does a save")
+	var Save: GDScript = load("res://save.gd")
+	say(Save.write(game, "user://naming-check.json") and Save.summary("user://naming-check.json").begins_with("The Marigold\n"), "the title's log is headed with her name: %s" % Save.summary("user://naming-check.json").replace("\n", " / "))
+	game.new_voyage()
+	await wait(0.5)
+	say(Built.design.called == "", "a new voyage's ship is nameless again")
+
+
+func _demo_naming() -> void:
+	await _naming_check()

@@ -55,6 +55,7 @@ var rooms: Dictionary[Vector2i, String] = {}      ## Cell to "boiler_d".
 var parts: Dictionary[int, String] = {}           ## Column to what stands on top of it.
 var propellers: int = 1                           ## How many she has at her stern.
 var balloons: Array[Dictionary] = []              ## {"size", "at"}: "at" is its middle, in cells from column 0's left.
+var called: String = ""                           ## The name you gave her, such as "The Marigold", or "" until you do.
 
 
 func first() -> int:
@@ -322,7 +323,7 @@ func stands(col: int, line: int) -> bool:
 
 
 func copy() -> Dictionary:
-	return {"rooms": rooms.duplicate(), "parts": parts.duplicate(), "balloons": balloons.duplicate(true), "propellers": propellers}
+	return {"rooms": rooms.duplicate(), "parts": parts.duplicate(), "balloons": balloons.duplicate(true), "propellers": propellers, "called": called}
 
 
 func become(d: Dictionary) -> void:
@@ -330,9 +331,11 @@ func become(d: Dictionary) -> void:
 	parts = d["parts"].duplicate()
 	balloons = d["balloons"].duplicate(true)
 	propellers = int(d.get("propellers", 1))
+	called = String(d.get("called", ""))
 
 
 func begin(which: int) -> void:
+	called = ""
 	rooms.clear()
 	parts.clear()
 	balloons.clear()
@@ -382,6 +385,8 @@ func parts_weight() -> float:
 	return w
 
 
+const NAME_LONG := 22                              ## The most letters that fit along her balloon.
+
 func to_save() -> Dictionary:
 	var r: Array = []
 	for c: Vector2i in cells():
@@ -389,7 +394,7 @@ func to_save() -> Dictionary:
 	var p: Array = []
 	for col: int in parts:
 		p.append([col, parts[col]])
-	return {"rooms": r, "parts": p, "balloons": balloons.duplicate(true), "propellers": propellers}
+	return {"rooms": r, "parts": p, "balloons": balloons.duplicate(true), "propellers": propellers, "called": called}
 
 
 ## Reads a saved layout. One that isn't a ship (a damaged save) is refused, and she's left as she was.
@@ -410,5 +415,6 @@ func from_save(d: Dictionary) -> bool:
 		if BALLOONS.has(String(b["size"])):
 			balloons.append({"size": String(b["size"]), "at": float(b["at"])})
 	propellers = int(d.get("propellers", 1))
+	called = String(d.get("called", "")).left(NAME_LONG)
 	tidy()
 	return true

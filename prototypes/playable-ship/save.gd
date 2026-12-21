@@ -39,6 +39,10 @@ static func summary(file: String = FILE) -> String:
 	var where: String = World.PLACES[clampi(int(d["world"].get("index", 0)), 0, World.PLACES.size() - 1)]["name"]
 	if bool(d["world"].get("open", false)):
 		where = "Ember Reach" if bool(d["trip"].get("at_city", false)) else "Out in the open sky"
+		# Once she's been named, the log's headed with it.
+		var called: String = String(d.get("design", {}).get("called", ""))
+		if called != "":
+			where = "%s\n%s" % [called, where]
 	return "%s  ·  %s" % [where if not bool(d["world"].get("ended", false)) else "Voyage complete", written(String(d.get("when", "")))]
 
 
