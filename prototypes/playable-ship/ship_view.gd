@@ -211,7 +211,7 @@ func _draw_back(n: Node2D) -> void:
 func _draw_top(n: Node2D, from: int, to: int, line: int, a: float, b: float) -> void:
 	var y: float = line * CELL.y - DECK_UP
 	var wide: float = b - a
-	n.draw_texture_rect_region(part_picture("far_rail"), Rect2(a, y - 60.0, wide, 78), Rect2(0, 0, wide, 78))
+	n.draw_texture_rect_region(classed("far_rail", "plating"), Rect2(a, y - 60.0, wide, 78), Rect2(0, 0, wide, 78))
 	n.draw_texture_rect_region(part_picture("deck"), Rect2(a, y, wide, DECK_UP), Rect2(0, 0, wide, DECK_UP), Color(0.93, 0.88, 0.86))
 	n.draw_rect(Rect2(a, y, 4, DECK_UP), DARK)
 	n.draw_rect(Rect2(b - 4.0, y, 4, DECK_UP), DARK)
@@ -266,7 +266,7 @@ func _hull() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance2D.new()
 	mi.mesh = mesh
-	mi.texture = part_picture("planks")
+	mi.texture = classed("planks", "plating")
 	mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_add(mi)
 	_layer(_draw_plates)
@@ -419,7 +419,7 @@ func _draw_wreckage(n: Node2D) -> void:
 
 ## The near rope, along open deck and every roof, then the balloons.
 func _draw_front(n: Node2D) -> void:
-	var rope: Texture2D = part_picture("fence")
+	var rope: Texture2D = classed("fence", "plating")
 	for col: int in range(ship.first(), ship.last() + 1):
 		n.draw_texture_rect_region(rope, Rect2(col * CELL.x, ship.top(col) * CELL.y - 72.0, CELL.x, 66), Rect2(0, 0, 228, 66))
 	if ship.top(ship.first()) == 0:

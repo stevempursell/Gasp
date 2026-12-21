@@ -7908,6 +7908,10 @@ func _built_check() -> void:
 			and view.classed("plate", "plating") == View.part_picture("plate" + tail), "class %s fittings have their own pictures on her" % cls.to_upper())
 		say(view.classed("burner", "burner") == View.part_picture("burner" + tail)
 			and game.ship._scoop() == game.ship._prop("scoop" + tail), "and so do her burner and her scoop")
+		var hull: Array[Node] = view.find_children("*", "MeshInstance2D", true, false)
+		say(not hull.is_empty() and hull[0].texture == View.part_picture("planks" + tail)
+			and view.classed("far_rail", "plating") == View.part_picture("far_rail" + tail)
+			and view.classed("fence", "plating") == View.part_picture("fence" + tail), "and her hull is planked and railed to match")
 		if not DisplayServer.get_name() == "headless":
 			game.zoom_fixed = 1.2
 			await wait(1.2)
