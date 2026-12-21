@@ -12,6 +12,8 @@ const BOW := 235.0
 const STERN_RISE := 34.0
 const BOW_RISE := 118.0
 const DARK := Color("2f1c25")
+const RUDDER_PIN := Vector2(0.953, 0.456)  # Where the rudder's hinge pin is, as a fraction of its picture.
+const BRASS := Color("c9a04a")
 
 var ship: Design
 var ruin: int = 0                  # Over 0 and she's a wreck: which damage she has.
@@ -203,7 +205,10 @@ func _draw_back(n: Node2D) -> void:
 	var at: Array[Vector2] = propellers_at()
 	if ruin > 0:
 		prop = part_picture("wreck_propeller")
-	n.draw_texture(part_picture("rudder"), at[-1] + Vector2(-34.0, 26.0))
+	if ruin > 0:
+		n.draw_texture(part_picture("rudder"), at[-1] + Vector2(-34.0, 26.0))
+	else:
+		_draw_rudder(n, minf(at[-1].y + 125.0, deep * 0.8))
 	for p: Vector2 in at:
 		n.draw_texture(prop, p + Vector2(-84.0, -prop.get_height() * 0.5))
 	if ruin > 0:
@@ -218,6 +223,19 @@ func _draw_back(n: Node2D) -> void:
 			if not here and from != Design.NOWHERE.x:
 				_draw_top(n, from, col - 1, line, from * CELL.x - 14.0, col * CELL.x + 14.0)
 				from = Design.NOWHERE.x
+
+
+## The rudder, hung by its pin on her stern post below the propellers, raked to follow the line of her stern.
+func _draw_rudder(n: Node2D, y: float) -> void:
+	var tex: Texture2D = part_picture("rudder_hung")
+	var i: int = 1
+	while i < keel.size() - 2 and keel[i].y < y:
+		i += 1
+	var along: Vector2 = (keel[i + 1] - keel[i - 1]).normalized()
+	var out: Vector2 = -along.orthogonal()
+	n.draw_set_transform(keel[i] + out * 7.0, Vector2.DOWN.angle_to(along), Vector2.ONE)
+	n.draw_texture(tex, -tex.get_size() * RUDDER_PIN)
+	n.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_top(n: Node2D, from: int, to: int, line: int, a: float, b: float) -> void:
@@ -472,6 +490,13 @@ func _draw_wreckage(n: Node2D) -> void:
 
 ## The near rope, along open deck and every roof, then the balloons.
 func _draw_front(n: Node2D) -> void:
+	# A brass collar where each propeller's shaft goes in through her stern.
+	for p: Vector2 in propellers_at():
+		n.draw_set_transform(p + Vector2(3.0, 0.0), 0.0, Vector2(0.5, 1.0))
+		n.draw_circle(Vector2.ZERO, 15.0, DARK)
+		n.draw_circle(Vector2.ZERO, 12.0, BRASS)
+		n.draw_circle(Vector2.ZERO, 6.0, BRASS.darkened(0.45))
+	n.draw_set_transform(Vector2.ZERO)
 	var rope: Texture2D = classed("fence", "plating")
 	for col: int in range(ship.first(), ship.last() + 1):
 		n.draw_texture_rect_region(rope, Rect2(col * CELL.x, ship.top(col) * CELL.y - 72.0, CELL.x, 66), Rect2(0, 0, 228, 66))
