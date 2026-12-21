@@ -197,6 +197,11 @@ static func reset() -> void:
 	gone = {}
 
 
+## A place's name as it reads in the middle of a sentence: "The Marrow" becomes "the Marrow".
+static func said(name: String) -> String:
+	return "the " + name.substr(4) if name.begins_with("The ") else name
+
+
 static func place() -> Dictionary:
 	if open and target < 0:
 		return _raft_place(-1 - target)

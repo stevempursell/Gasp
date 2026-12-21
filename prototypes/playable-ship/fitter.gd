@@ -99,7 +99,14 @@ func _draw() -> void:
 	var z: float = maxf(size.x / sky.get_width(), size.y / sky.get_height())
 	var drawn: Vector2 = sky.get_size() * z
 	draw_texture_rect(sky, Rect2((size - drawn) * 0.5, drawn), false, Color(0.5, 0.5, 0.58))
-	draw_rect(Rect2(0, 0, size.x, 84), Color(0.05, 0.05, 0.1, 0.55))
+	# The cloud banks too, so it's the same painted sky as outside and not a flat colour.
+	var banks: Texture2D = View.picture("sky/sky-4-side-banks")
+	var bz: float = maxf(size.x / banks.get_width(), size.y / banks.get_height())
+	var bd: Vector2 = banks.get_size() * bz
+	draw_texture_rect(banks, Rect2((size - bd) * 0.5, bd), false, Color(0.5, 0.5, 0.58, 0.9))
+	# The same brass-framed plate as every other menu, along the top and down the side.
+	draw_style_box(Hud.plate(), Rect2(-20, -40, size.x + 40.0, 92 + 40.0))
+	draw_style_box(Hud.plate(), Rect2(size.x - SIDE - 28.0, 86, SIDE + 26.0, size.y - SHELF - 88.0))
 
 
 # --- Choosing ---
@@ -569,17 +576,16 @@ func _draw_over() -> void:
 	if not visible or base == null:
 		return
 	var title: String = "Shipwright's yard" if hand.get("what", "") != "room" else "Where should the %s go?" % Modules.named(String(hand["id"]).get_slice("_", 0), String(hand["id"]).get_slice("_", 1))
-	_words(title, Vector2(28, 14), 26, GOLD)
-	_words(_about(), Vector2(28, 50), 17, RED if note != "" else PAPER, size.x - SIDE - 60.0)
-	_draw_weight(Vector2(size.x - SIDE, 20))
+	_words(title, Vector2(28, 10), 26, GOLD)
+	_words(_about(), Vector2(28, 45), 17, RED if note != "" else PAPER, size.x - SIDE - 60.0)
+	_draw_weight(Vector2(size.x - SIDE, 16))
 	# Her numbers as she'd be, with what's changed since you came in.
 	var now: Dictionary = Stats.total(_shown)
 	var then: Dictionary = Stats.total(was)
 	var change: Dictionary = {}
 	for k: String in now:
 		change[k] = now[k] - then[k]
-	_over.draw_rect(Rect2(size.x - SIDE - 16.0, 84, SIDE + 16.0, size.y - SHELF - 90.0), Color(0.05, 0.05, 0.1, 0.55))
-	Stats.draw(_over, _font, Vector2(size.x - SIDE, 98), SIDE - 24.0, now, change, minf(30.0, (size.y - SHELF - 120.0) / 13.0))
+	Stats.draw(_over, _font, Vector2(size.x - SIDE, 110), SIDE - 30.0, now, change, minf(30.0, (size.y - SHELF - 136.0) / 13.0))
 	for i: int in spots.size():
 		var s: Dictionary = spots[i]
 		if s["do"] in ["buy", "unpack", "done", "off"]:
@@ -654,9 +660,18 @@ func _draw_shelf() -> void:
 		elif s["do"] == "unpack":
 			_draw_card(s["id"], r, 1.0)
 		else:
-			_over.draw_rect(r, Color("4a5a3c") if s["do"] == "done" else Color("3a3346"))
+			_over.draw_style_box(_plank(i == pick), r)
 			var what: String = "Done" if s["do"] == "done" else ("Leave it crated" if hand.get("crate", false) else "Put it back" if hand.get("new", false) else "Break it up" if hand["what"] == "room" else "Sell it")
 			_words(what, r.position + Vector2(0, r.size.y * 0.5 - 14.0), 20, PAPER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The walnut plank every menu button is painted on.
+func _plank(lit: bool) -> StyleBox:
+	var sb := StyleBoxTexture.new()
+	sb.texture = preload("res://pictures/hud/button.png")
+	sb.set_texture_margin_all(16.0)
+	sb.modulate_color = Color(1.12, 1.06, 0.96) if lit else Color(0.86, 0.86, 0.9)
+	return sb
 
 
 ## A coin or a cog, and a number, from its left-hand end. Gives back how wide it is.
@@ -675,9 +690,15 @@ func _draw_cost(id: String, r: Rect2, y: float, strong: float, have_c: int, have
 	if int(Design.PRICES[id][1]) > 0:
 		sums.append([int(Design.PRICES[id][1]), have_s, true])
 	var px: int = 15 if r.size.x >= 84.0 else 13
-	var wide: float = 8.0 * (sums.size() - 1)
-	for s: Array in sums:
-		wide += px * 1.1 + 5.0 + _font.get_string_size(str(s[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var wide: float = 0.0
+	# Two long prices side by side get smaller letters before they're stacked, since stacked they crowd the name.
+	for smaller: int in [px, 12]:
+		px = smaller
+		wide = 8.0 * (sums.size() - 1)
+		for s: Array in sums:
+			wide += px * 1.1 + 5.0 + _font.get_string_size(str(s[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if wide <= r.size.x - 4.0:
+			break
 	var stacked: bool = wide > r.size.x - 4.0
 	var x: float = r.position.x + (r.size.x - wide) * 0.5
 	for i: int in sums.size():

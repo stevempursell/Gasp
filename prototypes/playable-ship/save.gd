@@ -39,7 +39,17 @@ static func summary(file: String = FILE) -> String:
 	var where: String = World.PLACES[clampi(int(d["world"].get("index", 0)), 0, World.PLACES.size() - 1)]["name"]
 	if bool(d["world"].get("open", false)):
 		where = "Ember Reach" if bool(d["trip"].get("at_city", false)) else "Out in the open sky"
-	return "%s  ·  %s" % [where if not bool(d["world"].get("ended", false)) else "Voyage complete", String(d.get("when", ""))]
+	return "%s  ·  %s" % [where if not bool(d["world"].get("ended", false)) else "Voyage complete", written(String(d.get("when", "")))]
+
+
+const MONTHS: Array[String] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+## A save's date as you'd write it in a logbook: "2026-12-20 11:27" becomes "20 December, 11:27".
+static func written(when: String) -> String:
+	var bits: PackedStringArray = when.get_slice(" ", 0).split("-")
+	if bits.size() != 3 or not bits[1].is_valid_int() or int(bits[1]) < 1 or int(bits[1]) > 12:
+		return when
+	return "%d %s, %s" % [int(bits[2]), MONTHS[int(bits[1]) - 1], when.get_slice(" ", 1)]
 
 
 # --- Writing ---

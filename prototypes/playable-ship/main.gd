@@ -1045,7 +1045,7 @@ func _step_ending(dt: float) -> void:
 		lines.append("You've got enough heat to get there." if enough else "You don't have enough heat yet, so you'll have to find more on the way.")
 	else:
 		lines.append("You already had enough to get there, and now you'll have some to spare." if enough else "You needed more heat to get there, and now you'll have a better chance.")
-	lines.append("Its strongbox should have something for the Blueprints at the forge.")
+	lines.append("Its strongbox should have something for the blueprints at the forge.")
 	lines.append(_boiler_words())
 	lines.append(_pipe_words())
 	if flight.room_built:
@@ -2605,7 +2605,7 @@ func objective() -> String:
 		if step != "":
 			return step
 		if short:
-			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % p["name"]
+			return "You don't have the heat to reach %s yet, so dive into the storm and scoop some up." % World.said(p["name"])
 		if not Ship.HAS_CRANE:
 			return "Follow the beacon to %s, then stop beside it and throw the line from the bow." % p["name"]
 		return "Follow the beacon to %s, then stop beside it and throw the line from the bow." % p["name"]
@@ -2644,20 +2644,20 @@ func _first_dive(short: bool) -> String:
 					if flight.flow_air > 0.05:
 						_told["topped_up"] = true
 					return "The lever's on oxygen. Steer her bow through a pale pocket of cloud to fill the oxygen tank, then pull the lever back to heat."
-				return "That's enough heat to reach %s, but her oxygen's getting down. Before you climb, pull the lever by the tank over to oxygen and steer through a pale pocket of cloud." % World.place()["name"]
-			return ("That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.place()["name"], rise]) if deep else ""
+				return "That's enough heat to reach %s, but her oxygen's getting down. Before you climb, pull the lever by the tank over to oxygen and steer through a pale pocket of cloud." % World.said(World.place()["name"])
+			return ("That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.said(World.place()["name"]), rise]) if deep else ""
 		if deep:
 			if at_wheel:
 				return "Her scoop's bolted under the bow, so steer the whole boat through the glowing currents and the tank will fill. Keep clear of the dark knots of cloud."
 			return "Take the wheel and steer her through the glowing currents to fill the tank."
 		if at_wheel:
 			return "The heat is in the storm below, so %s to sink into it." % sink
-		return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.place()["name"], Ship.WHEEL_GO, use]
+		return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.said(World.place()["name"]), Ship.WHEEL_GO, use]
 	if not short:
 		if deep or scoop:
 			if scoop:
-				return "That's enough heat to reach %s. Tap %s on the scoop's reel to bring it in, then take the wheel and %s to climb out." % [World.place()["name"], use, rise]
-			return "That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.place()["name"], rise]
+				return "That's enough heat to reach %s. Tap %s on the scoop's reel to bring it in, then take the wheel and %s to climb out." % [World.said(World.place()["name"]), use, rise]
+			return "That's enough heat to reach %s. Take the wheel and %s to climb out of the storm." % [World.said(World.place()["name"]), rise]
 		return ""
 	if scoop:
 		if deep:
@@ -2673,7 +2673,7 @@ func _first_dive(short: bool) -> String:
 		return "Tap %s on the scoop's reel, out on the deck, to lower it into the storm." % use
 	if at_wheel:
 		return "The heat is in the storm below, so %s to sink into it." % sink
-	return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.place()["name"], Ship.WHEEL_GO, use]
+	return "You don't have the heat to reach %s yet. %s and press %s to take it." % [World.said(World.place()["name"]), Ship.WHEEL_GO, use]
 
 
 func _add_page(i: int) -> void:
@@ -3520,7 +3520,7 @@ func _sky_objective() -> String:
 		if step != "":
 			return step
 	if short:
-		return "Dive into the storm for enough heat to reach %s." % p["name"]
+		return "Dive into the storm for enough heat to reach %s." % World.said(p["name"])
 	return "Follow the beacon to %s, stop beside her and throw the line." % p["name"]
 
 

@@ -912,6 +912,12 @@ func _theme_buttons() -> void:
 		sb.content_margin_left = 16.0
 		sb.content_margin_right = 16.0
 		t.set_stylebox(String(state[0]), "Button", sb)
+		# The same plank with less air above and below, for long lists that have to fit the screen.
+		var slim: StyleBoxTexture = sb.duplicate()
+		slim.content_margin_top = 3.0
+		slim.content_margin_bottom = 3.0
+		t.set_stylebox(String(state[0]), "SlimButton", slim)
+	t.set_type_variation("SlimButton", "Button")
 	t.set_color("font_color", "Button", Color("f2e6c8"))
 	t.set_color("font_hover_color", "Button", Color("fff6dc"))
 	t.set_color("font_focus_color", "Button", Color("fff6dc"))
@@ -961,7 +967,7 @@ func _menu_box() -> PanelContainer:
 func _build_settings() -> void:
 	_settings_panel = _menu_box()
 	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 5)
+	list.add_theme_constant_override("separation", 4)
 	_settings_panel.add_child(list)
 	_label(list, "Settings", 28, Color("e8cf9a"))
 	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"]]]:
@@ -969,7 +975,8 @@ func _build_settings() -> void:
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key: String in group[1]:
 			var b: Button = _button(list, "", func() -> void: _change_setting(key, 1))
-			b.custom_minimum_size = Vector2(560, 40)
+			b.custom_minimum_size = Vector2(560, 34)
+			b.theme_type_variation = "SlimButton"
 			b.add_theme_font_size_override("font_size", 19)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			# Left and right change it too, like a slider.
@@ -982,7 +989,8 @@ func _build_settings() -> void:
 	var head2: Label = _label(list, "Controls", 17, Color("e9b84e"))
 	head2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var c: Button = _button(list, "Controls and key bindings…", func() -> void: show_controls())
-	c.custom_minimum_size = Vector2(560, 40)
+	c.custom_minimum_size = Vector2(560, 34)
+	c.theme_type_variation = "SlimButton"
 	c.add_theme_font_size_override("font_size", 19)
 	c.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_label(list, "Left and right change a setting. Changes are kept straight away.", 15, Color("a99c8c"))
@@ -1088,9 +1096,9 @@ var _rebinding: String = ""
 func _build_controls() -> void:
 	_controls = _menu_box()
 	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 10)
+	list.add_theme_constant_override("separation", 6)
 	_controls.add_child(list)
-	_label(list, "Controls", 28, Color("e8cf9a"))
+	_label(list, "Controls", 26, Color("e8cf9a"))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 30)
@@ -1111,8 +1119,9 @@ func _build_controls() -> void:
 		var action: String = row[1]
 		if action != "":
 			var b: Button = Button.new()
-			b.custom_minimum_size = Vector2(190, 28)
-			b.add_theme_font_size_override("font_size", 16)
+			b.custom_minimum_size = Vector2(190, 26)
+			b.theme_type_variation = "SlimButton"
+			b.add_theme_font_size_override("font_size", 15)
 			b.mouse_entered.connect(b.grab_focus)
 			var focus: StyleBoxFlat = StyleBoxFlat.new()
 			focus.draw_center = false
@@ -1129,7 +1138,10 @@ func _build_controls() -> void:
 			var k: Label = Label.new()
 			k.text = row[2]
 			k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			k.add_theme_font_size_override("font_size", 17)
+			k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			# As tall as a key you can change, so every row sits at the same spacing.
+			k.custom_minimum_size = Vector2(190, 26)
+			k.add_theme_font_size_override("font_size", 15)
 			grid.add_child(k)
 			_controls_keys.append(k)
 		var pad: Label = Label.new()
@@ -1143,7 +1155,7 @@ func _build_controls() -> void:
 	list.add_child(foot)
 	var reset: Button = Button.new()
 	reset.text = "Reset keys"
-	reset.custom_minimum_size = Vector2(200, 42)
+	reset.custom_minimum_size = Vector2(200, 40)
 	reset.add_theme_font_size_override("font_size", 19)
 	reset.mouse_entered.connect(reset.grab_focus)
 	reset.pressed.connect(func() -> void:
@@ -1152,7 +1164,7 @@ func _build_controls() -> void:
 	foot.add_child(reset)
 	_controls_back = Button.new()
 	_controls_back.text = "Back"
-	_controls_back.custom_minimum_size = Vector2(200, 42)
+	_controls_back.custom_minimum_size = Vector2(200, 40)
 	_controls_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_controls_back.add_theme_font_size_override("font_size", 19)
 	_controls_back.mouse_entered.connect(_controls_back.grab_focus)
@@ -1349,8 +1361,8 @@ func _draw() -> void:
 		var words: String = "Paused. Press %s to carry on." % word_for("pause")
 		var ps: Vector2 = _text_size(words, 22)
 		var pb: Rect2 = Rect2(size.x * 0.5 - ps.x * 0.5 - SIDE, 96.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
-		_round_box(pb, Color("e9b84e"), 10)
-		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+		_round_box(pb, Color(0.09, 0.085, 0.11, 0.94), 6)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, Color("e8cf9a"), pb)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.95, 0.88, _flash * 0.85))
 	if _menu.visible:
@@ -2368,8 +2380,8 @@ func _draw_inventory() -> void:
 		var words: String = "Paused"
 		var ps: Vector2 = _text_size(words, 22)
 		var pb: Rect2 = Rect2(box.get_center().x - ps.x * 0.5 - SIDE, box.position.y - ps.y - TOP * 2.0 - 12.0, ps.x + SIDE * 2.0, ps.y + TOP * 2.0)
-		_round_box(pb, Color("e9b84e"), 10)
-		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+		_round_box(pb, Color(0.09, 0.085, 0.11, 0.94), 6)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, Color("e8cf9a"), pb)
 
 
 ## The forge, the build list, a crate or the stores: rows to choose from, then anything else it shows. The game
@@ -2465,8 +2477,8 @@ func _draw_panel() -> void:
 		boxes.append(grab_avoid)
 		pb = _make_room(pb)
 		boxes.erase(grab_avoid)
-		_round_box(pb, Color("e9b84e"), 10)
-		_text(words, pb.position + Vector2(SIDE, TOP), 22, INK, pb)
+		_round_box(pb, Color(0.09, 0.085, 0.11, 0.94), 6)
+		_text(words, pb.position + Vector2(SIDE, TOP), 22, Color("e8cf9a"), pb)
 
 
 ## Where a panel goes: beside the machine it's for, level with it, on the side away from you. If you're standing on
@@ -2647,7 +2659,7 @@ func _hints_width(hints: Array[Array]) -> float:
 	return w - 22.0
 
 
-## The same, in the words every full screen uses: "Space: choose     E: close".
+## The same, in the words every full screen uses: "E: choose     Esc: close".
 func _draw_keys(hints: Array[Array], left_mid: Vector2, box: Rect2) -> void:
 	var bits: PackedStringArray = PackedStringArray()
 	for hint: Array in hints:

@@ -3677,7 +3677,7 @@ func _demo_newlook() -> void:
 	await frames(3)
 	press("logbook", false)
 	await frames(3)
-	game.hud.show_title("The Calliope  ·  2026-12-08 14:10")
+	game.hud.show_title("The Calliope  ·  8 December, 14:10")
 	game._title_view()
 	get_tree().paused = true
 	await frames(6)
@@ -3864,7 +3864,7 @@ func _demo_hudfull() -> void:
 	game.zoom_fixed = 0.8
 	game.set_process(false)
 	hud.goal_line = "The Second Wind needs the hull of The Marrow. (8 / 10)"
-	hud.objective = "You don't have the heat to reach The Marrow yet. Go to the wheel under the awning and press %s to take it." % hud.word_for("grab")
+	hud.objective = "You don't have the heat to reach the Marrow yet. Go to the wheel under the awning and press %s to take it." % hud.word_for("grab")
 	hud.say("This will give us a much bigger ship to work with.", 6.0)
 	await wait(0.6)
 	await shot("next")
@@ -4888,7 +4888,7 @@ func _demo_credits() -> void:
 func _firstdive_check() -> void:
 	var f: Flight = game.flight
 	var o: String = game.objective()
-	say(o.contains("wheel") and o.contains(World.place()["name"]), "at the start the logbook sends you to the wheel: %s" % o)
+	say(o.contains("wheel") and o.contains(World.said(World.place()["name"])), "at the start the logbook sends you to the wheel: %s" % o)
 	await take_wheel()
 	o = game.objective()
 	say(game.at_wheel and o.contains("sink") and not o.contains("scoop"), "at the wheel it says how to sink into the storm: %s" % o)
