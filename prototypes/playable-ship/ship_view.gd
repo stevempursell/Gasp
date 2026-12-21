@@ -211,13 +211,49 @@ func _draw_back(n: Node2D) -> void:
 func _draw_top(n: Node2D, from: int, to: int, line: int, a: float, b: float) -> void:
 	var y: float = line * CELL.y - DECK_UP
 	var wide: float = b - a
-	n.draw_texture_rect_region(classed("far_rail", "plating"), Rect2(a, y - 60.0, wide, 78), Rect2(0, 0, wide, 78))
-	n.draw_texture_rect_region(part_picture("deck"), Rect2(a, y, wide, DECK_UP), Rect2(0, 0, wide, DECK_UP), Color(0.93, 0.88, 0.86))
-	n.draw_rect(Rect2(a, y, 4, DECK_UP), DARK)
-	n.draw_rect(Rect2(b - 4.0, y, 4, DECK_UP), DARK)
+	if line == 0:
+		_draw_main_deck(n)
+	else:
+		_draw_roof(n, a, y, wide)
 	for col: int in range(from, to + 1):
 		if ship.top(col) == line and ship.parts.has(col):
 			draw_part(n, ship.parts[col], col, line)
+
+
+## How much of her deck's depth shows at x: all of it over her rooms, narrowing to nothing at the bow and stern.
+func deck_depth(x: float) -> float:
+	if x < left:
+		return 1.0 - pow(clampf((left - x) / STERN, 0.0, 1.0), 3.0)
+	if x > right:
+		return 1.0 - pow(clampf((x - right) / bow_length(), 0.0, 1.0), 3.0)
+	return 1.0
+
+
+## Her main deck and its far rail, laid in thin slices so they rise with her sheer and close in to meet at her stem
+## and stern post, the way her near side does.
+func _draw_main_deck(n: Node2D) -> void:
+	var rail: Texture2D = classed("far_rail", "plating")
+	var deck: Texture2D = part_picture("deck")
+	var x: float = left - STERN + 8.0
+	var end: float = right + bow_length() - 10.0
+	while x < end:
+		# Finer slices where she curves steeply, so the rail's top stays one unbroken line.
+		var slice: float = 4.0 if deck_depth(x) > 0.97 else 1.0
+		var w: float = minf(slice, end - x) + 0.6
+		var mid: float = x + slice * 0.5
+		var t: float = deck_depth(mid)
+		var far: float = sheer(mid) - DECK_UP * t
+		var u: float = x - left + 118.0
+		n.draw_texture_rect_region(rail, Rect2(x, far - 60.0 * t, w, 78.0 * maxf(t, 0.5)), Rect2(u, 0, slice, 78))
+		n.draw_texture_rect_region(deck, Rect2(x, far, w, DECK_UP * t), Rect2(u, 0, slice, DECK_UP), Color(0.93, 0.88, 0.86))
+		x += slice
+
+
+func _draw_roof(n: Node2D, a: float, y: float, wide: float) -> void:
+	n.draw_texture_rect_region(classed("far_rail", "plating"), Rect2(a, y - 60.0, wide, 78), Rect2(0, 0, wide, 78))
+	n.draw_texture_rect_region(part_picture("deck"), Rect2(a, y, wide, DECK_UP), Rect2(0, 0, wide, DECK_UP), Color(0.93, 0.88, 0.86))
+	n.draw_rect(Rect2(a, y, 4, DECK_UP), DARK)
+	n.draw_rect(Rect2(a + wide - 4.0, y, 4, DECK_UP), DARK)
 
 
 static func draw_part(n: Node2D, kind: String, col: int, line: int, tint := Color.WHITE) -> void:
@@ -250,7 +286,8 @@ func _hull() -> void:
 			var f: float = r / float(rows - 1)
 			var y: float = lerpf(a, b, f)
 			at.append(Vector2(x, y))
-			uv.append(Vector2((x + 300.0) / 1169.0, (y - a * (1.0 - f * 0.6) + 20.0) / 512.0))
+			# Every plank runs parallel to the deck's edge, so they meet the keel and stop, as on a real hull.
+			uv.append(Vector2((x + 300.0) / 1169.0, (y - a + 20.0) / 512.0))
 			tint.append(shades[r])
 	for i: int in COLS - 1:
 		for r: int in rows - 1:
@@ -270,15 +307,19 @@ func _hull() -> void:
 	mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_add(mi)
 	_layer(_draw_plates)
-	# Two timbers that run her whole length, following her shape.
+	# Two timbers along her side, parallel to the deck's edge like the planks, each running out where it meets the keel.
+	var middle: float = keel_y((left + right) * 0.5)
 	for f: float in [0.36, 0.7]:
 		var pts := PackedVector2Array()
-		for i: int in range(0, COLS, 3):
-			var a: float = sheer(xs[i])
-			var b: float = keel_y(xs[i])
-			if b - a > 46.0:
-				pts.append(Vector2(xs[i], lerpf(a, b, f)))
-		_strip(pts, 15.0, Color(0.84, 0.76, 0.76))
+		for i: int in range(0, COLS, 2):
+			var y: float = sheer(xs[i]) + middle * f
+			var b: float = keel_y(xs[i]) - 6.0
+			if y < b:
+				pts.append(Vector2(xs[i], y))
+			elif not pts.is_empty() and pts[-1].y < keel_y(pts[-1].x) - 7.0:
+				pts.append(Vector2(xs[i], b))
+		if pts.size() > 1:
+			_strip(pts, 15.0, Color(0.84, 0.76, 0.76))
 
 
 ## Iron patches, wherever there's bare planking big enough. The same layout always gets the same ones.
@@ -425,7 +466,8 @@ func _draw_front(n: Node2D) -> void:
 	if ship.top(ship.first()) == 0:
 		n.draw_texture_rect_region(rope, Rect2(left - 110.0, -76, 110, 66), Rect2(0, 0, 114, 66))
 	if ship.top(ship.last()) == 0:
-		n.draw_texture_rect_region(rope, Rect2(right, -78, 76, 66), Rect2(0, 0, 76, 66))
+		# Right up to the bow gate's post.
+		n.draw_texture_rect_region(rope, Rect2(right, -78, 118, 66), Rect2(0, 0, 118, 66))
 	for b: Dictionary in ship.balloons:
 		_draw_balloon(n, b)
 
