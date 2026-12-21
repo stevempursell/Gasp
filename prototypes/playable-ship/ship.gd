@@ -81,6 +81,11 @@ static var BAG_BURNER: Array[float] = [-30.0, -60.0]
 ## How far above the bag's underside the burner's mouth sits, for a burner hung up inside the netting.
 static var BURNER_LIFT: float = 0.0
 static var BEAM_Y := -200.0
+## The boom at her bow that the scoop hangs from, if she has one: where its picture goes, and where under it the
+## pulley's lowest point is, as a fraction of the picture.
+static var BOOM := Rect2()
+const BOOM_PULLEY := Vector2(0.864, 0.498)
+var _boom_pic: Texture2D
 static var BEAM_LEFT := 80.0
 static var BEAM_END := 560.0
 static var HANG_Y := -120.0
@@ -432,6 +437,7 @@ func _build_view() -> void:
 	_view.position = Vector2(Built.shift(), 0)
 	_view.z_index = -1
 	_view.front_z = 8
+	_view.inboard = _draw_inboard
 	add_child(_view)
 	_view.rebuild()
 
@@ -597,6 +603,8 @@ func _process(dt: float) -> void:
 		if _view != null:
 			_view.rebuild()
 	_t += dt
+	if _view != null and _view.inboard_layer != null:
+		_view.inboard_layer.queue_redraw()
 	var was: float = gate
 	gate = move_toward(gate, 1.0 if gate_down else 0.0, dt / 0.9)
 	if (was > 0.5) != (gate > 0.5) and _bow_rail != null:
@@ -885,7 +893,8 @@ func _draw() -> void:
 	if HAS_REEL:
 		_draw_scoop_handle()
 	_draw_damage()
-	_draw_gate()
+	if _view == null or _view.inboard_layer == null:
+		_draw_gate(self)
 	for i: int in LAMPS.size():
 		var p: Vector2 = _lamp_end(i)
 		draw_line(LAMPS[i], p, DARK, 2.5)
@@ -897,7 +906,7 @@ func _draw() -> void:
 
 
 ## The bow gate, swinging on its hinge at the deck's end: upright it's the bow rail, flat it's the way across.
-func _draw_gate() -> void:
+func _draw_gate(on: CanvasItem) -> void:
 	if _gate_pic == null:
 		_gate_pic = load("res://pictures/props/bow_gate.png")
 	var size: Vector2 = _gate_pic.get_size()
@@ -905,9 +914,66 @@ func _draw_gate() -> void:
 	var tall: float = wide * size.y / size.x * GATE_SQUASH
 	# It eases down and lands with a little bounce.
 	var k: float = 1.0 - pow(1.0 - gate, 3.0)
-	draw_set_transform(Vector2(DECK_RIGHT - 4.0, 0.0), lerpf(-PI * 0.5, 0.0, k), Vector2.ONE)
-	draw_texture_rect(_gate_pic, Rect2(-GATE_HINGE.x * wide, -GATE_HINGE.y * tall, wide, tall), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	on.draw_set_transform(Vector2(DECK_RIGHT - 4.0, 0.0), lerpf(-PI * 0.5, 0.0, k), Vector2.ONE)
+	on.draw_texture_rect(_gate_pic, Rect2(-GATE_HINGE.x * wide, -GATE_HINGE.y * tall, wide, tall), false)
+	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## What stands inside her bulwark: the bow gate on its hinge and the post of the scoop's boom, both fixed to her deck
+## so her near rail runs in front of them.
+func _draw_inboard(on: CanvasItem) -> void:
+	if BOOM.size != Vector2.ZERO:
+		if _boom_pic == null:
+			_boom_pic = load("res://pictures/props/bow_boom.png")
+		on.draw_texture_rect(_boom_pic, BOOM, false)
+	_draw_gate(on)
+
+
+## A point on the boom, as a fraction of its picture.
+func _on_boom(f: Vector2) -> Vector2:
+	return BOOM.position + BOOM.size * f
+
+
+## The scoop's hose on a ship with a boom: in through a brass fitting in her bow wall, up the post, along under the
+## arm, and down from near the tip to the top of the scoop, hanging beside the chain that takes the weight.
+func _boom_hose(end: Vector2, across: Vector2, belly: float) -> PackedVector2Array:
+	var into: Vector2 = Vector2(_on_boom(Vector2(0.31, 0.0)).x, _hull_top(_on_boom(Vector2(0.31, 0.0)).x) + 12.0)
+	var pts: PackedVector2Array = PackedVector2Array([into, _on_boom(Vector2(0.33, 0.52)), _on_boom(Vector2(0.38, 0.40))])
+	for k: int in range(1, 6):
+		pts.append(_on_boom(Vector2(0.38, 0.40)).lerp(_on_boom(Vector2(0.78, 0.29)), float(k) / 5.0))
+	var tip: Vector2 = pts[-1]
+	for k: int in range(1, 15):
+		var q: float = float(k) / 14.0
+		pts.append(tip.lerp(end, q) + across * (belly + 5.0) * sin(PI * q))
+	return pts
+
+
+## Brass bands holding the hose under the boom's arm, and the fitting where it goes in through her bow wall.
+func _draw_boom_clips() -> void:
+	const BRASS := Color("c9a04a")
+	for f: float in [0.25, 0.6, 0.95]:
+		var at: Vector2 = _on_boom(Vector2(0.38, 0.40)).lerp(_on_boom(Vector2(0.78, 0.29)), f)
+		var up: Vector2 = (_on_boom(Vector2(0.78, 0.29)) - _on_boom(Vector2(0.38, 0.40))).normalized().orthogonal()
+		draw_line(at - up * 6.0, at + up * 6.0, DARK, 4.5)
+		draw_line(at - up * 5.0, at + up * 5.0, BRASS, 2.2)
+	var into: Vector2 = Vector2(_on_boom(Vector2(0.31, 0.0)).x, _hull_top(_on_boom(Vector2(0.31, 0.0)).x) + 12.0)
+	draw_circle(into, 8.0, DARK)
+	draw_circle(into, 6.5, BRASS)
+	draw_circle(into, 3.5, BRASS.darkened(0.45))
+
+
+## How high her hull's top edge is at x on the ship you build, in the ship's own measure.
+func _hull_top(x: float) -> float:
+	if _view == null:
+		return 0.0
+	return _view.sheer((x - _view.position.x) / _view.scale.x) * _view.scale.y
+
+
+## Where the scoop's line comes off the boom's pulley, or off the crane beam if she has no boom.
+func scoop_top(base: Vector2) -> Vector2:
+	if BOOM.size != Vector2.ZERO:
+		return BOOM.position + BOOM.size * BOOM_PULLEY
+	return Vector2(base.x + 4.0, BEAM_Y)
 
 
 ## Hot gas in the air. The scoop, leaks, the vent, the propeller and the balloons all use this, so it always
@@ -1365,7 +1431,7 @@ func _draw_scoop() -> void:
 	if out < 0.03:
 		end = base + down * 14.0
 	# The bell hangs on a chain from the crane beam, so nothing stiff holds it up.
-	var top: Vector2 = Vector2(base.x + 4.0, BEAM_Y)
+	var top: Vector2 = scoop_top(base)
 	var hang: Vector2 = end + Vector2(0, -8.0).rotated(-lean)
 	# Chain and hose are lashed together, so one curve serves both: it bellies out with the wind of the ship's own
 	# speed and sways a little, most in the middle.
@@ -1382,13 +1448,18 @@ func _draw_scoop() -> void:
 		draw_circle(line[k], 2.4, DARK)
 		draw_circle(line[k], 1.3, Color("8c8478") if k % 2 == 0 else Color("5e574f"))
 	var hose: PackedVector2Array = PackedVector2Array()
-	for k: int in 25:
-		var q: float = float(k) / 24.0
-		hose.append(top.lerp(end, q) + across * (belly * sin(PI * q) + 4.5 * (1.0 - q)))
-	# Lashings hold the hose to the chain.
-	for k: int in range(3, 24, 4):
-		draw_line(hose[k] - across * 1.0, hose[k] - across * 6.0, Color("d8c9a0"), 2.0)
+	if BOOM.size != Vector2.ZERO:
+		hose = _boom_hose(end, across, belly)
+	else:
+		for k: int in 25:
+			var q: float = float(k) / 24.0
+			hose.append(top.lerp(end, q) + across * (belly * sin(PI * q) + 4.5 * (1.0 - q)))
+		# Lashings hold the hose to the chain.
+		for k: int in range(3, 24, 4):
+			draw_line(hose[k] - across * 1.0, hose[k] - across * 6.0, Color("d8c9a0"), 2.0)
 	_draw_pipe(hose, _flow[3], flight.flow_scoop, out > 0.02, -1.0, true)
+	if BOOM.size != Vector2.ZERO:
+		_draw_boom_clips()
 	var ok: bool = not flight.broken(Flight.Part.SCOOP)
 	var big: float = 1.35 if flight.warmth > 0.0 and flight.near_scoop else 1.0
 	var wide: float = lerpf(20.0, 46.0, minf(1.0, out * 2.0)) * big
@@ -1540,9 +1611,13 @@ func _draw_glass_tank() -> void:
 func _draw_fixed_scoop() -> void:
 	var mouth: Vector2 = Flight.SCOOP_ANCHOR
 	if BUILT != null and _scoop() != null:
-		# Hers hangs on a short chain from the tip of the bow.
-		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), DARK, 4.0)
-		draw_line(mouth + Vector2(4, -32), mouth + Vector2(0, -8), Color("8c8478"), 1.6)
+		# Hers hangs on a short chain from the boom's pulley, and her hose takes the air back along the boom.
+		var top: Vector2 = scoop_top(mouth + Vector2(0, -36))
+		draw_line(top, mouth + Vector2(0, -8), DARK, 4.0)
+		draw_line(top, mouth + Vector2(0, -8), Color("8c8478"), 1.6)
+		if BOOM.size != Vector2.ZERO:
+			_draw_pipe(_boom_hose(mouth + Vector2(-4, -8), Vector2.LEFT, 0.0), _flow[3], flight.flow_scoop, true, -1.0, true)
+			_draw_boom_clips()
 		draw_texture_rect(_scoop(), Rect2(mouth + Vector2(-22, -10), Vector2(44, 40)), false)
 	if flight.flow_scoop > 0.02:
 		for k: int in clampi(int(4.0 + flight.flow_scoop * 4.0), 0, 22):

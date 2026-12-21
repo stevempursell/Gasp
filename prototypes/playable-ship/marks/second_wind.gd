@@ -168,6 +168,7 @@ static func fit() -> void:
 		[Vector2.ZERO, [Flight.Part.SCOOP, Flight.Part.PIPE_SCOOP]],   # The scoop itself. It moves, so scoop_at() finds it.
 	]
 	Flight.SCOOP_ANCHOR = Vector2(362, -60)
+	Ship.BOOM = Rect2()
 	# How near a wreck has to be before a thrown line will reach it.
 	Flight.WINCH_REACH = Rect2(392, -480, 780, 720)
 	Flight.ONE_BAG = true

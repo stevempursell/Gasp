@@ -195,7 +195,9 @@ static func fit() -> void:
 		[Vector2(bow, -40), [Flight.Part.PIPE_SCOOP, Flight.Part.SCOOP]],
 		[Vector2.ZERO, [Flight.Part.SCOOP, Flight.Part.PIPE_SCOOP]],   # The scoop itself.
 	]
-	Flight.SCOOP_ANCHOR = Vector2(bow - 14.0, -20)
+	# The boom's post stands inside her stem, and its arm reaches out past it to hang the scoop clear of her.
+	Ship.BOOM = Rect2(bow - 52.0, -72.0, 78.0, 75.0)
+	Flight.SCOOP_ANCHOR = Ship.BOOM.position + Ship.BOOM.size * Ship.BOOM_PULLEY + Vector2(0, 16)
 	Flight.WINCH_REACH = Rect2(Ship.DECK_RIGHT + 70.0, -480, 780, 720)
 	Flight.ONE_BAG = true
 	Flight.STATS = Stats.adds(design)

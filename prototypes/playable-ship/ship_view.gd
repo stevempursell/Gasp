@@ -24,6 +24,10 @@ var right: float = 0.0
 var deep: float = 0.0
 var keel := PackedVector2Array()   # Her outline under the deck, stern to bow.
 var _layers: Array[Node2D] = []
+## Draws what stands on her deck inside her bulwark, like the bow gate and the boom's post, so her near rail passes
+## in front of them. It's given a canvas laid out like the ship's own, not this view's.
+var inboard: Callable
+var inboard_layer: Node2D
 
 
 ## Pictures are kept once loaded: a drawn one that nobody holds on to goes blank.
@@ -160,6 +164,14 @@ func rebuild() -> void:
 		return
 	_shape()
 	_layer(_draw_back)
+	# Inside her bulwark, so her side hides whatever reaches below her deck's edge.
+	inboard_layer = null
+	if inboard.is_valid() and ruin == 0:
+		inboard_layer = Node2D.new()
+		inboard_layer.scale = Vector2.ONE / scale
+		inboard_layer.position = -position / scale
+		inboard_layer.draw.connect(func() -> void: inboard.call(inboard_layer))
+		_add(inboard_layer)
 	_hull()
 	_layer(_draw_rooms)
 	_rails()

@@ -168,6 +168,7 @@ static func fit() -> void:
 		[Vector2.ZERO, [Flight.Part.SCOOP, Flight.Part.PIPE_SCOOP]],   # The scoop itself. It moves, so scoop_at() finds it.
 	]
 	Flight.SCOOP_ANCHOR = Vector2(470, 110)
+	Ship.BOOM = Rect2()
 	Flight.WINCH_REACH = Rect2(500, -480, 780, 720)
 	Flight.ONE_BAG = false
 	# Her boiler room keeps her warm in the open sky. On the old route you fit her a boiler yourself.
