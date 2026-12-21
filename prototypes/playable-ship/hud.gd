@@ -1194,7 +1194,6 @@ func _build_naming() -> void:
 	list.add_theme_constant_override("separation", 10)
 	_naming.add_child(list)
 	_label(list, "Name your ship", 28, Color("e8cf9a"))
-	_label(list, "The yard will letter it along her balloon.", 15, Color("a99c8c"))
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = 22
 	_name_edit.custom_minimum_size = Vector2(440, 50)
@@ -1218,7 +1217,7 @@ func _build_naming() -> void:
 		_name_idea = (_name_idea + 1) % NAME_IDEAS.size()
 		_name_edit.text = NAME_IDEAS[_name_idea]
 		_name_edit.caret_column = _name_edit.text.length())
-	_button(list, "Paint it on", func() -> void: _close_naming(_name_edit.text))
+	_button(list, "That's her name", func() -> void: _close_naming(_name_edit.text))
 	_button(list, "Back", func() -> void: _close_naming(""))
 
 

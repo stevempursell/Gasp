@@ -10176,7 +10176,7 @@ func _demo_carryroom() -> void:
 	say(game.player.held == room, "still carrying it")
 
 
-## Naming your ship at the shipwright's yard: the row, the box, the lettering on her balloon, the save and the title's log.
+## Naming your ship at the shipwright's yard: the row, the box, the save and the title's log.
 func _naming_check() -> void:
 	const Built := preload("res://marks/built.gd")
 	game.city_in_checks = true
@@ -10209,7 +10209,7 @@ func _naming_check() -> void:
 	game.zoom_fixed = 1.1
 	game._cast_off()
 	await wait(2.0)
-	await shot("on-her-balloon")
+	await shot("after")
 	game.zoom_fixed = 0.0
 	# Backing out changes nothing, and an empty name isn't taken.
 	game._on_yard("name")

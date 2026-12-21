@@ -385,7 +385,7 @@ func parts_weight() -> float:
 	return w
 
 
-const NAME_LONG := 22                              ## The most letters that fit along her balloon.
+const NAME_LONG := 22                              ## The most letters a name can have.
 
 func to_save() -> Dictionary:
 	var r: Array = []
