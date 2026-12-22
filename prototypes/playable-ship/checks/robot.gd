@@ -7442,6 +7442,34 @@ func _demo_highstair() -> void:
 		await wait(1.0)
 
 
+## Cinder from outside, and each of its stalls.
+func _demo_cinder() -> void:
+	const World := preload("res://world.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.money = 1000
+	_off_pier("cinder")
+	f.x = World.pier_at("cinder").x - 14.0
+	game.zoom_fixed = 0.42
+	await wait(2.0)
+	await shot("far")
+	game.zoom_fixed = 0.0
+	await _tie_up("cinder")
+	await wait(1.0)
+	for s: Dictionary in game._city.stalls():
+		await get_to(Vector2(game._city.position.x + float(s["x"]), 0.0))
+		await wait(1.2)
+		await shot(String(s["key"]))
+	await run_to(game._city.position.x + game._city.quay() - 40.0, 30.0)
+	await wait(1.2)
+	await shot("end")
+	game.zoom_fixed = 0.3
+	await run_to(game._city.position.x + 850.0, 40.0)
+	await wait(1.5)
+	await shot("whole")
+	game.zoom_fixed = 0.0
+
+
 ## What each stretch of sky looks like, from up in the clear and down in the weather.
 func _demo_skies() -> void:
 	await _in_the_fire()

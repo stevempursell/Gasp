@@ -4,6 +4,11 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Next build (not uploaded yet)
+
+- **Cinder has its own painting.** The whole town is made of the ships that came down cold: four hulls chained together for the
+  street, one stood on end for a tower, and a captain's cabin with washing out.
+
 ## v0.0.9, 2026-12-22: more cities, stranger skies, and what's under the fire
 
 A voyage saved in an earlier version still loads.

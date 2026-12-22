@@ -55,8 +55,8 @@ const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), V
 	Vector2(1196.0, 126.0), Vector2(1325.0, 117.0), Vector2(1440.0, 104.0)]
 const FLUE_AT := Vector2(890.0, 160.0)
 
-## Streets with a painting of their own (tools/cut_highstair.py), by pier. Each is one length of the city, so stacked up,
-## the shaft and the hoist's rail run through them all. "quay" is how far along you can walk. Its stalls stand where they're
+## Streets with a painting of their own (tools/cut_highstair.py and cut_cinder.py), by pier. Highstair's are each one length of
+## the city, so stacked up, the shaft and the hoist's rail run through them all. "rect" is where the painting goes, if it's not STREET. "quay" is how far along you can walk. Its stalls stand where they're
 ## painted: how far along, and the board over each. "plaque" is a blank board for the street's own name. "lights" are
 ## where, how wide, and the colour. "embers" rise from there, and "weld" is where the mender's arm throws sparks.
 const STREET := Rect2(-12.9, -872.0, 1768.0, 1320.0)
@@ -77,6 +77,16 @@ const STREETS: Dictionary[String, Dictionary] = {
 	"high_top": {"picture": "highstair_top", "quay": 1700.0,
 		"stalls": {"kettle": {"x": 1265.0, "sign": Vector2(1265, -287), "px": 23, "wide": 190.0}},
 		"lights": []},
+	# Everything in it is a piece of a ship that came down cold.
+	"cinder": {"picture": "cinder", "rect": Rect2(-12.9, -901.0, 1760.0, 1149.0), "quay": 1625.0,
+		"stalls": {"repair": {"x": 556.0, "sign": Vector2(523, -250), "px": 20, "wide": 145.0}, "fuel": {"x": 836.0, "sign": Vector2(836, -226), "px": 17, "wide": 118.0},
+			"kettle": {"x": 1125.0, "sign": Vector2(1164, -331), "px": 21, "wide": 158.0}},
+		"lights": [[Vector2(836, -142), 190.0, Color(1.0, 0.5, 0.18, 0.55)], [Vector2(836, 0), 130.0, Color(1.0, 0.42, 0.15, 0.25)], [Vector2(447, -112), 110.0, Color(1.0, 0.5, 0.18, 0.5)],
+			[Vector2(154, -216), 60.0, Color(1.0, 0.7, 0.35, 0.45)], [Vector2(574, -402), 50.0, Color(1.0, 0.7, 0.35, 0.45)], [Vector2(653, -468), 50.0, Color(1.0, 0.7, 0.35, 0.45)],
+			[Vector2(1132, -483), 50.0, Color(1.0, 0.7, 0.35, 0.45)], [Vector2(1286, -436), 50.0, Color(1.0, 0.7, 0.35, 0.45)], [Vector2(1562, -320), 110.0, Color(1.0, 0.75, 0.4, 0.3)],
+			[Vector2(364, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)], [Vector2(760, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)],
+			[Vector2(1144, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)], [Vector2(1527, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)]],
+		"embers": Rect2(795, -130, 82, 25)},
 }
 
 ## Which pier this is, and the city it belongs to (cities.gd). Ember Reach's street, unless it's told otherwise.
@@ -490,7 +500,7 @@ func set_docked(on: bool) -> void:
 
 func _draw_town() -> void:
 	if _picture != null:
-		_town.draw_texture_rect(_picture, STREET if painted() else PICTURE, false)
+		_town.draw_texture_rect(_picture, STREETS[pier].get("rect", STREET) if painted() else PICTURE, false)
 
 
 ## The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.

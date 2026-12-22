@@ -1,7 +1,7 @@
 extends RefCounted
 ## The cities, as data. Ember Reach is the first and the only one with a mission office and a yard. Each of the others has
-## one thing about it that no other place has. city.gd draws them all. Highstair has paintings of its own (city.gd's
-## STREETS), and until the other two do they borrow Ember Reach's, washed with a colour ("tint").
+## one thing about it that no other place has. city.gd draws them all. Highstair and Cinder have paintings of their own
+## (city.gd's STREETS), and until Elsewhere does it borrows Ember Reach's, washed with a colour ("tint").
 ##
 ## A city has one or more piers. Each is a street you can tie up at, and its "at" is the left end of it. A city with
 ## more than one has a hoist that lifts your ship between them. The piers go from the lowest up.
@@ -11,7 +11,7 @@ const Planet := preload("res://planet.gd")
 ## Each city:
 ##   name     what everybody calls it
 ##   piers    its streets, from the lowest up: "key", "at", "name" (for the plaque), "says" when you tie up, and "stalls"
-##   tint     the wash over the borrowed painting
+##   tint     the wash over the painting: a borrowed one's colour, or the warmth of the fire in Cinder
 ##   flue     how many lengths of shaft hang under each street
 ##   word     what you hear about it first, on the pier at home
 ##   lies     where it is, for the map room
@@ -41,7 +41,7 @@ const CITIES: Array[Dictionary] = [
 				"stalls": [
 					{"key": "high_top_market", "spot": "kettle", "name": "Sun market", "do": "Trade", "does": "market"}]}]},
 	# The one where nobody would look. It floats exactly where a ship with no heat comes to rest.
-	{"key": "cinder", "name": "Cinder", "tint": Color(1.75, 1.2, 0.85), "flue": 0,
+	{"key": "cinder", "name": "Cinder", "tint": Color(1.4, 1.2, 1.02), "flue": 0,
 		"word": "An old hand on the pier swears there's a city down in the fire, where the cold ships end up. Nobody believed it. They called it Cinder.",
 		"lies": "In the fire, under the Rattles. Go down cold and you'll come to rest by the pier.",
 		"found": "There are lamps down there, in the fire! That's a city. That's Cinder!",
