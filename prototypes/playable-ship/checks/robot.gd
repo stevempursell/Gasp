@@ -7144,6 +7144,13 @@ func _demo_skies() -> void:
 			f.height = h
 			await wait(0.3)
 			await shot("%s-%s" % [row[0], "up" if h > 0.0 else "down"])
+	# All of them on the map room's chart.
+	for i: int in f.rooms.size():
+		if String(f.rooms[i]["room"]) == "map":
+			game._room_open = i
+	game._show_room()
+	await wait(1.0)
+	await shot("chart")
 
 
 ## What it looks like on the way down through the fire and under it.

@@ -3383,6 +3383,7 @@ func _errand_step() -> String:
 
 ## The first time she's well into a stretch of sky, say what it is, and it goes on the chart.
 func _new_stretch() -> void:
+	preload("res://chart.gd").sight = _sight()
 	for s: Dictionary in Planet.SKIES:
 		preload("res://chart.gd").been[s["key"]] = _told.has("sky_" + String(s["key"]))
 	var i: int = Planet.sky_index(flight.x)
