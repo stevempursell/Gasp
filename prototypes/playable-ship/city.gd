@@ -9,6 +9,9 @@ extends Node2D
 const Ship := preload("res://ship.gd")
 const Shield := preload("res://effects/shield.gd")
 
+const Cities := preload("res://cities.gd")
+const World := preload("res://world.gd")
+
 const NAME := "Ember Reach"
 const FLUE := "the Deep Flue"
 ## Where it floats on the voyage (the left end of its pier).
@@ -51,6 +54,46 @@ const SERVICES: Array[Dictionary] = [
 const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), Vector2(594.0, 126.0),
 	Vector2(1196.0, 126.0), Vector2(1325.0, 117.0), Vector2(1440.0, 104.0)]
 const FLUE_AT := Vector2(890.0, 160.0)
+
+## Which pier this is, and the city it belongs to (cities.gd). Ember Reach's street, unless it's told otherwise.
+var pier: String = "ember"
+var town: Dictionary = Cities.CITIES[0]
+
+
+func home() -> bool:
+	return pier == "ember"
+
+
+func called() -> String:
+	return town["name"]
+
+
+func place() -> Vector2:
+	return AT if home() else World.pier_at(pier)
+
+
+## Its stalls, laid out like SERVICES. Ember Reach's are those. The others' each stand where one of those does.
+var _stalls: Array[Dictionary] = []
+
+
+func stalls() -> Array[Dictionary]:
+	if home():
+		return SERVICES
+	if _stalls.is_empty():
+		for s: Dictionary in Cities.pier(pier)["stalls"]:
+			var row: Dictionary = service(s["spot"]).duplicate()
+			row.erase("trade_do")
+			row.merge({"key": s["key"], "name": s["name"], "says": s["name"], "do": s["do"], "does": s["does"], "open": true}, true)
+			_stalls.append(row)
+	return _stalls
+
+
+func stall(key: String) -> Dictionary:
+	for s: Dictionary in stalls():
+		if s["key"] == key:
+			return s
+	return {}
+
 
 ## The steady view: fewer sparks, held still, and no flicker on the welding.
 var steady: bool = false
@@ -143,6 +186,8 @@ var greta_waits: bool = false
 
 ## How far along the pier somebody is, or INF if they're not out.
 func where(who: String) -> float:
+	if not home():
+		return INF
 	return GANGWAY if who == "greta" and greta_waits else float(STANDS[who][1]) if STANDS.has(who) and int(STANDS[who][0]) < _people.size() else INF
 
 
@@ -228,6 +273,7 @@ func _ready() -> void:
 	_bubble.modulate = Color(1, 1, 1, 0.14)
 	_bubble.position = BUBBLE.get_center()
 	add_child(_bubble)
+	modulate = town["tint"]
 	_people_out()
 	visible = false
 
@@ -387,7 +433,7 @@ func _draw_town() -> void:
 func _draw_behind() -> void:
 	if _picture == null or _shaft == null:
 		return
-	for n: int in 6:
+	for n: int in int(town["flue"]):
 		var shade: float = pow(0.8, float(n))
 		_behind.draw_texture_rect(_shaft, Rect2(FLUE_AT.x - 98.5, 250.0 + float(n) * 633.0, 197.0, 634.0), false, Color(shade, shade, shade))
 	for key: String in MORE:
@@ -420,17 +466,19 @@ var _plank: Texture2D
 
 func _draw_signs() -> void:
 	var signs: Array[Dictionary] = []
-	signs.append_array(SERVICES)
+	signs.append_array(stalls())
 	signs.append_array(PLAQUES)
 	for s: Dictionary in signs:
 		if not s.has("sign"):
 			continue
 		# A sign with its lettering painted on (art/city_signs/make_signs.py) is drawn as that picture.
-		var pic: Texture2D = _painted_sign(String(s.get("key", "")))
+		var pic: Texture2D = _painted_sign(String(s.get("key", ""))) if home() else null
 		if pic != null and s.has("painted"):
 			draw_texture_rect(pic, s["painted"], false)
 			continue
 		var name: String = String(s.get("says", s["name"] if s.get("open", false) else "Opening soon"))
+		if not home() and s.get("key", "") == "plaque":
+			name = Cities.pier(pier)["name"]
 		var px: int = int(s["px"])
 		var at: Vector2 = s["sign"]
 		var w: float = float(s.get("wide", _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 16.0))
@@ -567,6 +615,8 @@ func _draw_glow() -> void:
 	for i: int in ENGINES.size():
 		var flick: float = 0.75 + 0.25 * sin(_t * 17.0 + float(i) * 2.1) * sin(_t * 7.3 + float(i))
 		_light(ENGINES[i] + Vector2(0, 62.0), 130.0, Color(1.0, 0.55, 0.25, 0.34 * flick))
+	if int(town["flue"]) == 0:
+		return
 	var breath: float = 0.5 + 0.5 * sin(_t * 0.7)
 	for r: int in 9:
 		var q2: float = float(r) / 8.0

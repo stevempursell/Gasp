@@ -12,6 +12,7 @@ extends RefCounted
 
 ## What kind of place it is. You winch salvage from a wreck. You only have to reach a light.
 const OpenSky := preload("res://open_sky.gd")
+const Cities := preload("res://cities.gd")
 const WRECK := "wreck"
 const LIGHT := "light"
 
@@ -156,6 +157,10 @@ static var made: Dictionary = {}
 static var made_count: int = 0
 ## The logbook pages of places that have gone from the sky, by page number, so the logbook can still show them.
 static var gone: Dictionary = {}
+## The cities you've heard of or seen, by key (cities.gd), besides Ember Reach.
+static var heard: Array[String] = []
+## Where Elsewhere is now, everywhere it's been, what it's trading, and where you last heard it was ("known"). Empty until you hear of it.
+static var wander: Dictionary = {}
 
 ## Which place you're heading for now. The save file keeps it.
 static var index: int = 0
@@ -195,6 +200,8 @@ static func reset() -> void:
 	made = {}
 	made_count = 0
 	gone = {}
+	heard = []
+	wander = {}
 
 
 ## A place's name as it reads in the middle of a sentence: "The Marrow" becomes "the Marrow".
@@ -203,6 +210,8 @@ static func said(name: String) -> String:
 
 
 static func place() -> Dictionary:
+	if open and target <= -100:
+		return city_place(Cities.by_target(target))
 	if open and target < 0:
 		return _raft_place(-1 - target)
 	if open:
@@ -224,6 +233,35 @@ static func raft_target(key: String) -> int:
 
 static func raft_name(key: String) -> String:
 	return String(_raft_place(-1 - raft_target(key))["name"])
+
+
+## A city as a place for the beacon: its lowest pier, or where Elsewhere was last seen.
+static func city_place(c: Dictionary) -> Dictionary:
+	if c.is_empty():
+		return HOME
+	var at: Vector2 = pier_at(c["piers"][0]["key"])
+	if c.get("wanders", false):
+		at = Vector2(float(wander["known"][0]), float(wander["known"][1])) if wander.has("known") else HOME["at"]
+	return {"name": c["name"], "at": at, "kind": "city", "job": "", "salvage": [], "key": -1, "gives": "", "finds": {},
+		"found": c["found"], "log": ""}
+
+
+## Where a pier is now. Elsewhere's is INF until it's somewhere.
+static func pier_at(key: String) -> Vector2:
+	if Cities.city_of(key).get("wanders", false):
+		return Vector2(float(wander["at"][0]), float(wander["at"][1])) if wander.has("at") else Vector2.INF
+	var p: Dictionary = Cities.pier(key)
+	return Vector2(float(p["at"][0]), float(p["at"][1]))
+
+
+## The cities that go on the chart: the ones you've heard of, and Elsewhere only while there's word of where it is.
+static func known_cities() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for key: String in heard:
+		var c: Dictionary = Cities.city(key)
+		if not c.is_empty() and (not c.get("wanders", false) or wander.has("known")):
+			out.append(c)
+	return out
 
 
 static var _raft_places: Dictionary[int, Dictionary] = {}
@@ -267,7 +305,7 @@ static func add_job_place(job: Dictionary) -> int:
 			key = i
 			gives = String(salvage[i][0])
 	var p: Dictionary = {"id": next_id, "job": String(job["key"]), "name": String(w["name"]),
-		"at": Vector2(float(w["at"][0]), float(w["at"][1])), "kind": WRECK, "salvage": salvage, "key": key, "gives": gives,
+		"at": Cities.clear_of(Vector2(float(w["at"][0]), float(w["at"][1]))), "kind": WRECK, "salvage": salvage, "key": key, "gives": gives,
 		"finds": {}, "found": String(w["found"]), "log": String(w["log"]), "plans": int(job.get("plans", 0)),
 		"left": range(salvage.size()), "deep": bool(w.get("deep", false)), "forced": []}
 	next_id += 1
@@ -278,7 +316,7 @@ static func add_job_place(job: Dictionary) -> int:
 
 ## A wreck with no job turns up in the sky (open_sky.gd's make_random). It doesn't change where the beacon points.
 static func add_random_place(w: Dictionary) -> int:
-	var p: Dictionary = {"id": next_id, "job": "", "name": String(w["name"]), "at": w["at"], "kind": WRECK,
+	var p: Dictionary = {"id": next_id, "job": "", "name": String(w["name"]), "at": Cities.clear_of(w["at"]), "kind": WRECK,
 		"salvage": w["salvage"], "key": -1, "gives": "", "finds": {}, "found": String(w["found"]), "log": String(w["log"]),
 		"plans": 0, "left": range(w["salvage"].size()), "random": true, "life": float(w["life"])}
 	next_id += 1
@@ -409,7 +447,8 @@ static func to_save() -> Dictionary:
 	return {"index": index, "ended": ended, "pages": pages.duplicate(), "detour": detour, "sides_done": sides_done.duplicate(),
 		"told": told.duplicate(), "home": home, "mark": mark, "consumed": consumed.duplicate(), "open": open,
 		"live": _live_to_save(), "target": target, "next_id": next_id, "board": board.duplicate(), "made": made.duplicate(true),
-		"made_count": made_count, "gone": gone.duplicate(true)}
+		"made_count": made_count, "gone": gone.duplicate(true),
+		"heard": heard.duplicate(), "wander": wander.duplicate(true)}
 
 
 static func _live_to_save() -> Array:
@@ -454,6 +493,10 @@ static func from_save(d: Dictionary) -> void:
 		p["left"] = left
 		live.append(p)
 	target = int(d.get("target", 0))
+	heard = []
+	for k: Variant in d.get("heard", []):
+		heard.append(String(k))
+	wander = (d.get("wander", {}) as Dictionary).duplicate(true)
 	next_id = int(d.get("next_id", 1))
 	board = []
 	for k: Variant in d.get("board", []):

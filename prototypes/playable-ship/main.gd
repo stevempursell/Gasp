@@ -25,6 +25,7 @@ const Hands := preload("res://hands.gd")
 const Winch := preload("res://winch.gd")
 const WreckDeck := preload("res://wreck_deck.gd")
 const City := preload("res://city.gd")
+const Cities := preload("res://cities.gd")
 const Shield := preload("res://effects/shield.gd")
 const Place := preload("res://place.gd")
 const Pipes := preload("res://pipes.gd")
@@ -193,7 +194,7 @@ func _ready() -> void:
 	hud.new_voyage_chosen.connect(_on_new_voyage)
 	hud.title_chosen.connect(_on_title)
 	hud.jobs_asked.connect(func() -> void:
-		var tied_up: bool = at_city and docked
+		var tied_up: bool = at_home()
 		Jobs.where = "city" if tied_up else "raft"
 		hud.show_jobs(tied_up or World.at_station(), City.NAME if tied_up else (String(World.place()["name"]) if World.at_station() else "")))
 	hud.job_taken.connect(func(key: String) -> void:
@@ -559,6 +560,7 @@ func restart() -> void:
 	hands.cast_off.connect(_cast_off)
 	hud.back_held = hands.back
 	hands.grapple_city.connect(_grapple_city)
+	hands.hoist.connect(_on_hoist)
 	hands.city_use.connect(_on_city)
 	boarding = not checking or boarding_in_checks
 	bubble = 0.0
@@ -579,13 +581,27 @@ func restart() -> void:
 	hands.stuck_doors.clear()
 	_wreck.visible = false
 	at_city = false
-	if _city == null:
-		_city = City.new()
-		add_child(_city)
-		_city.crackled.connect(_on_crackle)
-		_city.steady = steady
-	_city.set_docked(false)
-	_city.grappled = false
+	_hoisting = false
+	_rumour_in = -1.0
+	flight.sheltered = false
+	if _piers.is_empty():
+		for c: Dictionary in Cities.CITIES:
+			# The top street first, so each one's shaft goes down behind the street under it.
+			var streets: Array = (c["piers"] as Array).duplicate()
+			streets.reverse()
+			for p: Dictionary in streets:
+				var node: City = City.new()
+				node.pier = p["key"]
+				node.town = c
+				add_child(node)
+				node.crackled.connect(_on_crackle)
+				_piers[p["key"]] = node
+	for key: String in _piers:
+		_piers[key].steady = steady
+		_piers[key].set_docked(false)
+		_piers[key].grappled = false
+		_piers[key].visible = false
+	_city = _piers["ember"]
 	hands.built.connect(_on_built)
 	hands.gained.connect(hud.pop)
 	hands.fitted.connect(_on_fitted)
@@ -624,8 +640,8 @@ func set_steady(on: bool) -> void:
 		settings.steady = on
 		settings.save_file()
 	hud.steady = on
-	if _city != null:
-		_city.steady = on
+	for key: String in _piers:
+		_piers[key].steady = on
 
 
 ## Says something once per trip.
@@ -721,7 +737,7 @@ func _by(who: String) -> bool:
 
 ## The people in the street speak up when you come near them.
 func _step_people() -> void:
-	if not at_city or not docked or not World.open or not hud.dialogue.is_empty() or get_tree().paused:
+	if not at_home() or not World.open or not hud.dialogue.is_empty() or get_tree().paused:
 		return
 	if _by("greta"):
 		_greta_speaks()
@@ -1729,7 +1745,7 @@ const THING_NAMES: Dictionary[String, String] = {
 
 func _thing_name(t: Hands.Thing) -> String:
 	if t.key.begins_with("city_"):
-		return String(City.service(t.key.substr(5))["name"])
+		return String(_city.stall(t.key.substr(5)).get("name", ""))
 	if t.crate != null:
 		return "Boiler crate" if t.crate.kind == Crate.Kind.BOILER else Crate.NAMES[t.crate.kind].capitalize()
 	return THING_NAMES.get(t.key, t.key.capitalize())
@@ -1806,6 +1822,8 @@ func _update_prompts() -> void:
 			_prompt("zoom", "Zoom")
 			if docked:
 				_prompt("grab", "Cast off from the pier" if at_city else "Cast off the wreck")
+				if hands.hoist_up or hands.hoist_down:
+					_prompt("up_down", "Ride the hoist %s" % ("up or down" if hands.hoist_up and hands.hoist_down else "up" if hands.hoist_up else "down"))
 				_prompt("jump", "Step off")
 				return
 		"crank_left", "crank_right":
@@ -2325,7 +2343,17 @@ static func _crates_word(n: float) -> String:
 
 ## Tied up at the city, or hauling in to it.
 var at_city: bool = false
+## The pier you're tied up at, or the nearest one. They're all in _piers, by key (cities.gd).
 var _city: City
+var _piers: Dictionary[String, City] = {}
+## The hoist has her, between one street and the next. How fast it goes, in pixels a second.
+var _hoisting: bool = false
+const HOIST := 420.0
+
+
+## Tied up at Ember Reach, where the mission office and the yard are.
+func at_home() -> bool:
+	return at_city and docked and _city.home()
 ## A check can turn the city on, to try it.
 var city_in_checks: bool = false
 
@@ -2337,34 +2365,40 @@ func _city_dock() -> Vector2:
 
 ## The city floats where it is until there's a line on its pier. Then the ship hauls itself in, and the two are one floor.
 func _step_city(dt: float) -> void:
+	flight.sheltered = at_city
 	if checking and not city_in_checks:
-		_city.visible = false
+		for key: String in _piers:
+			_piers[key].visible = false
 		hands.city_close = false
 		hands.city_docked = false
 		return
 	hands.city_at = _city.position
-	hud.haven = City.AT
+	hands.city_stalls = _city.stalls()
 	hands.city_docked = at_city and docked
+	hands.hoist_up = hands.city_docked and Cities.next_pier(_city.pier, 1) != ""
+	hands.hoist_down = hands.city_docked and Cities.next_pier(_city.pier, -1) != ""
+	hands.hoisting = _hoisting
+	hud.haven = City.AT
 	if not at_city:
-		var off: Vector2 = StormView.offset_to(flight, City.AT).rotated(-flight.lean)
-		_city.position = off
-		_city.visible = absf(off.x) < 9000.0 and absf(off.y) < 5000.0
-		var bow: Vector2 = off - Vector2(Ship.DECK_RIGHT, 0.0)
-		hands.city_close = not grappled and bow.x > -200.0 and bow.x < City.REACH.x and absf(bow.y) < City.REACH.y
-		_fend_off_city(off)
-		if hands.city_close and absf(flight.speed) < flight.full_speed() * 0.5:
-			_tell("city", "There's home. Stop beside the pier and throw the line from the bow.", 7.0)
+		_pass_cities()
 		return
 	hands.city_close = false
 	# Tied up or hauling in, she's right beside it. Out of reach it was hidden, so it has to be shown again here.
 	_city.visible = true
 	if not docked:
-		_city.position = _city.position.move_toward(_city_dock(), HAUL_IN * 2.0 * dt)
+		_city.position = _city.position.move_toward(_city_dock(), (HOIST if _hoisting else HAUL_IN * 2.0) * dt)
 		if _city.position.distance_to(_city_dock()) < 0.5:
 			_dock_city()
+	# The other streets keep their places over and under this one.
+	for key: String in _piers:
+		var other: City = _piers[key]
+		if other != _city:
+			other.visible = World.open and other.town["key"] == _city.town["key"]
+			if other.visible:
+				other.position = _city.position + (other.place() - _city.place()) * Vector2(T.UNIT, -T.UNIT)
 	var at: Vector2 = _city.position.rotated(flight.lean)
-	flight.x = City.AT.x - at.x / T.UNIT
-	flight.height = City.AT.y + at.y / T.UNIT
+	flight.x = _city.place().x - at.x / T.UNIT
+	flight.height = _city.place().y + at.y / T.UNIT
 	flight.speed = 0.0
 	flight.climb_speed = 0.0
 	flight.set_speed = 0.0
@@ -2373,8 +2407,34 @@ func _step_city(dt: float) -> void:
 		flight.lean_v = 0.0
 
 
+## Flying free: every pier floats where it is. The nearest one is the one the line goes to.
+func _pass_cities() -> void:
+	hands.city_close = false
+	var nearest: float = INF
+	for key: String in _piers:
+		var c: City = _piers[key]
+		var where: Vector2 = c.place()
+		if not where.is_finite() or not World.open and not c.home():
+			c.visible = false
+			continue
+		var off: Vector2 = StormView.offset_to(flight, where).rotated(-flight.lean)
+		c.position = off
+		c.visible = absf(off.x) < 9000.0 and absf(off.y) < 5000.0
+		var bow: Vector2 = off - Vector2(Ship.DECK_RIGHT, 0.0)
+		if bow.length() < nearest:
+			nearest = bow.length()
+			_city = c
+			hands.city_close = not grappled and bow.x > -200.0 and bow.x < City.REACH.x and absf(bow.y) < City.REACH.y
+	for key: String in _piers:
+		var c: City = _piers[key]
+		if c.visible:
+			_fend_off_city(c, StormView.offset_to(flight, c.place()).rotated(-flight.lean))
+	if hands.city_close and _city.home() and absf(flight.speed) < flight.full_speed() * 0.5:
+		_tell("city", "There's home. Stop beside the pier and throw the line from the bow.", 7.0)
+
+
 ## The city is solid. A ship that would fly into it is eased back out the nearest way by the harbour's fenders.
-func _fend_off_city(off: Vector2) -> void:
+func _fend_off_city(c: City, off: Vector2) -> void:
 	var town: Rect2 = Rect2(off + Vector2(-30.0, -1500.0), Vector2(City.QUAY_RIGHT + 60.0, 1900.0))
 	var hull: Rect2 = Rect2(Ship.DECK_LEFT - 60.0, -420.0, Ship.DECK_RIGHT - Ship.DECK_LEFT + 60.0, 700.0)
 	if not town.intersects(hull):
@@ -2399,7 +2459,7 @@ func _fend_off_city(off: Vector2) -> void:
 	else:
 		flight.height -= down / T.UNIT
 		flight.climb_speed = minf(flight.climb_speed, 0.0)
-	if _talking() and World.target != 0 and World.at().x > City.AT.x + 30.0 and least == left:
+	if c.home() and _talking() and World.target != 0 and World.at().x > City.AT.x + 30.0 and least == left:
 		start_talk("josie_under")
 		return
 	_tell("city_fender", "Careful! Stop beside the pier, and throw the line from the bow.", 6.0)
@@ -2425,19 +2485,25 @@ func _moor() -> void:
 	_city.grappled = true
 	_city.position = _city_dock()
 	_city.set_docked(true)
-	_city.greta_waits = World.open and Jobs.first_flight(flight)
+	_city.greta_waits = _city.home() and World.open and Jobs.first_flight(flight)
 	_city.reset_physics_interpolation()
+	_hoisting = false
 	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + City.QUAY_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
 
 
 func _dock_city() -> void:
+	var rode: bool = _hoisting
 	_moor()
+	if not _city.home():
+		_dock_away(rode)
+		return
 	hud.leave_talks(true)
 	_home_warned = 0
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
 	_bump(0.2)
 	if World.open:
+		_rumour_in = RUMOUR_AFTER
 		Jobs.refresh_board(flight, _rng)
 		if Jobs.trip_taken(flight, "soup") != "" and Jobs.soup_is(flight) > 0:
 			hud.say("Odile's taken the old pot back and sent down a hot one.", 6.0, "news")
@@ -2458,8 +2524,249 @@ func _dock_city() -> void:
 	save_now()
 
 
+## Tied up at one of the other cities, or let off by the hoist.
+func _dock_away(rode: bool) -> void:
+	hud.leave_talks(true)
+	_home_warned = 0
+	_sounds.play("thump", 0.5, 0.7)
+	_sounds.play("bell", 0.5, 1.2)
+	_bump(0.1 if rode else 0.2)
+	if rode:
+		# The hoist's crew see to her balloons, so she doesn't drop back down or shoot up when you cast off.
+		flight.trim_to(_city.place().y)
+	else:
+		_rumour_in = RUMOUR_AFTER
+	if _city.town.get("wanders", false):
+		World.wander["met"] = true
+		World.wander["known"] = (World.wander["at"] as Array).duplicate()
+	# You've got where the beacon was sending you.
+	if World.target == Cities.target_of(_city.town["key"]):
+		_chosen = -1
+		_aim(_next_target())
+	hud.say(String(Cities.pier(_city.pier)["says"]), 9.0)
+	save_now()
+
+
+## The hoist: it lifts or lowers the whole ship to the next street, while you stay at the wheel.
+func _on_hoist(way: int) -> void:
+	if not at_city or not docked:
+		return
+	var to: String = Cities.next_pier(_city.pier, way)
+	if to == "":
+		return
+	for c: Crate in crates:
+		if not c.gone() and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
+			hud.no("There's a crate of ours still on the pier")
+			return
+	_city.set_docked(false)
+	_city.grappled = false
+	Ship.extra_deck = Rect2()
+	docked = false
+	_hoisting = true
+	_city = _piers[to]
+	_city.grappled = true
+	_sounds.play("clang", 0.6, 0.7)
+	_sounds.play("whoosh", 0.4, 0.6)
+	_bump(0.15)
+
+
+# --- Word of the other cities ---
+
+## Seconds after you tie up before somebody on the pier tells you something. Below 0 there's nothing coming.
+const RUMOUR_AFTER := 12.0
+var _rumour_in: float = -1.0
+
+
+func _step_cities(dt: float) -> void:
+	var marks: Array[Vector2] = []
+	for c: Dictionary in World.known_cities():
+		if not c.get("wanders", false):
+			marks.append(World.pier_at(c["piers"][0]["key"]))
+	_step_elsewhere(dt)
+	if World.wander.has("at") and World.pier_at("elsewhere").distance_to(Vector2(flight.x, flight.height)) < Cities.WANDER_UNSEEN:
+		marks.append(World.pier_at("elsewhere"))
+	hud.towns = marks
+	if not at_city:
+		# The first sight of one.
+		for key: String in _piers:
+			var node: City = _piers[key]
+			if node.home() or not node.visible or absf(node.position.x) > 4200.0 or absf(node.position.y) > 2200.0:
+				continue
+			var name: String = node.town["key"]
+			if name == "elsewhere":
+				World.wander["known"] = (World.wander["at"] as Array).duplicate()
+				if not World.wander["met"]:
+					World.wander["met"] = true
+					hud.say(String(node.town["found"]), 8.0)
+			elif not _told.has("found_" + name):
+				_told["found_" + name] = true
+				hud.say(String(node.town["found"]), 9.0)
+			if not World.heard.has(name):
+				World.heard.append(name)
+	if _rumour_in >= 0.0 and hud.dialogue.is_empty():
+		_rumour_in -= dt
+		if _rumour_in < 0.0 and (docked and at_city or _raft >= 0):
+			_hear_rumour()
+
+
+## Elsewhere moves on once you've been and gone, or when it's waited long enough, but never while you could see it go.
+func _step_elsewhere(dt: float) -> void:
+	if not World.wander.has("at"):
+		return
+	var here: Vector2 = Vector2(flight.x, flight.height)
+	World.wander["wait"] = float(World.wander["wait"]) - dt
+	if here.distance_to(World.pier_at("elsewhere")) > Cities.WANDER_UNSEEN and (bool(World.wander["met"]) or float(World.wander["wait"]) <= 0.0 or _elsewhere_in_the_way()):
+		_move_elsewhere()
+	if World.wander.has("known") and not at_city:
+		var known: Vector2 = Vector2(float(World.wander["known"][0]), float(World.wander["known"][1]))
+		if here.distance_to(known) < 45.0 and known.distance_to(World.pier_at("elsewhere")) > 1.0:
+			World.wander.erase("known")
+			hud.say("It was here. There's nothing left but a cut mooring rope. Somebody at a pier or a raft might know where it went.", 8.0)
+			if World.target == Cities.target_of("elsewhere"):
+				_chosen = -1
+				_aim(_next_target())
+
+
+## A job's wreck has been put where it's floating, so it has to let you get at her.
+func _elsewhere_in_the_way() -> bool:
+	var at: Vector2 = World.pier_at("elsewhere")
+	for p: Dictionary in World.live:
+		var off: Vector2 = (p["at"] as Vector2) - at
+		if off.x > -45.0 and off.x < Cities.WIDE + 35.0 and off.y > -Cities.UNDER - 12.0 and off.y < Cities.OVER + 12.0:
+			return true
+	return false
+
+
+func _move_elsewhere() -> void:
+	var off: Array[Vector2] = [City.AT]
+	for c: Dictionary in Cities.CITIES:
+		if not c.get("wanders", false):
+			for p: Dictionary in c["piers"]:
+				off.append(World.pier_at(p["key"]))
+	for r: Dictionary in OpenSky.RAFTS + OpenSky.ISLANDS:
+		off.append(Vector2(float(r["at"][0]), float(r["at"][1])))
+	for p: Dictionary in World.live:
+		off.append(p["at"])
+	World.wander = Cities.wander(World.wander, off, Vector2(flight.x, flight.height), _rng)
+	_stock.erase("elsewhere_market")
+
+
+## Somebody on the pier or the raft has news: a city you hadn't heard of, or where Elsewhere's got to.
+func _hear_rumour() -> void:
+	if Jobs.learning(flight):
+		return
+	for c: Dictionary in Cities.CITIES:
+		if c["key"] == "ember" or World.heard.has(c["key"]):
+			continue
+		World.heard.append(c["key"])
+		var more: String = ""
+		if c.get("wanders", false):
+			more = " " + _word_of_elsewhere()
+		hud.say(String(c["word"]) + more, 10.0)
+		return
+	if at_city and _city.town.get("wanders", false):
+		return
+	if not World.wander.has("known") or World.wander["known"] != World.wander["at"]:
+		hud.say(_word_of_elsewhere(), 8.0)
+
+
+## Where it is just now. It'll stay there for a good while after this.
+func _word_of_elsewhere() -> String:
+	if not World.wander.has("at"):
+		_move_elsewhere()
+	World.wander["known"] = (World.wander["at"] as Array).duplicate()
+	World.wander["wait"] = Cities.WANDER_WAIT
+	return "Somebody saw Elsewhere %s." % Cities.whereabouts(World.pier_at("elsewhere"))
+
+
+## What a stall in one of the other cities does (its "does" in cities.gd).
+func _on_stall(s: Dictionary) -> void:
+	match String(s["does"]):
+		"market":
+			_show_market(s["key"])
+			return
+		"odd":
+			_show_odd()
+			return
+		"mend":
+			var broken: int = flight.parts.count(Flight.State.BROKEN)
+			if broken == 0:
+				hud.no("There's nothing to mend")
+				return
+			if flight.money < OpenSky.MEND_PRICE:
+				hud.no("They want %s for each break" % OpenSky.money(OpenSky.MEND_PRICE))
+				return
+			var mended: int = 0
+			for part: int in flight.parts.size():
+				if flight.parts[part] == Flight.State.BROKEN and flight.money >= OpenSky.MEND_PRICE:
+					flight.fit_new(part)
+					flight.money -= OpenSky.MEND_PRICE
+					mended += 1
+			_sounds.play("clang", 0.6, 1.2)
+			hud.tell("%s mended, for %s." % ["One break" if mended == 1 else "%d breaks" % mended, OpenSky.money(mended * OpenSky.MEND_PRICE)])
+		"heat":
+			if flight.tank >= flight.tank_holds() - 0.5:
+				hud.no("Her heat tank's full")
+				return
+			flight.tank = flight.tank_holds()
+			_sounds.play("clunk", 0.6, 0.9)
+			hud.say("They opened a hatch in the floor and let the fire in. Her heat tank's full, and nobody wants paying for it.", 6.0)
+		"fill":
+			if flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5):
+				hud.no("Her tanks are full")
+				return
+			if flight.money < Cities.FILL_PRICE:
+				hud.no("A fill's %s here" % OpenSky.money(Cities.FILL_PRICE))
+				return
+			flight.money -= Cities.FILL_PRICE
+			_city.draw_off(0.45 * clampf(1.0 - flight.tank / maxf(flight.tank_holds(), 0.01), 0.0, 1.0))
+			flight.tank = flight.tank_holds()
+			if Flight.AIR_HOLDS > 0.0:
+				flight.air_tank = flight.air_holds()
+				flight.stale = 0.0
+			_sounds.play("clunk", 0.6, 0.9)
+			hud.say("Tanks filled, for %s." % OpenSky.money(Cities.FILL_PRICE), 6.0, "done")
+	save_now()
+
+
+## Elsewhere's odd stall: one crated room, a different one each time it moves.
+func _show_odd(note: String = "") -> void:
+	hands.let_go()
+	var rows: Array[Dictionary] = []
+	var odd: Dictionary = World.wander.get("odd", {})
+	var line: String = "\"That was the only one, and I've nothing else worth your money. Try me next time.\""
+	if not odd.is_empty():
+		line = "\"I've one good thing today. Don't ask where it came from, because I honestly couldn't tell you.\""
+		var price: int = int(odd["price"])
+		rows.append({"title": "Buy the %s" % Modules.named(String(odd["room"]), String(odd["class"])), "do": "odd", "ready": flight.money >= price, "price": price, "per": "in its crate",
+			"words": "%s Greta can fit it at home." % String(Modules.ROOMS[String(odd["room"])]["does"]), "why": "You can't afford it yet."})
+	hud.show_yard(line, rows)
+	hud.yard.title = "The odd stall"
+	hud.yard.note = note
+
+
+func _buy_odd() -> void:
+	var odd: Dictionary = World.wander.get("odd", {})
+	if odd.is_empty() or flight.money < int(odd["price"]):
+		return
+	flight.money -= int(odd["price"])
+	World.wander["odd"] = {}
+	var c: Crate = _add_crate(Crate.Kind.MODULE, Vector2(player.position.x + 70.0, -2.0))
+	c.tag = Modules.tag(String(odd["room"]), String(odd["class"]))
+	c._pack()
+	c.position.y = -c.size.y * 0.5 - 2.0
+	c.reset_physics_interpolation()
+	_sounds.play("clink", 0.6, 1.1)
+	_show_odd("It's on the pier beside you. Carry it aboard before we go.")
+
+
 ## What each stall does. A shut one only tells you why.
 func _on_city(key: String) -> void:
+	if not _city.home():
+		var other: Dictionary = _city.stall(key)
+		if not other.is_empty():
+			_on_stall(other)
+		return
 	var s: Dictionary = City.service(key)
 	if s.is_empty():
 		return
@@ -2526,7 +2833,7 @@ func _on_city(key: String) -> void:
 
 ## Marlow has a word as you turn away from the board.
 func _on_jobs_closed() -> void:
-	if not at_city or not docked:
+	if not at_home():
 		return
 	if Jobs.state(flight, "getting_ready") == Jobs.DONE:
 		start_talk("josie_where")
@@ -2558,7 +2865,7 @@ func _leave_city() -> void:
 	_city.set_docked(false)
 	_city.grappled = false
 	flight.set_speed = 0.0
-	hud.say("You've cast off from %s." % City.NAME, 3.5, "done")
+	hud.say("You've cast off from %s." % _city.called(), 3.5, "done")
 
 
 ## Lets the wreck go. Anything left on its deck stays with it. She won't go with more aboard than her hold takes,
@@ -2806,7 +3113,7 @@ func _step_air(dt: float) -> void:
 	# Under the city's bubble the air is good everywhere, on its promenade and on your own deck.
 	if at_city and docked:
 		indoors = true
-		from = "%s's air" % City.NAME
+		from = "%s's air" % _city.called()
 	# A ship with an oxygen tank: the good air by the tank is the tank's, and it runs down as you breathe it.
 	var tanked: bool = Flight.AIR_HOLDS > 0.0 and indoors and from == Ship.AIR_NAME
 	if tanked and flight.air_tank <= 0.0:
@@ -3110,7 +3417,7 @@ var save_file: String = Save.FILE
 func trip_to_save() -> Dictionary:
 	return {"next_seen": next_seen, "gathered": gathered, "breaks": breaks, "told": _told.keys(), "carried_on": _carried_on,
 		"start_weight": _start_weight, "level_moment": _level_moment, "replaced": hands.replaced, "steady": steady,
-		"at_city": at_city and docked, "talks": hud.talks_to_save()}
+		"at_city": at_city and docked, "pier": _city.pier, "talks": hud.talks_to_save()}
 
 
 func trip_from_save(d: Dictionary) -> void:
@@ -3122,6 +3429,7 @@ func trip_from_save(d: Dictionary) -> void:
 	_level_moment = float(d.get("level_moment", _level_moment))
 	hands.replaced = int(d.get("replaced", 0))
 	if bool(d.get("at_city", false)):
+		_city = _piers.get(String(d.get("pier", "ember")), _piers["ember"])
 		_moor()
 	_told = {}
 	for k: Variant in d.get("told", []):
@@ -3354,7 +3662,7 @@ func _job_done(key: String) -> void:
 
 ## The soup's hot when you leave, because Odile keeps it on the stove while you're at the pier. After that it cools.
 func _step_soup(dt: float) -> void:
-	if at_city and docked:
+	if at_home():
 		flight.soup = 1.0
 	elif Jobs.trip_taken(flight, "soup") != "":
 		flight.soup = maxf(0.0, flight.soup - dt / OpenSky.SOUP_COLD_IN * (OpenSky.SOUP_KEEPS if flight.height < T.STORM_TOP else 1.0))
@@ -3402,6 +3710,7 @@ func _step_sky(dt: float) -> void:
 	_step_random(dt)
 	_step_trade(dt)
 	_step_islands(dt)
+	_step_cities(dt)
 	flight.storm.stretches = true
 	_new_stretch()
 	if flight.storm.grid == null:
@@ -3456,7 +3765,7 @@ func _test_flight_step() -> String:
 	var rise: String = ("hold %s" % hud.word_for("up")) if hud.device == hud.Device.KEYS else "push the stick up"
 	var sink: String = ("hold %s" % hud.word_for("down")) if hud.device == hud.Device.KEYS else "pull the stick down"
 	var full: bool = Jobs.state(flight, "test_flight") == Jobs.TAKEN and Jobs.missing(flight, "test_flight") == ""
-	if at_city and docked:
+	if at_home():
 		if full:
 			return "Greta's waiting on the pier."
 		if Jobs.state(flight, "test_flight") == Jobs.NEW:
@@ -3509,7 +3818,11 @@ func _sky_objective() -> String:
 	var loose: Crate = _loose_room()
 	if loose != null and at_yard():
 		return _module_step()
-	if at_city and docked:
+	if _hoisting:
+		return "Riding the hoist to %s." % Cities.pier(_city.pier)["name"]
+	if at_city and docked and not at_home():
+		return "You're tied up at %s. Look round the stalls, and cast off from the wheel when you're ready." % Cities.pier(_city.pier)["name"]
+	if at_home():
 		if not ready.is_empty():
 			return "Hand in what %s asked for at the mission office." % " and ".join(ready)
 		if plans > 0:
@@ -3538,6 +3851,10 @@ func _sky_objective() -> String:
 		if need == "":
 			return "Pass them the %s from the bow." % _gives(_raft_job())
 		return "You need %s. Dive for some and come back." % need if _gives(_raft_job()) == "heat" else "You need %s." % need
+	if World.target <= -100:
+		if World.target == Cities.target_of("elsewhere"):
+			return "Follow the beacon to where Elsewhere was last seen."
+		return "Follow the beacon to %s." % World.place()["name"]
 	if World.target < 0:
 		# They want some of it, so there has to be enough for them on top of getting there.
 		var wants: float = float((Jobs.job(_job_for_raft()).get("give", {}) as Dictionary).get("heat", 0.0))
@@ -3604,7 +3921,7 @@ func _on_sealed(c: Crate) -> void:
 		return
 	if c.kind == Crate.Kind.SHIP_PLANS:
 		var to: int = int(c.tag.get_slice(":", 1))
-		if at_city and docked:
+		if at_home():
 			_show_plans(to)
 			return
 		hud.say("Plans for the %s! Only the shipwright can build her, so let's get them home." % Marks.name_of(to), 6.0)
@@ -3834,6 +4151,10 @@ func _on_yard(what: String) -> void:
 			flight.cut_rank += 1
 			_sounds.play("clang", 0.5, 1.1)
 			note = "You can cut class %s rooms loose now." % Modules.class_word(Modules.CLASSES[flight.cut_rank - 1])
+		"odd":
+			_buy_odd()
+			save_now()
+			return
 		"plans":
 			_show_plans(_plans_aboard())
 			return
@@ -3878,7 +4199,7 @@ func _on_yard(what: String) -> void:
 ## Builds a new ship on the city's slip from the plans you brought home. Your ship now is broken up for scrap, and
 ## everything aboard her comes across.
 func build_ship(to: int) -> bool:
-	if not (at_city and docked) or not _can_build(to):
+	if not at_home() or not _can_build(to):
 		return false
 	hands.let_go()
 	var needs: Dictionary = Marks.needs(to)
@@ -3929,7 +4250,7 @@ var _done_with: int = -1
 
 ## Whether you're at a shipyard, the only place a crated room can be unpacked.
 func at_yard() -> bool:
-	return at_city and docked
+	return at_home()
 
 
 ## The rooms you've brought to the yard in their crates, such as ["cargo_d"].
@@ -4208,6 +4529,8 @@ func _show_room(note: String = "") -> void:
 	match kind:
 		"map":
 			rows.append(_aim_row(0, City.NAME, "Home, with the mission office and the yard."))
+			for c: Dictionary in World.known_cities():
+				rows.append(_aim_row(Cities.target_of(c["key"]), String(c["name"]), String(c["lies"])))
 			for p: Dictionary in World.live:
 				var known: bool = not p.get("random", false) or _off(p) < _sight()
 				if known:
@@ -4511,12 +4834,20 @@ func _step_trade(dt: float) -> void:
 			for good: String in r["sells"]:
 				each[good] = OpenSky.RAFT_STOCK
 			_stock[r["key"]] = each
+	for key: String in Cities.MARKETS:
+		if not _stock.has(key):
+			var each: Dictionary = {}
+			for good: String in _market_sells(key):
+				each[good] = OpenSky.RAFT_STOCK
+			if Cities.MARKETS[key].has("air"):
+				each["air"] = Cities.AIR_BOTTLES
+			_stock[key] = each
 	_restock -= dt
 	if _restock <= 0.0:
 		_restock = OpenSky.RAFT_RESTOCK
 		for key: String in _stock:
 			for good: String in _stock[key]:
-				_stock[key][good] = mini(OpenSky.RAFT_STOCK, int(_stock[key][good]) + 1)
+				_stock[key][good] = mini(Cities.AIR_BOTTLES if good == "air" else OpenSky.RAFT_STOCK, int(_stock[key][good]) + 1)
 	var marks: Array[Vector2] = []
 	for r: Dictionary in OpenSky.RAFTS:
 		marks.append(Vector2(r["at"][0], r["at"][1]))
@@ -4537,6 +4868,7 @@ func _step_trade(dt: float) -> void:
 			_raft = i
 			Jobs.beside = String(r["key"])
 			hands.raft_trade = _raft_word()
+			_rumour_in = RUMOUR_AFTER
 			hud.say("These are %s. %s You can trade with them from the bow." % [r["name"], r["found"]], 8.0)
 			_raft_speaks()
 			break
@@ -4563,6 +4895,8 @@ func _market_name(where: String) -> String:
 			return "Chandler"
 		"kettle":
 			return "The Kettle"
+	if Cities.MARKETS.has(where):
+		return String(Cities.MARKETS[where]["name"])
 	for r: Dictionary in OpenSky.RAFTS:
 		if r["key"] == where:
 			return String(r["name"]).capitalize()
@@ -4576,6 +4910,10 @@ func _market_buys(where: String) -> Dictionary:
 			return OpenSky.CITY_BUYS
 		"kettle":
 			return OpenSky.KETTLE_BUYS
+		"elsewhere_market":
+			return World.wander.get("buys", {})
+	if Cities.MARKETS.has(where):
+		return Cities.MARKETS[where]["buys"]
 	for r: Dictionary in OpenSky.RAFTS:
 		if r["key"] == where:
 			return r["buys"]
@@ -4583,10 +4921,28 @@ func _market_buys(where: String) -> Dictionary:
 
 
 func _market_sells(where: String) -> Dictionary:
+	if where == "elsewhere_market":
+		return World.wander.get("sells", {})
+	if Cities.MARKETS.has(where):
+		return Cities.MARKETS[where]["sells"]
 	for r: Dictionary in OpenSky.RAFTS:
 		if r["key"] == where:
 			return r["sells"]
 	return {}
+
+
+## Who else pays the most for a good: home, the rafts, or a city you've heard of. Elsewhere's prices are anybody's guess.
+func _best_buyer(good: String, where: String) -> Array:
+	var best: Array = OpenSky.best_buyer(good, where)
+	for c: Dictionary in World.known_cities():
+		if c.get("wanders", false):
+			continue
+		for p: Dictionary in c["piers"]:
+			for s: Dictionary in p["stalls"]:
+				var pays: int = int(_market_buys(s["key"]).get(good, 0)) if s["does"] == "market" and s["key"] != where else 0
+				if pays > (int(best[1]) if not best.is_empty() else 0):
+					best = [String(c["name"]) if (c["piers"] as Array).size() == 1 else "%s in %s" % [p["name"], c["name"]], pays]
+	return best
 
 
 ## The counter: one row to sell each good they want, and one to buy a crate of each good they sell. Every row says
@@ -4599,12 +4955,19 @@ func _show_market(where: String, note: String = "") -> void:
 	for good: String in buys:
 		var n: int = _goods_aboard(good)
 		var price: int = int(buys[good])
-		var best: Array = OpenSky.best_buyer(good, where)
+		var best: Array = _best_buyer(good, where)
 		var word: String = "Word is %s pays more." % best[0] if not best.is_empty() and int(best[1]) > price else "Nobody pays better."
 		rows.append({"title": "Sell your %s" % OpenSky.goods_word(good), "do": "sell:" + good, "ready": n > 0,
 			"price": -price * (n if n > 0 else int(OpenSky.CRATE_OF[good])), "per": "for the lot" if n > 0 else "a crate",
 			"words": ("You have %s. %s" % [OpenSky.goods(good, n), word]) if n > 0 else word,
 			"why": "You've no %s aboard." % OpenSky.goods_word(good)})
+	var pays_air: int = int(Cities.MARKETS.get(where, {}).get("air", 0))
+	if pays_air > 0 and Flight.AIR_HOLDS > 0.0:
+		var tens: int = _air_tens(where)
+		var full: bool = int(_stock.get(where, {}).get("air", 0)) <= 0
+		rows.append({"title": "Sell them your air", "do": "sell:air", "ready": tens > 0, "price": -pays_air * maxi(tens, 1), "per": "for %d seconds of it" % (maxi(tens, 1) * 10),
+			"words": "You have %d seconds of good air in her tank. You'll need some to get back up." % roundi(flight.air_tank),
+			"why": "Their bottles are all full. Come back when they've breathed some." if full else "There isn't enough in her tank."})
 	if where == "city" and flight.ember_holds() > 0.0:
 		var gas: int = int(flight.ember)
 		rows.append({"title": "Sell your ember gas", "do": "sell:ember", "ready": gas > 0, "price": -(gas if gas > 0 else int(flight.ember_holds())) * OpenSky.EMBER_PRICE, "per": "" if gas > 0 else "a full tank",
@@ -4619,7 +4982,7 @@ func _show_market(where: String, note: String = "") -> void:
 	for good: String in sells:
 		var cost: int = int(sells[good]) * int(OpenSky.CRATE_OF[good])
 		var left: int = int(_stock.get(where, {}).get(good, 0))
-		var best: Array = OpenSky.best_buyer(good, where)
+		var best: Array = _best_buyer(good, where)
 		var word: String = ""
 		if not best.is_empty():
 			var more: String = OpenSky.times(int(best[1]), int(sells[good]))
@@ -4634,6 +4997,8 @@ func _show_market(where: String, note: String = "") -> void:
 			line = "The chandler leans on the counter. \"I'll take any goods you bring in, at a fair price, and tell you who pays better.\""
 		"kettle":
 			line = "Odile looks up from her stove. \"Fish! I'll pay well for every one you bring me.\""
+		_ when Cities.MARKETS.has(where):
+			line = Cities.MARKETS[where]["line"]
 		_:
 			line = String(OpenSky.RAFTS[maxi(_raft, 0)]["hello"]) if _raft >= 0 else ""
 	hud.show_yard(line, rows)
@@ -4642,7 +5007,22 @@ func _show_market(where: String, note: String = "") -> void:
 	_tell("trade_first", "They buy and sell by the crate here. It's all heavy, so a full hold takes more heat to lift.", 7.0, "chat")
 
 
+## How many tens of seconds of your air a market will take: what's in her tank, or what they've bottles for.
+func _air_tens(where: String) -> int:
+	return mini(int(flight.air_tank / 10.0), int(_stock.get(where, {}).get("air", 0)))
+
+
 func _sell(good: String) -> String:
+	if good == "air":
+		var tens: int = _air_tens(_market)
+		var pays: int = tens * int(Cities.MARKETS.get(_market, {}).get("air", 0))
+		if pays <= 0:
+			return ""
+		flight.air_tank -= float(tens) * 10.0
+		_stock[_market]["air"] = int(_stock[_market]["air"]) - tens
+		flight.money += pays
+		_sounds.play("clink", 0.6, 1.1)
+		return "They've drawn off your air and paid you %s for it." % OpenSky.money(pays)
 	if good == "foul":
 		var bad: int = int(flight.foul)
 		if bad <= 0:

@@ -7079,7 +7079,7 @@ func _skies_check() -> void:
 		if s["key"] != "home" and s["to"] < INF:
 			least_far = minf(least_far, absf(float(s["to"]) - City.AT.x))
 	say(least_far > 300.0, "the sky's the same as ever for %.0f each way from the city" % least_far)
-	var at: Dictionary[String, float] = {"pale": -900.0, "sours": -520.0, "home": 62.0, "rattles": 540.0, "calm": 830.0, "furnace": 1150.0}
+	var at: Dictionary[String, float] = {"pale": -760.0, "sours": -520.0, "home": 62.0, "rattles": 540.0, "calm": 830.0, "furnace": 1150.0}
 	var rough: Dictionary[String, float] = {}
 	var heat: Dictionary[String, float] = {}
 	var foul: Dictionary[String, float] = {}
@@ -7125,12 +7125,301 @@ func _skies_check() -> void:
 	say(not game.flight.storm.stretches, "and the old route's sky is all the one sort")
 
 
+## The ladder to a wheel that's up in a wheelhouse, or -1 if it's on deck.
+func _wheel_ladder() -> int:
+	for i: int in Ship.LADDERS.size():
+		if PLACES["wheel"].y < -60.0 and absf(Ship.LADDERS[i].y - PLACES["wheel"].y) < 20.0:
+			return i
+	return -1
+
+
+func _to_wheel() -> bool:
+	if _wheel_ladder() >= 0 and game.player.feet().y > -40.0:
+		await climb(_wheel_ladder(), true)
+	return await take("wheel")
+
+
+func _down_from_wheel() -> void:
+	if _wheel_ladder() >= 0 and game.player.feet().y < -60.0:
+		await climb(_wheel_ladder(), false)
+
+
+## Puts her a line's throw off a pier, warm enough to stay level with it and stopped.
+func _off_pier(key: String) -> void:
+	const World := preload("res://world.gd")
+	var f: Flight = game.flight
+	var at: Vector2 = World.pier_at(key)
+	f.x = at.x - (Ship.DECK_RIGHT + 700.0) / T.UNIT
+	f.height = at.y
+	f.speed = 0.0
+	f.climb_speed = 0.0
+	f.set_speed = 0.0
+	f.parts.fill(Flight.State.FINE)
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 0.0)
+		f.set(side, clampf(((at.y - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + f.extra_weight()) / f.lift_per_heat() * 0.5, 0.0, 60.0))
+
+
+## Ties up at a pier with the line, the way you would.
+func _tie_up(key: String) -> void:
+	await _down_from_wheel()
+	_off_pier(key)
+	await wait(0.4)
+	say(game.hands.city_close and game._city.pier == key, "the pier at %s is near enough for a line" % key)
+	say(await take("line"), "threw the line")
+	await until(func() -> bool: return game.docked, 20.0)
+	say(game.docked and game.at_city and game._city.pier == key, "tied up at %s" % key)
+	await put_down()
+
+
+func _use_stall(key: String) -> void:
+	await _down_from_wheel()
+	await run_to(game._city.position.x + float(game._city.stall(key)["x"]), 25.0)
+	await wait(0.4)
+	await tap("grab")
+	await wait(0.5)
+
+
+## The other cities: Highstair's streets and hoist, Cinder in the fire, and Elsewhere, which moves.
+func _cities_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Save := preload("res://save.gd")
+	const City := preload("res://city.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.money = 1000
+	say(World.HOME["at"] == Vector2(62.0, 52.0) and game._piers["ember"].place() == City.AT, "home's where it always was")
+	# Nothing of anybody's is put inside one.
+	const OpenSky := preload("res://open_sky.gd")
+	for s: Dictionary in OpenSky.STORY:
+		if s.has("wreck"):
+			var at: Vector2 = Vector2(s["wreck"]["at"][0], s["wreck"]["at"][1])
+			say(Cities.clear_of(at) == at, "%s isn't inside a city" % s["wreck"]["name"])
+	var inside: Vector2 = Vector2(-920.0, 40.0)
+	say(absf(Cities.clear_of(inside).x - inside.x) > 30.0, "a wreck that would be is moved out to the side")
+
+	# Highstair: in at the bottom, up on the hoist, and out at the top.
+	f.x = -1040.0
+	await _tie_up("high_low")
+	say(World.heard.has("highstair") and not game.at_home() and not game.at_yard(), "you've found Highstair, and it isn't home")
+	say(not game.player.outside, "the air's good on its pier")
+	f.tank = 5.0
+	f.beating = 0.0
+	await _use_stall("high_low_fill")
+	say(f.tank > f.tank_holds() - 0.6 and f.money == 1000 - Cities.FILL_PRICE, "filled her tanks there, and paid for it (%d left)" % f.money)
+	await _use_stall("high_low_market")
+	say(game.hud.yard.visible and game.hud.yard.title == "Glass market", "the glass market's open")
+	var had: int = f.stores.count["bottles"]
+	game._on_yard("buy:bottles")
+	say(f.stores.count["bottles"] > had, "bought a crate of bottles")
+	await tap("back")
+	await wait(0.4)
+	await run_to(100.0, 40.0)
+	say(await _to_wheel(), "back at the wheel")
+	await wait(0.3)
+	var low: float = f.height
+	var heat: float = f.tank
+	hold("up", true)
+	await wait(0.5)
+	hold("up", false)
+	say(game._hoisting and not game.docked, "pushed up, and the hoist has her")
+	await until(func() -> bool: return game.docked, 15.0)
+	say(game._city.pier == "high_mid" and f.height > low + 40.0, "one push is one street (%.0f to %.0f)" % [low, f.height])
+	hold("up", true)
+	await wait(6.0)
+	hold("up", false)
+	say(game.docked and game._city.pier == "high_top" and absf(f.height - 94.0) < 2.0, "and up again to the top street (%.0f)" % f.height)
+	say(heat - f.tank < 6.0, "with next to no heat spent on the climb (%.1f)" % (heat - f.tank))
+	hold("up", true)
+	await wait(0.4)
+	hold("up", false)
+	say(game.docked and game._city.pier == "high_top", "there's nowhere higher for it to go")
+	await put_down()
+	var purse: int = f.money
+	await _use_stall("high_top_market")
+	game._on_yard("sell:bottles")
+	say(f.money > purse, "bottles sell for more up here than they cost down there (%d)" % (f.money - purse))
+	await tap("back")
+	await wait(0.4)
+	# A save made up there comes back up there.
+	var kept: Dictionary = Save.pack(game)
+	kept = JSON.parse_string(JSON.stringify(kept))
+	Save.unpack(game, kept)
+	await wait(0.4)
+	f = game.flight
+	say(game.at_city and game._city.pier == "high_top" and World.heard.has("highstair"), "saved and loaded, you're still tied up at the top street")
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	await wait(0.3)
+	tap("grab")
+	await wait(6.0)
+	say(not game.docked and not game.at_city and not f.sheltered, "cast off")
+	say(absf(f.height - 94.0) < 6.0, "and she stays up there, because the hoist's crew saw to her balloons (%.0f)" % f.height)
+
+	# Cinder: she comes to rest beside it with nothing in her balloons at all.
+	await put_down()
+	await _tie_up("cinder")
+	f.tank = 0.0
+	f.left = 0.0
+	f.right = 0.0
+	say(absf(f.floats_at(0.0) - World.pier_at("cinder").y) < City.REACH.y / T.UNIT - 2.0, "a cold ship comes to rest where her line reaches Cinder's pier (%.0f)" % f.floats_at(0.0))
+	await _use_stall("cinder_fill")
+	say(f.tank > f.tank_holds() - 0.6, "the heat's there for the taking")
+	f.air_tank = 45.0
+	purse = f.money
+	await _use_stall("cinder_market")
+	game._on_yard("sell:air")
+	say(f.money == purse + 24 and f.air_tank < 6.0, "they paid for your air (%d)" % (f.money - purse))
+	f.air_tank = f.air_holds()
+	game._on_yard("sell:air")
+	game._on_yard("sell:air")
+	say(f.money == purse + 60, "but they only take as much as they've bottles for (%d)" % (f.money - purse))
+	await tap("back")
+	f.parts[Flight.Part.PIPE_LEFT] = Flight.State.BROKEN
+	purse = f.money
+	await _use_stall("cinder_mend")
+	say(f.how_many_broken() == 0 and f.money < purse, "the smith mended her")
+	var worn: int = f.how_many_broken()
+	await wait(20.0)
+	say(f.how_many_broken() == worn, "the weather can't get at her under a city's bubble")
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	await wait(0.3)
+	tap("grab")
+	await wait(1.0)
+	say(not game.at_city, "cast off from Cinder")
+
+	# Elsewhere.
+	say(World.wander.is_empty() or World.heard.has("elsewhere"), "Elsewhere isn't anywhere until you've heard of it")
+	f.x = 300.0
+	f.height = 60.0
+	for i: int in 3:
+		game._hear_rumour()
+	say(World.heard.has("elsewhere") and World.wander.has("known"), "somebody's told you about Elsewhere, and where it was seen")
+	var spots: Array[Vector2] = []
+	for i: int in 25:
+		spots.append(World.pier_at("elsewhere"))
+		f.x = 300.0 if spots[-1].x < 0.0 else -500.0
+		World.wander["met"] = true
+		game._step_elsewhere(0.1)
+	var near: float = INF
+	var crowd: float = INF
+	for i: int in spots.size():
+		for j: int in i:
+			near = minf(near, spots[i].distance_to(spots[j]))
+		for r: Dictionary in OpenSky.RAFTS + OpenSky.ISLANDS:
+			var up: float = float(r["at"][1]) - spots[i].y
+			if up > -Cities.UNDER - 10.0 and up < Cities.OVER + 10.0:
+				crowd = minf(crowd, maxf(spots[i].x - float(r["at"][0]), float(r["at"][0]) - spots[i].x - Cities.WIDE))
+	say(near > 25.0, "it moved 24 times and was never in the same place twice (%.0f apart at the least)" % near)
+	say(crowd > 30.0, "and it was never on top of anybody (%.0f)" % crowd)
+	var sat: Vector2 = World.pier_at("elsewhere")
+	World.wander["met"] = false
+	World.wander["wait"] = 500.0
+	f.x = sat.x + 500.0
+	game._step_elsewhere(0.1)
+	say(World.pier_at("elsewhere") == sat, "it stays put until you've been to it")
+	var put: int = World.add_random_place({"name": "the Test", "at": sat + Vector2(20.0, 10.0), "salvage": [], "found": "", "log": "", "life": 100.0})
+	game._step_elsewhere(0.1)
+	say(World.pier_at("elsewhere") != sat, "but it gets out of the way of a wreck")
+	World.remove_place(put)
+	var stale: Vector2 = Vector2(World.wander["known"][0], World.wander["known"][1])
+	f.x = stale.x
+	f.height = stale.y
+	game._step_elsewhere(0.1)
+	say(not World.wander.has("known"), "go where it was last seen, and there's only the rope")
+	game._hear_rumour()
+	var there: Vector2 = World.pier_at("elsewhere")
+	game._aim(Cities.target_of("elsewhere"))
+	say(World.at().distance_to(there) < 1.0, "the next word puts the beacon where it is now")
+	await put_down()
+	await _tie_up("elsewhere")
+	say(World.target != Cities.target_of("elsewhere"), "the beacon's done with it")
+	await _use_stall("elsewhere_market")
+	say(game._market_buys("elsewhere_market").size() == 2 and game._market_sells("elsewhere_market").size() == 2, "it wants two things today and has two to sell")
+	await tap("back")
+	await wait(0.4)
+	purse = f.money
+	await _use_stall("elsewhere_odd")
+	game._on_yard("odd")
+	await wait(0.5)
+	say(f.money < purse and game._crated_rooms().size() == 1, "bought the odd stall's crated room")
+	await tap("back")
+	await wait(1.0)
+	var room: Crate = game.crates[-1]
+	say(room.supported and room.position.y > -80.0 and room.position.y < 0.0, "and it's standing on the pier")
+	say(await carry_crate(room, 60.0), "carried it aboard")
+	await put_down()
+	await _to_wheel()
+	await wait(0.3)
+	tap("grab")
+	await wait(1.0)
+	f.x += 500.0 if f.x < 200.0 else -500.0
+	await wait(0.5)
+	say(World.pier_at("elsewhere").distance_to(there) > 20.0, "and once you're well away, it's gone somewhere else")
+
+
+## The other cities, from outside and tied up.
+func _demo_cities() -> void:
+	const World := preload("res://world.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.money = 1000
+	for i: int in 3:
+		game._hear_rumour()
+	for key: String in ["high_low", "cinder", "elsewhere"]:
+		_off_pier(key)
+		game.zoom_fixed = 0.3
+		await wait(1.5)
+		await shot(key + "-far")
+		game.zoom_fixed = 0.0
+		await _tie_up(key)
+		await wait(1.0)
+		await run_to(game._city.position.x + 700.0, 30.0)
+		await wait(0.6)
+		await shot(key + "-street")
+		await _use_stall(String(game._city.stalls()[0]["key"]))
+		await shot(key + "-trade")
+		await tap("back")
+		await wait(0.4)
+		await run_to(100.0, 40.0)
+		await _to_wheel()
+		await wait(0.4)
+		if key == "high_low":
+			hold("up", true)
+			await wait(0.4)
+			hold("up", false)
+			await wait(1.3)
+			await shot("hoist")
+			await until(func() -> bool: return game.docked, 15.0)
+			await wait(0.5)
+			hold("up", true)
+			await wait(0.4)
+			hold("up", false)
+			await wait(0.5)
+			await until(func() -> bool: return game.docked, 15.0)
+			game.zoom_fixed = 0.18
+			await wait(1.5)
+			await shot("high_top-far")
+			game.zoom_fixed = 0.0
+		tap("grab")
+		await wait(1.0)
+	for i: int in f.rooms.size():
+		if String(f.rooms[i]["room"]) == "map":
+			game._room_open = i
+	game._hear_rumour()
+	game._show_room()
+	await wait(1.0)
+	await shot("chart")
+
+
 ## What each stretch of sky looks like, from up in the clear and down in the weather.
 func _demo_skies() -> void:
 	await _in_the_fire()
 	var f: Flight = game.flight
 	await take("wheel")
-	for row: Array in [["pale", -900.0], ["sours", -520.0], ["home", 200.0], ["rattles", 540.0], ["calm", 850.0], ["furnace", 1150.0]]:
+	for row: Array in [["pale", -760.0], ["sours", -520.0], ["home", 200.0], ["rattles", 540.0], ["calm", 850.0], ["furnace", 1150.0]]:
 		for h: float in [58.0, -8.0]:
 			f.x = row[1]
 			f.height = h

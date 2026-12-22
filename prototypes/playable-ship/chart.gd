@@ -5,6 +5,7 @@ extends Control
 const T := preload("res://tuning.gd")
 const World := preload("res://world.gd")
 const Planet := preload("res://planet.gd")
+const Cities := preload("res://cities.gd")
 
 const PAPER := Color("e6d6ae")
 const INK := Color("3a2c22")
@@ -44,6 +45,8 @@ func _draw() -> void:
 		_low = minf(_low, ship.y - 14.0)
 		for p: Dictionary in _known():
 			_low = minf(_low, float(p["at"].y) - 14.0)
+		for t: Dictionary in World.known_cities():
+			_low = minf(_low, (World.city_place(t)["at"] as Vector2).y - 22.0)
 	# The painted chart: cream paper above, the storm washed in below. It's placed so the wash's edge sits on the storm's top.
 	var storm_y: float = spot(Vector2(0, T.STORM_TOP)).y
 	if _paper == null and ResourceLoader.exists("res://pictures/hud/chart.png"):
@@ -133,6 +136,8 @@ func _draw_open() -> void:
 	_half = 600.0
 	for p: Dictionary in _known():
 		_half = maxf(_half, absf(float(p["at"].x) - _mid) + 120.0)
+	for t: Dictionary in World.known_cities():
+		_half = maxf(_half, absf((World.city_place(t)["at"] as Vector2).x - _mid) + 90.0)
 	_half = maxf(_half, absf(ship.x - _mid) + 80.0)
 	# The names of the skies you've been in, along the foot of the paper, with a dotted line where one gives way to the next.
 	var from: float = -INF
@@ -163,6 +168,25 @@ func _draw_open() -> void:
 	_words(String(World.HOME["name"]), home + Vector2(-34.0, 22.0), 14, AMBER.darkened(0.25) if World.target == 0 else INK)
 	if look == 0:
 		draw_arc(home + Vector2(0, -5), 18.0, 0.0, TAU, 28, Color("b0302a"), 2.5)
+	for t: Dictionary in World.known_cities():
+		var id: int = Cities.target_of(t["key"])
+		var ink: Color = AMBER.darkened(0.25) if World.target == id else INK
+		var foot: Vector2 = Vector2.ZERO
+		for i: int in (t["piers"] as Array).size():
+			# One little town for each of its streets, one over another.
+			var tp: Vector2 = _sky_spot(World.city_place(t)["at"] if i == 0 else World.pier_at(t["piers"][i]["key"]))
+			if i == 0:
+				foot = tp
+			else:
+				draw_line(tp, foot, ink, 2.0)
+			draw_rect(Rect2(tp + Vector2(-7, -4), Vector2(14, 7)), ink)
+			draw_rect(Rect2(tp + Vector2(-4, -11), Vector2(3, 7)), ink)
+			draw_rect(Rect2(tp + Vector2(2, -13), Vector2(3, 9)), ink)
+		if look == id:
+			draw_arc(foot + Vector2(0, -4), 15.0, 0.0, TAU, 28, Color("b0302a"), 2.5)
+		var called: String = String(t["name"]) + ("?" if t.get("wanders", false) else "")
+		var tw: float = _font.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		_words(called, Vector2(clampf(foot.x - tw * 0.5, 8.0, size.x - tw - 8.0), minf(foot.y + 17.0, size.y - 6.0)), 14, ink)
 	for p: Dictionary in _known():
 		var sp: Vector2 = _sky_spot(p["at"])
 		if look == int(p["id"]):

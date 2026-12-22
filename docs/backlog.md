@@ -38,7 +38,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
 | M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
-| M16 | **More cities** (Steve, 2026-12-21) | Not started or designed. See "More cities" below |
+| M16 | **More cities** (Steve, 2026-12-21) | Three built with Ember Reach's painting as a stand-in (Steve, 2026-12-22). They need art, people and work of their own. See "More cities" below |
 
 ### The bigger map (M14)
 
@@ -85,14 +85,27 @@ Still to do for M14: the rest of the way down, and going wider with more places 
 
 ### More cities (M16)
 
-Steve asked for this on 2026-12-21, and nothing's designed yet. What to know before starting:
-- It goes with making the map wider, which needs somewhere to fill up and sell a long way from home.
-- There's one city in the code: `city.gd` has Ember Reach's place, painting, streets and people in it as fixed things, and the game asks
-  "are you at the city" all over (`at_city`, `City.AT`, `City.NAME`). The first job is to make a city a set of data, as the rafts
-  already are, and move Ember Reach into it with nothing changed for the player.
-- Each one needs its own painting, a few people, something to buy and sell that the others don't have, and its own work on the board. The
-  stretches of sky above are a starting point for what makes one different from another.
-- For Steve: how many, where, what they're called, and whether any belongs to the story.
+Steve, 2026-12-22: use Ember Reach's art as a placeholder, and try "a vertical city or one at a depth we wouldn't expect or maybe one that
+is never in the same place twice". All three are built. The names, words, places and prices are development's, so they're open to change.
+
+- **Highstair**, the vertical one, far out west in the Pale. It's three streets, one over another, from down in the storm up into the sun. You come in at the
+  bottom, under it and round to the far side. A hoist lifts the whole ship: stay at the wheel and push up or down, one street a push. The
+  climb costs no heat, and the crew set her balloons for the new height. Glass and crystal are cheap at the bottom and dear at the top.
+- **Cinder**, the one nobody would look for, in the bed of fire under the Rattles. It floats where a ship with no heat comes to rest. The
+  heat's free. Food's dear, and they buy the air out of your oxygen tank, up to what they have bottles for. It's in the fire and not under it, because
+  nobody's supposed to know what's underneath.
+- **Elsewhere**, the one that's never in the same place twice. It moves once you've been and gone, or after ten minutes, but never while you could see it.
+  You hear where it is at piers and rafts, and that word can be out of date. Its trade is different each time, and its odd stall has one crated
+  class C or B room.
+
+You hear of them one at a time on the pier or at a raft once the teaching jobs are done, or find them by flying. Then they're on the chart, the scope
+and the map room's list. Only Ember Reach has a mission office and a yard. It's all data in `cities.gd`. Check "cities", pictures "cities".
+
+**Still to do:** a painting for each, a few people in each with something to say (they only have strollers now), and work on a board of their own. The
+blank signboards are stalls with nothing in them yet.
+
+**For Steve:** the names, whether any of them belongs to the story, and whether Highstair is too far west (the story's line
+straight down is "far out west" too, and hasn't been given a place).
 
 ### Other planets (M15)
 

@@ -72,6 +72,13 @@ var refit_ready: bool = false
 var city_close: bool = false
 var city_docked: bool = false
 var city_at: Vector2 = Vector2.ZERO
+## The stalls along the street you're tied up at (city.gd).
+var city_stalls: Array[Dictionary] = []
+## Whether a hoist can lift or lower her from here, and which way the wheel was last pushed for it.
+var hoist_up: bool = false
+var hoist_down: bool = false
+var hoisting: bool = false
+var _hoist_was: bool = true
 var refit_name: String = ""
 var crates: Array[Crate] = []
 var sounds: Sounds
@@ -142,6 +149,8 @@ signal bumped(amount: float)
 signal grapple
 ## The line went onto the city's pier.
 signal grapple_city
+## Up (1) or down (-1) at the wheel, tied up in a city with a hoist.
+signal hoist(way: int)
 ## The use key went down at one of the city's stalls.
 signal city_use(key: String)
 ## You've used the shipwright's board, to build the next ship round the wreck alongside.
@@ -220,7 +229,7 @@ func things(everything: bool = false) -> Array[Thing]:
 	if Flight.AIR_HOLDS > 0.0 and Ship.SCOOP_VALVE.x < 80000.0:
 		out.append(_thing("scoop_valve", Ship.SCOOP_VALVE, Ship.SCOOP_VALVE + Vector2(0, -36), Vector2(48, 70)))
 	if city_docked:
-		for s: Dictionary in City.SERVICES:
+		for s: Dictionary in city_stalls:
 			var stand: Vector2 = city_at + Vector2(float(s["x"]), 0.0)
 			out.append(_thing("city_" + String(s["key"]), stand, stand + Vector2(0, -45), Vector2(70, 100)))
 	if raft_trade != "":
@@ -345,7 +354,10 @@ func action_words(t: Thing) -> String:
 		"room":
 			return String(Modules.USES.get(String(flight.rooms[int(t.menu)].get("room", "")), "Look round the room")) if Ship.BUILT != null and int(t.menu) < flight.rooms.size() else "Look round the room"
 		var k when k.begins_with("city_"):
-			return City.do_word(City.service(k.substr(5)), World.open)
+			for s: Dictionary in city_stalls:
+				if "city_" + String(s["key"]) == k:
+					return City.do_word(s, World.open)
+			return "Look"
 		"trade":
 			return raft_trade
 		"refit":
@@ -875,6 +887,14 @@ func _use(dt: float, confirm: bool = false) -> void:
 	match held.key:
 		"wheel":
 			steering = Vector2(move.x, -move.y)
+			# Each push is one street, so holding it down doesn't carry on past the next one.
+			var push: bool = absf(move.y) > 0.5
+			if docked and push and not _hoist_was and (hoist_up if move.y < 0.0 else hoist_down):
+				hoist.emit(1 if move.y < 0.0 else -1)
+			_hoist_was = push
+			if hoist_up or hoist_down or hoisting:
+				# Up and down work the hoist here, not her burners.
+				steering.y = 0.0
 			if confirm and docked:
 				# Tied up, the use key at the wheel casts off.
 				cast_off.emit()

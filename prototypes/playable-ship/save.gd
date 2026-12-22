@@ -38,7 +38,7 @@ static func summary(file: String = FILE) -> String:
 		return ""
 	var where: String = World.PLACES[clampi(int(d["world"].get("index", 0)), 0, World.PLACES.size() - 1)]["name"]
 	if bool(d["world"].get("open", false)):
-		where = "Ember Reach" if bool(d["trip"].get("at_city", false)) else "Out in the open sky"
+		where = String(preload("res://cities.gd").city_of(String(d["trip"].get("pier", "ember"))).get("name", "Ember Reach")) if bool(d["trip"].get("at_city", false)) else "Out in the open sky"
 		# Once she's been named, the log's headed with it.
 		var called: String = String(d.get("design", {}).get("called", ""))
 		if called != "":

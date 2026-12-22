@@ -111,6 +111,8 @@ var buffet: float = 0.0
 var rough: float = 0.0           # How hard the weather is hitting the ship, from 0 to 1.
 var beating: float = 0.0
 var safe_left: float = 0.0
+## She's in under a city's bubble, where the weather can't get at her.
+var sheltered: bool = false
 ## Static building up on the ship from a rough patch close by, from 0 to 1. At 1 it strikes.
 var charge: float = 0.0
 ## Strikes the game hasn't shown yet: {"from": where the patch is in the sky, "kind": "hit", "rod" or "battery"}.
@@ -361,6 +363,15 @@ func height_with(balloon_heat: float) -> float:
 func floats_at(balloon_heat: float) -> float:
 	# The air at the bottom is thick enough to hold even a heavy ship.
 	return maxf(T.EMPTY_HEIGHT, T.EMPTY_HEIGHT + T.HEIGHT_PER_LIFT * (balloon_heat * lift_per_heat() - extra_weight()))
+
+
+## Sets her balloons to float level at a height, as well as they can hold it.
+func trim_to(at: float) -> void:
+	var each: float = minf(usable(), ((at - T.EMPTY_HEIGHT) / T.HEIGHT_PER_LIFT + extra_weight()) / lift_per_heat()) * 0.5
+	left = maxf(0.0, each)
+	right = left
+	set_left = left
+	set_right = left
 
 
 func in_storm() -> float:
@@ -832,6 +843,12 @@ var tank_moment: float = 0.0
 
 func _feel_storm(dt: float) -> void:
 	rough = 0.0
+	if sheltered:
+		buffet = 0.0
+		hail = 0.0
+		charge = maxf(0.0, charge - dt / T.STRIKE_FADES)
+		beating = maxf(0.0, beating - T.CALMS_DOWN * dt)
+		return
 	# The deeper into the band, the harder it knocks you, in gusts that come and go. It pushes as much one way as
 	# the other, so it never carries the ship off, and it never breaks anything.
 	var deep: float = in_storm()

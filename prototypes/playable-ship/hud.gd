@@ -277,6 +277,8 @@ var rafts: Array[Vector2] = []
 var islands: Array[Vector2] = []
 ## Where the city is, for the scope. Off the scope until the game says.
 var haven: Vector2 = Vector2.INF
+## The other cities you know of, for the scope.
+var towns: Array[Vector2] = []
 var going: float = 0.0
 var diving: float = 0.0
 ## The stores, shown for a moment when they change.
@@ -1745,7 +1747,7 @@ func _draw_height() -> void:
 		_piece("flame_medal", p + Vector2(13.0, 0.0), 24.0)
 		if at_wheel:
 			var enough: bool = best > goal.y
-			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and World.target == 0 else "the raft" if World.open and World.target < 0 else "the wreck")
+			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and (World.target == 0 or World.target <= -100) else "the raft" if World.open and World.target < 0 else "the wreck")
 			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
 				words = "Damage is wasting the heat you need"
 			var s: Vector2 = _text_size(words, 14)
@@ -1927,6 +1929,13 @@ func _draw_beacon() -> void:
 			var ip: Vector2 = c + (ioff / maxf(idist, 0.01)) * (r - 9.0) * idist / (idist + 30.0)
 			draw_colored_polygon(PackedVector2Array([ip + Vector2(0, -6), ip + Vector2(6, 0), ip + Vector2(0, 6), ip + Vector2(-6, 0)]), INK)
 			draw_colored_polygon(PackedVector2Array([ip + Vector2(0, -4), ip + Vector2(4, 0), ip + Vector2(0, 4), ip + Vector2(-4, 0)]), Color("c9b48e"))
+		for town: Vector2 in towns:
+			# The other cities are squares like home's, but cool instead of warm.
+			var toff: Vector2 = Vector2(town.x - flight.x, flight.height - town.y)
+			var td: float = toff.length()
+			var tp: Vector2 = c + (toff / maxf(td, 0.01)) * (r - 9.0) * td / (td + 30.0)
+			draw_rect(Rect2(tp - Vector2(4.5, 4.5), Vector2(9, 9)), INK)
+			draw_rect(Rect2(tp - Vector2(3, 3), Vector2(6, 6)), Color("9fd0ff"))
 		if haven.is_finite():
 			# A steady warm square for the city: always there to come home to.
 			var hoff: Vector2 = Vector2(haven.x - flight.x, flight.height - haven.y)
