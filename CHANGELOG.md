@@ -4,11 +4,13 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Next build (not uploaded yet)
+## v0.0.10, 2026-12-22: Cinder's painting, and cities the right size
+
+A voyage saved in an earlier version still loads.
 
 - **Cinder has its own painting.** The whole town is made of the ships that came down cold: four hulls chained together for the
   street, one stood on end for a tower, and a captain's cabin with washing out.
-- **Highstair's the right size.** Its doors were nearly twice as tall as the people using them. The buildings are smaller now, so
+- **Highstair's the right size now.** Its doors were nearly twice as tall as the people using them. The buildings are smaller now, so
   its three streets are closer together and a ride on the hoist is shorter.
 
 ## v0.0.9, 2026-12-22: more cities, stranger skies, and what's under the fire
