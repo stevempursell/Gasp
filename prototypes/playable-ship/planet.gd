@@ -63,3 +63,57 @@ static func band_at(height: float) -> int:
 ## How far into the dark under the fire a height is, from 0 to 1.
 static func under(height: float) -> float:
 	return clampf((FIRE_ENDS + 6.0 - height) / 18.0, 0.0, 1.0)
+
+
+# --- The stretches of sky, from west to east ---
+
+## Each has weather of its own. "to" is how far east it runs. The rest is measured against the sky round the city, where
+## everything is 1: "rough" is how big the rough patches are, "strike" how fast lightning builds, "heat" how hot the
+## currents run, "air" how rich the pockets are, "foul" how thick the foul air lies, "cold" how fast balloons lose heat,
+## "rain" how hard it rains, and "snow" how hard it snows. "tint" is the colour the sky takes, "deep" how strongly and "glow" how bright.
+## "name" goes on the chart once you've been, and "say" is what you're told the first time.
+const SKIES: Array[Dictionary] = [
+	{"key": "pale", "name": "The Pale", "to": -660.0, "rough": 0.75, "strike": 0.5, "heat": 0.8, "air": 1.1, "foul": 0.3, "cold": 1.4, "rain": 0.0, "snow": 1.0,
+		"tint": Color(0.80, 0.92, 1.0), "deep": 0.72, "glow": 1.55,
+		"say": "It's gone white and very quiet. Josie calls this the Pale. It's cold enough out here that the balloons won't hold their heat for long."},
+	{"key": "sours", "name": "The Sours", "to": -390.0, "rough": 0.85, "strike": 0.8, "heat": 1.0, "air": 0.8, "foul": 2.2, "cold": 1.0, "rain": 0.7, "snow": 0.0,
+		"tint": Color(0.62, 0.86, 0.52), "deep": 0.5, "glow": 1.05,
+		"say": "You can smell this one. It's the Sours, where the foul air lies thick, and that's bad to breathe but the chemists back home pay for it."},
+	{"key": "home", "name": "", "to": 390.0, "rough": 1.0, "strike": 1.0, "heat": 1.0, "air": 1.0, "foul": 1.0, "cold": 1.0, "rain": 1.0, "snow": 0.0,
+		"tint": Color.WHITE, "deep": 0.0, "glow": 1.0, "say": ""},
+	{"key": "rattles", "name": "The Rattles", "to": 700.0, "rough": 1.2, "strike": 1.6, "heat": 1.25, "air": 1.0, "foul": 0.8, "cold": 1.0, "rain": 1.6, "snow": 0.0,
+		"tint": Color(0.66, 0.58, 1.0), "deep": 0.45, "glow": 1.0,
+		"say": "This is the Rattles, and it never stops thundering. The currents run hotter than they do at home, but the lightning's quicker too."},
+	{"key": "calm", "name": "The Long Calm", "to": 960.0, "rough": 0.45, "strike": 0.4, "heat": 0.75, "air": 1.1, "foul": 0.5, "cold": 0.9, "rain": 0.15, "snow": 0.0,
+		"tint": Color(1.0, 0.84, 0.56), "deep": 0.55, "glow": 1.2,
+		"say": "It's settled right down, so this must be the Long Calm. There's not much here to hurt us, and not much to scoop either."},
+	{"key": "furnace", "name": "The Furnace", "to": INF, "rough": 1.15, "strike": 1.0, "heat": 1.5, "air": 1.2, "foul": 1.0, "cold": 0.85, "rain": 0.3, "snow": 0.0,
+		"tint": Color(0.92, 0.33, 0.42), "deep": 0.55, "glow": 0.8,
+		"say": "Feel that? It's the Furnace. The currents run hotter out here than anywhere, and the rough air's worse to match."},
+]
+## How far across it takes one to turn into the next.
+const SKY_BLEND := 90.0
+
+
+## Which stretch of sky this is, by its place in SKIES.
+static func sky_index(x: float) -> int:
+	for i: int in SKIES.size():
+		if x < float(SKIES[i]["to"]):
+			return i
+	return SKIES.size() - 1
+
+
+## One thing about the sky here ("heat", "tint"), changing smoothly from one stretch to the next.
+static func sky(what: String, x: float) -> Variant:
+	var i: int = sky_index(x)
+	var here: Variant = SKIES[i][what]
+	var half: float = SKY_BLEND * 0.5
+	if i > 0:
+		var past: float = x - float(SKIES[i - 1]["to"])
+		if past < half:
+			return lerp(SKIES[i - 1][what], here, smoothstep(0.0, 1.0, 0.5 + past / SKY_BLEND))
+	if i < SKIES.size() - 1:
+		var left: float = float(SKIES[i]["to"]) - x
+		if left < half:
+			return lerp(here, SKIES[i + 1][what], smoothstep(0.0, 1.0, 0.5 - left / SKY_BLEND))
+	return here

@@ -1404,6 +1404,15 @@ func _process(dt: float) -> void:
 	var under: float = Planet.under(flight.height)
 	_dark.color = Color.WHITE.lerp(Color(0.62, 0.6, 0.78), storm).lerp(Color(0.56, 0.62, 0.84), under).lerp(Color.WHITE, flash * 0.4)
 	_weather.under = under
+	var parts: bool = flight.storm.stretches
+	_weather.rain = flight.storm.sky("rain", flight.x)
+	_weather.snow = float(Planet.sky("snow", flight.x)) if parts else 0.0
+	_weather.thunder = flight.storm.sky("strike", flight.x)
+	_sky.tint = Planet.sky("tint", flight.x) if parts else Color.WHITE
+	_sky.tint_deep = float(Planet.sky("deep", flight.x)) if parts else 0.0
+	_sky.tint_glow = float(Planet.sky("glow", flight.x)) if parts else 1.0
+	# Down in the storm the light on the ship takes a little of it too.
+	_dark.color *= Color.WHITE.lerp(_sky.tint, _sky.tint_deep * 0.6 * storm * (1.0 - under))
 	_weather.storm = storm * 0.8
 	_weather.deep = clampf((T.FLOOR_TOP + 14.0 - flight.height) / 14.0, 0.0, 1.0) * (1.0 - under)
 	_weather.rise = flight.climb_speed
@@ -1421,6 +1430,9 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("storm", storm * (1.0 - 0.85 * under))
 	mat.set_shader_parameter("cover", _cover)
 	mat.set_shader_parameter("flash", flash)
+	mat.set_shader_parameter("tint", Vector3(_sky.tint.r, _sky.tint.g, _sky.tint.b))
+	mat.set_shader_parameter("tint_deep", _sky.tint_deep * (1.0 - under))
+	mat.set_shader_parameter("tint_glow", _sky.tint_glow)
 	holder.modulate = Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under)
 	_update_hud()
 	_update_prompts()
@@ -3369,12 +3381,28 @@ func _errand_step() -> String:
 	return ""
 
 
+## The first time she's well into a stretch of sky, say what it is, and it goes on the chart.
+func _new_stretch() -> void:
+	for s: Dictionary in Planet.SKIES:
+		preload("res://chart.gd").been[s["key"]] = _told.has("sky_" + String(s["key"]))
+	var i: int = Planet.sky_index(flight.x)
+	var key: String = "sky_" + String(Planet.SKIES[i]["key"])
+	if String(Planet.SKIES[i]["name"]) == "" or _told.has(key) or absf(flight.x - City.AT.x) < 60.0:
+		return
+	if Planet.sky_index(flight.x - 25.0) != i or Planet.sky_index(flight.x + 25.0) != i:
+		return
+	_told[key] = true
+	hud.say(String(Planet.SKIES[i]["say"]), 9.0)
+
+
 func _step_sky(dt: float) -> void:
 	_step_home(dt)
 	_step_soup(dt)
 	_step_random(dt)
 	_step_trade(dt)
 	_step_islands(dt)
+	flight.storm.stretches = true
+	_new_stretch()
 	if flight.storm.grid == null:
 		# The open sky's air is on a grid, and it's had a while to settle before you get there.
 		flight.storm.grid = AirGrid.new()

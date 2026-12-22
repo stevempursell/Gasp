@@ -566,6 +566,7 @@ func cost_of(what: int) -> float:
 
 func step(dt: float) -> void:
 	storm.step(dt)
+	storm.look_from(x)
 	if not HAS_SINKER:
 		sinker = 0.0
 	_catch_ice(dt)
@@ -803,7 +804,7 @@ func _send_up(pipe: Part, burner: Part, amount: float, dt: float) -> float:
 
 func _cool(dt: float) -> void:
 	var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((height - T.STORM_TOP) / 60.0, 0.0, 1.6)
-	cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling()
+	cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling() * storm.sky("cold", x)
 	cooling_left = left * cold
 	cooling_right = right * cold
 	left -= cooling_left * dt
@@ -906,7 +907,7 @@ func _feel_lightning(dt: float) -> void:
 	if near <= 0.0:
 		charge = maxf(0.0, charge - dt / T.STRIKE_FADES)
 		return
-	charge += near * dt / T.STRIKE_EVERY
+	charge += near * dt / T.STRIKE_EVERY * storm.sky("strike", x)
 	if charge < 1.0:
 		return
 	charge = 0.0
@@ -998,7 +999,7 @@ func reach(goal_x: float) -> float:
 	for i: int in 2:
 		var seconds: float = maxf(crossing + 4.0, absf(top - height) / 6.0)
 		var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((maxf(top, height) - T.STORM_TOP) / 60.0, 0.0, 1.6)
-		cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling()
+		cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling() * (storm.sky("cold", x) + storm.sky("cold", goal_x)) * 0.5
 		var left_over: float = (left + right + spare * gets) * exp(-cold * seconds)
 		# With the tank emptied into the balloons, the ship is a bit lighter too.
 		top = floats_at(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)

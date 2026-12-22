@@ -38,6 +38,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
 | M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
+| M16 | **More cities** (Steve, 2026-12-21) | Not started or designed. See "More cities" below |
 
 ### The bigger map (M14)
 
@@ -74,6 +75,24 @@ looks and flies differently. Then go wider, with more places to stop.
 
 **Watch out for** empty flying. The map should only grow as fast as there are things to find in it and faster ships to cross it, and
 it probably needs somewhere to fill up and sell a long way from home.
+
+**The stretches of sky (built 2026-12-21, development's design, for Steve to play).** The sky's the same as ever for about 330 each
+way from the city, so the first lessons haven't changed. Past that, going west: **the Sours** (thick foul air) and **the Pale**
+(white, snowing, and balloons cool faster; the line to the core lies out this way). Going east: **the Rattles** (hot currents, quicker lightning and bigger rough
+patches), **the Long Calm** (little to hurt you or to scoop) and **the Furnace** (the hottest currents, and rough air to match). Each has its own
+colour, says what it is the first time, and goes on the chart. They're `SKIES` in `planet.gd`. Check "skies", pictures "skies".
+Still to do for M14: the rest of the way down, and going wider with more places to stop.
+
+### More cities (M16)
+
+Steve asked for this on 2026-12-21, and nothing's designed yet. What to know before starting:
+- It goes with making the map wider, which needs somewhere to fill up and sell a long way from home.
+- There's one city in the code: `city.gd` has Ember Reach's place, painting, streets and people in it as fixed things, and the game asks
+  "are you at the city" all over (`at_city`, `City.AT`, `City.NAME`). The first job is to make a city a set of data, as the rafts
+  already are, and move Ember Reach into it with nothing changed for the player.
+- Each one needs its own painting, a few people, something to buy and sell that the others don't have, and its own work on the board. The
+  stretches of sky above are a starting point for what makes one different from another.
+- For Steve: how many, where, what they're called, and whether any belongs to the story.
 
 ### Other planets (M15)
 

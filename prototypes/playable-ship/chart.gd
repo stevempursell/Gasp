@@ -4,6 +4,7 @@ extends Control
 
 const T := preload("res://tuning.gd")
 const World := preload("res://world.gd")
+const Planet := preload("res://planet.gd")
 
 const PAPER := Color("e6d6ae")
 const INK := Color("3a2c22")
@@ -14,6 +15,8 @@ const HIGH := Vector2(-95.0, 135.0)
 
 ## Where the ship is: how far across, and how high.
 var ship: Vector2 = Vector2.ZERO
+## The stretches of sky you've been in, by key. The game keeps this up to date, and their names go on the paper.
+static var been: Dictionary[String, bool] = {}
 ## The place being pointed at on the map room's screen, by its id. 0 is home, -1 none.
 var look: int = -1
 var _font: Font
@@ -112,6 +115,22 @@ func _draw_open() -> void:
 	for p: Dictionary in World.live:
 		_half = maxf(_half, absf(float(p["at"].x) - _mid) + 120.0)
 	_half = maxf(_half, absf(ship.x - _mid) + 80.0)
+	# The names of the skies you've been in, along the foot of the paper, with a dotted line where one gives way to the next.
+	var from: float = -INF
+	for s: Dictionary in Planet.SKIES:
+		var a: float = maxf(from, _mid - _half)
+		var b: float = minf(float(s["to"]), _mid + _half)
+		from = float(s["to"])
+		if not been.has(s["key"]) or b <= a:
+			continue
+		var ax: float = _sky_spot(Vector2(a, 0)).x
+		var bx: float = _sky_spot(Vector2(b, 0)).x
+		for edge: float in [ax, bx]:
+			if edge > 16.0 and edge < size.x - 16.0:
+				draw_dashed_line(Vector2(edge, 34.0), Vector2(edge, size.y - 30.0), Color(INK, 0.3), 1.2, 4.0)
+		var w: float = _font.get_string_size(s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		if bx - ax > w * 0.7:
+			draw_string(_font, Vector2(clampf((ax + bx - w) * 0.5, 8.0, size.x - w - 8.0), size.y - 32.0), s["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, PAPER)
 	var home: Vector2 = _sky_spot(World.HOME["at"])
 	draw_rect(Rect2(home + Vector2(-10, -6), Vector2(20, 10)), INK)
 	draw_rect(Rect2(home + Vector2(-6, -16), Vector2(4, 10)), INK)

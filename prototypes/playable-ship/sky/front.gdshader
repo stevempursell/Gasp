@@ -9,6 +9,15 @@ uniform float storm = 0.0;
 // How much of it to show. It goes away when you need to see the weather.
 uniform float cover = 1.0;
 uniform float flash = 0.0;
+// The colour this stretch of sky takes, how strongly, and how bright it is.
+uniform vec3 tint = vec3(1.0);
+uniform float tint_deep = 0.0;
+uniform float tint_glow = 1.0;
+
+vec3 cast_on(vec3 c) {
+	float l = dot(c, vec3(0.3, 0.59, 0.11)) * tint_glow;
+	return mix(c, tint * l / max(dot(tint, vec3(0.3, 0.59, 0.11)), 0.1), min(1.0, tint_deep * 1.7));
+}
 
 varying vec2 pos;
 
@@ -30,6 +39,8 @@ void fragment() {
 	float near = smoothstep(0.45, 0.68, bank + (fray - 0.5) * 0.22) * smoothstep(0.0, 0.5, storm) * open * 0.8;
 	vec3 near_col = mix(vec3(0.10, 0.09, 0.20), vec3(0.30, 0.28, 0.48), smoothstep(0.45, 0.8, fray));
 	near_col += vec3(0.6, 0.6, 0.8) * flash * 0.5;
+	col = cast_on(col);
+	near_col = cast_on(near_col);
 	float all = a + near * (1.0 - a);
 	COLOR = vec4(mix(col, near_col, near / max(a + near, 0.001)), all);
 }

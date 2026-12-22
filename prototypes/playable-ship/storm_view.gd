@@ -643,6 +643,7 @@ func _draw_gas() -> void:
 			(_gas.material as ShaderMaterial).set_shader_parameter("cells", Vector2(img.get_width(), img.get_height()))
 		else:
 			_gas_picture.update(img)
+	(_gas.material as ShaderMaterial).set_shader_parameter("foul", flight.storm.sky("foul", flight.x))
 	var width: float = T.STORM_WIDTH
 	var start: float = flight.x - fposmod(flight.x, width)
 	var top: float = grid.BOTTOM + grid.CELL_H * float(grid.ROWS)

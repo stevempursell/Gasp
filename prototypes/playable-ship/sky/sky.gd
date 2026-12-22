@@ -187,6 +187,19 @@ static func _mix(values: Array, height: float) -> Variant:
 	return values[-1]
 
 
+## The colour this stretch of sky takes, and how strongly.
+var tint: Color = Color.WHITE
+var tint_deep: float = 0.0
+var tint_glow: float = 1.0
+
+func _cast(c: Color) -> Color:
+	if tint_deep <= 0.0:
+		return c
+	var l: float = c.get_luminance() * tint_glow
+	var bright: float = maxf(tint.get_luminance(), 0.1)
+	return c.lerp(Color(tint.r * l / bright, tint.g * l / bright, tint.b * l / bright, c.a), tint_deep)
+
+
 ## Under the fire everything goes to a cold, dark blue. k is how far down into it you are.
 static func _dim(c: Color, k: float) -> Color:
 	var l: float = c.get_luminance()
@@ -219,7 +232,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	var dim: float = Planet.under(height)
 	for key: String in SKY:
 		if key != "haze":
-			b.set_shader_parameter(key, _dim(_mix(SKY[key], height), dim))
+			b.set_shader_parameter(key, _dim(_cast(_mix(SKY[key], height)), dim))
 	var clear: float = _mix(CLEAR, height)
 	b.set_shader_parameter("violet_amount", _mix(VIOLET, height))
 	b.set_shader_parameter("flash", flash * 0.5 + _bolt * 0.18)
@@ -232,7 +245,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title))
 	b.set_shader_parameter("turned", x * 0.0011 + _t * 0.0016)
 	_show_moons(dt, middle, look, lift, shown - lean, clear, zoomed)
-	var haze: Color = _dim(_mix(SKY["haze"], height), dim)
+	var haze: Color = _dim(_cast(_mix(SKY["haze"], height)), dim)
 	for l: Layer in layers:
 		if l.rect == null:
 			continue
@@ -258,7 +271,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 				continue
 			var shades: PackedColorArray = PackedColorArray()
 			for k: int in 4:
-				shades.append(_dim(_mix(SHADES[side].map(func(row: Array) -> Color: return row[k]), height), dim))
+				shades.append(_dim(_cast(_mix(SHADES[side].map(func(row: Array) -> Color: return row[k]), height)), dim))
 			l.mat.set_shader_parameter(side, shades)
 	_violet = _mix(SKY["violet"], height)
 	_bolt_show = lerpf(0.7, 1.0, storm) * (1.0 if height > -45.0 else 0.4)

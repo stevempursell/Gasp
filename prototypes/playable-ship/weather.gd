@@ -21,6 +21,10 @@ const ASH := Color("5a5160")
 var deep: float = 0.0
 ## How far into the dark under the fire you are. There's no rain down there, and no lightning.
 var under: float = 0.0
+## How hard it rains, snows and thunders in this stretch of sky (planet.gd's SKIES).
+var rain: float = 1.0
+var snow: float = 0.0
+var thunder: float = 1.0
 ## Sent when a bolt comes down, with where across the screen it was (-1 to 1).
 signal struck(across: float)
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -43,7 +47,7 @@ func _process(dt: float) -> void:
 	_moved += Vector2(-speed, rise) * dt * 95.0
 	_bolt_age += dt
 	if storm * (1.0 - under) > 0.3:
-		_next_bolt -= dt * (0.5 + storm)
+		_next_bolt -= dt * (0.5 + storm) * thunder
 		if _next_bolt <= 0.0:
 			_next_bolt = _rng.randf_range(4.0, 11.0)
 			strike(_rng.randf_range(-0.9, 0.9))
@@ -61,8 +65,10 @@ func _draw() -> void:
 			var x: float = fposmod(float(i) * 197.3 + _moved.x * far, 1900.0) - 950.0
 			var y: float = fposmod(float(i) * 331.7 + _moved.y * far, 1300.0) - 650.0
 			draw_line(Vector2(x, y), Vector2(x, y) - streak, Color(1, 1, 1, 0.22 * strong), 2.5)
-	if storm * (1.0 - under) > 0.02:
-		_draw_rain(minf(1.0, storm * 1.6 * (1.0 - under)))
+	if storm * rain * (1.0 - under) > 0.02:
+		_draw_rain(minf(1.6, storm * 1.6 * rain) * (1.0 - under))
+	if snow * (1.0 - under) > 0.02:
+		_draw_snow(snow * (0.35 + 0.65 * minf(1.0, storm * 1.6)) * (1.0 - under))
 	if _bolt_age < BOLT_LIFE:
 		# A flash across the sky, then the bolt, which flickers once before it fades.
 		var k: float = 1.0 - _bolt_age / BOLT_LIFE
@@ -97,6 +103,20 @@ func _draw_rain(amount: float) -> void:
 			for s: int in int(length):
 				var p: Vector2 = ((Vector2(x, y) - way * float(s) * PX) / PX).floor() * PX
 				draw_rect(Rect2(p, Vector2(PX, PX)), RAIN_HEAD[layer] if float(s) < length * 0.4 else RAIN_BODY[layer])
+
+
+## Snow: soft flakes in three depths, drifting down and to and fro. A little falls in the clear sky too.
+func _draw_snow(amount: float) -> void:
+	for i: int in int(260.0 * amount):
+		var depth: int = i % 3
+		var near: float = 0.5 + 0.25 * float(depth)
+		var fall: float = _t * (60.0 + 45.0 * float(depth)) * (0.85 + 0.3 * PixelFx.rnd(i, 21))
+		var sway: float = sin(_t * 0.9 + float(i) * 1.7) * 22.0
+		var x: float = fposmod(hash(i * 3 + 1) % 2200 + sway + _moved.x * near - _t * 26.0, 2200.0) - 1100.0
+		var y: float = fposmod(hash(i * 3 + 2) % 1400 + fall + _moved.y * near, 1400.0) - 700.0
+		var p: Vector2 = (Vector2(x, y) / PX).floor() * PX
+		var big: float = PX * (1.0 if depth < 2 else 2.0)
+		draw_rect(Rect2(p, Vector2(big, big)), Color(0.92, 0.96, 1.0, 0.35 + 0.22 * float(depth)))
 
 
 ## Embers rising out of the glowing bottom: sparks that wander up and go out, bigger cinders, a little ash, and

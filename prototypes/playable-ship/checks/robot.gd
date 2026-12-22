@@ -7064,6 +7064,88 @@ func _under_check() -> void:
 	game.restart()
 
 
+## Each stretch of sky has weather of its own, and the sky round the city is as it always was.
+func _skies_check() -> void:
+	const Planet := preload("res://planet.gd")
+	const City := preload("res://city.gd")
+	const Chart := preload("res://chart.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.height = 60.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 25.0)
+	var least_far: float = INF
+	for s: Dictionary in Planet.SKIES:
+		if s["key"] != "home" and s["to"] < INF:
+			least_far = minf(least_far, absf(float(s["to"]) - City.AT.x))
+	say(least_far > 300.0, "the sky's the same as ever for %.0f each way from the city" % least_far)
+	var at: Dictionary[String, float] = {"pale": -900.0, "sours": -520.0, "home": 62.0, "rattles": 540.0, "calm": 830.0, "furnace": 1150.0}
+	var rough: Dictionary[String, float] = {}
+	var heat: Dictionary[String, float] = {}
+	var foul: Dictionary[String, float] = {}
+	var cools: Dictionary[String, float] = {}
+	for key: String in at:
+		f.x = at[key]
+		f.speed = 0.0
+		await wait(1.2)
+		say(Planet.SKIES[Planet.sky_index(f.x)]["key"] == key, "%.0f across is %s" % [f.x, key])
+		var r: float = 0.0
+		var h: float = 0.0
+		for p: Storm.Patch in f.storm.patches:
+			if absf(Storm.gap(f.x, p.x)) < 60.0:
+				r = maxf(r, p.r / p.usual)
+		for c: Storm.Current in f.storm.currents:
+			if absf(Storm.gap(f.x, c.x)) < 60.0:
+				h = maxf(h, c.heat / c.usual)
+		rough[key] = r
+		heat[key] = h
+		foul[key] = f.storm.sky("foul", f.x)
+		cools[key] = f.cooling_left / maxf(f.left, 0.01)
+		if key != "home":
+			say(game._told.has("sky_" + key) and Chart.been.get(key, false), "you're told where you are, and it's on the chart")
+	say(is_equal_approx(rough["home"], 1.0) and is_equal_approx(heat["home"], 1.0) and is_equal_approx(foul["home"], 1.0), "nothing's changed round the city")
+	say(rough["calm"] < 0.7 and rough["rattles"] > 1.1, "the Long Calm has small rough patches and the Rattles has big ones (%.2f, %.2f)" % [rough["calm"], rough["rattles"]])
+	say(heat["furnace"] > 1.4 and heat["calm"] < 0.9, "the Furnace's currents run hot, and the Long Calm's don't (%.2f, %.2f)" % [heat["furnace"], heat["calm"]])
+	say(foul["sours"] > 2.0, "foul air lies thick in the Sours")
+	say(cools["pale"] > cools["home"] * 1.3, "balloons cool faster in the Pale (%.4f against %.4f)" % [cools["pale"], cools["home"]])
+	# No sudden jumps from one to the next.
+	var jump: float = 0.0
+	for x: int in range(-1200, 1200):
+		for what: String in ["rough", "heat", "foul", "cold", "rain", "deep"]:
+			jump = maxf(jump, absf(float(Planet.sky(what, x + 1.0)) - float(Planet.sky(what, float(x)))))
+	say(jump < 0.04, "each one turns smoothly into the next (%.3f)" % jump)
+	# On to the next voyage, or the old route, and it's plain again.
+	game.voyage_in_checks = false
+	game.open_sky = false
+	game.city_in_checks = false
+	game.start_design = 0
+	game.start_mark = Marks.FIRST
+	game.restart()
+	await wait(0.3)
+	say(not game.flight.storm.stretches, "and the old route's sky is all the one sort")
+
+
+## What each stretch of sky looks like, from up in the clear and down in the weather.
+func _demo_skies() -> void:
+	await _in_the_fire()
+	var f: Flight = game.flight
+	await take("wheel")
+	for row: Array in [["pale", -900.0], ["sours", -520.0], ["home", 200.0], ["rattles", 540.0], ["calm", 850.0], ["furnace", 1150.0]]:
+		for h: float in [58.0, -8.0]:
+			f.x = row[1]
+			f.height = h
+			f.parts.fill(Flight.State.FINE)
+			for side: String in ["left", "right", "set_left", "set_right"]:
+				f.set(side, 0.0)
+				f.set(side, clampf((h + 90.0) / T.HEIGHT_PER_LIFT / f.lift_per_heat() * 0.5, 0.0, 50.0))
+			f.speed = 0.0
+			f.climb_speed = 0.0
+			await wait(2.0)
+			f.height = h
+			await wait(0.3)
+			await shot("%s-%s" % [row[0], "up" if h > 0.0 else "down"])
+
+
 ## What it looks like on the way down through the fire and under it.
 func _demo_under() -> void:
 	const Planet := preload("res://planet.gd")

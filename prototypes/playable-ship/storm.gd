@@ -13,6 +13,7 @@ class Current:
 	var half: float
 	var thick: float
 	var heat: float
+	var usual: float      # Its heat in the sky round the city.
 	var drift: float
 	var phase: float
 
@@ -20,6 +21,7 @@ class Patch:
 	var x: float
 	var h: float
 	var r: float
+	var usual: float      # Its size in the sky round the city.
 	var drift: float
 	var home: float
 	var phase: float
@@ -32,6 +34,7 @@ class Pocket:
 	var r: float
 	var drift: float
 	var air: float
+	var usual: float      # How rich it is in the sky round the city.
 	var phase: float
 	var kind: String = "oxygen"
 
@@ -61,6 +64,7 @@ func _init() -> void:
 		c.half = row[2]
 		c.thick = row[3]
 		c.heat = row[4]
+		c.usual = c.heat
 		c.drift = row[5]
 		c.phase = float(i) * 1.9
 		currents.append(c)
@@ -73,6 +77,7 @@ func _init() -> void:
 		k.r = row[2]
 		k.drift = row[3]
 		k.air = row[4]
+		k.usual = k.air
 		k.phase = float(i) * 1.3
 		pockets.append(k)
 	for i: int in T.PATCHES.size():
@@ -82,6 +87,7 @@ func _init() -> void:
 		p.home = row[1]
 		p.h = p.home
 		p.r = row[2]
+		p.usual = p.r
 		p.drift = row[3]
 		p.phase = float(i) * 2.3
 		patches.append(p)
@@ -113,6 +119,26 @@ func step(dt: float) -> void:
 		grid.step(self, dt)
 
 
+## In the open sky, each stretch has weather of its own (planet.gd's SKIES). The storm repeats, so what each piece of it is
+## like depends on where the one nearest the ship is.
+var stretches: bool = false
+
+func look_from(x: float) -> void:
+	if not stretches:
+		return
+	for c: Current in currents:
+		c.heat = c.usual * float(Planet.sky("heat", x + gap(x, c.x)))
+	for k: Pocket in pockets:
+		k.air = k.usual * float(Planet.sky("air", x + gap(x, k.x)))
+	for p: Patch in patches:
+		p.r = p.usual * float(Planet.sky("rough", x + gap(x, p.x)))
+
+
+## One thing about the sky here, or 1 where every stretch is the same.
+func sky(what: String, x: float) -> float:
+	return float(Planet.sky(what, x)) if stretches else 1.0
+
+
 ## How far it is from one place across to another, the short way around.
 static func gap(from: float, to: float) -> float:
 	return wrapf(to - from, -T.STORM_WIDTH * 0.5, T.STORM_WIDTH * 0.5)
@@ -141,7 +167,7 @@ func air_at(x: float, h: float) -> float:
 
 ## How foul the air is here, from 0 to 1.
 func foul_at(x: float, h: float) -> float:
-	return grid.rich("foul", x, h) if grid != null else 0.0
+	return minf(1.0, grid.rich("foul", x, h) * sky("foul", x)) if grid != null else 0.0
 
 
 ## How far a stream has bent to one side, at a height.

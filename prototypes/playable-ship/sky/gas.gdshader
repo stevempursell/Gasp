@@ -8,6 +8,8 @@ shader_type canvas_item;
 uniform float t = 0.0;
 // How many cells across and up the texture is, so the noise is the same size in every cell.
 uniform vec2 cells = vec2(42.0, 22.0);
+// How thick the foul air lies in this stretch of sky.
+uniform float foul = 1.0;
 
 void fragment() {
 	vec2 c = UV * cells;
@@ -18,6 +20,7 @@ void fragment() {
 	vec2 at = UV + warp;
 	at.y = clamp(at.y, 0.5 / cells.y, 1.0 - 0.5 / cells.y);
 	vec4 f = texture(TEXTURE, at);
+	f.g = min(1.0, f.g * foul);
 	float grain = cloudy(c * 2.6 + vec2(t * 0.04, 0.0), vec2(4096.0));
 	// The grid's top and bottom fade out unevenly, so neither is ever a straight line across the sky.
 	float ragged = (cloudy(vec2(c.x * 0.7 + t * 0.03, 5.3), vec2(4096.0)) - 0.5) * 2.5;
