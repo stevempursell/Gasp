@@ -175,6 +175,10 @@ static func fit() -> void:
 	for p: Vector2 in view.hose_curve():
 		hose.append(p * SCALE + Vector2(shift(), 0))
 	Ship.TRACE_ROUTES = [hose, hose, PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	if design.column_of("sinker") != Design.NOWHERE.x:
+		# Its chain comes off the drum, down outside her hull and under her keel.
+		var drum: Vector2 = _stand("sinker", Vector2.ZERO)
+		Ship.SINKER = Vector3(drum.x, drum.y - 32.0, view.keel_y((drum.x - shift()) / SCALE) * SCALE)
 	view.free()
 	# Where pipe can run.
 	Pipes.LEFT = floori(Ship.DECK_LEFT / 20.0)
@@ -203,6 +207,7 @@ static func fit() -> void:
 	Flight.STATS = Stats.adds(design)
 	Flight.BUILT_WEIGHT = design.weight()
 	Flight.BUILT_LIFT = design.lift()
+	Flight.HAS_SINKER = design.column_of("sinker") != Design.NOWHERE.x
 	Flight.HULL_WARMTH = float(Flight.STATS["warm"]) / 100.0
 	Flight.AIR_HOLDS = Stats.base("air")
 	Flight.SCOOP_FIXED = not Ship.HAS_REEL

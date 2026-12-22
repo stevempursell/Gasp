@@ -2949,7 +2949,7 @@ var _breaks_were: int = 0
 ## A rough patch counts as seen while it's on the screen, or while there's a warning pointing at it.
 func _watch_weather() -> void:
 	var f: Flight = game.flight
-	if game.breaks > _breaks_were and f.rough <= 0.0 and not _forced:
+	if game.breaks > _breaks_were and f.rough <= 0.0 and f.hail <= 0.05 and not _forced:
 		_odd_breaks += 1
 	_breaks_were = game.breaks
 	if not game.hud.is_menu_open() and f.rough > 0.02:
@@ -6538,7 +6538,7 @@ func _demo_wrecks() -> void:
 	# Left too long, she goes down for good.
 	p["life"] = 0.3
 	await wait(1.0)
-	say(World.live_place(int(p["id"])).is_empty(), "left behind, she went down into the storm")
+	say(World.live_place(int(p["id"])).get("rest", false) and (p["at"] as Vector2).y < preload("res://planet.gd").FIRE_ENDS, "left behind, she went down through the storm and lies under the fire")
 	# Fit the sonar room, and its ping finds the next one.
 	f.rooms[2] = {"room": "sonar", "class": "d"}
 	game._random_wait = 0.0
@@ -6867,6 +6867,244 @@ func _liftplan_check() -> void:
 	game.start_design = 0
 	game.start_mark = Marks.FIRST
 	game.restart()
+
+## A ship with a sinking weight, resting in the fire with her heat back in the tank.
+func _in_the_fire() -> void:
+	const Built := preload("res://marks/built.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_mark = Marks.BUILT
+	game.start_design = 2
+	game.new_voyage()
+	await wait(0.6)
+	past_lessons()
+	game.voyage_in_checks = true
+	game._cast_off(true)
+	var d: RefCounted = Built.design
+	d.parts[5] = "sinker"
+	game.relayout(d)
+	await wait(0.3)
+	var f: Flight = game.flight
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 0.0)
+	f.tank = f.tank_holds() * 0.8
+	f.set_speed = 0.0
+	f.speed = 0.0
+	f.height = T.EMPTY_HEIGHT + 3.0
+	f.x = 1000.0
+	game.at_city = false
+
+
+## The dark under the fire: only a sinking weight takes her there, and winding it in always brings her back.
+func _under_check() -> void:
+	const Planet := preload("res://planet.gd")
+	const OpenSky := preload("res://open_sky.gd")
+	const City := preload("res://city.gd")
+	const Built := preload("res://marks/built.gd")
+	# Whatever ship she is, her scoop finds heat when she's resting in the fire, however far down it hangs.
+	for mark: int in [1, 2, 3, 10, 11, 12, 13]:
+		if mark >= 10:
+			await _in_built(mark - 10)
+		else:
+			game.start_mark = mark
+			game.restart()
+			await wait(0.4)
+		for out: float in [0.0, 1.0]:
+			var g: Flight = game.flight
+			if out > 0.0 and Flight.SCOOP_FIXED:
+				continue
+			g.height = T.EMPTY_HEIGHT - 2.0
+			g.scoop_out = out
+			var mouth: Vector2 = g.scoop_at()
+			say(g.storm.heat_at(mouth.x, mouth.y) > 2.0, "ship %d resting in the fire has heat at her scoop, at %.0f" % [mark, mouth.y])
+	await _in_built(2)
+	var f: Flight = game.flight
+	say(not Flight.HAS_SINKER and f.height_with(0.0) >= T.EMPTY_HEIGHT, "without a weight she comes to rest in the fire, and no lower (%.0f)" % f.height_with(0.0))
+	say(f.storm.heat_at(10.0, T.EMPTY_HEIGHT) > 2.0 and f.storm.heat_at(10.0, T.EMPTY_HEIGHT - T.SCOOP_LENGTH / T.UNIT) > 1.0, "and there's heat for her scoop there, reeled in or let right down")
+	say(f.storm.heat_at(10.0, -140.0) <= 0.0 and f.storm.air_at(10.0, -140.0) <= 0.0, "but there's no heat and no air under the fire")
+	game._rng.seed = 7
+	await _in_the_fire()
+	f = game.flight
+	say(Flight.HAS_SINKER, "she has a sinking weight on her deck")
+	await take("wheel")
+	var rest: float = f.floats_at(0.0)
+	hold("down", true)
+	await wait(0.4)
+	hold("down", false)
+	await until(func() -> bool: return absf(f.height - rest) < 2.0, 30.0)
+	say(absf(f.height - rest) < 2.0, "with cold balloons she rests in the fire (%.0f)" % f.height)
+	var tank_was: float = f.tank
+	var went: float = _time
+	hold("down", true)
+	var down: bool = await until(func() -> bool: return f.height < Planet.GROUND + 3.0, 60.0)
+	hold("down", false)
+	say(down and f.sinker >= 1.0, "pressing down again takes her down through it to the bottom (%.0f in %.0fs)" % [f.height, _time - went])
+	say(f.reach(f.x) > 0.0, "and her gauge still says how high her heat could take her (%.0f)" % f.reach(f.x))
+	# Fire ice.
+	var s: Storm.Stream = f.storm.streams[2]
+	for other: Storm.Stream in f.storm.streams:
+		other.drift = 0.0
+	f.x = s.x - Flight.SCOOP_ANCHOR.x / T.UNIT
+	f.speed = 0.0
+	var had: int = f.stores.count["fire_ice"]
+	f.lower_scoop()
+	await wait(30.0)
+	say(f.stores.count["fire_ice"] > had, "the scoop catches fire ice in a stream (%d in 30s)" % (f.stores.count["fire_ice"] - had))
+	var took: float = _time
+	f.parts.fill(Flight.State.FINE)
+	f.beating = 0.0
+	f.safe_left = 0.0
+	f.x = s.x
+	f.speed = 0.0
+	var broke: bool = await until(func() -> bool:
+		f.x = s.x + f.storm.stream_bend(s, f.height)
+		return f.how_many_broken() > 0, 60.0)
+	say(broke and _time - took > 7.0, "and sitting under the thick of one breaks something after a while (%.0fs)" % (_time - took))
+	var hurt_after: float = _time - took
+	f.x = s.x + 50.0
+	# Wrecks.
+	var resting: Callable = func() -> Array: return World.live.filter(func(p: Dictionary) -> bool: return p.get("rest", false))
+	await until(func() -> bool: return resting.call().size() >= Planet.RESTING_MAX, 30.0)
+	say(resting.call().size() == Planet.RESTING_MAX, "old wrecks lie down here (%d)" % resting.call().size())
+	var deep_ones: bool = true
+	var lies_clear: bool = true
+	for p: Dictionary in resting.call():
+		deep_ones = deep_ones and (p["at"] as Vector2).y < Planet.FIRE_ENDS and (p["at"] as Vector2).y > Planet.GROUND
+	for p: Dictionary in resting.call():
+		for q: Storm.Stream in f.storm.streams:
+			lies_clear = lies_clear and absf(Storm.gap(q.x, (p["at"] as Vector2).x)) > q.half + 10.0
+	say(lies_clear, "none of them right under a stream")
+	var pair: Array = resting.call()
+	say(absf(pair[0]["at"].x - pair[1]["at"].x) >= Planet.RESTING_APART, "and well apart from each other (%.0f)" % absf(pair[0]["at"].x - pair[1]["at"].x))
+	say(deep_ones, "and every one is low enough to be under the fire and high enough to reach")
+	# Out to one of them, tie up, and bring a room across.
+	f.parts.fill(Flight.State.FINE)
+	for p: Dictionary in resting.call():
+		World.remove_place(int(p["id"]))
+	game._rest_wait = 999.0
+	var made: Dictionary = OpenSky.make_random(f.x + 100.0, -148.0, game._rng, 2)
+	made["salvage"] = [["module", -150.0, "cargo", "d"], ["junk", -70.0], ["junk", 10.0]]
+	var old: Dictionary = World.live_place(World.add_random_place(made))
+	old["rest"] = true
+	game._aim(int(old["id"]))
+	game._chosen = int(old["id"])
+	f.reel_scoop()
+	var set_out: float = _time
+	var heat_was: float = f.tank
+	say(await fly_to_wreck(200.0), "flew to a wreck through the dark, letting the weight in and out to come level with her (%.0fs)" % (_time - set_out))
+	print("  %.0f away, %.0fs and %.1f heat to get there; %d lumps in 30s; the thick of a stream broke something in %.0fs" % [absf(old["at"].x - f.x), _time - set_out, heat_was - f.tank, f.stores.count["fire_ice"], hurt_after])
+	say(await _dock_wreck(), "and tied up to her")
+	var stays: float = f.height
+	await wait(6.0)
+	say(absf(f.height - stays) < 4.0, "she stays put alongside (%.1f)" % (f.height - stays))
+	say(await _bring_room(Ship.DECK_RIGHT - 95.0) != null, "and her old hold is ours")
+	# The crate's between it and the wheel, and it can't jump one as a person would.
+	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
+	await wait(0.5)
+	await _away()
+	if not holding("wheel"):
+		await take("wheel")
+	hold("down", true)
+	await until(func() -> bool: return f.sinker >= 1.0, 30.0)
+	hold("down", false)
+	await until(func() -> bool: return f.height < Planet.GROUND + 4.0, 40.0)
+	var id: int = World.add_random_place(OpenSky.make_random(f.x + 60.0, 50.0, game._rng))
+	World.live_place(id)["life"] = 0.01
+	await wait(0.5)
+	say(not World.live_place(id).is_empty() and (World.live_place(id)["at"] as Vector2).y < Planet.FIRE_ENDS, "a wreck that sinks up above ends up down here with them")
+	var apart: float = INF
+	for p: Dictionary in resting.call():
+		if int(p["id"]) != id:
+			apart = minf(apart, absf(p["at"].x - World.live_place(id)["at"].x))
+	say(apart >= Planet.RESTING_APART, "but not on top of one (%.0f)" % apart)
+	# The save.
+	var Save: GDScript = load("res://save.gd")
+	var file: String = "user://under-check.json"
+	Save.write(game, file)
+	var deep: float = f.height
+	say(Save.load_into(game, file) and absf(game.flight.height - deep) < 1.0 and game.flight.sinker > 0.99 and game.flight.stores.count["fire_ice"] > had, "a save made down here comes back down here, fire ice and all")
+	say(not World.live_place(id).is_empty() and World.live_place(id).get("rest", false), "and so do the wrecks")
+	f = game.flight
+	# Fire ice burns, so it's heat where there isn't any other.
+	f.tank = 0.0
+	var lumps: int = f.stores.count["fire_ice"]
+	game.hands._use_item("fire_ice")
+	say(f.tank > 3.0 and f.stores.count["fire_ice"] == lumps - 1, "burning a lump of it puts heat in an empty tank (%.0f)" % f.tank)
+	f.tank = f.tank_holds()
+	game.hands._use_item("fire_ice")
+	say(f.stores.count["fire_ice"] == lumps - 1, "but not in a full one")
+	# Home again, with nothing in the tank at all.
+	f.tank = 0.0
+	if not holding("wheel"):
+		await take("wheel")
+	hold("up", true)
+	var up: bool = await until(func() -> bool: return f.height > T.EMPTY_HEIGHT - 4.0, 60.0)
+	hold("up", false)
+	say(up and f.sinker <= 0.01, "winding the weight in floats her back up into the fire with no heat at all (%.0f)" % f.height)
+	f.lower_scoop()
+	await wait(8.0)
+	say(f.tank > 4.0, "where she can fill her tank again (%.0f)" % f.tank)
+	say(OpenSky.CITY_BUYS.has("fire_ice") and OpenSky.goods("fire_ice", 3) == "3 lumps of fire ice", "and the chandler buys fire ice")
+	# Josie's job.
+	f.band_reached = 2
+	var asked: bool = false
+	for i: int in 60:
+		asked = asked or Jobs._pick_trip(f, game._rng).get("trip", "") == "under"
+	say(not asked, "Josie doesn't ask about the dark until you've been in the third band")
+	f.band_reached = 3
+	for i: int in 60:
+		asked = asked or Jobs._pick_trip(f, game._rng).get("trip", "") == "under"
+	say(asked, "and then she does")
+	Save.erase(file)
+	game.voyage_in_checks = false
+	game.open_sky = false
+	game.city_in_checks = false
+	game.start_design = 0
+	game.start_mark = Marks.FIRST
+	game.restart()
+
+
+## What it looks like on the way down through the fire and under it.
+func _demo_under() -> void:
+	const Planet := preload("res://planet.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	await take("wheel")
+	await wait(3.0)
+	await shot("fire")
+	game.zoom_fixed = 1.25
+	await wait(1.5)
+	await shot("weight-close")
+	game.zoom_fixed = 0.0
+	await wait(1.0)
+	hold("down", true)
+	await wait(0.2)
+	hold("down", false)
+	await wait(0.2)
+	hold("down", true)
+	await until(func() -> bool: return f.height < -116.0, 40.0)
+	await shot("through")
+	await until(func() -> bool: return f.height < -136.0, 40.0)
+	hold("down", false)
+	await shot("under")
+	var s: Storm.Stream = f.storm.streams[2]
+	f.x = s.x - 22.0
+	await wait(1.0)
+	await shot("stream-near")
+	f.lower_scoop()
+	f.x = s.x - 6.0
+	await wait(6.0)
+	await shot("stream-in")
+	f.x = s.x + 50.0
+	await wait(6.0)
+	for p: Dictionary in World.live:
+		if p.get("rest", false):
+			f.x = (p["at"] as Vector2).x - 24.0
+			f.height = (p["at"] as Vector2).y
+			break
+	await wait(0.3)
+	await shot("wreck")
+
 
 ## Crowns on every screen that has them.
 func _demo_economy() -> void:
@@ -8726,7 +8964,7 @@ func _fly_home() -> bool:
 
 
 ## Cuts the whole room out of the wreck alongside and brings its crate back to your own deck.
-func _bring_room() -> Crate:
+func _bring_room(to_x: float = INF) -> Crate:
 	var room: Crate = _wreck_crate(Crate.Kind.MODULE)
 	if room == null:
 		say(false, "there's a room aboard her")
@@ -8736,7 +8974,7 @@ func _bring_room() -> Crate:
 	await wait(0.6)
 	say(await use_crate(room, "open"), "cut it out of her")
 	await wait(1.6)
-	say(await carry_crate(room, Ship.DECK_LEFT + 60.0), "and carried it home to your own deck")
+	say(await carry_crate(room, Ship.DECK_LEFT + 60.0 if to_x == INF else to_x), "and carried it home to your own deck")
 	await put_down()
 	return room
 

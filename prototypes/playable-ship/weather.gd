@@ -19,6 +19,8 @@ const ASH := Color("5a5160")
 
 ## How far into the glowing band at the very bottom you are, from 0 to 1.
 var deep: float = 0.0
+## How far into the dark under the fire you are. There's no rain down there, and no lightning.
+var under: float = 0.0
 ## Sent when a bolt comes down, with where across the screen it was (-1 to 1).
 signal struck(across: float)
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -40,7 +42,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	_moved += Vector2(-speed, rise) * dt * 95.0
 	_bolt_age += dt
-	if storm > 0.3:
+	if storm * (1.0 - under) > 0.3:
 		_next_bolt -= dt * (0.5 + storm)
 		if _next_bolt <= 0.0:
 			_next_bolt = _rng.randf_range(4.0, 11.0)
@@ -59,8 +61,8 @@ func _draw() -> void:
 			var x: float = fposmod(float(i) * 197.3 + _moved.x * far, 1900.0) - 950.0
 			var y: float = fposmod(float(i) * 331.7 + _moved.y * far, 1300.0) - 650.0
 			draw_line(Vector2(x, y), Vector2(x, y) - streak, Color(1, 1, 1, 0.22 * strong), 2.5)
-	if storm > 0.02:
-		_draw_rain(minf(1.0, storm * 1.6))
+	if storm * (1.0 - under) > 0.02:
+		_draw_rain(minf(1.0, storm * 1.6 * (1.0 - under)))
 	if _bolt_age < BOLT_LIFE:
 		# A flash across the sky, then the bolt, which flickers once before it fades.
 		var k: float = 1.0 - _bolt_age / BOLT_LIFE

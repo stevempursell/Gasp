@@ -8,6 +8,7 @@ extends RefCounted
 ## tank. Ember gas pools deepest of all and burns far hotter than a current when it's scooped into the heat tank.
 
 const T := preload("res://tuning.gd")
+const Planet := preload("res://planet.gd")
 
 ## Each cell is this many units across and high. The bottom row starts at BOTTOM.
 const CELL_W := 10.0
@@ -129,7 +130,7 @@ func _feed(gas: String, x: float, h: float, rich: float, rate: float, dt: float)
 
 func _band(row: int) -> int:
 	var h: float = BOTTOM + (float(row) + 0.5) * CELL_H
-	return 0 if h > T.BANDS[1] else (1 if h > T.BANDS[2] else 2)
+	return clampi(Planet.band_at(h) - 1, 0, WIND.size() - 1)
 
 
 func _round(col: int, row: int) -> Array[int]:

@@ -5,6 +5,7 @@ extends RefCounted
 ## Nothing here is random. The storm repeats far out of sight, so it never runs out.
 
 const T := preload("res://tuning.gd")
+const Planet := preload("res://planet.gd")
 
 class Current:
 	var x: float
@@ -34,6 +35,15 @@ class Pocket:
 	var phase: float
 	var kind: String = "oxygen"
 
+## A stream of fire ice falling through the dark under the fire.
+class Stream:
+	var x: float
+	var half: float
+	var drift: float
+	var rich: float
+	var phase: float
+
+var streams: Array[Stream] = []
 var pockets: Array[Pocket] = []
 ## The air on a coarse grid (air_grid.gd), in the open sky. Without it, the pockets are the only air.
 var grid: RefCounted = null
@@ -76,9 +86,21 @@ func _init() -> void:
 		p.phase = float(i) * 2.3
 		patches.append(p)
 
+	for i: int in Planet.STREAMS.size():
+		var row: Array = Planet.STREAMS[i]
+		var s: Stream = Stream.new()
+		s.x = row[0]
+		s.half = row[1]
+		s.drift = row[2]
+		s.rich = row[3]
+		s.phase = float(i) * 1.7
+		streams.append(s)
+
 
 func step(dt: float) -> void:
 	time += dt
+	for s: Stream in streams:
+		s.x += s.drift * dt
 	for c: Current in currents:
 		c.x += c.drift * dt
 	for k: Pocket in pockets:
@@ -122,9 +144,25 @@ func foul_at(x: float, h: float) -> float:
 	return grid.rich("foul", x, h) if grid != null else 0.0
 
 
+## How far a stream has bent to one side, at a height.
+func stream_bend(s: Stream, h: float) -> float:
+	return sin(h * 0.09 + time * 0.25 + s.phase) * Planet.STREAM_BEND
+
+
+## How thick the fire ice is falling here, from 0 to 1.
+func ice_at(x: float, h: float) -> float:
+	if h > Planet.STREAM_TOP:
+		return 0.0
+	var best: float = 0.0
+	for s: Stream in streams:
+		var off: float = absf(gap(s.x + stream_bend(s, h), x)) / s.half
+		best = maxf(best, s.rich * clampf((1.0 - off) * 1.8, 0.0, 1.0))
+	return best * clampf((Planet.STREAM_TOP - h) / 6.0, 0.0, 1.0)
+
+
 ## How much heat a scoop would gather here each second.
 func heat_at(x: float, h: float) -> float:
-	var best: float = T.FLOOR_HEAT * clampf((T.FLOOR_TOP - h) / 5.0, 0.0, 1.0)
+	var best: float = T.FLOOR_HEAT * clampf((T.FLOOR_TOP - h) / 5.0, 0.0, 1.0) * clampf((h - Planet.FIRE_ENDS) / 3.0, 0.0, 1.0)
 	if grid != null:
 		# Ember gas burns far hotter than any current.
 		best += grid.rich("ember", x, h) * grid.EMBER_FULL

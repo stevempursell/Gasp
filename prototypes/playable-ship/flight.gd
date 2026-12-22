@@ -35,6 +35,9 @@ static var ROOMS_BASE := 0.0
 ## for her balloons, the faster their heat cools away (Steve, 2026-12-21), so a bigger balloon brings more home.
 static var BUILT_WEIGHT := 0.0
 static var BUILT_LIFT := 0.0
+## Whether she carries a sinking weight, which can take her down through the fire (planet.gd).
+static var HAS_SINKER := false
+const Planet := preload("res://planet.gd")
 ## What the ship you built has over a bare one (stats.gd), or empty for the older ships.
 static var STATS: Dictionary = {}
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
@@ -131,6 +134,16 @@ var fullest: float = 0.0
 var soup: float = 1.0
 ## Which band of the storm the ship has reached so far: 0 none, then 1, 2, 3.
 var band_reached: int = 0
+## How far the sinking weight's been let out, from 0 (wound in) to 1.
+var sinker: float = 0.0
+## She's come to rest in the fire and you've let go of the wheel's down key, so pressing it again lets the weight out.
+var may_sink: bool = false
+## Bits of fire ice in the scoop, not yet a whole one, and how many whole ones have just come aboard.
+var dust: float = 0.0
+var just_caught: int = 0
+var flow_ice: float = 0.0
+## How hard fire ice is coming down on her hull, from 0 to 1.
+var hail: float = 0.0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.
 var scoop_knocked: bool = false
 var queue: Array[int] = []       # What the workshop is making. It works on the first one.
@@ -341,6 +354,11 @@ func extra_weight() -> float:
 
 
 func height_with(balloon_heat: float) -> float:
+	return floats_at(balloon_heat) - sinker * (floats_at(0.0) - Planet.GROUND)
+
+
+## The same with the weight wound in, which is always there for the doing and takes no heat.
+func floats_at(balloon_heat: float) -> float:
 	# The air at the bottom is thick enough to hold even a heavy ship.
 	return maxf(T.EMPTY_HEIGHT, T.EMPTY_HEIGHT + T.HEIGHT_PER_LIFT * (balloon_heat * lift_per_heat() - extra_weight()))
 
@@ -468,7 +486,13 @@ func steer(dt: float, sideways: float, up: float) -> void:
 			set_speed = clampf(was + sideways * T.SPEED_CHANGE * dt, -1.0, 1.0)
 			if was * set_speed < 0.0:
 				set_speed = 0.0
-	if absf(up) > 0.15:
+	if up > -0.15:
+		may_sink = HAS_SINKER and (sinker > 0.0 or height < floats_at(0.0) + Planet.SINK_NEAR) and set_left + set_right < 0.5
+	if up > 0.15 and sinker > 0.0:
+		sinker = maxf(0.0, sinker - up * dt / Planet.HAUL_TIME)
+	elif up < -0.15 and may_sink:
+		sinker = minf(1.0, sinker - up * dt / Planet.SINK_TIME)
+	elif absf(up) > 0.15:
 		_change_lift(up * T.LIFT_CHANGE * dt)
 
 
@@ -542,6 +566,9 @@ func cost_of(what: int) -> float:
 
 func step(dt: float) -> void:
 	storm.step(dt)
+	if not HAS_SINKER:
+		sinker = 0.0
+	_catch_ice(dt)
 	deepest = minf(deepest, height)
 	highest = maxf(highest, height)
 	if x >= far_line:
@@ -568,6 +595,19 @@ func step(dt: float) -> void:
 	_filter(dt)
 	_fly(dt)
 	_step_lean(dt)
+
+
+## The scoop catches falling fire ice, whichever way its valve is turned.
+func _catch_ice(dt: float) -> void:
+	flow_ice = 0.0
+	if scoop_shut or (scoop_out < 0.3 and not SCOOP_FIXED):
+		return
+	var mouth: Vector2 = scoop_at()
+	flow_ice = storm.ice_at(mouth.x, mouth.y) * Planet.STREAM_FILL * (T.WIDE_SCOOP if fitted.has("scoop") else 1.0) * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0)
+	dust += flow_ice * dt
+	while dust >= 1.0:
+		dust -= 1.0
+		just_caught += 1
 
 
 func _step_scoop(dt: float) -> void:
@@ -607,6 +647,14 @@ func pour_oil() -> float:
 		return 0.0
 	tank += added
 	return added
+
+## Burns a lump of fire ice in the tank. Returns the heat it gave: none if there's hardly space for any.
+func burn_ice() -> float:
+	var gave: float = minf(Planet.ICE_HEAT, tank_holds() - tank)
+	if gave < Planet.ICE_HEAT * 0.25:
+		return 0.0
+	tank += gave
+	return gave
 
 ## Puts heat in the tank. If it's full, the rest comes out of the vent.
 func _fill_tank(amount: float) -> void:
@@ -787,7 +835,8 @@ func _feel_storm(dt: float) -> void:
 	# the other, so it never carries the ship off, and it never breaks anything.
 	var deep: float = in_storm()
 	var gust: float = 0.5 + 0.5 * sin(storm.time * 0.7) * sin(storm.time * 0.23 + 1.0)
-	buffet = pow(deep, 1.5) * (0.35 + 0.65 * gust)
+	# Under the fire it's nearly still.
+	buffet = pow(deep, 1.5) * (0.35 + 0.65 * gust) * (1.0 - 0.85 * Planet.under(height))
 	lean_v += (sin(storm.time * 5.3) + sin(storm.time * 8.9 + 2.0) * 0.6) * T.BAND_TIP * buffet * dt
 	climb_speed += sin(storm.time * 3.1 + 0.7) * T.BAND_SHOVE * buffet * dt
 	speed += sin(storm.time * 2.3) * T.BAND_SHOVE * 0.6 * buffet * dt
@@ -821,6 +870,12 @@ func _feel_storm(dt: float) -> void:
 			rough = worst
 			zone = worst_zone
 	_feel_lightning(dt)
+	hail = storm.ice_at(x, height)
+	if hail > 0.05:
+		beating += hail * Planet.STREAM_HURT * dt
+		if beating > breaks_at() and safe_left <= 0.0:
+			_break_something(randi() % SCOOP_ZONE)
+		return
 	if zone < 0:
 		beating = maxf(0.0, beating - T.CALMS_DOWN * dt)
 		return
@@ -939,14 +994,14 @@ func reach(goal_x: float) -> float:
 	var boiler: float = T.BOILER_USE * boiler_throttle() * crossing if boiler_open() else 0.0
 	var spare: float = maxf(0.0, tank - propeller_use() * hungry * crossing - boiler)
 	var lighter: float = T.TANKS[tank_kind]["gas_weight"] * tank
-	var top: float = height_with(minf(usable(), T.BALLOON_FULL * 2.0))
+	var top: float = floats_at(minf(usable(), T.BALLOON_FULL * 2.0))
 	for i: int in 2:
 		var seconds: float = maxf(crossing + 4.0, absf(top - height) / 6.0)
 		var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((maxf(top, height) - T.STORM_TOP) / 60.0, 0.0, 1.6)
 		cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling()
 		var left_over: float = (left + right + spare * gets) * exp(-cold * seconds)
 		# With the tank emptied into the balloons, the ship is a bit lighter too.
-		top = height_with(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)
+		top = floats_at(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)
 	return top
 
 

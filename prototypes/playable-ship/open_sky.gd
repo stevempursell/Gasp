@@ -146,6 +146,7 @@ const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", 
 
 ## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and
 ## they come round again. "asks" is how it's put the first time, and then every time after. "raft" is who it's for, and
+## "band" is how deep you have to have been before anybody asks.
 ## "carry" is what you take them. "fresh" means only what you do after taking it counts, and "needs" is the room your ship
 ## has to have before anybody asks.
 const TRIPS: Array[Dictionary] = [
@@ -161,6 +162,11 @@ const TRIPS: Array[Dictionary] = [
 		"asks": ["I want to know what three strikes do to a storm battery, and I'm not going out there to find out. Let yours catch three and then bring it home so I can look at it.",
 			"Your battery looked all right after the last three. I'd like to see it after three more."],
 		"thanks": "Elias put his ear to the battery, nodded and paid you."},
+	{"trip": "under", "from": "Josie", "short": "Josie", "title": "What's under the fire?", "band": 3, "fresh": true, "pay": 160,
+		"proof": {"depth": -140.0, "depth_words": "a dive down through the fire, into the dark underneath"},
+		"asks": ["My chart stops at the fire because everybody does. But things sink through it, so there has to be something underneath. Greta sells a sinking weight that'd take you down there. Go and look, then come back and tell me what to draw!",
+			"I've drawn what you told me and now there's a hole in the middle of it. Could you go down under the fire again and tell me what's in the gap?"],
+		"thanks": "Josie made you say it all again slowly while she drew, and glued another sheet on the bottom of her chart."},
 ]
 ## How long a pot of soup takes to go cold, up in the wind. It lasts twice as long down in the storm, where it's warm.
 const SOUP_COLD_IN := 170.0
@@ -192,7 +198,7 @@ static func make_trip(t: Dictionary, n: int, done: int) -> Dictionary:
 
 ## Prices are for one of a thing (one apple, one pumpkin); the game always shows the whole sum, so nobody has to work
 ## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
-const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9}
+const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9, "fire_ice": 12}
 const KETTLE_BUYS: Dictionary[String, int] = {"fish": 4}
 ## What the chandler pays for ember gas, for each of the measures her ember tank holds (a full Second Wind's is 40).
 const EMBER_PRICE := 1
@@ -234,10 +240,10 @@ const ISLANDS: Array[Dictionary] = [
 const ISLAND_REGROW := 240.0
 
 ## Each crate's worth, by good, as it comes out of a crate.
-const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1, "crystal": 2}
+const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1, "crystal": 2, "fire_ice": 5}
 ## What one and many of each good are called.
 const GOOD_WORDS: Dictionary[String, Array] = {"apples": ["apple", "apples"], "bottles": ["bottle", "bottles"],
-	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"], "crystal": ["crystal", "crystals"]}
+	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"], "crystal": ["crystal", "crystals"], "fire_ice": ["lump of fire ice", "lumps of fire ice"]}
 
 
 ## "6 apples", "a pumpkin".
@@ -343,8 +349,8 @@ static func ring_at(x: float) -> int:
 
 ## A wreck with no job: junk and goods, and now and then a room still whole enough to cut free. Further out, the
 ## rooms are better.
-static func make_random(x: float, height: float, rng: RandomNumberGenerator) -> Dictionary:
-	var ring: int = ring_at(x)
+static func make_random(x: float, height: float, rng: RandomNumberGenerator, richer: int = 0) -> Dictionary:
+	var ring: int = mini(ring_at(x) + richer, RINGS.size() - 1)
 	var name: String = "the " + WRECK_NAMES[rng.randi() % WRECK_NAMES.size()]
 	var salvage: Array = []
 	var spots: Array[float] = [-150.0, -70.0, 10.0, 90.0]

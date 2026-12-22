@@ -130,7 +130,7 @@ Most jobs are built from a small set of mission types. A few hand-written jobs f
 | Delivery | Carry goods from the city to a raft or outpost | The route crosses rough weather | Nothing extra |
 | Bulk salvage | Bring back any 5 crates of a kind (scrap, bottles, fish) | More weight means more heat, so more dives | A cargo hold |
 | Recovery | Find a lost ship and bring back its logbook page | The wreck lies deeper than usual | Class C hull plating |
-| Depth survey | Take the ship down to a named band and come back | The depth is the job | Nothing extra for the third band. Class C hull plating for anything deeper |
+| Depth survey | Take the ship down to a named band and come back | The depth is the job | Nothing extra for the third band. A sinking weight for the dark under the fire |
 | Storm work | Catch lightning strikes and store them | Lightning only happens down in the storm | A storm battery room |
 
 **Job wrecks don't sink** until the job is done. Only random wrecks drift and sink.
@@ -162,7 +162,7 @@ The city sits in the middle of the map, and the sky opens out on both sides. **T
 - **Job wrecks** are placed in the sky when a job is taken, at a distance that suits the job and the ship. They stay until the job is done.
 - **Random wrecks** turn up across the map with no job attached. They're found by flying, by sight, or with the sonar room. They drift and slowly sink, so a find is now or never. That's the pull to turn aside from a job.
 - **Landmarks stay put:** the story wrecks, raft stations and outposts. They give the map a shape the player learns.
-- **The map will get a lot bigger later, down as well as across (Steve, 2026-12-14).** It's M14 in the [backlog](backlog.md), and other planets are M15.
+- **The map will get a lot bigger later, down as well as across (Steve, 2026-12-14).** The first new layer down, the dark under the fire, was built on 2026-12-21. It's M14 in the [backlog](backlog.md), and other planets are M15.
 - **The ship's range is the edge, not a wall.** Heat, oxygen and what the ship can carry home decide how far the player can go. Bigger ships reach further.
 
 **How a random wreck is made.** Each wreck is laid out from the same rooms and parts as your ship, so each one is a different shape, longer and better loaded further out. Now and then one of her rooms is still whole, and you climb down into her and cut it out. Both were built on 2026-12-12.

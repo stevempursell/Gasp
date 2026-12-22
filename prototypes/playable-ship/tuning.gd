@@ -111,8 +111,6 @@ const EMBER_BURN := 2.0          # Ember gas the burner gets through a second, c
 const EMBER_LIFT := 0.35         # How much more the balloon lifts with ember gas burning in it.
 const EMBER_RAMP := 1.2          # Seconds for the ember flame to come up, or die down.
 const WIDE_SCOOP := 1.5         # A wide-mouth scoop gathers this much more heat and air from the same pass.        # Heat a battery stores from a strike.
-# The storm's three bands, by height: below each of these you're in the next one down.
-const BANDS: Array[float] = [22.0, -8.0, -40.0]
 const CURRENT_WAVE := 62.0      # How long each bend is, and how far it swings up and down.
 const CURRENT_SWAY := 5.0
 # Rough patches: across, height, how big, drift. There are more of them deeper down.

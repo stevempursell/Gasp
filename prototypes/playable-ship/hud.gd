@@ -1679,7 +1679,11 @@ const CHART := Rect2(43, 262, 18, 330)
 ## One step of height in feet, counted up from the deepest the storm goes.
 const FEET := 20.0
 const CHART_TOP := 122.0
-const CHART_BOTTOM := -96.0
+const Planet := preload("res://planet.gd")
+## The bottom of the glass. It goes on down once she has a weight that can take her under the fire.
+var CHART_BOTTOM: float:
+	get:
+		return Planet.GROUND - 5.0 if Flight.HAS_SINKER else -96.0
 
 
 func _chart_y(height: float) -> float:
@@ -1689,7 +1693,7 @@ func _chart_y(height: float) -> float:
 func _depth_colour(height: float) -> Color:
 	var stops: Array[Array] = [
 		[CHART_TOP, Color("7da7cc")], [66.0, Color("a9c4d8")], [T.STORM_TOP, Color("ead9b6")],
-		[-28.0, Color("d49a76")], [-66.0, Color("b5503a")], [CHART_BOTTOM, Color("8c2c22")]]
+		[-28.0, Color("d49a76")], [-66.0, Color("b5503a")], [-96.0, Color("8c2c22")], [-124.0, Color("262a44")], [-180.0, Color("10121f")]]
 	for i: int in stops.size() - 1:
 		if height >= float(stops[i + 1][0]):
 			return (stops[i][1] as Color).lerp(stops[i + 1][1], inverse_lerp(float(stops[i][0]), float(stops[i + 1][0]), height))
@@ -1722,7 +1726,7 @@ func _draw_height() -> void:
 	draw_texture_rect_region(tube, Rect2(tx, CHART.end.y + 10.0 - cap * k, 33.0, (cap + 20.0) * k), Rect2(0, tall - cap - 20.0, around, cap + 20.0))
 	# How high you are, on the plate at the top.
 	var head: Rect2 = _piece("depth_head", Vector2(CHART.get_center().x, CHART.position.y - 48.0), 108.0)
-	var feet: float = maxf(0.0, (flight.height - CHART_BOTTOM) * FEET)
+	var feet: float = maxf(0.0, (flight.height - Planet.GROUND + 5.0) * FEET)
 	_centered("%.1fk" % (feet / 1000.0), head.position + Vector2(head.size.x * 0.5, 56.0), 18, CREAM)
 	_centered("ft", head.position + Vector2(head.size.x * 0.5, 77.0), 13, CREAM)
 	var right: float = CHART.end.x + 5.0
@@ -2333,7 +2337,7 @@ const PICTURE := 38.0
 const STORE_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice"}
 
 
 ## The inventory screen, in the middle of the screen: three columns for what you're carrying, the stores and the hold.

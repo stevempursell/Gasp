@@ -171,7 +171,7 @@ in front of you. Whether you can go down again before the moons line up next is 
 - Portraits and lines for his uncle, Grandma, his parents and the rival crew.
 - The pieces of their chart as something you find, and a logbook page where the pieces join up.
 - The rival ship.
-- The opening, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). The shaft is a calm straight
+- The opening, then the shaft and the core. They need the deeper map (M14 in the [backlog](../backlog.md)). Its first layer, the dark under the fire, was built on 2026-12-21. It has a bottom you can't get past, and the core is below that, shut until the night. Nobody finds a diamond anywhere before the core. The shaft is a calm straight
   drop, so it could be built before the rest of the map grows.
 
 The four missions in the game now stay as they are. Bess's brother Will can be a small story of his own. The old voyage's

@@ -7,19 +7,19 @@ const T := preload("res://tuning.gd")
 ## The everyday cargo, in the same order as the crates' kinds, so a crate of apples unpacks into "apples".
 const GOODS: Array[String] = ["apples", "bottles", "fish", "pumpkin"]
 ## Everything that can be in the stores, in the order they're shown.
-const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans", "drawing", "sample", "instrument", "tank", "propeller", "plates", "apples", "fish", "pumpkin", "bottles", "crystal"]
+const KINDS: Array[String] = ["scrap", "pipe", "part", "boiler", "plans", "drawing", "sample", "instrument", "tank", "propeller", "plates", "apples", "fish", "pumpkin", "bottles", "crystal", "fire_ice"]
 ## How heavy one of each is, on the same scale as the cargo. The everyday cargo is added below.
 const WEIGHT: Dictionary[String, float] = {
 	"scrap": T.SCRAP_WEIGHT, "pipe": T.PIPE_WEIGHT, "part": T.PART_WEIGHT,
 	"boiler": T.BOILER_WEIGHT / T.CARGO_WEIGHT, "plans": 0.0, "drawing": 0.0, "sample": 0.0, "instrument": 0.0,
-	"tank": 9.0, "propeller": 5.0, "plates": 8.0, "crystal": 0.6,
+	"tank": 9.0, "propeller": 5.0, "plates": 8.0, "crystal": 0.6, "fire_ice": 0.1,
 }
 
 ## How much of the hold one of each takes up, counted in crates: a crate's worth of anything is about one. Papers
 ## take none. Everyday goods are worked out from how many come in a crate, below.
 const BULK: Dictionary[String, float] = {
 	"scrap": 1.0 / 6.0, "pipe": 0.2, "part": 0.25, "boiler": 2.0, "plans": 0.0, "drawing": 0.0, "sample": 0.0,
-	"instrument": 0.25, "tank": 2.0, "propeller": 1.0, "plates": 1.0, "crystal": 0.5,
+	"instrument": 0.25, "tank": 2.0, "propeller": 1.0, "plates": 1.0, "crystal": 0.5, "fire_ice": 0.1,
 }
 
 var count: Dictionary[String, int] = {}

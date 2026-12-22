@@ -8,6 +8,7 @@ extends Node2D
 ## from left to right, and should be about the shape of its "size" below. Everything else keeps working.
 
 const T := preload("res://tuning.gd")
+const Planet := preload("res://planet.gd")
 const CLOUDS := preload("res://sky/clouds.gdshader")
 const BACKDROP := preload("res://sky/backdrop.gdshader")
 const PUFF := preload("res://sky/paint_puff.gdshader")
@@ -186,6 +187,12 @@ static func _mix(values: Array, height: float) -> Variant:
 	return values[-1]
 
 
+## Under the fire everything goes to a cold, dark blue. k is how far down into it you are.
+static func _dim(c: Color, k: float) -> Color:
+	var l: float = c.get_luminance()
+	return c.lerp(Color(l * 0.34 + 0.012, l * 0.48 + 0.022, l * 0.78 + 0.05, c.a), k)
+
+
 ## x and height are where the ship is. look is where the camera's looking, in pixels from the ship. zoom is the
 ## camera's zoom, shown is how tipped the ship looks, and lean is how tipped it really is. calm is the steady view.
 ## 1 on the title screen, which poses the planet for it.
@@ -209,9 +216,10 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	var across: float = x * T.UNIT + look.x
 	_backdrop.rect.position.y = -WIDE * 0.5
 	var b: ShaderMaterial = _backdrop.mat
+	var dim: float = Planet.under(height)
 	for key: String in SKY:
 		if key != "haze":
-			b.set_shader_parameter(key, _mix(SKY[key], height))
+			b.set_shader_parameter(key, _dim(_mix(SKY[key], height), dim))
 	var clear: float = _mix(CLEAR, height)
 	b.set_shader_parameter("violet_amount", _mix(VIOLET, height))
 	b.set_shader_parameter("flash", flash * 0.5 + _bolt * 0.18)
@@ -224,12 +232,14 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title))
 	b.set_shader_parameter("turned", x * 0.0011 + _t * 0.0016)
 	_show_moons(dt, middle, look, lift, shown - lean, clear, zoomed)
-	var haze: Color = _mix(SKY["haze"], height)
+	var haze: Color = _dim(_mix(SKY["haze"], height), dim)
 	for l: Layer in layers:
 		if l.rect == null:
 			continue
 		var depth: float = l.info["depth"]
 		var show: float = _mix(l.info["zones"], height)
+		if l.info.has("shades"):
+			show *= 1.0 - dim   # The fire's behind you.
 		l.rect.visible = ready_to_show and show > 0.004
 		if not l.rect.visible:
 			continue
@@ -248,7 +258,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 				continue
 			var shades: PackedColorArray = PackedColorArray()
 			for k: int in 4:
-				shades.append(_mix(SHADES[side].map(func(row: Array) -> Color: return row[k]), height))
+				shades.append(_dim(_mix(SHADES[side].map(func(row: Array) -> Color: return row[k]), height), dim))
 			l.mat.set_shader_parameter(side, shades)
 	_violet = _mix(SKY["violet"], height)
 	_bolt_show = lerpf(0.7, 1.0, storm) * (1.0 if height > -45.0 else 0.4)

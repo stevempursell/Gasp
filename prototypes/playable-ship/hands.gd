@@ -1021,14 +1021,14 @@ func _menu_rows() -> Array[Dictionary]:
 
 ## Things in the stores you can use from the inventory screen, and the word on their button. Food makes you well fed,
 ## and a bottle of lamp oil goes in the tank.
-const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pumpkin": "Eat", "bottles": "Pour in",
+const USABLE: Dictionary[String, String] = {"apples": "Eat", "fish": "Eat", "pumpkin": "Eat", "bottles": "Pour in", "fire_ice": "Burn",
 	"tank": "Fit", "propeller": "Fit", "plates": "Fit"}
 ## What each thing in the stores is called on the inventory screen.
 const ITEM_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
 	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice"}
 
 
 ## How full the hold is, in words ("3 crates of 4 crates"), in the open sky. "" on the fixed route, where the
@@ -1137,7 +1137,7 @@ func _step_inventory() -> void:
 		panel.close()
 
 
-## Uses something from the stores. Food makes you well fed for a while, and a bottle of lamp oil goes in the tank.
+## Uses something from the stores. Food makes you well fed for a while, and lamp oil and fire ice go in the tank.
 func _use_item(k: String) -> void:
 	if not flight.stores.has(k):
 		return
@@ -1169,6 +1169,14 @@ func _use_item(k: String) -> void:
 		flight.stores.take(k)
 		hud.say("The lamp oil went in the tank.", 2.5, "done")
 		sounds.play("whoosh", 0.7, 0.8)
+	elif k == "fire_ice":
+		if flight.burn_ice() <= 0.0:
+			hud.no("The heat tank's full")
+			sounds.play("click", 0.4, 0.9)
+			return
+		flight.stores.take(k)
+		hud.say("It went up in blue flame, and the tank's a bit fuller.", 2.5, "done")
+		sounds.play("whoosh", 0.8, 1.3)
 
 
 ## What you'd call one of them.

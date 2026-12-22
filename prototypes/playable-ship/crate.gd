@@ -275,7 +275,7 @@ func inside_words() -> PackedStringArray:
 const STORE_WORDS: Dictionary[String, String] = {
 	"scrap": "scrap", "pipe": "pipe", "part": "repair parts", "boiler": "the boiler", "plans": "plans",
 	"drawing": "ship drawings", "sample": "air samples", "instrument": "instruments",
-	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles", "crystal": "crystals",
+	"apples": "apples", "fish": "fish", "pumpkin": "pumpkin", "bottles": "bottles", "crystal": "crystals", "fire_ice": "fire ice",
 	"tank": "the bigger tank", "propeller": "the brass propeller", "plates": "the hull plates"}
 
 
@@ -287,6 +287,9 @@ static func lump(what: int) -> Texture2D:
 
 
 static func draw_thing(ci: CanvasItem, what: String, at: Vector2, s: float) -> void:
+	if what == "fire_ice":
+		ci.draw_texture_rect(preload("res://pictures/things/fire_ice.png"), Rect2(at - Vector2(17, 13) * s, Vector2(34, 24) * s), false)
+		return
 	if what == "crystal":
 		var pic: Texture2D = lump(Kind.CRYSTAL)
 		if pic != null:

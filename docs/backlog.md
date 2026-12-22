@@ -36,25 +36,40 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M11 | More going on in the city (Steve, 2026-12-13): the flue tanks as real heat tanks, windows on and off, electricity off the wires | first version done (2026-12-13), drawn by `effects/city.gdshader` from two maps that `tools/map_city.py` makes out of the painting (run it again if the painting changes). Pictures from the demo "cityfx". The tops of the two tall buildings and the east end of the street were painted the same day (`tops.png`, `east.png`). Their windows stay lit: they aren't in the maps |
 | M12 | The people (Steve, 2026-12-13): ten characters, what they say, and a Who's who in the logbook | Drafts in `docs/story`. Built: the talking box, the next key (Q, D-pad left), the Who's who page, all the portraits, saving who you've met (check and demo "talk"), what starts each talk, and people standing in their places. The main story is Steve's (2026-12-14): a kid raised on stories of his parents, and a path down to the core. How it could play is in `docs/story/storyline.md`, with five questions waiting for Steve |
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
-| M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | For later. See "The bigger map" below |
+| M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
 
 ### The bigger map (M14)
 
-**How big it is now, from the code (2026-12-14).** The places go from 800 to the west of the city to 1,080 to the east, which is
+**The dark under the fire (built 2026-12-21, on Steve's yes to starting the deeper map).** The design is development's, so it's
+all open to change:
+- The bottom of the storm is a bed of fire where a ship with no heat comes to rest, and the scoop always finds some. That's
+  unchanged, so nobody can be stranded.
+- A **sinking weight** from the yard (160 crowns and 10 scrap, first guesses) stands on deck. Resting in the fire, let go of down
+  and press it again, and the weight goes out on its chain and pulls her through. Up winds it in, and she floats back to the fire
+  with no heat at all.
+- Under the fire it's dark and nearly still. There's no heat and no air to scoop down there, so what she carries is how long she can stay.
+- **Fire ice** (frozen methane, which burns) falls in streams. The scoop catches it. Sell it to the chandler, or burn it from the hold:
+  it's the only heat down there. Sitting under a thick stream breaks something in
+  about a quarter of a minute.
+- **Every wreck that sinks ends up there,** where she went down, with whatever was left aboard. Older ones lie there too, with better rooms.
+- Josie asks what's under the fire once you've been in the third band.
+- The numbers and words are in `planet.gd`, apart from the ship's and the shop's. Check "under", pictures "under".
+
+
+**How big it was before that, from the code (2026-12-14).** The places go from 800 to the west of the city to 1,080 to the east, which is
 about four minutes end to end at top speed. Up and down it's only about 180, from just over the highest raft to the
 bottom of the storm. So it's ten times wider than it is tall, in a game about diving.
 
 **What stops it growing today:**
 - The weather is one strip 420 wide that repeats all the way along, with every current, pocket and rough patch placed by hand
   (`CURRENTS`, `POCKETS` and `PATCHES` in tuning.gd). A wider map would just be more of the same sky.
-- The bottom is fixed at about -78, in the air grid (`BOTTOM`, `ROWS`), the bands (`BANDS`) and the rule that the scoop always finds
+- The bottom is fixed at about -78, in the air grid (`BOTTOM`, `ROWS`), the bands (now a list in `planet.gd`) and the rule that the scoop always finds
   heat down there (`FLOOR_TOP`).
 - How rough it gets stops rising 1,200 out (`FAR_EDGE`).
 - The painted sky, the depth gauge, the scope and how fast heat is used are all set for today's height.
 
-**Suggested order (mine, for Steve to change):** go down first, because the story and the dive both need it. Make the bands a list
-that can have more added, then add a fourth band. Then give each stretch of sky its own weather, so going further
+**Suggested order (mine, for Steve to change):** go down first, because the story and the dive both need it (the first part's done, above). Then give each stretch of sky its own weather, so going further
 looks and flies differently. Then go wider, with more places to stop.
 
 **Watch out for** empty flying. The map should only grow as fast as there are things to find in it and faster ships to cross it, and

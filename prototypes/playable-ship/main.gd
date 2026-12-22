@@ -8,6 +8,7 @@ extends Node2D
 const Marks := preload("res://marks.gd")
 const T := preload("res://tuning.gd")
 const World := preload("res://world.gd")
+const Planet := preload("res://planet.gd")
 const Flight := preload("res://flight.gd")
 const Storm := preload("res://storm.gd")
 const Ship := preload("res://ship.gd")
@@ -807,7 +808,7 @@ func _step_radio() -> void:
 		start_talk("josie_raft")
 	if _told.has("struck") and flight.charge < 0.05 and flight.rough <= 0.0:
 		start_talk("josie_struck")
-	if not docked and not grappled and not _told.has("talk_josie_random") and _random_seen() != Vector2.INF:
+	if not docked and not grappled and not _told.has("talk_josie_random") and _random_seen(true) != Vector2.INF:
 		start_talk("josie_random")
 	# Fig calls once you're well away from the city, after each turn in the story.
 	if _told.has("ev_away") and not at_city and not docked and _raft < 0 and hud.dialogue.is_empty():
@@ -1192,6 +1193,7 @@ func _step_story(dt: float) -> void:
 			_piped.erase("static")
 			_pipe_up("static", "Lightning's about to hit us! Get away from that dark cloud!", true)
 		_tell("static", "My antenna's tingling. Lightning's about to hit us, so get away from that dark cloud!", 7.0, "danger")
+	_step_ice(dt)
 	for hit: Dictionary in flight.just_struck:
 		_view.strike(hit["from"])
 		hud.flash = 1.0
@@ -1341,6 +1343,37 @@ func _on_broke_loose(c: Crate) -> void:
 		_fx.dust(c.position + Vector2(0, c.size.y * 0.5), 6, 0.7)
 
 
+# --- Under the fire ---
+
+var _chime_wait: float = 0.0
+var _full_told: bool = false
+
+## Fire ice knocks on her hull as it comes down on it, and what the scoop catches goes in the hold.
+func _step_ice(dt: float) -> void:
+	_chime_wait -= dt * (0.4 + flight.hail)
+	if flight.hail > 0.05 and _chime_wait <= 0.0:
+		_chime_wait = randf_range(0.08, 0.3)
+		_sounds.play("knock", 0.2 + 0.3 * flight.hail, randf_range(0.8, 1.4))
+		_fx.dust(Vector2(randf_range(Ship.DECK_LEFT, Ship.DECK_RIGHT), randf_range(-60.0, 0.0)), 3, 0.7, Color("a8d8c8"))
+		_bump(0.08 * flight.hail)
+	if flight.may_sink and flight.sinker <= 0.0 and at_wheel and flight.climb_speed > -1.0:
+		_tell("may_sink", "This is as low as she'll float. Press down again and the weight will pull us on through the fire.", 7.0, "chat")
+	if flight.just_caught == 0:
+		return
+	var room: float = float(preload("res://stores.gd").BULK["fire_ice"])
+	var n: int = flight.just_caught
+	flight.just_caught = 0
+	if not World.open or not hold_fits(room * n):
+		if not _full_told:
+			_full_told = true
+			hud.say("The hold's full, so the fire ice is bouncing straight back out of the scoop.", 5.0)
+		return
+	_full_told = false
+	flight.stores.add("fire_ice", n)
+	_sounds.play("clink", 0.6, 0.7)
+	_tell("fire_ice", "We've caught a lump! Pell will buy it, or you can burn it from the hold when the tank's low. It's the only heat down here.", 8.0, "news")
+
+
 # --- What you see ---
 
 func _process(dt: float) -> void:
@@ -1368,9 +1401,11 @@ func _process(dt: float) -> void:
 	var in_the_way: bool = at_wheel or choice != "" or storm > 0.0 or flight.scoop_out > 0.05
 	_cover = move_toward(_cover, 0.0 if in_the_way else 1.0, dt * 1.5)
 	var flash: float = _flash * _flash * (0.25 if steady else 0.6)
-	_dark.color = Color.WHITE.lerp(Color(0.62, 0.6, 0.78), storm).lerp(Color.WHITE, flash * 0.4)
+	var under: float = Planet.under(flight.height)
+	_dark.color = Color.WHITE.lerp(Color(0.62, 0.6, 0.78), storm).lerp(Color(0.56, 0.62, 0.84), under).lerp(Color.WHITE, flash * 0.4)
+	_weather.under = under
 	_weather.storm = storm * 0.8
-	_weather.deep = clampf((T.FLOOR_TOP + 14.0 - flight.height) / 14.0, 0.0, 1.0)
+	_weather.deep = clampf((T.FLOOR_TOP + 14.0 - flight.height) / 14.0, 0.0, 1.0) * (1.0 - under)
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
 	_sky.moons_near = Jobs.moons_near(flight) if open_sky else 0.0
@@ -1382,9 +1417,11 @@ func _process(dt: float) -> void:
 	var mat: ShaderMaterial = _front.material
 	mat.set_shader_parameter("drift", Vector2(_drift + flight.x * T.UNIT * 0.7, 0) + _look)
 	mat.set_shader_parameter("lift", (flight.height - T.START_HEIGHT) * 8.0)
-	mat.set_shader_parameter("storm", storm)
+	# The storm's fog stays up in the storm. Under the fire the air's clearer.
+	mat.set_shader_parameter("storm", storm * (1.0 - 0.85 * under))
 	mat.set_shader_parameter("cover", _cover)
 	mat.set_shader_parameter("flash", flash)
+	holder.modulate = Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under)
 	_update_hud()
 	_update_prompts()
 	_update_mate(dt)
@@ -1717,17 +1754,13 @@ func _update_prompts() -> void:
 	hud.mend_item = {}
 	hud.goal_line = grow_line() if choice == "" else ""
 	# The depth ladder: say so the first time she gets down into each band.
-	var band: int = 0
-	for edge: float in T.BANDS:
-		if flight.height < edge:
-			band += 1
+	var band: int = Planet.band_at(flight.height)
 	if band > flight.band_reached and flight.height < T.STORM_TOP:
 		flight.band_reached = band
 		if not checking or bands_in_checks:
-			if band == 2:
-				hud.say("You're down in the second band. The currents run hotter here and the pockets hold more air, but the rough patches crowd closer.", 7.0)
-			elif band == 3:
-				hud.say("This is the third band, where the currents run white. Nothing above fills a tank this fast, and nothing above hits this hard.", 7.0)
+			var words: String = String(Planet.BANDS[band - 1].get("say", ""))
+			if words != "":
+				hud.say(words, 7.0 if band < 4 else 10.0)
 	# On a ship with a forge or a boiler sharing the pipe with her burners, say so the first time they go short.
 	if Ship.HAS_BENCH and not checking and (flight.branch_short[0] > 0.15 or flight.branch_short[1] > 0.15) and (flight.branch_load[3] > 0.05 or flight.branch_load[4] > 0.01):
 		_pipe_up("pipes", "The %s's taking heat the burners need. Shut its valve." % ("forge" if flight.branch_load[3] > 0.05 else "boiler"))
@@ -1756,7 +1789,7 @@ func _update_prompts() -> void:
 	var h: Hands.Thing = hands.held
 	match h.key:
 		"wheel":
-			_prompt("up_down", "Up and down")
+			_prompt("up_down", "Weight in or out" if flight.sinker > 0.0 or flight.may_sink else "Up and down")
 			_prompt("left_right", "Speed")
 			_prompt("zoom", "Zoom")
 			if docked:
@@ -3324,6 +3357,11 @@ func _errand_step() -> String:
 	var key: String = Jobs.trip_taken(flight, "reading")
 	if key != "" and Jobs.missing(flight, key) != "":
 		return "Doctor Sen wants a reading. Take her down to the third band, where the currents run white."
+	key = Jobs.trip_taken(flight, "under")
+	if key != "" and Jobs.missing(flight, key) != "":
+		if not Flight.HAS_SINKER:
+			return "Josie wants to know what's under the fire. You'll need a sinking weight, and Greta sells them at her yard."
+		return "Josie wants to know what's under the fire. Come to rest in it with cold balloons, then press down again to let the weight out."
 	key = Jobs.trip_taken(flight, "strikes")
 	if key != "" and Jobs.missing(flight, key) != "":
 		var n: int = Jobs.strikes_left(flight, Jobs.job(key))
@@ -3493,6 +3531,8 @@ func _sky_objective() -> String:
 			return "Take what you can from %s, then cast off at the bow." % p["name"]
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
+		if p.get("rest", false):
+			return "%s is lying under the fire. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
 		return "%s is sinking. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
 	if p.get("island", false):
 		if docked:
@@ -4146,9 +4186,12 @@ func _show_room(note: String = "") -> void:
 		"sonar":
 			for p: Dictionary in World.live:
 				if p.get("random", false) and _off(p) < _sight() * 1.5:
+					if p.get("rest", false):
+						rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), "%s She's lying under the fire, and she isn't going anywhere." % _lies(p)))
+						continue
 					var mins: int = maxi(1, int(round(float(p["life"]) / 60.0)))
 					rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), "%s She has about %d %s before she's gone." % [_lies(p), mins, "minute" if mins == 1 else "minutes"]))
-			line += "\n\nChoose a wreck to set the beacon on her." if not rows.is_empty() else "\n\nThere's nothing sinking out there just now."
+			line += "\n\nChoose a wreck to set the beacon on her." if not rows.is_empty() else "\n\nThere's nothing out there just now."
 		"forge":
 			var makes: Array = info["makes"][Modules.class_index(r["class"])]
 			var scrap: int = flight.stores.count["scrap"]
@@ -4269,11 +4312,13 @@ func _move_rooms(old_rooms: Array, old_fittings: Dictionary = {}) -> String:
 # --- Wrecks with no job: they turn up as you fly, sink slowly, and are gone if you leave them ---
 
 var _random_wait: float = 40.0
+var _rest_wait: float = 3.0
 
 
 func _step_random(dt: float) -> void:
+	_step_resting(dt)
 	for p: Dictionary in World.live.duplicate():
-		if not p.get("random", false):
+		if not p.get("random", false) or p.get("rest", false):
 			continue
 		# Lashed to your ship, she doesn't go anywhere.
 		if int(p["id"]) == World.target and (grappled or docked):
@@ -4284,13 +4329,10 @@ func _step_random(dt: float) -> void:
 			continue
 		var near: bool = absf((p["at"] as Vector2).x - flight.x) < OpenSky.SEEN_BY_SONAR
 		if int(p["id"]) == World.target:
-			_aim(0)
-			World.remove_place(int(p["id"]))
 			_aim(_next_target())
-		else:
-			World.remove_place(int(p["id"]))
+		_lay_to_rest(p)
 		if near:
-			hud.say("%s has gone down, and everything aboard went with her." % _capital(String(p["name"])), 6.0)
+			hud.say("%s has gone down through the fire, and everything aboard went with her." % _capital(String(p["name"])), 6.0)
 	if at_city or grappled or docked:
 		return
 	_random_wait -= dt
@@ -4299,7 +4341,7 @@ func _step_random(dt: float) -> void:
 	_random_wait = _rng.randf_range(OpenSky.RANDOM_EVERY[0], OpenSky.RANDOM_EVERY[1])
 	var count: int = 0
 	for p: Dictionary in World.live:
-		if p.get("random", false):
+		if p.get("random", false) and not p.get("rest", false):
 			count += 1
 	if count >= OpenSky.RANDOM_MAX:
 		return
@@ -4312,6 +4354,69 @@ func _step_random(dt: float) -> void:
 		hud.say("I can hear a wreck up ahead, and she's sinking. Quick, if we're going.", 6.0)
 
 
+## A wreck that's sunk lies under the fire from then on, where she went down, with whatever was left aboard. Only the
+## last few are kept.
+func _lay_to_rest(p: Dictionary) -> void:
+	p["rest"] = true
+	p["sunk"] = true
+	var x: float = (p["at"] as Vector2).x
+	for i: int in Planet.SUNK_KEPT + Planet.RESTING_MAX + 1:
+		for q: Dictionary in World.live:
+			if q != p and q.get("rest", false) and absf((q["at"] as Vector2).x - x) < Planet.RESTING_APART:
+				x = (q["at"] as Vector2).x + Planet.RESTING_APART + 1.0
+	p["at"] = Vector2(x, _rng.randf_range(Planet.RESTING_AT[0], Planet.RESTING_AT[1]))
+	var lying: Array[int] = []
+	for q: Dictionary in World.live:
+		if q.get("sunk", false) and int(q["id"]) != World.target:
+			lying.append(int(q["id"]))
+	if lying.size() > Planet.SUNK_KEPT:
+		World.remove_place(lying[0])
+
+
+## The old wrecks under the fire. They're only put there once you're low enough, with a weight to get down to them.
+func _step_resting(dt: float) -> void:
+	if grappled or docked or at_city or not Flight.HAS_SINKER or flight.height > Planet.RESTING_FROM:
+		return
+	_rest_wait -= dt
+	if _rest_wait > 0.0:
+		return
+	_rest_wait = 4.0
+	var near: int = 0
+	for p: Dictionary in World.live.duplicate():
+		if not p.get("rest", false):
+			continue
+		var off: float = absf((p["at"] as Vector2).x - flight.x)
+		if off < Planet.RESTING_FAR:
+			near += 1
+		elif not p.get("sunk", false) and int(p["id"]) != World.target:
+			World.remove_place(int(p["id"]))
+	if near >= Planet.RESTING_MAX:
+		return
+	var way: float = signf(flight.speed) if absf(flight.speed) > 0.5 else (1.0 if _rng.randf() < 0.5 else -1.0)
+	if near == 1:
+		way = -way
+	# She lies as clear of the fire ice as there's space for, so there's time to work before a stream drifts over you.
+	var x: float = 0.0
+	var clear: float = -1.0
+	for i: int in 8:
+		var try_x: float = flight.x + way * _rng.randf_range(Planet.RESTING_OFF[0], Planet.RESTING_OFF[1])
+		var gap: float = INF
+		for s: Storm.Stream in flight.storm.streams:
+			gap = minf(gap, absf(Storm.gap(s.x, try_x)) - s.half)
+		for q: Dictionary in World.live:
+			if q.get("rest", false):
+				gap = minf(gap, absf((q["at"] as Vector2).x - try_x) - Planet.RESTING_APART)
+		if gap > clear:
+			clear = gap
+			x = try_x
+	if clear < Planet.RESTING_CLEAR:
+		return   # Nowhere good just now. It tries again in a few seconds.
+	var w: Dictionary = OpenSky.make_random(x, _rng.randf_range(Planet.RESTING_AT[0], Planet.RESTING_AT[1]), _rng, 2)
+	w["found"] = Planet.RESTING_FOUND[_rng.randi() % Planet.RESTING_FOUND.size()]
+	var p: Dictionary = World.live_place(World.add_random_place(w))
+	p["rest"] = true
+
+
 ## The last wreck with no job that turned up, by its id.
 var last_random: int = -1
 
@@ -4321,12 +4426,12 @@ func _has_room(room: String) -> bool:
 
 
 ## The nearest wreck with no job you can see on the scope, further with a sonar room, or nowhere.
-func _random_seen() -> Vector2:
+func _random_seen(sinking: bool = false) -> Vector2:
 	var reach: float = _sight()
 	var best: Vector2 = Vector2.INF
 	var best_d: float = reach
 	for p: Dictionary in World.live:
-		if not p.get("random", false) or int(p["id"]) == World.target:
+		if not p.get("random", false) or int(p["id"]) == World.target or sinking and p.get("rest", false):
 			continue
 		var at: Vector2 = p["at"]
 		var d: float = Vector2(at.x - flight.x, at.y - flight.height).length()
@@ -4349,6 +4454,9 @@ func _ping() -> void:
 			continue
 		var side: String = "ahead" if (at.x - flight.x) * (1.0 if flight.x >= City.AT.x else -1.0) > 0.0 else "back towards the city"
 		var below: String = "below you" if at.y < flight.height - 8.0 else ("above you" if at.y > flight.height + 8.0 else "level with you")
+		if p.get("rest", false):
+			bits.append("%s, %s, lying under the fire" % [p["name"], side])
+			continue
 		var mins: int = maxi(1, int(round(float(p["life"]) / 60.0)))
 		bits.append("%s, %s and %s, with about %d %s before she's gone" % [p["name"], side, below, mins, "minute" if mins == 1 else "minutes"])
 	if bits.is_empty():

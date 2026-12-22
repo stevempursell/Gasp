@@ -89,8 +89,8 @@ static func listed(f: Flight) -> Array[Dictionary]:
 			out.append(j)
 	return out
 const WORDS: Dictionary[String, String] = {"air": "seconds of air", "heat": "heat", "scrap": "scrap", "fish": "fish", "drawing": "ship drawings",
-	"sample": "air samples", "instrument": "instruments", "part": "repair parts", "crystal": "amber crystals"}
-const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part", "crystal": "amber crystal"}
+	"sample": "air samples", "instrument": "instruments", "part": "repair parts", "crystal": "amber crystals", "fire_ice": "fire ice"}
+const ONE: Dictionary[String, String] = {"drawing": "ship drawing", "sample": "air sample", "instrument": "instrument", "part": "repair part", "crystal": "amber crystal", "fire_ice": "lump of fire ice"}
 const NEW := 0
 const TAKEN := 1
 const DONE := 2
@@ -132,7 +132,7 @@ static func missing(f: Flight, key: String) -> String:
 			bits.append("%d more %s" % [int(give[k]) - have(f, k), WORDS[k]])
 	var proof: Dictionary = j.get("proof", {})
 	if proof.has("depth") and f.deepest > float(proof["depth"]):
-		bits.append("a dive down to the third band, where the currents run white")
+		bits.append(String(proof.get("depth_words", "a dive down to the third band, where the currents run white")))
 	if proof.has("full") and f.fullest < float(proof["full"]):
 		bits.append("a tank filled out in the storm")
 	if proof.has("sold") and f.sold < int(proof["sold"]):
@@ -205,7 +205,7 @@ static func _pick_trip(f: Flight, rng: RandomNumberGenerator) -> Dictionary:
 			last = OpenSky.trip_of(key)
 	var hat: Array[Dictionary] = []
 	for t: Dictionary in OpenSky.TRIPS:
-		if t.has("needs") and not has_room(f, t["needs"]) or trip_taken(f, t["trip"]) != "" or t["trip"] == last:
+		if f.band_reached < int(t.get("band", 0)) or t.has("needs") and not has_room(f, t["needs"]) or trip_taken(f, t["trip"]) != "" or t["trip"] == last:
 			continue
 		for i: int in 3 if trips_done(f, t["trip"]) == 0 else 1:
 			hat.append(t)

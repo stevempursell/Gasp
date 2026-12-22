@@ -224,6 +224,9 @@ static var TANK_ROUND := false
 static var HELM_POST := false
 ## The grappling line you throw by hand when there's no crane.
 static var LINE_AT := Vector2.ZERO
+## The sinking weight: how far across its drum is, where the chain leaves it, and where her keel is under it.
+static var SINKER := Vector3.ZERO
+const SINKER_CHAIN := 330.0
 ## The pipes the ship is built with: to the left burner, the right burner, the forge, the engine, and from the scoop.
 static var PIPE_ROUTES: Array[PackedVector2Array] = [
 	PackedVector2Array([Vector2(-170, 34), Vector2(-420, 34), Vector2(-420, -215), Vector2(-464, -240)]),
@@ -854,6 +857,8 @@ func _draw() -> void:
 	_draw_hook()
 	if _painted == null:
 		_draw_gap()
+	if Flight.HAS_SINKER:
+		_draw_sinker()
 	if HAS_REEL:
 		_draw_scoop()
 	else:
@@ -1419,6 +1424,29 @@ func _draw_engine() -> void:
 		var d: Vector2 = Vector2.from_angle(_prop_turn + TAU * float(k) / 6.0)
 		draw_line(c + d * 6.0, c + d * 15.0, DARK, 3.5)
 	draw_circle(c, 4.0, DARK)
+
+
+# --- The sinking weight: a great iron bob on a chain, off a drum on deck ---
+
+func _draw_sinker() -> void:
+	var from: Vector2 = Vector2(SINKER.x, SINKER.y)
+	var keel: Vector2 = Vector2(SINKER.x, SINKER.z + 4.0)
+	# Wound in, it hangs snug under her keel. Let out, it swings a little and always hangs straight down.
+	var out: float = 10.0 + SINKER_CHAIN * flight.sinker
+	var swing: float = -lean + (sin(_t * 0.9) * 0.02 - clampf(flight.speed * 0.012, -0.12, 0.12)) * flight.sinker
+	var ring: Vector2 = keel + Vector2(0, out).rotated(swing)
+	for run: Array in [[from, keel], [keel, ring]]:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var way: Vector2 = (b - a).normalized()
+		var links: int = maxi(1, int(a.distance_to(b) / 7.0))
+		for k: int in links + 1:
+			var at: Vector2 = a.lerp(b, float(k) / float(links))
+			draw_line(at - way * 3.6, at + way * 3.6, DARK, 6.0 if k % 2 == 0 else 4.4)
+			draw_line(at - way * 2.4, at + way * 2.4, Color("8a6a5c") if k % 2 == 0 else Color("6a4d44"), 3.2 if k % 2 == 0 else 1.8)
+	draw_set_transform(ring, swing, Vector2.ONE)
+	draw_texture_rect(preload("res://pictures/props/sinker_bob.png"), Rect2(-20.0, -5.0, 40.0, 73.0), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # --- The scoop: a wide mouth on a hose ---

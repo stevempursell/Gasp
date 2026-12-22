@@ -158,6 +158,7 @@ func _draw() -> void:
 			_draw_salvage(i)
 	if show_winch_reach > 0.0:
 		_draw_winch_reach()
+	_draw_streams()
 
 
 # --- Hot currents: rivers of glowing gas inside the storm. A shader paints them, so they fray into the cloud ---
@@ -172,6 +173,69 @@ func _draw_embers() -> void:
 	for q: Vector2 in pts:
 		uvs.append(Vector2(q.x / T.UNIT + flight.x, (q.y - top) / T.UNIT))
 	RenderingServer.canvas_item_add_triangle_array(_glow.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([Color.WHITE]), uvs)
+
+
+# --- Under the fire: lumps of burning ice falling in streams through the dark ---
+
+const Planet := preload("res://planet.gd")
+const STONE_FALL := 15.0         # Units a second.
+const STONE_SPAN := 80.0         # The pattern of stones repeats this often on the way down.
+static var _stones: Array[Texture2D] = []
+## Where each stone is in its stream: how far down the pattern, how far across, and how near it is.
+static var _strewn: Array[Vector3] = []
+
+func _draw_streams() -> void:
+	if flight.height > Planet.STREAM_TOP + 55.0:
+		return
+	if _stones.is_empty():
+		for i: int in 3:
+			_stones.append(load("res://pictures/things/fire_ice_%d.png" % (i + 1)))
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 11
+		for i: int in 300:
+			_strewn.append(Vector3(rng.randf(), rng.randf() + rng.randf() - 1.0, rng.randf()))
+	for s: Storm.Stream in flight.storm.streams:
+		var across: float = Storm.gap(flight.x, s.x)
+		if absf(across) > s.half + 75.0:
+			continue
+		# A faint shaft of light where they're thickest, so you can see one coming.
+		var from: float = minf(flight.height + 45.0, Planet.STREAM_TOP)
+		var glow: PackedVector2Array = PackedVector2Array()
+		var tints: PackedColorArray = PackedColorArray()
+		var order: PackedInt32Array = PackedInt32Array()
+		const STEPS := 14
+		for k: int in STEPS + 1:
+			var h: float = lerpf(from, flight.height - 45.0, float(k) / float(STEPS))
+			var mid: float = across + flight.storm.stream_bend(s, h)
+			var a: float = 0.13 * s.rich * clampf((Planet.STREAM_TOP - h) / 14.0, 0.0, 1.0)
+			for side: float in [-1.0, 0.0, 1.0]:
+				glow.append(Vector2(mid + side * s.half, flight.height - h) * T.UNIT)
+				tints.append(Color(0.42, 0.72, 1.0, a if side == 0.0 else 0.0))
+			if k > 0:
+				var n: int = k * 3
+				order.append_array(PackedInt32Array([n - 3, n - 2, n, n - 2, n + 1, n, n - 2, n - 1, n + 1, n - 1, n + 2, n + 1]))
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, glow, tints)
+		var many: int = mini(_strewn.size(), int(120.0 * s.rich * s.half / 9.0))
+		for i: int in many:
+			var near: float = _strewn[i].z
+			var fall: float = flight.storm.time * STONE_FALL * lerpf(0.65, 1.15, near)
+			var h: float = flight.height - 40.0 + fposmod(_strewn[i].x * STONE_SPAN - fall - flight.height, STONE_SPAN)
+			var fade: float = clampf((Planet.STREAM_TOP - h) / 8.0, 0.0, 1.0)
+			if fade <= 0.0:
+				continue
+			# Thickest in the middle.
+			var off: float = _strewn[i].y * s.half
+			var at: Vector2 = Vector2(across + flight.storm.stream_bend(s, h) + off, flight.height - h) * T.UNIT
+			var big: float = lerpf(16.0, 54.0, near * near)
+			var stone: Texture2D = _stones[i % 3]
+			var tall: float = big * float(stone.get_height()) / float(stone.get_width())
+			# They rock as they fall, with their flames streaming up behind them, and the flames light them.
+			var burn: float = 1.25 + 0.25 * sin(_t * 9.0 + float(i) * 2.4)
+			var lit: float = fade * lerpf(0.5, 1.0, near)
+			draw_set_transform(at, sin(_t * (1.0 + near) + float(i)) * 0.25, Vector2.ONE)
+			draw_texture_rect(Ship.soft_puff(), Rect2(-big * 1.3, -big * 1.7, big * 2.6, big * 2.6), false, Color(0.35, 0.5, 1.0, 0.16 * lit * burn))
+			draw_texture_rect(stone, Rect2(-big * 0.5, big * 0.5 - tall, big, tall), false, Color(burn * 1.35, burn * 1.25, burn * 0.95, lit))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_currents() -> void:
