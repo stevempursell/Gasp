@@ -6240,6 +6240,7 @@ func _demo_loopfilm() -> void:
 	hold("left", false)
 	await put_down()
 	await wait(1.0)
+	game._city = game._piers["ember"]
 	game.at_city = true
 	game._on_sealed(room)
 	game.at_city = false
@@ -6405,6 +6406,7 @@ func _demo_rooms() -> void:
 	await wait(0.5)
 	say((game.hud.yard == null or not game.hud.yard.visible) and not room.gone() and game.hud._message.contains("shipyard"), "it won't unpack out here, only at a shipyard (%s)" % game.hud._message)
 	# At a shipyard it will.
+	game._city = game._piers["ember"]
 	game.at_city = true
 	game._on_sealed(room)
 	game.at_city = false
@@ -7951,6 +7953,7 @@ func _demo_fittings() -> void:
 	var plans: Crate = game._add_crate(Crate.Kind.SHIP_PLANS, Vector2(-60.0, -20.0))
 	plans.tag = "ship:3"
 	f.stores.add("scrap", 40)
+	game._city = game._piers["ember"]
 	game.at_city = true
 	game.docked = true
 	say(game.build_ship(3), "built the Pneuma Horizon")
