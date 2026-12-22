@@ -3893,50 +3893,6 @@ func _demo_hud() -> void:
 
 
 ## Boarding: get a line on the wreck from the winch, haul it alongside, walk across and come back.
-func _demo_board() -> void:
-	game.boarding = true
-	game.hands.boarding = true
-	game.winch.board_mode = true
-	game.air_in_checks = true
-	await _beside_wreck()
-	game.zoom_fixed = 0.6
-	await wait(2.0)
-	say(await take("winch"), "took the winch")
-	await wait(0.5)
-	await shot("at-winch")
-	if Ship.HAS_CRANE:
-		tap("grab")
-	await wait(1.0)
-	say(game.grappled, "got a line on the wreck")
-	await shot("hauling")
-	for i: int in 40:
-		if game.docked:
-			break
-		await wait(0.5)
-	say(game.docked, "the wreck is alongside")
-	await wait(1.0)
-	await shot("alongside")
-	tap("grab")
-	await wait(0.5)
-	await run_to(800.0, 14.0)
-	await wait(0.6)
-	print("BOARD at ", game.player.feet(), " overboard ", game.player.overboard, " air ", game.player.air, " head ", game.player.head_kind)
-	say(game.player.feet().x > 700.0 and not game.player.overboard, "walked across onto the wreck")
-	game.zoom_fixed = 0.0
-	await wait(3.5)
-	say(game.music.mood == "wreck" and game.music.level_of("wreck") > 0.9, "aboard the wreck its own music plays (%s, %.2f)" % [game.music.mood, game.music.level_of("wreck")])
-	await shot("on-wreck")
-	await run_to(640.0, 14.0)
-	await wait(1.5)
-	await shot("on-plank")
-	await run_to(300.0, 14.0)
-	await wait(0.6)
-	say(game.player.feet().x < 330.0 and not game.player.overboard, "walked back aboard")
-	for c: Crate in game.crates:
-		if c.position.x > 500.0:
-			print("CRATE ", Crate.NAMES[c.kind], " at ", c.position, " edge ", c.over_edge, " lost ", c.lost)
-
-
 func _dock_wreck() -> bool:
 	game.boarding = true
 	game.hands.boarding = true
@@ -6865,6 +6821,53 @@ func _economy_check() -> void:
 	game.restart()
 
 
+## How high she can climb at each stage of growing her, empty and with rooms in crates on deck, against how high each
+## ring's wrecks are and where the city is. A measuring stick for tuning lift and weights, printed as a table.
+func _liftplan_check() -> void:
+	const OpenSky := preload("res://open_sky.gd")
+	const City := preload("res://city.gd")
+	const Modules := preload("res://modules.gd")
+	const Built := preload("res://marks/built.gd")
+	game.city_in_checks = true
+	game.open_sky = true
+	game.start_mark = Marks.BUILT
+	var crate: float = T.EMPTY_CRATE + Modules.weight_of("cargo", "d")
+	print("  rings (low-high): %s, city at %.0f, a room crate weighs %.1f" % [", ".join(OpenSky.RINGS.map(func(r: Dictionary) -> String: return "%.0f-%.0f" % [r["high"][0], r["high"][1]])), City.AT.y, crate])
+	var stages: Array = [[0, []], [0, [["small", 3.0]]], [0, [["medium", 1.5]]], [1, []], [2, []], [3, []]]
+	var cools: Array = []
+	var names: Array[String] = ["the first ship", "with a second small balloon", "with a medium balloon instead", "start 1", "start 2", "start 3"]
+	for i: int in stages.size():
+		game.start_design = stages[i][0]
+		game.new_voyage()
+		await wait(0.3)
+		if not (stages[i][1] as Array).is_empty():
+			var d: RefCounted = Built.design
+			if names[i].contains("instead"):
+				d.balloons.clear()
+			for b: Array in stages[i][1]:
+				d.balloons.append({"size": b[0], "at": b[1]})
+			game.relayout(d)
+			await wait(0.3)
+		var f: Flight = game.flight
+		var tops: Array[String] = []
+		var colds: Array[float] = []
+		for n: int in 4:
+			f.cargo_lost = -n * crate
+			tops.append("%.0f" % f.height_with(T.BALLOON_FULL * 2.0))
+			colds.append(f.load_cooling())
+		f.cargo_lost = 0.0
+		cools.append(colds)
+		print("  %-30s weighs %5.1f, lifts %5.1f: tops out at %s, and cools %s times as fast, with 0-3 crates" % [names[i], Built.design.weight(),
+			Built.design.lift(), ", ".join(tops), ", ".join(colds.map(func(v: float) -> String: return "%.1f" % v))])
+	say(is_equal_approx(cools[0][0], 1.0), "the first ship's balloons cool as usual while she's empty")
+	say(cools[0][1] > 1.5 and cools[0][2] > cools[0][1], "but each room in its crate on deck makes them cool faster (%.1f, %.1f)" % [cools[0][1], cools[0][2]])
+	say(cools[1][1] < 1.2 and cools[2][2] < 1.4, "and a second balloon, or a bigger one, carries them easily again (%.1f, %.1f)" % [cools[1][1], cools[2][2]])
+	game.open_sky = false
+	game.city_in_checks = false
+	game.start_design = 0
+	game.start_mark = Marks.FIRST
+	game.restart()
+
 ## Crowns on every screen that has them.
 func _demo_economy() -> void:
 	const OpenSky := preload("res://open_sky.gd")
@@ -8678,10 +8681,18 @@ func _away() -> void:
 	say(not game.docked, "cast off from the wheel")
 
 
+## How she's doing for heat, for tuning what a load costs her (M4).
+func _heat_note(when: String) -> void:
+	var f: Flight = game.flight
+	note("%s: %.0fs, %.0f of %.0f heat in the tank and %.0f in the balloons, cooling %.1f times as fast" % [when, _time, f.tank, f.tank_holds(), f.left + f.right, f.load_cooling()])
+
+
 ## Out to the beacon, gathering heat on the way if she needs it.
 func _fly_out() -> bool:
+	_heat_note("setting out")
 	for trip: int in 3:
 		if await fly_to_wreck(240.0):
+			_heat_note("there, after %d dives" % trip)
 			return true
 		await gather(0, 999.0, true, 120.0)
 	return false
@@ -8691,8 +8702,10 @@ func _fly_out() -> bool:
 func _fly_home() -> bool:
 	var City := preload("res://city.gd")
 	var f: Flight = game.flight
+	_heat_note("heading home")
 	for trip: int in 4:
 		if trip > 0:
+			_heat_note("not home yet, so filling up again")
 			await gather(0, 999.0, true, 120.0)
 		if not await take_wheel():
 			continue
@@ -8703,6 +8716,7 @@ func _fly_home() -> bool:
 			steer_to(safe_height(City.AT.y - 52.0) if under else City.AT.y, clampf(across * 0.035, -1.0, 1.0) if not under or f.x > City.AT.x + 130.0 or f.height < City.AT.y - 40.0 else 0.0)
 			if absf(across) < 6.0 and absf(f.height - City.AT.y) < 5.0 and absf(f.speed) < 1.0:
 				await put_down()
+				_heat_note("home, after %d dives" % trip)
 				_mark("play tying up at the city")
 				if await take("line"):
 					await until(func() -> bool: return game.docked, 30.0)
@@ -8743,6 +8757,8 @@ func _demo_gameplay() -> void:
 	await tap("jump")
 	await wait(0.3)
 	say(not game.hud.is_title_open() and game.at_city, "a new game, tied up at the city")
+	# Starting from the title is a new voyage, so her three teaching jobs are put behind her again.
+	past_lessons()
 	game._random_wait = 99999.0
 	var f: Flight = game.flight
 	await wait(5.0)

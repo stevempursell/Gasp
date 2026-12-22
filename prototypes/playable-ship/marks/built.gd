@@ -201,6 +201,8 @@ static func fit() -> void:
 	Flight.WINCH_REACH = Rect2(Ship.DECK_RIGHT + 70.0, -480, 780, 720)
 	Flight.ONE_BAG = true
 	Flight.STATS = Stats.adds(design)
+	Flight.BUILT_WEIGHT = design.weight()
+	Flight.BUILT_LIFT = design.lift()
 	Flight.HULL_WARMTH = float(Flight.STATS["warm"]) / 100.0
 	Flight.AIR_HOLDS = Stats.base("air")
 	Flight.SCOOP_FIXED = not Ship.HAS_REEL

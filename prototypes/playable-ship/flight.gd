@@ -31,6 +31,10 @@ static var SCOOP_ANCHOR := Vector2(470, 110)
 static var ONE_BAG := false
 ## What the rooms she was built with weigh (modules.gd). Rooms heavier than those weigh her down.
 static var ROOMS_BASE := 0.0
+## What the ship you built weighs and what her balloons lift (design.gd), or 0 for the older ships. The heavier she is
+## for her balloons, the faster their heat cools away (Steve, 2026-12-21), so a bigger balloon brings more home.
+static var BUILT_WEIGHT := 0.0
+static var BUILT_LIFT := 0.0
 ## What the ship you built has over a bare one (stats.gd), or empty for the older ships.
 static var STATS: Dictionary = {}
 ## The scoop's bolted on. It gathers wherever the ship itself is, so you fly her into the current.
@@ -317,6 +321,15 @@ func _filter(dt: float) -> void:
 ## The burner's cranked all the way up and there's ember gas to burn.
 func boosting() -> bool:
 	return ember > 0.01 and ember_holds() > 0.0 and maxf(set_left, set_right) >= T.BALLOON_FULL * 0.97
+
+
+## How many times faster than usual her balloons lose heat for what she's carrying: no faster until she weighs more
+## than T.EASY_LOAD of what they lift, rooms, crates and stores together.
+func load_cooling() -> float:
+	if BUILT_LIFT <= 0.0:
+		return 1.0
+	var heavy: float = (BUILT_WEIGHT + maxf(0.0, -cargo_lost)) / BUILT_LIFT
+	return 1.0 + T.LOAD_COOLING * maxf(0.0, heavy - T.EASY_LOAD)
 
 
 func extra_weight() -> float:
@@ -742,7 +755,7 @@ func _send_up(pipe: Part, burner: Part, amount: float, dt: float) -> float:
 
 func _cool(dt: float) -> void:
 	var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((height - T.STORM_TOP) / 60.0, 0.0, 1.6)
-	cold *= lerpf(1.0, T.WARM_COOLING, warmth)
+	cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling()
 	cooling_left = left * cold
 	cooling_right = right * cold
 	left -= cooling_left * dt
@@ -930,7 +943,7 @@ func reach(goal_x: float) -> float:
 	for i: int in 2:
 		var seconds: float = maxf(crossing + 4.0, absf(top - height) / 6.0)
 		var cold: float = T.COOL_LOW + T.COOL_HIGH * clampf((maxf(top, height) - T.STORM_TOP) / 60.0, 0.0, 1.6)
-		cold *= lerpf(1.0, T.WARM_COOLING, warmth)
+		cold *= lerpf(1.0, T.WARM_COOLING, warmth) * load_cooling()
 		var left_over: float = (left + right + spare * gets) * exp(-cold * seconds)
 		# With the tank emptied into the balloons, the ship is a bit lighter too.
 		top = height_with(minf(left_over, T.BALLOON_FULL * 2.0) + lighter)

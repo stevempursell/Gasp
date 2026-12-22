@@ -79,6 +79,8 @@ static func fit(mark: int) -> void:
 	Flight.EMBER_HOLDS = 0.0
 	Flight.FOUL_HOLDS = 0.0
 	Flight.STATS = {}
+	Flight.BUILT_WEIGHT = 0.0
+	Flight.BUILT_LIFT = 0.0
 	SHIPS[which].fit()
 	fitted_open = preload("res://world.gd").open
 	# She's built to fly with the rooms she comes with. Heavier ones put in later weigh her down.

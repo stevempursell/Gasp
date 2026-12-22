@@ -21,6 +21,8 @@ const PIPE_SPEED := 12.0        # The burners, propeller and workshop share this
 const PROPELLER_USE := 0.28     # At full speed.
 const COOL_LOW := 0.0025        # How fast the balloons cool down low, and how much faster up high.
 const COOL_HIGH := 0.0045
+const EASY_LOAD := 0.7          # A built ship weighing more than this much of what her balloons lift...
+const LOAD_COOLING := 3.0       # ...cools this many times faster again for each whole lift's worth over it.
 const LEAK := 1.3               # What a burst pipe loses from the tank.
 
 # --- The tank. To try a different one, add it here and change START_TANK_KIND. ---

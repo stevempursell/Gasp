@@ -3670,7 +3670,7 @@ func _show_yard(note: String = "") -> void:
 		rows[-1]["price"] = mends * mend_price
 	if World.mark == Marks.BUILT:
 		rows.push_front({"title": "Work on your ship", "do": "ship", "ready": true,
-			"words": "Move her rooms about, and buy balloons and things for the deck. A bigger balloon lifts more rooms."})
+			"words": "Move her rooms about, and buy balloons and things for the deck. A bigger balloon carries more before she starts to burn through her heat."})
 		rows.append({"title": "Name your ship" if Built.design.called == "" else "Give her a new name", "do": "name", "ready": true,
 			"words": "She hasn't got one yet." if Built.design.called == "" else "She's %s for now." % Built.design.called})
 		if flight.cut_rank < OpenSky.LESSONS.size():

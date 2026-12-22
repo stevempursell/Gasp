@@ -4,6 +4,7 @@ extends Control
 ## Whatever you point at is tried on her straight away, so you see the hull close round it first. Nothing really
 ## changes until you're done. The game stops behind it.
 
+const T := preload("res://tuning.gd")
 const Design := preload("res://design.gd")
 const View := preload("res://ship_view.gd")
 const Modules := preload("res://modules.gd")
@@ -607,8 +608,8 @@ func _draw_weight(at: Vector2) -> void:
 	var w: float = _shown.weight()
 	var l: float = maxf(_shown.lift(), 0.1)
 	var part: float = w / l
-	var colour: Color = RED if part > 1.0 else (GOLD if part > 0.8 else GREEN)
-	_words("Too heavy to fly" if part > 1.0 else ("Heavy, so she'll fly lower" if part > 0.8 else "Weight on her balloons"), at, 15, colour)
+	var colour: Color = RED if part > 1.0 else (GOLD if part > T.EASY_LOAD else GREEN)
+	_words("Too heavy to fly" if part > 1.0 else ("Heavy, so her heat goes faster" if part > T.EASY_LOAD else "Weight on her balloons"), at, 15, colour)
 	var bar := Rect2(at + Vector2(0, 24), Vector2(270, 14))
 	_over.draw_rect(bar.grow(2.0), INK)
 	_over.draw_rect(bar, Color("3a3346"))

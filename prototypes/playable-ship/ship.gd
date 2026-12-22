@@ -1630,9 +1630,20 @@ func _draw_fixed_scoop() -> void:
 		draw_line(mouth + Vector2(8, -10), mouth + Vector2(-6, 12), DARK, 2.0)
 
 
+var _line_pic: Texture2D = null
+
+
 ## The grappling line: a coil of rope and a hook, made fast at the bow.
 func _draw_line_coil() -> void:
 	var at: Vector2 = LINE_AT
+	if BUILT != null:
+		# Painted: wound round a post that's bolted to her deck, with the hook on its end.
+		if _line_pic == null:
+			_line_pic = load("res://pictures/props/line_coil.png")
+		var tall: float = 44.0
+		var wide: float = tall * _line_pic.get_width() / _line_pic.get_height()
+		draw_texture_rect(_line_pic, Rect2(at.x - wide * 0.5, at.y - tall + 1.0, wide, tall), false, Color(1.35, 1.25, 1.0) if using == "line" else Color.WHITE)
+		return
 	var rope: Color = _trim("line", Color("c9a878"))
 	for k: int in 3:
 		draw_arc(at + Vector2(0, -5.0 - 2.5 * float(k)), 10.0 - 1.5 * float(k), 0.0, TAU, 16, DARK, 4.5)
