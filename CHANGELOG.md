@@ -8,6 +8,8 @@ what was uploaded where.
 
 - **Cinder has its own painting.** The whole town is made of the ships that came down cold: four hulls chained together for the
   street, one stood on end for a tower, and a captain's cabin with washing out.
+- **Highstair's the right size.** Its doors were nearly twice as tall as the people using them. The buildings are smaller now, so
+  its three streets are closer together and a ride on the hoist is shorter.
 
 ## v0.0.9, 2026-12-22: more cities, stranger skies, and what's under the fire
 

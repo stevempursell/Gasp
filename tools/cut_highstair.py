@@ -1,5 +1,5 @@
 """Cuts Highstair's three street paintings out of their magenta. Usage: cut_highstair.py source_folder out_folder
-Each is a street and what's round it, one unit to two pixels. Stacked up, the shaft and the hoist's rail run through all three."""
+Each is a street and what's round it, shown in the game at city.gd's HIGH, so it's about 2.3 pixels to a unit. Stacked up, the shaft and the hoist's rail run through all three."""
 import sys
 import numpy as np
 from PIL import Image
@@ -43,10 +43,21 @@ for name in ["low", "mid", "top"]:
     rgb *= 1 + (rail / seen - 1) * 0.8
     for x0, y0, x1, y1 in LOOSE[name]:
         alpha[y0:y1, x0:x1] = 0
+    if name == "top":
+        # The marble tower's door was painted too short for anybody to use, so it's made a bit bigger where it stands.
+        px = lambda u, v: (round((u + 12.9) * WIDE / 1768), round((v + 872) * WIDE / 1768))
+        (l, t), (r, b) = px(1483, -112), px(1549, 0)
+        door = Image.fromarray(rgb[t:b, l:r].clip(0, 255).astype(np.uint8))
+        door = np.asarray(door.resize((round(door.width * 1.17), round(door.height * 1.17)), Image.LANCZOS)).astype(float)
+        h, w = door.shape[:2]; x = (l + r - w) // 2
+        edge = np.minimum(np.minimum(np.arange(w), np.arange(w)[::-1])[None, :], np.arange(h)[:, None]) / 8.0
+        edge = np.clip(edge, 0, 1)[..., None]
+        rgb[b - h:b, x:x + w] = rgb[b - h:b, x:x + w] * (1 - edge) + door * edge
     out = np.dstack([rgb.clip(0, 255), alpha * 255]).round().astype(np.uint8)
     out[out[..., 3] < 6] = 0
     solid, m = nd.label(out[..., 3] > 0)                    # and any crumbs
     size = nd.sum(out[..., 3] > 0, solid, np.arange(m + 1)); size[0] = 1e9
     out[size[solid] < 60] = 0
-    Image.fromarray(out).save(f"{OUT}/highstair_{name}.png", optimize=True)
-    print(name, out.shape, "back", back)
+    out = Image.fromarray(out).convert("RGBa").resize((2816, round(2816 * H / W)), Image.LANCZOS).convert("RGBA")
+    out.save(f"{OUT}/highstair_{name}.png", optimize=True)
+    print(name, out.size, "back", back)

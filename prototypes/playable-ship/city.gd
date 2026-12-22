@@ -56,12 +56,19 @@ const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), V
 const FLUE_AT := Vector2(890.0, 160.0)
 
 ## Streets with a painting of their own (tools/cut_highstair.py and cut_cinder.py), by pier. Highstair's are each one length of
-## the city, so stacked up, the shaft and the hoist's rail run through them all. "rect" is where the painting goes, if it's not STREET. "quay" is how far along you can walk. Its stalls stand where they're
-## painted: how far along, and the board over each. "plaque" is a blank board for the street's own name. "lights" are
-## where, how wide, and the colour. "embers" rise from there, and "weld" is where the mender's arm throws sparks.
+## the city, so stacked up, the shaft and the hoist's rail run through them all. "rect" is where the painting goes, if it's not STREET.
+## "quay" is how far along you can walk. Its stalls stand where they're painted: how far along, and the board over each. "plaque" is
+## a blank board for the street's own name. "lights" are where, how wide, and the colour. "embers" rise from there, and "weld" is
+## where the mender's arm throws sparks.
+## All of that is in the painting's own measure, and "size" is how big the painting is in the game: the art scale is a person of
+## 60 and a door of 66 to 78 (docs/agents/art.md). "door" is how tall a front door is painted, and the check "cities" holds it to that.
+const PERSON := 60.0
+const DOOR: Array[float] = [66.0, 78.0]
+## Highstair's streets are 30 apart in cities.gd, and this is what makes them meet.
+const HIGH := 900.0 / 1320.0
 const STREET := Rect2(-12.9, -872.0, 1768.0, 1320.0)
 const STREETS: Dictionary[String, Dictionary] = {
-	"high_low": {"picture": "highstair_low", "quay": 1715.0,
+	"high_low": {"picture": "highstair_low", "size": HIGH, "door": 103.0, "quay": 1715.0,
 		"stalls": {"kettle": {"x": 1263.0, "sign": Vector2(1262, -287), "px": 23, "wide": 190.0}, "fuel": {"x": 849.0, "sign": Vector2(841, -351), "px": 22, "wide": 165.0}},
 		"lights": [[Vector2(812, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(900, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)],
 			[Vector2(452, -90), 170.0, Color(1.0, 0.5, 0.18, 0.6)], [Vector2(1253, -124), 60.0, Color(1.0, 0.8, 0.4, 0.4)], [Vector2(1398, -118), 60.0, Color(1.0, 0.8, 0.4, 0.4)],
@@ -69,16 +76,16 @@ const STREETS: Dictionary[String, Dictionary] = {
 			[Vector2(236, 190), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(412, 212), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(585, 216), 120.0, Color(1.0, 0.55, 0.25, 0.34)],
 			[Vector2(1398, 216), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(1572, 208), 120.0, Color(1.0, 0.55, 0.25, 0.34)]],
 		"embers": Rect2(425, -100, 56, 20)},
-	"high_mid": {"picture": "highstair_mid", "quay": 1715.0, "plaque": {"sign": Vector2(228, -146), "px": 8, "wide": 54.0},
+	"high_mid": {"picture": "highstair_mid", "size": HIGH, "door": 112.0, "quay": 1715.0, "plaque": {"sign": Vector2(228, -146), "px": 8, "wide": 54.0},
 		"stalls": {"repair": {"x": 490.0, "sign": Vector2(492, -280), "px": 26, "wide": 225.0}, "fuel": {"x": 855.0, "sign": Vector2(843, -351), "px": 20, "wide": 165.0}},
 		"lights": [[Vector2(812, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(900, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)],
 			[Vector2(413, -195), 90.0, Color(1.0, 0.8, 0.45, 0.4)], [Vector2(560, -195), 90.0, Color(1.0, 0.8, 0.45, 0.4)], [Vector2(1546, -75), 80.0, Color(1.0, 0.75, 0.4, 0.3)]],
 		"weld": Vector2(470, -118)},
-	"high_top": {"picture": "highstair_top", "quay": 1700.0,
+	"high_top": {"picture": "highstair_top", "size": HIGH, "door": 109.0, "quay": 1700.0,
 		"stalls": {"kettle": {"x": 1265.0, "sign": Vector2(1265, -287), "px": 23, "wide": 190.0}},
 		"lights": []},
 	# Everything in it is a piece of a ship that came down cold.
-	"cinder": {"picture": "cinder", "rect": Rect2(-12.9, -901.0, 1760.0, 1149.0), "quay": 1625.0,
+	"cinder": {"picture": "cinder", "size": 0.57, "door": 125.0, "rect": Rect2(-12.9, -901.0, 1760.0, 1149.0), "quay": 1625.0,
 		"stalls": {"repair": {"x": 556.0, "sign": Vector2(523, -250), "px": 20, "wide": 145.0}, "fuel": {"x": 836.0, "sign": Vector2(836, -226), "px": 17, "wide": 118.0},
 			"kettle": {"x": 1125.0, "sign": Vector2(1164, -331), "px": 21, "wide": 158.0}},
 		"lights": [[Vector2(836, -142), 190.0, Color(1.0, 0.5, 0.18, 0.55)], [Vector2(836, 0), 130.0, Color(1.0, 0.42, 0.15, 0.25)], [Vector2(447, -112), 110.0, Color(1.0, 0.5, 0.18, 0.5)],
@@ -103,9 +110,49 @@ func painted() -> bool:
 	return STREETS.has(pier)
 
 
+var _street: Dictionary = {}
+
+
+## This street's row of STREETS, brought to the size it is in the game.
+func street() -> Dictionary:
+	if _street.is_empty() and painted():
+		_street = (STREETS[pier] as Dictionary).duplicate(true)
+		var k: float = _street["size"]
+		var rect: Rect2 = _street.get("rect", STREET)
+		_street["rect"] = Rect2(rect.position * k, rect.size * k)
+		_street["quay"] = float(_street["quay"]) * k
+		_street["door"] = float(_street["door"]) * k
+		var boards: Array = (_street["stalls"] as Dictionary).values()
+		if _street.has("plaque"):
+			boards.append(_street["plaque"])
+		for b: Dictionary in boards:
+			b["sign"] = (b["sign"] as Vector2) * k
+			b["wide"] = float(b["wide"]) * k
+			b["px"] = maxi(6, roundi(float(b["px"]) * k))
+			if b.has("x"):
+				b["x"] = float(b["x"]) * k
+		for l: Array in _street["lights"]:
+			l[0] = (l[0] as Vector2) * k
+			l[1] = float(l[1]) * k
+		if _street.has("weld"):
+			_street["weld"] = (_street["weld"] as Vector2) * k
+		if _street.has("embers"):
+			var from: Rect2 = _street["embers"]
+			_street["embers"] = Rect2(from.position * k, from.size * k)
+	return _street
+
+
 ## How far along it you can walk.
 func quay() -> float:
-	return STREETS[pier]["quay"] if painted() else QUAY_RIGHT
+	return street()["quay"] if painted() else QUAY_RIGHT
+
+
+## What a ship can't fly through, from the pier's end.
+func solid() -> Rect2:
+	if painted():
+		var r: Rect2 = street()["rect"]
+		return Rect2(-30.0, r.position.y, r.end.x + 30.0, r.size.y)
+	return Rect2(-30.0, -1500.0, quay() + 60.0, 1900.0)
 
 
 func called() -> String:
@@ -131,7 +178,7 @@ func stalls() -> Array[Dictionary]:
 				# Its board is painted on, so it's only lettered.
 				for was: String in ["painted", "board"]:
 					row.erase(was)
-				row.merge(STREETS[pier]["stalls"][s["spot"]], true)
+				row.merge(street()["stalls"][s["spot"]], true)
 			row.merge({"key": s["key"], "name": s["name"], "says": s["name"], "do": s["do"], "does": s["does"], "open": true}, true)
 			_stalls.append(row)
 	return _stalls
@@ -318,11 +365,15 @@ func _ready() -> void:
 	_glow.draw.connect(_draw_glow)
 	add_child(_glow)
 	_bubble = Shield.new()
-	_bubble.size = BUBBLE.size
+	var air: Rect2 = BUBBLE
+	if painted():
+		var r: Rect2 = street()["rect"]
+		air = Rect2(BUBBLE.position.x, r.position.y - 260.0, quay() - BUBBLE.position.x + 420.0, r.size.y + 520.0)
+	_bubble.size = air.size
 	# Fine and faint, so up close it is a shimmer over the street and not a pattern across it.
 	_bubble.pixel = 2.0
 	_bubble.modulate = Color(1, 1, 1, 0.14)
-	_bubble.position = BUBBLE.get_center()
+	_bubble.position = air.get_center()
 	add_child(_bubble)
 	modulate = town["tint"]
 	_people_out()
@@ -344,9 +395,16 @@ func _people_out() -> void:
 			continue
 		kept.append(int(STANDS[who][0]))
 		_folk.append({"who": int(STANDS[who][0]), "stands": who, "x": at, "home": at, "roam": 0.0, "v": 0.0, "wait": 0.0, "face": -1.0})
+	# A smaller street has fewer people out, and not the same ones as the next.
+	var out: Array[int] = []
 	for i: int in _people.size():
-		if i in kept:
-			continue
+		if i not in kept:
+			out.append(i)
+	if painted():
+		rng.seed = hash(pier)
+		while out.size() > int(quay() / 190.0):
+			out.remove_at(rng.randi_range(0, out.size() - 1))
+	for i: int in out:
 		var x: float = rng.randf_range(236.0, quay() - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 
@@ -439,7 +497,7 @@ func _step_lights(dt: float) -> void:
 
 ## The sparks a painted street throws: its mender's, and embers off its furnace.
 func _step_street(dt: float) -> void:
-	var here: Dictionary = STREETS[pier]
+	var here: Dictionary = street()
 	if here.has("weld"):
 		_weld -= dt
 		if _weld < -2.6:
@@ -500,7 +558,7 @@ func set_docked(on: bool) -> void:
 
 func _draw_town() -> void:
 	if _picture != null:
-		_town.draw_texture_rect(_picture, STREETS[pier].get("rect", STREET) if painted() else PICTURE, false)
+		_town.draw_texture_rect(_picture, street()["rect"] if painted() else PICTURE, false)
 
 
 ## The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
@@ -544,7 +602,7 @@ func _draw_signs() -> void:
 	if not painted():
 		signs.append_array(PLAQUES)
 	elif STREETS[pier].has("plaque"):
-		signs.append((STREETS[pier]["plaque"] as Dictionary).merged({"key": "plaque", "says": ""}))
+		signs.append((street()["plaque"] as Dictionary).merged({"key": "plaque", "says": ""}))
 	for s: Dictionary in signs:
 		if not s.has("sign"):
 			continue
@@ -652,7 +710,7 @@ func _light(at: Vector2, r: float, colour: Color) -> void:
 
 ## A painted street's lamps and fires, each wavering a little on its own.
 func _draw_street_lights() -> void:
-	var here: Dictionary = STREETS[pier]
+	var here: Dictionary = street()
 	var lights: Array = here["lights"]
 	for i: int in lights.size():
 		var waver: float = 1.0 if steady else 0.9 + 0.07 * sin(_t * 2.3 + float(i) * 2.0) + 0.05 * sin(_t * 7.1 + float(i))

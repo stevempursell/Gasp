@@ -105,6 +105,10 @@ and the map room's list. Only Ember Reach has a mission office and a yard. It's 
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,
 `tools/cut_highstair.py` cuts them, and `STREETS` in `city.gd` says where the stalls, lights and sparks are. Pictures "highstair".
 
+**The size of them (Steve, 2026-12-22: "people look like munchkins").** Both paintings came out with doors nearly twice as tall as a person, so
+they've been made smaller: Highstair to 68% and Cinder to 57%. Highstair's streets are 30 apart now (6, 36 and 66), so the paintings still
+meet. The scale's written down in `docs/agents/art.md`, `tools/scale_sheet.py` shows a picture with the people in front of it, and the check "cities" measures the doors.
+
 **Cinder's painting (2026-12-22).** The town is made of the ships that came down cold: four hulls chained side by side carry the street, one stood
 on end is the tower, a broken one roofs the smithy, and a stern cabin is somebody's house. Fire ice burns blue in tubs at the Cold counter. The original
 is in `art/cinder/`, and `tools/cut_cinder.py` cuts it and makes a few corrections by hand, because the Gemini account ran out of credit after the first

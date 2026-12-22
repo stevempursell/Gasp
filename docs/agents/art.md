@@ -4,11 +4,33 @@
 Make the game's art look like Steve's concept art, as freely as it takes to get there.
 
 The target is Steve's source image, `docs/direction/reference-12-source-image.jpg`. Steve's other concept art in
-`docs/direction/reference-*.jpg` and `.png` is there for vibe and detail. Use any method, scale, palette, pixel size,
-outline style or tool that gets closest to it.
+`docs/direction/reference-*.jpg` and `.png` is there for vibe and detail. Use any method, palette, pixel size,
+outline style or tool that gets closest to it. The one thing that's fixed is the scale, below.
 
 Steve's current direction is in [the art restart](../direction/2026-12-08-art-restart.md), including the
 "illustrated pixel art" direction being tried now. Steve's words there win over anything else.
+
+## The scale (Steve, 2026-12-22: "all new Art should be in the same scale")
+**Everything is sized to the people.** The kid and the townsfolk are painted already, and a grown person is **60 units** tall. Ember Reach
+is the picture to match. In the game's units:
+
+| Thing | Tall |
+| --- | --- |
+| A grown person | 60 |
+| A door | 66 to 78, so a bit taller than a person |
+| A counter, a table, an anvil on its block | 25 to 40, waist high or a little over |
+| A barrel or a tub | 25 to 40 |
+| A ground-floor storey | about 100 to 130 |
+
+A big thing can be as big as it likes (a furnace, a lift engine, a tower), but a door, a counter or a barrel near it has to be the right size, because
+that's what people read the scale from. Pictures of places come out at about 2.3 pixels to a unit, so the lines are the same weight everywhere.
+
+How to keep to it:
+1. Put the game's own people in the layout guide, and draw a door and a counter there at the sizes above. People on their own weren't enough:
+   Highstair and Cinder were painted from guides with people in them, and their doors still came out nearly twice too tall.
+2. Before the picture goes in, make a sheet with `tools/scale_sheet.py`, which stands the people in front of it, and look at it.
+3. If it came out too big, resize the whole picture. Don't leave it and don't resize the people.
+4. A painted street says how tall its door is (`STREETS` in `city.gd`), and the check "cities" fails if it's outside 66 to 78.
 
 ## How ship art is made (Steve, 2026-12-10)
 

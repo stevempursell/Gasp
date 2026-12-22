@@ -42,6 +42,8 @@ for p in $parts; do
 	c="${line%% *}"; f="$(echo "$line" | sed -E 's/.*, ([0-9]+) failed/\1/')"
 	total=$((total + c)); failed=$((failed + f))
 	[ "$f" != 0 ] && bad="$bad $p"
+	# A script error stops a check partway, and what it never got to isn't counted as failed.
+	grep -a -q 'SCRIPT ERROR' "$OUT/$name.log" && bad="$bad $p(script-error)"
 	printf '%-16s %4s checks %3s failed  %s\n' "$p" "$c" "$f" "$(cut -d' ' -f2 "$OUT/$name.exit")"
 done
 grep -a -H -E '^FAIL|SCRIPT ERROR|^ERROR' "$OUT"/*.log | grep -v 'still in use at exit' | sed "s|$OUT/||"

@@ -20,7 +20,7 @@ const Planet := preload("res://planet.gd")
 const CITIES: Array[Dictionary] = [
 	{"key": "ember", "name": "Ember Reach", "tint": Color.WHITE, "flue": 6, "piers": [
 		{"key": "ember", "at": [62.0, 52.0], "name": "Ember Reach"}]},
-	# The vertical one. Its bottom street is down in the storm and its top one is up in the sun.
+	# The vertical one. Its streets are 30 apart, because that's how tall each painting is (city.gd's HIGH). Its bottom street is down in the storm and its top one is up in the sun.
 	{"key": "highstair", "name": "Highstair", "tint": Color.WHITE, "flue": 0,
 		"word": "Word on the pier is there's a city out west in the white, built straight up. They call it Highstair.",
 		"lies": "Far out west in the Pale. Its lowest pier is down in the storm, on the far side.",
@@ -31,12 +31,12 @@ const CITIES: Array[Dictionary] = [
 				"stalls": [
 					{"key": "high_low_market", "spot": "kettle", "name": "Glass market", "do": "Trade", "does": "market"},
 					{"key": "high_low_fill", "spot": "fuel", "name": "Heat pump", "do": "Fill her tanks", "does": "fill"}]},
-			{"key": "high_mid", "at": [-940.0, 50.0], "name": "Middle Street",
+			{"key": "high_mid", "at": [-940.0, 36.0], "name": "Middle Street",
 				"says": "Middle Street. They mend ships here, and the hoist goes both ways.",
 				"stalls": [
 					{"key": "high_mid_mend", "spot": "repair", "name": "Mender", "do": "Have her mended", "does": "mend"},
 					{"key": "high_mid_fill", "spot": "fuel", "name": "Heat pump", "do": "Fill her tanks", "does": "fill"}]},
-			{"key": "high_top", "at": [-940.0, 94.0], "name": "Sun Street",
+			{"key": "high_top", "at": [-940.0, 66.0], "name": "Sun Street",
 				"says": "Sun Street, right at the top. They've got money up here and nobody to carry things up to them.",
 				"stalls": [
 					{"key": "high_top_market", "spot": "kettle", "name": "Sun market", "do": "Trade", "does": "market"}]}]},

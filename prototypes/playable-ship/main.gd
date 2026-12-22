@@ -2437,7 +2437,8 @@ func _pass_cities() -> void:
 
 ## The city is solid. A ship that would fly into it is eased back out the nearest way by the harbour's fenders.
 func _fend_off_city(c: City, off: Vector2) -> void:
-	var town: Rect2 = Rect2(off + Vector2(-30.0, -1500.0), Vector2(c.quay() + 60.0, 1900.0))
+	var town: Rect2 = c.solid()
+	town.position += off
 	var hull: Rect2 = Rect2(Ship.DECK_LEFT - 60.0, -420.0, Ship.DECK_RIGHT - Ship.DECK_LEFT + 60.0, 700.0)
 	if not town.intersects(hull):
 		return

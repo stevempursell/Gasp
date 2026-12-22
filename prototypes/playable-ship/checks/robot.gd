@@ -7197,6 +7197,16 @@ func _cities_check() -> void:
 	var f: Flight = game.flight
 	f.money = 1000
 	say(World.HOME["at"] == Vector2(62.0, 52.0) and game._piers["ember"].place() == City.AT, "home's where it always was")
+	# The art scale: a door's a bit taller than the people who use it, in every city that's been painted.
+	for key: String in City.STREETS:
+		var c: City = game._piers[key]
+		var door: float = c.street()["door"]
+		say(door >= City.DOOR[0] and door <= City.DOOR[1], "a door in %s fits the people (%.0f to a person's %.0f)" % [key, door, City.PERSON])
+	var tall: Array = game._city._people.map(func(p: Texture2D) -> float: return p.get_height() * 0.178)
+	tall.sort()
+	say(absf(float(tall[tall.size() / 2]) - City.PERSON) < 3.0, "and the people are the size they should be (%.0f)" % tall[tall.size() / 2])
+	var gap: float = (World.pier_at("high_mid").y - World.pier_at("high_low").y) * T.UNIT
+	say(absf(gap - (game._piers["high_mid"].street()["rect"] as Rect2).size.y) < 1.0, "Highstair's streets meet")
 	# Nothing of anybody's is put inside one.
 	const OpenSky := preload("res://open_sky.gd")
 	for s: Dictionary in OpenSky.STORY:
@@ -7232,11 +7242,11 @@ func _cities_check() -> void:
 	hold("up", false)
 	say(game._hoisting and not game.docked, "pushed up, and the hoist has her")
 	await until(func() -> bool: return game.docked, 15.0)
-	say(game._city.pier == "high_mid" and f.height > low + 40.0, "one push is one street (%.0f to %.0f)" % [low, f.height])
+	say(game._city.pier == "high_mid" and f.height > low + 25.0, "one push is one street (%.0f to %.0f)" % [low, f.height])
 	hold("up", true)
 	await wait(6.0)
 	hold("up", false)
-	say(game.docked and game._city.pier == "high_top" and absf(f.height - 94.0) < 2.0, "and up again to the top street (%.0f)" % f.height)
+	say(game.docked and game._city.pier == "high_top" and absf(f.height - World.pier_at("high_top").y) < 2.0, "and up again to the top street (%.0f)" % f.height)
 	say(heat - f.tank < 6.0, "with next to no heat spent on the climb (%.1f)" % (heat - f.tank))
 	hold("up", true)
 	await wait(0.4)
@@ -7262,7 +7272,7 @@ func _cities_check() -> void:
 	tap("grab")
 	await wait(6.0)
 	say(not game.docked and not game.at_city and not f.sheltered, "cast off")
-	say(absf(f.height - 94.0) < 6.0, "and she stays up there, because the hoist's crew saw to her balloons (%.0f)" % f.height)
+	say(absf(f.height - World.pier_at("high_top").y) < 6.0, "and she stays up there, because the hoist's crew saw to her balloons (%.0f)" % f.height)
 
 	# Cinder: she comes to rest beside it with nothing in her balloons at all.
 	await put_down()
@@ -7331,7 +7341,9 @@ func _cities_check() -> void:
 	game._step_elsewhere(0.1)
 	say(World.pier_at("elsewhere") != sat, "but it gets out of the way of a wreck")
 	World.remove_place(put)
-	var stale: Vector2 = Vector2(World.wander["known"][0], World.wander["known"][1])
+	# Where it was a moment ago. (Any flying about above might have been past the last place we heard of already.)
+	World.wander["known"] = [sat.x, sat.y]
+	var stale: Vector2 = sat
 	f.x = stale.x
 	f.height = stale.y
 	game._step_elsewhere(0.1)

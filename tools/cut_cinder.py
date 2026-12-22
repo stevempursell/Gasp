@@ -1,6 +1,6 @@
 """Cuts Cinder's painting out of its magenta, and puts right by hand what the painting got wrong.
 Usage: cut_cinder.py painting.png things_folder out.png      (things_folder has the game's own fire_ice.png)
-Places are given in a picture 1400 across. Comes out at two pixels to a unit."""
+Places are given in a picture 1400 across. Comes out at about 2.4 pixels to a unit."""
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -85,5 +85,6 @@ out[out[..., 3] < 6] = 0
 solid, m = nd.label(out[..., 3] > 0)
 size = nd.sum(out[..., 3] > 0, solid, np.arange(m + 1)); size[0] = 1e9
 out[size[solid] < 60] = 0
-Image.fromarray(out).save(OUT, optimize=True)
-print(out.shape, "back", back)
+out = Image.fromarray(out).convert("RGBa").resize((2400, round(2400 * H / W)), Image.LANCZOS).convert("RGBA")
+out.save(OUT, optimize=True)
+print(out.size, "back", back)
