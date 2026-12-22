@@ -55,6 +55,30 @@ const ENGINES: Array[Vector2] = [Vector2(331.0, 104.0), Vector2(465.0, 117.0), V
 	Vector2(1196.0, 126.0), Vector2(1325.0, 117.0), Vector2(1440.0, 104.0)]
 const FLUE_AT := Vector2(890.0, 160.0)
 
+## Streets with a painting of their own (tools/cut_highstair.py), by pier. Each is one length of the city, so stacked up,
+## the shaft and the hoist's rail run through them all. "quay" is how far along you can walk. Its stalls stand where they're
+## painted: how far along, and the board over each. "plaque" is a blank board for the street's own name. "lights" are
+## where, how wide, and the colour. "embers" rise from there, and "weld" is where the mender's arm throws sparks.
+const STREET := Rect2(-12.9, -872.0, 1768.0, 1320.0)
+const STREETS: Dictionary[String, Dictionary] = {
+	"high_low": {"picture": "highstair_low", "quay": 1715.0,
+		"stalls": {"kettle": {"x": 1263.0, "sign": Vector2(1262, -287), "px": 23, "wide": 190.0}, "fuel": {"x": 849.0, "sign": Vector2(841, -351), "px": 22, "wide": 165.0}},
+		"lights": [[Vector2(812, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(900, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)],
+			[Vector2(452, -90), 170.0, Color(1.0, 0.5, 0.18, 0.6)], [Vector2(1253, -124), 60.0, Color(1.0, 0.8, 0.4, 0.4)], [Vector2(1398, -118), 60.0, Color(1.0, 0.8, 0.4, 0.4)],
+			[Vector2(992, 418), 110.0, Color(1.0, 0.85, 0.5, 0.45)],
+			[Vector2(236, 190), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(412, 212), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(585, 216), 120.0, Color(1.0, 0.55, 0.25, 0.34)],
+			[Vector2(1398, 216), 120.0, Color(1.0, 0.55, 0.25, 0.34)], [Vector2(1572, 208), 120.0, Color(1.0, 0.55, 0.25, 0.34)]],
+		"embers": Rect2(425, -100, 56, 20)},
+	"high_mid": {"picture": "highstair_mid", "quay": 1715.0, "plaque": {"sign": Vector2(228, -146), "px": 8, "wide": 54.0},
+		"stalls": {"repair": {"x": 490.0, "sign": Vector2(492, -280), "px": 26, "wide": 225.0}, "fuel": {"x": 855.0, "sign": Vector2(843, -351), "px": 20, "wide": 165.0}},
+		"lights": [[Vector2(812, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(900, -85), 105.0, Color(1.0, 0.45, 0.16, 0.5)],
+			[Vector2(413, -195), 90.0, Color(1.0, 0.8, 0.45, 0.4)], [Vector2(560, -195), 90.0, Color(1.0, 0.8, 0.45, 0.4)], [Vector2(1546, -75), 80.0, Color(1.0, 0.75, 0.4, 0.3)]],
+		"weld": Vector2(470, -118)},
+	"high_top": {"picture": "highstair_top", "quay": 1700.0,
+		"stalls": {"kettle": {"x": 1265.0, "sign": Vector2(1265, -287), "px": 23, "wide": 190.0}},
+		"lights": []},
+}
+
 ## Which pier this is, and the city it belongs to (cities.gd). Ember Reach's street, unless it's told otherwise.
 var pier: String = "ember"
 var town: Dictionary = Cities.CITIES[0]
@@ -62,6 +86,16 @@ var town: Dictionary = Cities.CITIES[0]
 
 func home() -> bool:
 	return pier == "ember"
+
+
+## Whether this street has a painting of its own, or borrows Ember Reach's.
+func painted() -> bool:
+	return STREETS.has(pier)
+
+
+## How far along it you can walk.
+func quay() -> float:
+	return STREETS[pier]["quay"] if painted() else QUAY_RIGHT
 
 
 func called() -> String:
@@ -83,6 +117,11 @@ func stalls() -> Array[Dictionary]:
 		for s: Dictionary in Cities.pier(pier)["stalls"]:
 			var row: Dictionary = service(s["spot"]).duplicate()
 			row.erase("trade_do")
+			if painted():
+				# Its board is painted on, so it's only lettered.
+				for was: String in ["painted", "board"]:
+					row.erase(was)
+				row.merge(STREETS[pier]["stalls"][s["spot"]], true)
 			row.merge({"key": s["key"], "name": s["name"], "says": s["name"], "do": s["do"], "does": s["does"], "open": true}, true)
 			_stalls.append(row)
 	return _stalls
@@ -202,7 +241,9 @@ func _ready() -> void:
 	z_index = -4
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_font = ThemeDB.fallback_font
-	if ResourceLoader.exists("res://pictures/city/city.png"):
+	if painted():
+		_picture = load("res://pictures/city/%s.png" % STREETS[pier]["picture"])
+	elif ResourceLoader.exists("res://pictures/city/city.png"):
 		_picture = load("res://pictures/city/city.png")
 	for key: String in MORE:
 		_more[key] = load("res://pictures/city/%s.png" % key)
@@ -237,7 +278,7 @@ func _ready() -> void:
 	_town = Node2D.new()
 	_town.show_behind_parent = true
 	_town.draw.connect(_draw_town)
-	if ResourceLoader.exists("res://pictures/city/map_a.png"):
+	if not painted() and ResourceLoader.exists("res://pictures/city/map_a.png"):
 		_alive = ShaderMaterial.new()
 		_alive.shader = load("res://effects/city.gdshader")
 		var map_a: Texture2D = load("res://pictures/city/map_a.png")
@@ -296,7 +337,7 @@ func _people_out() -> void:
 	for i: int in _people.size():
 		if i in kept:
 			continue
-		var x: float = rng.randf_range(236.0, QUAY_RIGHT - 60.0)
+		var x: float = rng.randf_range(236.0, quay() - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 
 
@@ -320,12 +361,12 @@ func _process(dt: float) -> void:
 				f["wait"] = 1.5 + fmod(absf(float(f["x"])) * 0.37 + _t, 4.0)
 			else:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
-				to = clampf(to, 215.0, QUAY_RIGHT - 30.0)
+				to = clampf(to, 215.0, quay() - 30.0)
 				# Strollers stop beside a stall's counter, not on the spot where its customer stands.
-				for sv: Dictionary in SERVICES:
+				for sv: Dictionary in stalls():
 					if absf(to - float(sv["x"])) < 46.0:
 						# The last door's so near the end of the street that there's no room past it.
-						var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= QUAY_RIGHT - 30.0
+						var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= quay() - 30.0
 						to = float(sv["x"]) + (84.0 if past else -52.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
@@ -353,6 +394,9 @@ func _step_lights(dt: float) -> void:
 		_alive.set_shader_parameter("now", fmod(_t, 4000.0))
 		_alive.set_shader_parameter("level", tanks)
 		_alive.set_shader_parameter("drawing", 1.0 if draining else 0.0)
+	if painted():
+		_step_street(dt)
+		return
 	for i: int in CRACKLES.size():
 		var arc: Dictionary = _arcs[i]
 		if float(arc["left"]) > 0.0:
@@ -380,6 +424,26 @@ func _step_lights(dt: float) -> void:
 	# Embers off the Deep Flue.
 	if _rng.randf() < dt * 7.0:
 		_sparks.append({"at": on_page(Vector2(_rng.randf_range(1850.0, 2360.0), _rng.randf_range(1900.0, 2250.0))), "v": Vector2(_rng.randf_range(-12.0, 12.0), _rng.randf_range(-46.0, -18.0)), "age": 0.0, "life": _rng.randf_range(1.2, 2.6), "hot": true, "float": true})
+	_step_sparks(dt)
+
+
+## The sparks a painted street throws: its mender's, and embers off its furnace.
+func _step_street(dt: float) -> void:
+	var here: Dictionary = STREETS[pier]
+	if here.has("weld"):
+		_weld -= dt
+		if _weld < -2.6:
+			_weld = _rng.randf_range(2.5, 6.0)
+		if _weld < 0.0 and _rng.randf() < dt * 26.0:
+			_throw_sparks(here["weld"], 2, true)
+	if here.has("embers") and _rng.randf() < dt * (1.5 if steady else 4.0):
+		var from: Rect2 = here["embers"]
+		_sparks.append({"at": from.position + from.size * Vector2(_rng.randf(), _rng.randf()), "v": Vector2(_rng.randf_range(-12.0, 12.0), _rng.randf_range(-46.0, -18.0)),
+			"age": 0.0, "life": _rng.randf_range(0.8, 1.8), "hot": true, "float": true})
+	_step_sparks(dt)
+
+
+func _step_sparks(dt: float) -> void:
 	for s: Dictionary in _sparks:
 		s["age"] = float(s["age"]) + dt
 		if not s.has("float"):
@@ -417,7 +481,7 @@ func set_docked(on: bool) -> void:
 	docked = on
 	if on:
 		var left: float = Ship.DECK_RIGHT - 4.0 - position.x
-		var floor_rect: Rect2 = Rect2(left, 0.0, QUAY_RIGHT - left, 16.0)
+		var floor_rect: Rect2 = Rect2(left, 0.0, quay() - left, 16.0)
 		(_shape.shape as RectangleShape2D).size = floor_rect.size
 		_body.position = floor_rect.get_center()
 	_shape.set_deferred("disabled", not on)
@@ -426,12 +490,12 @@ func set_docked(on: bool) -> void:
 
 func _draw_town() -> void:
 	if _picture != null:
-		_town.draw_texture_rect(_picture, PICTURE, false)
+		_town.draw_texture_rect(_picture, STREET if painted() else PICTURE, false)
 
 
 ## The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
 func _draw_behind() -> void:
-	if _picture == null or _shaft == null:
+	if _picture == null or _shaft == null or painted():
 		return
 	for n: int in int(town["flue"]):
 		var shade: float = pow(0.8, float(n))
@@ -467,7 +531,10 @@ var _plank: Texture2D
 func _draw_signs() -> void:
 	var signs: Array[Dictionary] = []
 	signs.append_array(stalls())
-	signs.append_array(PLAQUES)
+	if not painted():
+		signs.append_array(PLAQUES)
+	elif STREETS[pier].has("plaque"):
+		signs.append((STREETS[pier]["plaque"] as Dictionary).merged({"key": "plaque", "says": ""}))
 	for s: Dictionary in signs:
 		if not s.has("sign"):
 			continue
@@ -573,6 +640,21 @@ func _light(at: Vector2, r: float, colour: Color) -> void:
 	_glow.draw_texture_rect(_radial, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, colour)
 
 
+## A painted street's lamps and fires, each wavering a little on its own.
+func _draw_street_lights() -> void:
+	var here: Dictionary = STREETS[pier]
+	var lights: Array = here["lights"]
+	for i: int in lights.size():
+		var waver: float = 1.0 if steady else 0.9 + 0.07 * sin(_t * 2.3 + float(i) * 2.0) + 0.05 * sin(_t * 7.1 + float(i))
+		var colour: Color = lights[i][2]
+		_light(lights[i][0], lights[i][1], Color(colour, colour.a * waver))
+	if here.has("weld") and _weld < 0.0:
+		var burn: float = 0.6 if steady else 0.45 + 0.55 * absf(sin(_t * 37.0) * sin(_t * 23.0))
+		_light(here["weld"], 46.0, Color(0.6, 0.8, 1.0, 0.75 * burn))
+		_light(here["weld"], 8.0, Color(1.0, 1.0, 1.0, burn))
+	_draw_sparks()
+
+
 ## The light everything throws: the tanks' heat on the wall, the masts, the lamp post, and every arc and spark.
 func _draw_lights() -> void:
 	for i: int in TANKS_AT.size():
@@ -601,6 +683,10 @@ func _draw_lights() -> void:
 		var burn: float = 0.6 if steady else 0.45 + 0.55 * absf(sin(_t * 37.0) * sin(_t * 23.0))
 		_light(on_page(WELD_AT), 46.0, Color(0.6, 0.8, 1.0, 0.75 * burn))
 		_light(on_page(WELD_AT), 8.0, Color(1.0, 1.0, 1.0, burn))
+	_draw_sparks()
+
+
+func _draw_sparks() -> void:
 	for s: Dictionary in _sparks:
 		var left: float = 1.0 - float(s["age"]) / float(s["life"])
 		var colour: Color = Color(1.0, 0.42 + 0.45 * left, 0.15 + 0.35 * left * left, left) if s["hot"] else Color(0.6, 0.9, 1.0, left)
@@ -611,6 +697,9 @@ func _draw_lights() -> void:
 
 ## The engines flicker, and the Flue breathes: a slow pulse of red light from far below.
 func _draw_glow() -> void:
+	if painted():
+		_draw_street_lights()
+		return
 	_draw_lights()
 	for i: int in ENGINES.size():
 		var flick: float = 0.75 + 0.25 * sin(_t * 17.0 + float(i) * 2.1) * sin(_t * 7.3 + float(i))

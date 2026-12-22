@@ -7178,6 +7178,11 @@ func _use_stall(key: String) -> void:
 	await _down_from_wheel()
 	await run_to(game._city.position.x + float(game._city.stall(key)["x"]), 25.0)
 	await wait(0.4)
+	# Even in the storm, the view comes along the street with you.
+	await wait(1.0)
+	var seen: Vector2 = game._screen(game.player.shown_position())
+	var wide: float = game.get_viewport().get_visible_rect().size.x
+	say(seen.x > wide * 0.2 and seen.x < wide * 0.8, "you're in the middle of the picture at %s (%.0f of %.0f)" % [key, seen.x, wide])
 	await tap("grab")
 	await wait(0.5)
 
@@ -7414,6 +7419,27 @@ func _demo_cities() -> void:
 	game._show_room()
 	await wait(1.0)
 	await shot("chart")
+
+
+## Highstair's three streets on foot: every stall, and the far end.
+func _demo_highstair() -> void:
+	await _in_the_fire()
+	game.flight.money = 1000
+	for key: String in ["high_low", "high_mid", "high_top"]:
+		_off_pier(key)
+		await _tie_up(key)
+		await wait(1.0)
+		for s: Dictionary in game._city.stalls():
+			await get_to(Vector2(game._city.position.x + float(s["x"]), 0.0))
+			await wait(1.2)
+			await shot(String(s["key"]))
+		await run_to(game._city.position.x + game._city.quay() - 40.0, 30.0)
+		await wait(1.2)
+		await shot(key + "-end")
+		await run_to(100.0, 40.0)
+		await _to_wheel()
+		await tap("grab")
+		await wait(1.0)
 
 
 ## What each stretch of sky looks like, from up in the clear and down in the weather.

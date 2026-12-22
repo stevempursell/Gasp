@@ -38,7 +38,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
 | M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
-| M16 | **More cities** (Steve, 2026-12-21) | Three built with Ember Reach's painting as a stand-in (Steve, 2026-12-22). They need art, people and work of their own. See "More cities" below |
+| M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). Highstair has its own painting; Cinder and Elsewhere still borrow Ember Reach's. They need people and work of their own. See "More cities" below |
 
 ### The bigger map (M14)
 
@@ -101,8 +101,12 @@ is never in the same place twice". All three are built. The names, words, places
 You hear of them one at a time on the pier or at a raft once the teaching jobs are done, or find them by flying. Then they're on the chart, the scope
 and the map room's list. Only Ember Reach has a mission office and a yard. It's all data in `cities.gd`. Check "cities", pictures "cities".
 
-**Still to do:** a painting for each, a few people in each with something to say (they only have strollers now), and work on a board of their own. The
-blank signboards are stalls with nothing in them yet.
+**Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
+glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,
+`tools/cut_highstair.py` cuts them, and `STREETS` in `city.gd` says where the stalls, lights and sparks are. Pictures "highstair".
+
+**Still to do:** paintings for Cinder and Elsewhere, a few people in each with something to say (they only have strollers now), and work on a board of their own. The
+blank signboards in the borrowed painting are stalls with nothing in them yet.
 
 **For Steve:** the names, whether any of them belongs to the story, and whether Highstair is too far west (the story's line
 straight down is "far out west" too, and hasn't been given a place).

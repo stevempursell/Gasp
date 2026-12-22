@@ -1,7 +1,7 @@
 extends RefCounted
 ## The cities, as data. Ember Reach is the first and the only one with a mission office and a yard. Each of the others has
-## one thing about it that no other place has. city.gd draws them all: until they have paintings of their own they
-## borrow Ember Reach's, washed with a colour ("tint").
+## one thing about it that no other place has. city.gd draws them all. Highstair has paintings of its own (city.gd's
+## STREETS), and until the other two do they borrow Ember Reach's, washed with a colour ("tint").
 ##
 ## A city has one or more piers. Each is a street you can tie up at, and its "at" is the left end of it. A city with
 ## more than one has a hoist that lifts your ship between them. The piers go from the lowest up.
@@ -21,7 +21,7 @@ const CITIES: Array[Dictionary] = [
 	{"key": "ember", "name": "Ember Reach", "tint": Color.WHITE, "flue": 6, "piers": [
 		{"key": "ember", "at": [62.0, 52.0], "name": "Ember Reach"}]},
 	# The vertical one. Its bottom street is down in the storm and its top one is up in the sun.
-	{"key": "highstair", "name": "Highstair", "tint": Color(0.76, 0.86, 1.0), "flue": 3,
+	{"key": "highstair", "name": "Highstair", "tint": Color.WHITE, "flue": 0,
 		"word": "Word on the pier is there's a city out west in the white, built straight up. They call it Highstair.",
 		"lies": "Far out west in the Pale. Its lowest pier is down in the storm, on the far side.",
 		"found": "That's Highstair! It goes up and up. We can't get in from this side, so go right under it and tie up at the bottom street.",

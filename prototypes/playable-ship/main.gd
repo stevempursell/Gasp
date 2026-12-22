@@ -1571,9 +1571,11 @@ func _move_camera(dt: float, shown: float, storm: float) -> void:
 		if push != 0.0:
 			_change_zoom(push * T.ZOOM_HOLD * dt)
 	var want_zoom: float = T.ZOOM_HOME
+	# Walking about a city, the view stays with you, whatever the weather's doing to the ship.
+	var ashore: bool = at_city and docked and player.position.x > Ship.DECK_RIGHT
 	if at_wheel or choice != "":
 		want_zoom = T.ZOOM_WHEEL * wheel_zoom
-	elif (storm > 0.02 or flight.scoop_out > 0.05 or _view.show_winch_reach > 0.0 or winch.at.x > Ship.BEAM_END or not hud.warnings.is_empty()
+	elif not ashore and (storm > 0.02 or flight.scoop_out > 0.05 or _view.show_winch_reach > 0.0 or winch.at.x > Ship.BEAM_END or not hud.warnings.is_empty()
 			or player.overboard or player.hauling):
 		want_zoom = T.ZOOM_WATCH
 	if hands.is_holding("winch") and choice == "":
@@ -2435,7 +2437,7 @@ func _pass_cities() -> void:
 
 ## The city is solid. A ship that would fly into it is eased back out the nearest way by the harbour's fenders.
 func _fend_off_city(c: City, off: Vector2) -> void:
-	var town: Rect2 = Rect2(off + Vector2(-30.0, -1500.0), Vector2(City.QUAY_RIGHT + 60.0, 1900.0))
+	var town: Rect2 = Rect2(off + Vector2(-30.0, -1500.0), Vector2(c.quay() + 60.0, 1900.0))
 	var hull: Rect2 = Rect2(Ship.DECK_LEFT - 60.0, -420.0, Ship.DECK_RIGHT - Ship.DECK_LEFT + 60.0, 700.0)
 	if not town.intersects(hull):
 		return
@@ -2488,7 +2490,7 @@ func _moor() -> void:
 	_city.greta_waits = _city.home() and World.open and Jobs.first_flight(flight)
 	_city.reset_physics_interpolation()
 	_hoisting = false
-	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + City.QUAY_RIGHT - Ship.DECK_RIGHT + 10.0, 930.0)
+	Ship.extra_deck = Rect2(Ship.DECK_RIGHT - 10.0, -900.0, _city_dock().x + _city.quay() - Ship.DECK_RIGHT + 10.0, 930.0)
 
 
 func _dock_city() -> void:

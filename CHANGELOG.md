@@ -4,6 +4,39 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## v0.0.9, 2026-12-22: more cities, stranger skies, and what's under the fire
+
+A voyage saved in an earlier version still loads.
+
+- **There are three more cities to find.** You'll hear about them one at a time, from people at the piers and rafts.
+  Highstair has its own painting, and the other two are borrowing Ember Reach's until they get theirs.
+  - **Highstair** is far out west, three streets stacked one over another from the storm up to the sun. You come in under the
+    bottom one, and a hoist lifts your whole ship from street to street. What's cheap at the bottom is dear at the top.
+  - **Cinder** is down in the bed of fire at the bottom of the storm. The heat's free there, and it's the air they'll pay you for.
+  - **Elsewhere** is never in the same place twice, so by the time you hear where it is, it may have gone.
+- **The sky changes as you travel.** Past the part you know there's thick foul air and a cold white stretch to the west, and
+  lightning, dead calm and heat to the east. You're told the name of each the first time you fly into it, and it goes on
+  your chart.
+- **You can go under the fire.** Buy a sinking weight from the yard and it'll pull a ship you've built down through the
+  bottom of the storm. It's dark down there with nothing to scoop, except fire ice, which you can sell or burn. Every wreck
+  that sinks ends up there too. Wind the weight back in and she'll float up again, even with no heat left.
+- **Better parts look better.** Balloons, burners, propellers, scoops, planks and rails all change with their class, from
+  patched cloth and rusty iron to striped silk, mahogany and brass.
+- **Your ship looks properly put together.** The bow and stern close up neatly, the rudder hangs on hinges, the scoop hangs
+  on a chain from a boom, and the grappling line has a post of its own.
+- **Weight matters.** Load her close to what her balloons can lift and they cool faster, so a bigger balloon brings more home.
+  The yard tells you when she's getting heavy.
+- **You can name your ship** at the shipwright's yard.
+- **The job board is easier to read.** Each job is one short row with the face of whoever's asking, what it pays, and what to do.
+- **The building screen, controls and settings** match the rest of the menus now.
+- **The files have a new name.** The download is SkiesOfHesper instead of GASP. If you're updating by hand, delete the old GASP files.
+
+- **Fixed:** if you went ashore while it was stormy, or while something on the ship was broken, the view stayed back with the
+  ship and you could walk off the edge of the screen.
+
+**Known to be wrong:** nobody has flown all the way from home to the new cities yet, only the last stretch to each pier, so
+tell me if one's too far or too hard to reach. The prices out there are first guesses. The Linux build has never been run on Linux.
+
 ## v0.0.8, 2026-12-18: people to meet, a gentler start, and a new look on the screen
 
 A voyage saved in an earlier version still loads.
