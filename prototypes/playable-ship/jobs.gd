@@ -6,6 +6,7 @@ extends RefCounted
 const Flight := preload("res://flight.gd")
 const World := preload("res://world.gd")
 const OpenSky := preload("res://open_sky.gd")
+const Errands := preload("res://errands.gd")
 
 ## Each job: who asks, what they say, what you hand over ("heat" comes out of the tank, "air" out of the oxygen tank,
 ## the rest out of the stores), a logbook page you must have found if it needs one, and what they give you.
@@ -68,6 +69,8 @@ static var where: String = "raft"
 static var aboard: Array[String] = []
 ## The raft you've stopped beside, by its key, or "". Something promised to a raft can only be handed over there.
 static var beside: String = ""
+## The street you're tied up at, by its key in cities.gd, or "".
+static var pier: String = ""
 
 
 ## The jobs on the board now: the ones asked for here, and any you've taken elsewhere and could hand in. Those
@@ -121,6 +124,8 @@ static func missing(f: Flight, key: String) -> String:
 	if j.has("patches") and f.patched < int(j["patches"]):
 		var left: int = int(j["patches"]) - f.patched
 		return "%s fitted to the keel at %s" % ["a repair part" if left == 1 else "%d repair parts" % left, World.raft_name(String(j["raft"]))]
+	if j.has("city"):
+		return "" if pier == String(j["city"]) else "the %s to get to %s" % [j["carry"], Errands.street(String(j["city"]))]
 	if j.has("carry") and beside != String(j["raft"]):
 		return "the %s to get to %s" % [j["carry"], World.raft_name(String(j["raft"]))]
 	if j.has("raft") and beside != String(j["raft"]):
@@ -172,7 +177,32 @@ static func soup_is(f: Flight) -> int:
 ## What a job pays if you hand it in now. Soup's worth less to them once it's gone cold.
 static func pays(f: Flight, j: Dictionary) -> int:
 	var pay: int = int(j.get("pay", 0))
+	if j.has("errand"):
+		return int(round(pay * Errands.PAYS[errand_is(f, String(j["key"]))] / 5.0)) * 5
 	return int(round(pay * OpenSky.SOUP_PAYS[soup_is(f)] / 5.0)) * 5 if j.get("carry", "") == "soup" else pay
+
+
+## How something you're carrying between the cities is keeping: 0 good, 1 not so good, 2 bad.
+static func errand_is(f: Flight, key: String) -> int:
+	return Errands.how(float(f.kept.get(key, 1.0)))
+
+
+## The jobs you've taken from the other cities' markets, by their keys.
+static func errands(f: Flight) -> Array[String]:
+	var out: Array[String] = []
+	for key: String in f.jobs:
+		if state(f, key) == TAKEN and job(key).has("errand"):
+			out.append(key)
+	return out
+
+
+## How many of one of those you've done.
+static func errands_done(f: Flight, what: String) -> int:
+	var n: int = 0
+	for key: String in f.jobs:
+		if state(f, key) == DONE and key.begins_with(what) and key.trim_prefix(what).is_valid_int():
+			n += 1
+	return n
 
 
 ## The job of one of the kinds in OpenSky.TRIPS that you've taken, or "".

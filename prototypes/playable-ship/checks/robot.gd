@@ -11077,3 +11077,168 @@ func _demo_passers() -> void:
 		await _to_wheel()
 		await tap("grab")
 		await wait(1.0)
+
+
+func _errand_row(market: String) -> Dictionary:
+	await _use_stall(market)
+	for r: Dictionary in game.hud.yard.rows:
+		if r["do"] == "errand":
+			return r
+	return {}
+
+
+func _cast_off() -> void:
+	await tap("back")
+	await wait(0.4)
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	await wait(0.3)
+	tap("grab")
+	await wait(1.0)
+
+
+## Work from the other cities: glass that cracks, somebody who breathes your air, and a parcel for a neighbour who's moved.
+func _errands_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Save := preload("res://save.gd")
+	const Jobs := preload("res://jobs.gd")
+	const Errands := preload("res://errands.gd")
+	for e: Dictionary in Errands.ERRANDS:
+		var ok: bool = Cities.pier(e["at"])["stalls"].any(func(s: Dictionary) -> bool: return s["key"] == e["stall"])
+		for to: String in e["to"]:
+			ok = ok and to != e["at"] and not Cities.pier(to).is_empty()
+		say(ok and e["there"].size() == 3, "%s starts and ends at streets that are there" % e["key"])
+	await _in_the_fire()
+	var f: Flight = game.flight
+	for j: Dictionary in preload("res://open_sky.gd").STORY:
+		f.jobs[j["key"]] = Jobs.DONE
+	f.money = 100
+
+	# The glass.
+	await _tie_up("high_low")
+	var row: Dictionary = await _errand_row("high_low_market")
+	say(row.get("title", "") == "Take a crate of glass to Ember Reach", "the glass market has work (%s)" % row.get("title", ""))
+	await shot("offer")
+	game._on_yard("errand")
+	say(Jobs.errands(f).size() == 1 and game.hud.yard.rows.all(func(r: Dictionary) -> bool: return r["do"] != "errand"), "took it, and they don't offer another")
+	var glass: String = Jobs.errands(f)[0]
+	say(World.target == 0, "the beacon's on Ember Reach")
+	await _cast_off()
+	say(not game.docked, "cast off with it")
+	say(game._sky_objective().begins_with("The glass hasn't got a crack in it."), "to do: " + game._sky_objective())
+	var step: float = 1.0
+	f.rough = 0.0
+	game._step_errands(step)
+	say(f.kept[glass] == 1.0, "calm air does it no harm")
+	f.rough = 1.0
+	game._step_errands(6.0)
+	f.rough = 0.0
+	say(Jobs.errand_is(f, glass) == 1 and Jobs.pays(f, Jobs.job(glass)) < 150, "rough air cracks some, and it's worth less (%.2f, %d)" % [f.kept[glass], Jobs.pays(f, Jobs.job(glass))])
+	Save.unpack(game, JSON.parse_string(JSON.stringify(Save.pack(game))))
+	f = game.flight
+	await wait(0.3)
+	say(Jobs.errands(f).has(glass) and Jobs.errand_is(f, glass) == 1, "saved and loaded, you've still got it, cracks and all (%.2f)" % f.kept.get(glass, -1.0))
+	var due: int = Jobs.pays(f, Jobs.job(glass))
+	var purse: int = f.money
+	await _tie_up("ember")
+	await wait(3.0)
+	say(Jobs.state(f, glass) == Jobs.DONE and f.money == purse + due, "handed over at the pier, and paid (%d)" % (f.money - purse))
+	await _cast_off()
+
+	# The passenger.
+	await _tie_up("cinder")
+	row = await _errand_row("cinder_market")
+	say(row.get("title", "") == "Take somebody home to Ember Reach", "somebody in Cinder wants to go home")
+	await shot("ride_offer")
+	game._on_yard("errand")
+	await _cast_off()
+	var ride: String = Jobs.errands(f)[0]
+	say(game._rider != null and game._rider.visible, "they're aboard")
+	var air: float = 40.0
+	f.air_tank = air
+	await wait(4.0)
+	say(air - f.air_tank > 3.5, "they breathe your oxygen (%.1f in four seconds)" % (air - f.air_tank))
+	await shot("aboard")
+	f.air_tank = 0.0
+	game._step_errands(40.0)
+	say(Jobs.errand_is(f, ride) == 1, "with none left they're not so good (%.2f)" % f.kept[ride])
+	f.air_tank = 60.0
+	purse = f.money
+	await _tie_up("ember")
+	await wait(3.0)
+	say(Jobs.state(f, ride) == Jobs.DONE and f.money > purse and not game._rider.visible, "home at last (%d)" % (f.money - purse))
+	await _cast_off()
+
+	# The parcel goes to a city you might never have heard of.
+	World.heard.assign([])
+	game._move_elsewhere()
+	for i: int in 40:
+		if Errands.bound_for(Errands.errand("parcel"), World.wander) == "high_top":
+			break
+		game._move_elsewhere()
+	await _tie_up("elsewhere")
+	row = await _errand_row("elsewhere_market")
+	say(row.get("title", "") == "Take a parcel to Sun Street in Highstair", "a parcel for a neighbour who's moved (%s)" % row.get("title", ""))
+	await shot("parcel_offer")
+	game._on_yard("errand")
+	say(World.heard.has("highstair") and World.target == Cities.target_of("highstair"), "and now you know where Highstair is")
+	await _cast_off()
+	var parcel: String = Jobs.errands(f)[0]
+	await _tie_up("high_low")
+	await wait(3.0)
+	say(Jobs.state(f, parcel) == Jobs.TAKEN and game._sky_objective().contains("hoist"), "it's for the top street, so: " + game._sky_objective())
+	await _tie_up_top()
+	await wait(3.0)
+	say(Jobs.state(f, parcel) == Jobs.DONE and Jobs.errands(f).is_empty(), "and at the top they take it")
+	for m: String in ["high_low_market", "cinder_market", "elsewhere_market"]:
+		say(not game._errand_at(m).is_empty(), "there's more work at %s" % m)
+
+
+## Up the hoist from Low Street to Sun Street.
+func _tie_up_top() -> void:
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	for i: int in 2:
+		await wait(0.5)
+		hold("up", true)
+		await wait(0.5)
+		hold("up", false)
+		await until(func() -> bool: return game.docked, 15.0)
+
+
+func _demo_errands() -> void:
+	game.talks_in_checks = false
+	await _errands_check()
+
+
+## The passenger in the cabin, and what they say on the way.
+func _demo_ride() -> void:
+	const Jobs := preload("res://jobs.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	for j: Dictionary in preload("res://open_sky.gd").STORY:
+		f.jobs[j["key"]] = Jobs.DONE
+	await _tie_up("cinder")
+	await _errand_row("cinder_market")
+	game._on_yard("errand")
+	await wait(0.5)
+	await shot("taken")
+	await _cast_off()
+	for k: String in preload("res://people.gd").TALKS:
+		game._told["talk_" + k] = true
+	game.talks_in_checks = true
+	await wait(2.0)
+	await shot("off")
+	game.zoom_fixed = 1.0
+	await wait(2.0)
+	await shot("close")
+	game.zoom_fixed = 0.0
+	await until(func() -> bool: return game.hud.passer == "", 12.0)
+	f.height = 40.0
+	await wait(2.0)
+	await shot("sky")
+	game.talks_in_checks = false
+	await _tie_up("ember")
+	await wait(2.6)
+	await shot("home")

@@ -134,6 +134,8 @@ var patched: int = 0
 var fullest: float = 0.0
 ## How hot the soup you're carrying for somebody still is, from 1 to 0.
 var soup: float = 1.0
+## How well each thing you're carrying between the cities has kept (errands.gd), by its job's key, from 1 to 0.
+var kept: Dictionary = {}
 ## Which band of the storm the ship has reached so far: 0 none, then 1, 2, 3.
 var band_reached: int = 0
 ## How far the sinking weight's been let out, from 0 (wound in) to 1.

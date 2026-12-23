@@ -771,6 +771,8 @@ func _step_passers(dt: float) -> void:
 	_passer_gap = maxf(0.0, _passer_gap - dt)
 	var ashore: bool = at_city and docked and player.position.x > Ship.DECK_RIGHT and absf(player.position.y - _city.position.y) < 90.0
 	var x: float = player.position.x - _city.position.x if at_city else 0.0
+	if hud.passer != "" and _passer_pier == ABOARD:
+		return
 	if hud.passer != "":
 		if not ashore or _passer_pier != _city.pier or not hud.dialogue.is_empty() or absf(float(_passer["x"]) - x) > TALK_FAR:
 			hud.hush_passer()
@@ -1019,6 +1021,7 @@ func _at_raft() -> void:
 func _step_talks(dt: float) -> void:
 	_step_people()
 	_step_passers(dt)
+	_step_rider()
 	_step_radio()
 	if hud.dialogue.is_empty():
 		_talk_gap = maxf(0.0, _talk_gap - dt)
@@ -3700,6 +3703,9 @@ func _next_target() -> int:
 	for key: String in flight.jobs:
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.job(key).has("raft"):
 			return World.raft_target(String(Jobs.job(key)["raft"]))
+	for key: String in Jobs.errands(flight):
+		if Jobs.job(key)["city"] != "ember":
+			return _errand_target(key)
 	for p: Dictionary in World.live:
 		var key: String = String(p["job"])
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
@@ -3758,6 +3764,169 @@ func _step_soup(dt: float) -> void:
 		flight.soup = maxf(0.0, flight.soup - dt / OpenSky.SOUP_COLD_IN * (OpenSky.SOUP_KEEPS if flight.height < T.STORM_TOP else 1.0))
 
 
+# --- Work from the other cities (errands.gd) ---
+
+const Errands := preload("res://errands.gd")
+## Where a passenger's bubble belongs, instead of a pier.
+const ABOARD := "aboard"
+var _handing: float = 0.0
+var _rider: Sprite2D = null
+
+
+## The beacon's number for where one's going.
+func _errand_target(key: String) -> int:
+	var to: String = Jobs.job(key)["city"]
+	return 0 if to == "ember" else Cities.target_of(String(Cities.city_of(to)["key"]))
+
+
+## The one this market has for you just now, made into a job, or {}. You take one of each at a time.
+func _errand_at(market: String) -> Dictionary:
+	if Jobs.learning(flight):
+		return {}
+	for e: Dictionary in Errands.ERRANDS:
+		if e["stall"] == market and not Jobs.errands(flight).any(func(k: String) -> bool: return Jobs.job(k)["errand"] == e["key"]):
+			return Errands.make(e, World.made_count + 1, Jobs.errands_done(flight, e["key"]), Errands.bound_for(e, World.wander))
+	return {}
+
+
+func _take_errand(market: String) -> String:
+	var j: Dictionary = _errand_at(market)
+	if j.is_empty():
+		return ""
+	World.made_count += 1
+	World.made[j["key"]] = j
+	Jobs.take(flight, j["key"])
+	flight.kept[j["key"]] = 1.0
+	var town: String = Cities.city_of(String(j["city"]))["key"]
+	if town != "ember" and not World.heard.has(town):
+		World.heard.append(town)
+	_chosen = -1
+	_aim(_errand_target(j["key"]))
+	_sounds.play("click", 0.5, 1.0)
+	return "They've gone aboard. The beacon's on %s." % Errands.street(j["city"]) if j.has("rides") else "They've lashed it down in your hold. The beacon's on %s." % Errands.street(j["city"])
+
+
+func _step_errands(dt: float) -> void:
+	Jobs.pier = _city.pier if at_city and docked else ""
+	var rider: int = -1
+	var there: String = ""
+	for key: String in Jobs.errands(flight):
+		var j: Dictionary = Jobs.job(key)
+		if Jobs.missing(flight, key) == "":
+			there = key
+		if j.has("rides"):
+			rider = int(j["rides"])
+		if at_city and docked:
+			continue
+		var worse: float = 0.0
+		match String(Errands.errand(j["errand"])["spoils"]):
+			"rough":
+				worse = flight.rough / Errands.ROUGH_BREAKS
+			"no_air":
+				# There are two of you breathing it, wherever you are on the ship.
+				flight.air_tank = maxf(0.0, flight.air_tank - dt * flight.stale_cost())
+				if flight.air_tank <= 0.0:
+					worse = 1.0 / Errands.NO_AIR_LASTS
+		if worse > 0.0:
+			var was: int = Jobs.errand_is(flight, key)
+			flight.kept[key] = maxf(0.0, float(flight.kept.get(key, 1.0)) - worse * dt)
+			if Jobs.errand_is(flight, key) != was and String(j["errand"]) == "glass":
+				_sounds.play("clink", 0.7, 0.7)
+	_seat_rider(rider)
+	# It's handed over a moment after you tie up, once the bump's died down.
+	_handing = _handing + dt if there != "" and hud.dialogue.is_empty() and not hud.panel.is_open() else 0.0
+	if _handing > 1.2:
+		_handing = 0.0
+		var is_now: int = Jobs.errand_is(flight, there)
+		var words: String = Errands.errand(Jobs.job(there)["errand"])["there"][is_now]
+		var pay: int = Jobs.pays(flight, Jobs.job(there))
+		if Jobs.hand_in(flight, there):
+			flight.kept.erase(there)
+			hud.tell("%s (%s)" % [words, OpenSky.money(pay)])
+			hud.job_handed_in.emit(there)
+
+
+## Somebody riding home with you waits below deck.
+func _seat_rider(who: int) -> void:
+	if who < 0 or Ship.INDOORS.is_empty():
+		if _rider != null:
+			_rider.visible = false
+		return
+	if _rider == null:
+		_rider = Sprite2D.new()
+		_rider.centered = false
+		_rider.scale = Vector2.ONE * 0.178
+		_rider.z_index = 5
+		add_child(_rider)
+	var pic: Texture2D = load("res://pictures/city/person_%d.png" % who)
+	_rider.texture = pic
+	_rider.offset = Vector2(-pic.get_width() * 0.5, -pic.get_height())
+	_rider.visible = true
+	_rider.position = _rider_spot()
+
+
+## In the room nearest the bow that hasn't got a ladder in it, or in the cabin of a ship that hasn't got rooms.
+func _rider_spot() -> Vector2:
+	var rooms: Array[Rect2] = Ship.ROOM_SLOTS.duplicate()
+	rooms.sort_custom(func(p: Rect2, q: Rect2) -> bool: return p.position.x > q.position.x)
+	for r: Rect2 in rooms:
+		if not Ship.LADDERS.any(func(l: Vector3) -> bool: return l.x > r.position.x and l.x < r.end.x):
+			return Vector2(r.position.x + r.size.x * 0.4, r.end.y)
+	return Vector2(Ship.INDOORS[0].position.x + 34.0, Ship.INDOORS[0].end.y - 2.0)
+
+
+## What they say on the way home, once each a ride.
+func _step_rider() -> void:
+	if hud.passer != "" and _passer_pier == ABOARD:
+		if _rider == null or not _rider.visible or not hud.dialogue.is_empty():
+			hud.hush_passer()
+		else:
+			hud.passer_at = _screen(_rider.position + Vector2(0, -54.0))
+		return
+	if hud.passer != "" or not _talking() or choice != "" or (at_city and docked) or not hud.dialogue.is_empty() or hud.talk_held():
+		return
+	for key: String in Jobs.errands(flight):
+		if not Jobs.job(key).has("rides"):
+			continue
+		var says: Dictionary = Errands.errand(Jobs.job(key)["errand"])["says"]
+		for when: String in says:
+			var now: bool = false
+			match when:
+				"off":
+					now = true
+				"sky":
+					now = flight.height > T.STORM_TOP + 4.0
+				"near":
+					now = World.pier_at(String(Jobs.job(key)["city"])).distance_to(Vector2(flight.x, flight.height)) < 55.0
+				"no_air":
+					now = flight.air_tank <= 0.0
+			var once: String = "ride_%s_%s" % [key, when]
+			if now and not _told.has(once):
+				_told[once] = true
+				_passer_pier = ABOARD
+				hud.passer_says(says[when])
+				return
+
+
+## What to do about something you're taking to another city, if the beacon's on it, or "".
+func _carry_step() -> String:
+	for key: String in Jobs.errands(flight):
+		var j: Dictionary = Jobs.job(key)
+		var e: Dictionary = Errands.errand(j["errand"])
+		if _errand_target(key) != World.target:
+			continue
+		var is_now: String = e["is_now"][mini(Jobs.errand_is(flight, key), e["is_now"].size() - 1)]
+		if at_city and docked and _city.town == Cities.city_of(String(j["city"])):
+			return "The %s is for %s. Stay at the wheel and ride the hoist." % [j["carry"], Cities.pier(String(j["city"]))["name"]]
+		if at_city and docked:
+			return ""
+		var far: float = flight.heat_to_reach(World.pier_at(String(j["city"])))
+		if far < 0.0 or flight.tank < far:
+			return "%s Scoop some heat on the way to %s." % [is_now, Errands.street(j["city"])]
+		return "%s %s %s." % [is_now, {"rough": "Keep out of rough air on the way to", "no_air": "Scoop some more if it runs low, and get to"}.get(e["spoils"], "Follow the beacon to"), Errands.street(j["city"])]
+	return ""
+
+
 ## What to do about the work that isn't at any one place, or "".
 func _errand_step() -> String:
 	if Jobs.state(flight, "call_home") == Jobs.TAKEN and Jobs.missing(flight, "call_home") != "":
@@ -3797,6 +3966,7 @@ func _new_stretch() -> void:
 func _step_sky(dt: float) -> void:
 	_step_home(dt)
 	_step_soup(dt)
+	_step_errands(dt)
 	_step_random(dt)
 	_step_trade(dt)
 	_step_islands(dt)
@@ -3911,6 +4081,8 @@ func _sky_objective() -> String:
 	if _hoisting:
 		return "Riding the hoist to %s." % Cities.pier(_city.pier)["name"]
 	if at_city and docked and not at_home():
+		if _carry_step() != "":
+			return _carry_step()
 		return "You're tied up at %s. Look round the stalls, and cast off from the wheel when you're ready." % Cities.pier(_city.pier)["name"]
 	if at_home():
 		if not ready.is_empty():
@@ -3928,6 +4100,8 @@ func _sky_objective() -> String:
 		if far < 0.0 or flight.tank < far:
 			return is_now + " Scoop some heat on the way to the Long Table."
 		return is_now + " Follow the beacon to the Long Table and stop beside them."
+	if not at_home() and not docked and _carry_step() != "":
+		return _carry_step()
 	var selling: String = _selling_step()
 	if selling != "":
 		return selling
@@ -4276,6 +4450,10 @@ func _on_yard(what: String) -> void:
 			return
 		var buy when buy.begins_with("buy:"):
 			_show_market(_market, _buy(buy.get_slice(":", 1)))
+			save_now()
+			return
+		"errand":
+			_show_market(_market, _take_errand(_market))
 			save_now()
 			return
 		var sell when sell.begins_with("sell:"):
@@ -5051,6 +5229,10 @@ func _show_market(where: String, note: String = "") -> void:
 			"price": -price * (n if n > 0 else int(OpenSky.CRATE_OF[good])), "per": "for the lot" if n > 0 else "a crate",
 			"words": ("You have %s. %s" % [OpenSky.goods(good, n), word]) if n > 0 else word,
 			"why": "You've no %s aboard." % OpenSky.goods_word(good)})
+	var errand: Dictionary = _errand_at(where)
+	if not errand.is_empty():
+		rows.push_front({"title": "%s to %s" % [Errands.errand(errand["errand"])["do"], Errands.street(errand["city"])],
+			"do": "errand", "ready": true, "price": -int(errand["pay"]), "per": "when you get there", "words": errand["ask"], "why": ""})
 	var pays_air: int = int(Cities.MARKETS.get(where, {}).get("air", 0))
 	if pays_air > 0 and Flight.AIR_HOLDS > 0.0:
 		var tens: int = _air_tens(where)

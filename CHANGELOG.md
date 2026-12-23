@@ -8,6 +8,8 @@ what was uploaded where.
 
 - **People in the street talk to you.** Walk past somebody in any of the cities and they might stop and say something, often about
   what you're carrying or where you've been.
+- **The other cities have work for you.** Highstair wants glass carried without breaking it, somebody in Cinder wants a ride home, and Elsewhere
+  has a parcel for a neighbour who's moved. Ask at each city's market.
 - **Fixed:** news of the other cities only ever went into the logbook. Now somebody on the pier tells you, and Josie calls when you first
   see one.
 - **Fixed:** people from Ember Reach were turning up in the other cities.
