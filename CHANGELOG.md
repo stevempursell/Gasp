@@ -12,7 +12,8 @@ what was uploaded where.
   has a parcel for a neighbour who's moved. Ask at each city's market.
 - **Fixed:** news of the other cities only ever went into the logbook. Now somebody on the pier tells you, and Josie calls when you first
   see one.
-- **Fixed:** people from Ember Reach were turning up in the other cities.
+- **Fixed:** people from Ember Reach were turning up in the other cities. Those have some new faces of their own now.
+- **Fixed:** people in Elsewhere were green, and only half its buildings were.
 
 ## v0.0.10, 2026-12-22: Cinder's painting, and cities the right size
 

@@ -105,7 +105,8 @@ and the map room's list. Only Ember Reach has a mission office and a yard. It's 
 head. It's one line each, once a voyage, and it's about you when it can be: the fish you're carrying, a rattle in the ship, having been under the fire.
 The words are in `passers.gd`, and they're development's, so they're open to change. News of the other cities comes this way too. Before
 this it only went into the logbook, so nobody would have seen it. Josie also calls on the radio the first time you see each city. Passers-by have no names
-or portraits, and nobody with a name from Ember Reach is out in another city any more. Named characters there need portraits
+or portraits, and nobody with a name from Ember Reach is out in another city any more.
+Four people from the first batch who weren't in use live there instead: the mechanic in goggles, the cook with the pot, the one in glasses, and the messenger. Named characters there need portraits
 painted. Check "passers", pictures "passers".
 
 **Work from each city (2026-12-22).** Each city's market has a job at the top of its list, and it's handed over by itself when you tie up in the right

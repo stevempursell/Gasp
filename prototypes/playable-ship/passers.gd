@@ -9,14 +9,15 @@ extends RefCounted
 
 const KIDS: Array[int] = [5, 13]
 
-## Who's out in each street. 1 has a spanner, 5 a kite, 7 a crate, 8 a lamp on a pole, 10 a tray of bread and 13 a paper windmill.
+## Who's out in each street. 1 has a spanner, 5 a kite, 7 a crate, 8 a lamp on a pole, 10 a tray of bread and 13 a paper
+## windmill. 9 has a flying cap and a satchel, 15 goggles, 16 a cooking pot, and 17 glasses and a pale robe.
 ## Nobody from Ember Reach who has a name is ever in any of them.
 const OUT: Dictionary[String, Array] = {
-	"high_low": [1, 7, 8, 13],
-	"high_mid": [10, 7, 5, 1],
-	"high_top": [8, 10, 13, 1],
-	"cinder": [7, 10, 8, 5],
-	"elsewhere": [5, 1, 10, 7, 8],
+	"high_low": [15, 7, 8, 13],
+	"high_mid": [10, 16, 5, 1],
+	"high_top": [8, 10, 13, 17],
+	"cinder": [7, 10, 8, 5, 9],
+	"elsewhere": [5, 1, 16, 7, 8],
 }
 
 const LINES: Dictionary[String, Array] = {
@@ -28,28 +29,32 @@ const LINES: Dictionary[String, Array] = {
 		{"key": "em_crate", "who": [7], "text": "Everything I carry goes to the yard. Greta says she'll stop when she runs out of ideas."},
 		{"key": "em_pier", "who": [1], "text": "I work on the second pier. There isn't a second pier yet, but that's what I work on."}],
 	"high_low": [
+		{"key": "hl_goggles", "who": [15], "text": "The goggles are for the sparks. I've had them on so long that my face has grown round them."},
 		{"key": "hl_ice", "if": "fire_ice", "text": "Is that fire ice you've got? The glass market will have it. Nothing gets a furnace going like it."},
 		{"key": "hl_crystal", "if": "crystal", "text": "You want to take that crystal up to Sun Street. They'll pay twice what it's worth and thank you for it."},
-		{"key": "hl_glass", "who": [1], "text": "We stand by that furnace all day blowing glass, and it all goes upstairs to people who've never had to sweat."},
+		{"key": "hl_glass", "who": [15], "text": "We stand by that furnace all day blowing glass, and it all goes upstairs to people who've never had to sweat."},
 		{"key": "hl_crate", "who": [7], "text": "I carry glass all day long, and everybody I pass tells me to be careful."},
 		{"key": "hl_lamp", "who": [8], "text": "It's dark enough down here to keep me busy. My cousin does Sun Street, and he hasn't needed to light a lamp in years."},
 		{"key": "hl_sun", "who": [13], "text": "My gran says the sun's up there all the time. I've seen it twice!"},
-		{"key": "hl_hoist", "who": [1, 7], "text": "That hoist will lift a ship three times the size of yours. I wouldn't look at the chain, though."}],
+		{"key": "hl_hoist", "who": [15, 7], "text": "That hoist will lift a ship three times the size of yours. I wouldn't look at the chain, though."}],
 	"high_mid": [
+		{"key": "hm_pot", "who": [16], "text": "I'm not telling you what's in the pot. You'd only want some."},
 		{"key": "hm_broken", "if": "broken", "text": "I heard you coming in, and something's rattling on that ship. The mender's just along there."},
 		{"key": "hm_names", "who": [1], "text": "Sun Street calls us downstairs and Low Street calls us upstairs. We only live here."},
 		{"key": "hm_bread", "who": [10], "text": "I send the bread up to Sun Street warm, and if it's gone cold on the way they send it back down again."},
-		{"key": "hm_stairs", "who": [7], "text": "The stairs are quicker than the hoist, but then you have to stop and talk to everybody who's on the stairs."},
+		{"key": "hm_stairs", "who": [1, 16], "text": "The stairs are quicker than the hoist, but then you have to stop and talk to everybody who's on the stairs."},
 		{"key": "hm_spit", "who": [5], "text": "I can spit all the way down to Low Street from here. Do you want to see?"},
 		{"key": "hm_bath", "who": [1, 10], "text": "Don't stand too near the edge. That's where Sun Street's bathwater comes down."}],
 	"high_top": [
+		{"key": "ht_clouds", "who": [17], "text": "I count the clouds for the city. There were four hundred this morning, but some of them might've been the same one."},
 		{"key": "ht_food", "if": "food", "text": "Is that food you've got aboard? Take it to the Sun market before somebody tries to buy it off you in the street."},
 		{"key": "ht_lamp", "who": [8], "text": "It's broad daylight up here, and they still pay me to light the lamps. Don't tell my cousin."},
-		{"key": "ht_flowers", "who": [1], "text": "All these gardens and it's nothing but flowers. You can't eat a flower. I've tried a few."},
+		{"key": "ht_flowers", "who": [17], "text": "All these gardens and it's nothing but flowers. You can't eat a flower. I've tried a few."},
 		{"key": "ht_buns", "who": [10], "text": "I had a stall on Middle Street until somebody from up here tasted the buns."},
 		{"key": "ht_drop", "who": [13], "text": "If you drop something off the end, you can count to nine before Low Street starts shouting."},
-		{"key": "ht_gloom", "who": [1, 8], "text": "You do get tired of the sun. I go down to Low Street on my birthday for a bit of gloom."}],
+		{"key": "ht_gloom", "who": [8, 17], "text": "You do get tired of the sun. I go down to Low Street on my birthday for a bit of gloom."}],
 	"cinder": [
+		{"key": "ci_letter", "who": [9], "text": "I flew down here six years ago to deliver a letter, and it wasn't even for Cinder."},
 		{"key": "ci_under", "if": "under", "text": "You've been underneath? And you came back up? Well, don't tell me what's there. I've got to sleep over it."},
 		{"key": "ci_food", "if": "food", "text": "I can smell food on your ship. Would you mind walking past my house slowly?"},
 		{"key": "ci_wrecks", "if": "not_under", "text": "Now and then a wreck sinks past us on its way down. We always wave. Nobody knows where they end up."},
@@ -64,9 +69,9 @@ const LINES: Dictionary[String, Array] = {
 		{"key": "el_kite", "who": [5], "text": "I never tie my kite to anything. That's what we did with the city, and look how well it's gone."},
 		{"key": "el_crate", "who": [7], "text": "This is for somebody in another city. When I picked it up, they lived next door."},
 		{"key": "el_lamp", "who": [8], "text": "I light the lamps so that people can find us, and then we move."},
-		{"key": "el_bread", "who": [10], "text": "I've a sister in Ember Reach who keeps saying she'll visit. She only wants to know where."},
+		{"key": "el_sister", "who": [16], "text": "I've a sister in Ember Reach who keeps saying she'll visit. She only wants to know where."},
 		{"key": "el_book", "who": [1], "text": "We did have a harbourmaster, but he would keep writing down where we were."},
-		{"key": "el_west", "who": [1, 10], "text": "Don't ask me which way's west. It was over there at breakfast."}],
+		{"key": "el_west", "who": [1, 16], "text": "Don't ask me which way's west. It was over there at breakfast."}],
 }
 
 

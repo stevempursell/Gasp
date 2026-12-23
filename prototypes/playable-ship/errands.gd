@@ -23,7 +23,7 @@ const ERRANDS: Array[Dictionary] = [
 		"there": ["They held every piece up to the light and couldn't find a crack.", "Some of it's cracked, so they've paid you for the rest.",
 			"They tipped it out and it was mostly splinters. They've paid you half."]},
 	{"key": "ride", "at": "cinder", "stall": "cinder_market", "to": ["ember"], "from": "Somebody in Cinder", "short": "your passenger",
-		"title": "A ride home", "do": "Take somebody home", "cargo": "passenger", "pay": 140, "spoils": "no_air", "rides": [1, 10],
+		"title": "A ride home", "do": "Take somebody home", "cargo": "passenger", "pay": 140, "spoils": "no_air", "rides": [1, 15],
 		"asks": ["\"I ran out of heat eleven years ago and I've been meaning to go home ever since. I'd be breathing your oxygen, though, so is there enough for two?\"",
 			"\"You got the last one home, so now I want to go too. Have you got enough oxygen for both of us?\""],
 		"is_now": ["Your passenger's breathing your oxygen too.", "Your passenger's had to go without air for a bit.", "Your passenger's gone a funny colour."],

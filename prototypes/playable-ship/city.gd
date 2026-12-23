@@ -274,8 +274,9 @@ static func do_word(s: Dictionary, sky_open: bool) -> String:
 ## Where the people with something to say stand (docs/story/characters.md): the painted person, and how far along the pier.
 const STANDS: Dictionary[String, Array] = {"marlow": [0, 361.0], "greta": [12, 591.0], "elias": [2, 847.0], "pell": [14, 1018.0],
 	"sen": [6, 1104.0], "odile": [3, 1375.0]}
-## Painted once for the street, but they live somewhere else: Bess and Tam on their raft, and Josie up in the Watchtower.
-const ELSEWHERE: Array[int] = [4, 9, 11]
+## Painted, but not out in this street. 4 and 11 look like Bess and Tam, who live on their raft, so they're not out in any. The others live in
+## the other cities (passers.gd).
+const ELSEWHERE: Array[int] = [4, 11, 9, 15, 16, 17]
 ## Where Greta waits at the bottom of your gangway, until you've made your first flight.
 const GANGWAY := 190.0
 var greta_waits: bool = false
@@ -311,7 +312,7 @@ func _ready() -> void:
 		_shaft = load("res://pictures/city/shaft.png")
 	if ResourceLoader.exists("res://pictures/city/upper.png"):
 		_upper = load("res://pictures/city/upper.png")
-	for i: int in 15:
+	for i: int in 18:
 		var path: String = "res://pictures/city/person_%d.png" % i
 		if ResourceLoader.exists(path):
 			_people.append(load(path))
@@ -376,7 +377,14 @@ func _ready() -> void:
 	_bubble.modulate = Color(1, 1, 1, 0.14)
 	_bubble.position = air.get_center()
 	add_child(_bubble)
-	modulate = town["tint"]
+	if painted():
+		modulate = town["tint"]
+	else:
+		# A borrowed painting's wash is only for the buildings. The people keep their own colours.
+		var wash: Color = town["tint"]
+		_behind.modulate = wash
+		if _alive != null:
+			_alive.set_shader_parameter("wash", Vector3(wash.r, wash.g, wash.b))
 	_people_out()
 	visible = false
 

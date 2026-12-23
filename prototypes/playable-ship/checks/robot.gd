@@ -10992,7 +10992,7 @@ func _passers_check() -> void:
 		var named: bool = false
 		for who: String in City.STANDS:
 			named = named or int(City.STANDS[who][0]) in Passers.OUT[key]
-		for who: int in City.ELSEWHERE:
+		for who: int in [4, 11]:
 			named = named or who in Passers.OUT[key]
 		say(not named and game._piers[key]._folk.size() == Passers.OUT[key].size(), "the street at %s has its own people out, and nobody with a name from home" % key)
 	await _tie_up("cinder")

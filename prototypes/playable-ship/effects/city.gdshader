@@ -8,6 +8,8 @@ uniform float now = 0.0;
 // How full the flue tanks are, and how hard they're being drawn on.
 uniform float level = 0.8;
 uniform float drawing = 0.0;
+// The colour washed over it when another city borrows it.
+uniform vec3 wash = vec3(1.0);
 // The size of the painting in its own pixels. Everything below is measured in those.
 const vec2 PAGE = vec2(4096.0, 2286.0);
 const vec4 TANK_A = vec4(1743.0, 1261.0, 1851.0, 1431.0);
@@ -135,5 +137,5 @@ void fragment() {
 	c = tank(TANK_A, px, c, 0.0);
 	c = tank(TANK_B, px, c, 1.7);
 	// COLOR already has the painting in it, so this takes its place.
-	COLOR = c;
+	COLOR = vec4(c.rgb * wash, c.a);
 }
