@@ -11572,6 +11572,10 @@ func _demo_gloom() -> void:
 	place.call(-40.0, 0.0)
 	await wait(0.6)
 	await shot("no-lamp")
+	await _down_from_wheel()
+	await wait(1.5)
+	await shot("on-foot")
+	await _to_wheel()
 	f.jobs["h_lamp"] = Jobs.DONE
 	place.call(-30.0, 0.0)
 	await wait(2.5)

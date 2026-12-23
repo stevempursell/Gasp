@@ -4010,6 +4010,8 @@ func _chapter_step() -> String:
 
 const Glooms := preload("res://glooms.gd")
 var _gloom: ColorRect = null
+## How much you can see round yourself in the dark: enough to walk by, and none while you steer.
+var _by_hand: float = 0.0
 
 
 func _has_lamp() -> bool:
@@ -4022,6 +4024,7 @@ func _step_glooms(dt: float) -> void:
 	ship.great_lamp = _has_lamp()
 	# It burns low until it's wanted.
 	ship.lamp_burns = move_toward(ship.lamp_burns, clampf(deep * 1.5, 0.12, 1.0) if ship.great_lamp else 0.0, dt * 0.8)
+	_by_hand = move_toward(_by_hand, 0.0 if at_wheel else 1.0, dt * 1.5)
 	_draw_glooms()
 	if not World.open or at_city:
 		return
@@ -4079,6 +4082,8 @@ func _draw_glooms() -> void:
 	mat.set_shader_parameter("zoom", scale_now)
 	mat.set_shader_parameter("lean", flight.lean)
 	mat.set_shader_parameter("ship", _screen(Vector2(0.0, 0.0)))
+	mat.set_shader_parameter("you", _screen(player.global_position))
+	mat.set_shader_parameter("by_hand", _by_hand)
 	mat.set_shader_parameter("lamp", _screen(ship.lamp_glass()))
 	mat.set_shader_parameter("lit", ship.lamp_burns if ship.great_lamp else 0.0)
 
