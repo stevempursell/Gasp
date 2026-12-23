@@ -11532,6 +11532,19 @@ func _gloom_check() -> void:
 	there.call(-20.0)
 	await wait(1.0)
 	say(game._gloom != null and game._gloom.visible and not game.ship.great_lamp and _lost_in_the_dark() == 0, "in you go, and there's nothing to be seen")
+	say(game.mate.dark < 0.01, "the robot's lamp is out while you steer")
+	await _down_from_wheel()
+	await wait(1.5)
+	say(game.mate.dark > 0.9 and game.mate.position.distance_to(game.player.position) < 110.0, "on your feet, he comes in close and lights you up")
+	var far: Vector2 = game.player.position + Vector2(400.0, 0.0)
+	game.mate.show_at = far
+	game.mate._wait = 0.0
+	game.mate._process(0.016)
+	say(not game.mate.showing, "he won't leave you in the dark for something across the ship")
+	game.mate.show_at = game.player.position + Vector2(120.0, 0.0)
+	game.mate._process(1.0)
+	say(game.mate.showing, "but he'll show you what's broken once you're near it")
+	await _to_wheel()
 	f.jobs["h_lamp"] = Jobs.DONE
 	there.call(-24.0)
 	await wait(2.0)
@@ -11575,6 +11588,9 @@ func _demo_gloom() -> void:
 	await _down_from_wheel()
 	await wait(1.5)
 	await shot("on-foot")
+	await run_to(150.0, 8.0)
+	await wait(1.0)
+	await shot("lit-by-the-robot")
 	await _to_wheel()
 	f.jobs["h_lamp"] = Jobs.DONE
 	place.call(-30.0, 0.0)

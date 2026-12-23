@@ -1,12 +1,14 @@
 extends Node2D
 ## P4.RR.0T, the little robot aboard your ship. He floats behind your shoulder and never leaves her: when you step off he
 ## waits by the bow. He says what matters in a bubble the HUD draws beside him (hud.gd), and if something's broken he goes
-## to it and shines his lamp on it until it's mended. main.gd tells him where you are and what's broken.
+## to it and shines his lamp on it until it's mended. In a black cloud he keeps close and lights your way. main.gd tells him where you are and what's broken.
 
 ## How wide it's drawn, in the ship's own measurements.
 const WIDE := 30.0
 const LAMP := Color("8ff0e4")
 const ALARM := Color("ffa13d")
+## In the dark he won't go further from you than this to show you something: his is the only light you have.
+const STAYS := 220.0
 
 ## Where you are, which way you face, and whether there's a low ceiling over you.
 var you: Vector2 = Vector2.ZERO
@@ -18,6 +20,8 @@ var show_at: Vector2 = Vector2.INF
 var look: float = 0.0
 ## The HUD's bubble is up, so it's talking.
 var talking: bool = false
+## How dark it is round you while you're on your feet, 0 to 1: he keeps close and shines his lamp on you.
+var dark: float = 0.0
 var sounds: Node
 
 var showing: bool = false        # It's with the thing now, not with you.
@@ -79,7 +83,7 @@ func speak(mood: String, quiet: bool = false) -> void:
 
 
 func _by_you() -> Vector2:
-	return you + Vector2(-facing * 58.0, -30.0 if low_ceiling else -56.0)
+	return you + Vector2(-facing * lerpf(58.0, 46.0, dark), -30.0 if low_ceiling else -56.0)
 
 
 func _process(dt: float) -> void:
@@ -89,7 +93,7 @@ func _process(dt: float) -> void:
 	if _blink < -0.13:
 		_blink = _rng.randf_range(1.8, 5.0)
 	# He goes over to whatever's broken and stays by it.
-	if show_at == Vector2.INF:
+	if show_at == Vector2.INF or (dark > 0.3 and you.distance_to(show_at) > STAYS):
 		showing = false
 		_wait = 0.8
 	else:
@@ -149,12 +153,19 @@ func _draw_light() -> void:
 		var wide: float = WIDE * (1.5 if now == "alarm" else 0.95)
 		_light.draw_texture_rect(_glow, Rect2(_eye() - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), false, Color(ALARM if now == "alarm" else LAMP, 0.32 + 0.25 * pulse))
 	if not showing or show_at == Vector2.INF:
+		if dark > 0.01:
+			_shine(to_local(you + Vector2(facing * 14.0, 4.0)), dark * 0.38, 30.0)
 		return
 	var there: Vector2 = to_local(show_at)
 	if there.length() > 130.0:
 		return
 	var on: float = clampf((130.0 - there.length()) / 50.0, 0.0, 1.0) * (0.85 + 0.15 * sin(_t * 5.0))
+	_shine(there, on, 22.0)
+
+
+## His lamp's beam from his eye to somewhere, and the pool of light where it lands.
+func _shine(there: Vector2, on: float, wide: float) -> void:
 	var across: Vector2 = (there - _eye()).normalized().orthogonal()
-	_light.draw_polygon(PackedVector2Array([_eye() + across * 2.5, there + across * 22.0, there - across * 22.0, _eye() - across * 2.5]),
+	_light.draw_polygon(PackedVector2Array([_eye() + across * 2.5, there + across * wide, there - across * wide, _eye() - across * 2.5]),
 		PackedColorArray([Color(LAMP, 0.75 * on), Color(LAMP, 0.18 * on), Color(LAMP, 0.18 * on), Color(LAMP, 0.75 * on)]))
 	_light.draw_texture_rect(_glow, Rect2(there - Vector2.ONE * 48.0, Vector2.ONE * 96.0), false, Color(LAMP, 0.85 * on))

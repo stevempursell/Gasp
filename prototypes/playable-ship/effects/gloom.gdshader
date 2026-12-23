@@ -13,8 +13,9 @@ uniform float lean = 0.0;
 uniform vec2 ship = vec2(640.0, 400.0);
 uniform vec2 lamp = vec2(900.0, 400.0);
 uniform float lit = 0.0;
-// You, when you are on your feet: a few steps of the deck show round you.
+// You, when you are on your feet, and the little robot, who shines his lamp on you so that a few steps of the deck show.
 uniform vec2 you = vec2(640.0, 400.0);
+uniform vec2 bot = vec2(640.0, 340.0);
 uniform float by_hand = 0.0;
 
 void fragment() {
@@ -50,7 +51,7 @@ void fragment() {
 	float across = abs(off.y) / max(off.x + 60.0, 1.0);
 	float beam = off.x > -60.0 ? smoothstep(0.50, 0.16, across) * smoothstep(1900.0, 350.0, away) : 0.0;
 	float glow = smoothstep(620.0, 60.0, away) * 0.9;
-	float steps = by_hand * smoothstep(150.0, 25.0, length(at - you) / zoom) * 0.72;
+	float steps = by_hand * max(smoothstep(150.0, 25.0, length(at - you) / zoom) * smoothstep(420.0, 240.0, length(bot - you) / zoom), smoothstep(110.0, 15.0, length(at - bot) / zoom)) * 0.82;
 	float light = max(steps, max(own * mix(mix(0.20, 0.04, drift), 0.74, lit), lit * max(beam, glow) * (0.93 + 0.07 * swirl)));
 	float shade = strokes(clamp(swirl * 1.25 - 0.1, 0.0, 1.0), 4.0, 3.0);
 	vec3 colour = mix(vec3(0.016, 0.014, 0.034), vec3(0.13, 0.105, 0.20), shade * (1.0 - 0.55 * dark));
@@ -59,5 +60,9 @@ void fragment() {
 	float hide = dark * 0.985 * (1.0 - 0.93 * light);
 	float haze = warm * (0.10 + 0.20 * shade);
 	float all = hide + haze * (1.0 - hide);
-	COLOR = vec4(mix(colour, vec3(1.0, 0.76, 0.42), haze * (1.0 - hide) / max(all, 0.001)), all);
+	vec3 seen = mix(colour, vec3(1.0, 0.76, 0.42), haze * (1.0 - hide) / max(all, 0.001));
+	// His lamp is a pale green-blue, and the cloud round you takes a little of it.
+	float cool = steps * dark * (0.07 + 0.08 * shade) * (1.0 - lit * 0.6);
+	float whole = cool + all * (1.0 - cool);
+	COLOR = vec4(mix(seen, vec3(0.56, 0.94, 0.89), cool / max(whole, 0.001)), whole);
 }
