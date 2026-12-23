@@ -1,10 +1,12 @@
 # Playtest builds
 
-One entry per build that goes to playtesters. The newest is at the top. The version is shown on the title screen
+One entry per numbered build. The newest is at the top. The version is shown on the title screen
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.11, 2026-12-23: Highstair's troubles, and four black clouds
+
+A voyage saved in an earlier version still loads.
 
 - **A new chapter of the story, in Highstair.** There's a page missing from your parents' notebook, and your uncle Fig thinks he knows where it
   went. Highstair has troubles of its own when you get there, and you'll have to see to those first.

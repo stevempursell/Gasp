@@ -7,13 +7,13 @@ The PM owns this file and the release log at the bottom.
 Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.0.1.
 
 - Plain `MAJOR.MINOR.PATCH`.
-- **Every build that goes to playtesters gets the next number and a `v` tag** (`v0.0.1`, `v0.0.2`). The last
-  number goes up by one each time.
+- **Every build that goes to playtesters or into Steve's playable copy gets the next number and a `v` tag** (`v0.0.1`, `v0.0.2`).
+  The last number goes up by one each time. The playable copy was added on 2026-12-23, so itch may skip some numbers.
 - The middle number is for store builds (the Steam demo, Early Access updates). The first is for 1.0.
 - The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
 - `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
 - `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
-- The current version is **0.0.10**, the build where Cinder gets its own painting and the new cities are the right size for the people in them.
+- The current version is **0.0.11**, the build with the Highstair chapter, the great lamp and the black clouds.
 
 ## Where builds go
 
