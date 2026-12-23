@@ -53,9 +53,9 @@ static func errand(key: String) -> Dictionary:
 	return {}
 
 
-## Where it's for. Elsewhere's changes each time the city moves.
-static func bound_for(e: Dictionary, wander: Dictionary) -> String:
-	var to: Array = e["to"]
+## Where it's for. Elsewhere's changes each time the city moves. "shut" is any street you couldn't get to.
+static func bound_for(e: Dictionary, wander: Dictionary, shut: Array = []) -> String:
+	var to: Array = (e["to"] as Array).filter(func(p: String) -> bool: return not p in shut)
 	return to[0] if to.size() == 1 else to[posmod(hash(str(wander.get("at", []))), to.size())]
 
 

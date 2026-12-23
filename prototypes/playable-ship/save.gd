@@ -106,6 +106,8 @@ static func pack(game: Node) -> Dictionary:
 	flight["fullest"] = f.fullest
 	flight["soup"] = f.soup
 	flight["kept"] = f.kept.duplicate()
+	flight["chapter"] = f.chapter.duplicate()
+	flight["joints"] = f.joints.duplicate()
 	flight["band_reached"] = f.band_reached
 	flight["sinker"] = f.sinker
 	flight["dust"] = f.dust
@@ -251,6 +253,12 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 	f.fullest = float(flight.get("fullest", 0.0))
 	f.soup = float(flight.get("soup", 1.0))
 	f.kept = (flight.get("kept", {}) as Dictionary).duplicate()
+	f.chapter.clear()
+	for k: Variant in flight.get("chapter", {}):
+		f.chapter[String(k)] = int(flight["chapter"][k])
+	f.joints.clear()
+	for n: Variant in flight.get("joints", []):
+		f.joints.append(int(n))
 	f.band_reached = int(flight.get("band_reached", 0))
 	f.sinker = float(flight.get("sinker", 0.0))
 	f.dust = float(flight.get("dust", 0.0))

@@ -36,7 +36,7 @@ const LINES: Dictionary[String, Array] = {
 		{"key": "hl_crate", "who": [7], "text": "I carry glass all day long, and everybody I pass tells me to be careful."},
 		{"key": "hl_lamp", "who": [8], "text": "It's dark enough down here to keep me busy. My cousin does Sun Street, and he hasn't needed to light a lamp in years."},
 		{"key": "hl_sun", "who": [13], "text": "My gran says the sun's up there all the time. I've seen it twice!"},
-		{"key": "hl_hoist", "who": [15, 7], "text": "That hoist will lift a ship three times the size of yours. I wouldn't look at the chain, though."}],
+		{"key": "hl_hoist", "if": "hoist", "who": [15, 7], "text": "That hoist will lift a ship three times the size of yours. I wouldn't look at the chain, though."}],
 	"high_mid": [
 		{"key": "hm_pot", "who": [16], "text": "I'm not telling you what's in the pot. You'd only want some."},
 		{"key": "hm_broken", "if": "broken", "text": "I heard you coming in, and something's rattling on that ship. The mender's just along there."},

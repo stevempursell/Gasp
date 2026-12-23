@@ -7,6 +7,7 @@ const Flight := preload("res://flight.gd")
 const World := preload("res://world.gd")
 const OpenSky := preload("res://open_sky.gd")
 const Errands := preload("res://errands.gd")
+const Chapters := preload("res://chapters.gd")
 
 ## Each job: who asks, what they say, what you hand over ("heat" comes out of the tank, "air" out of the oxygen tank,
 ## the rest out of the stores), a logbook page you must have found if it needs one, and what they give you.
@@ -124,6 +125,10 @@ static func missing(f: Flight, key: String) -> String:
 	if j.has("patches") and f.patched < int(j["patches"]):
 		var left: int = int(j["patches"]) - f.patched
 		return "%s fitted to the keel at %s" % ["a repair part" if left == 1 else "%d repair parts" % left, World.raft_name(String(j["raft"]))]
+	if Chapters.JOBS.has(key):
+		if int(f.chapter.get(key, 0)) >= Chapters.JOBS[key]["steps"].size():
+			return ""
+		return "the page from Highstair" if Chapters.JOBS[key].get("board", false) else "a bit more doing in Highstair"
 	if j.has("city"):
 		return "" if pier == String(j["city"]) else "the %s to get to %s" % [j["carry"], Errands.street(String(j["city"]))]
 	if j.has("carry") and beside != String(j["raft"]):
@@ -336,6 +341,8 @@ static func line(f: Flight) -> String:
 static func _due(f: Flight, s: Dictionary) -> bool:
 	var key: String = s["key"]
 	var built: bool = World.mark == 4
+	if s.has("town") or s.has("before") and state(f, String(s["before"])) != NEW:
+		return false
 	if state(f, key) != NEW or World.mark < int(s.get("mark", 0)) or s.has("plans") and built:
 		return false
 	if s.has("story_after") and state(f, String(s["story_after"])) != DONE:
@@ -356,7 +363,10 @@ static func board_behind(f: Flight) -> bool:
 
 ## How near the moons are to lining up, from 0 to 1, by how far into the story you are.
 static func moons_near(f: Flight) -> float:
-	var done: int = OpenSky.STORY_STEPS.filter(func(k: String) -> bool: return state(f, k) == DONE).size()
+	# A voyage that went past a step before it was written counts it as done.
+	var done: int = OpenSky.STORY_STEPS.filter(func(k: String) -> bool:
+		var before: String = String(OpenSky.story(k).get("before", ""))
+		return state(f, k) == DONE or before != "" and state(f, before) != NEW).size()
 	return float(done) / float(OpenSky.STORY_STEPS.size() + 1)
 
 

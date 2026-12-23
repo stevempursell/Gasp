@@ -115,6 +115,16 @@ street. They come round again. The jobs, words and pay are development's first g
 - **Cinder:** somebody who wants to go home to Ember Reach. They wait below deck, breathe your oxygen and talk on the way. Cinder can't refill your oxygen.
 - **Elsewhere:** a parcel for a neighbour who's moved to Highstair, Cinder or Ember Reach. It puts the place on your chart if you hadn't heard of it.
 
+**Chapters (Steve, 2026-12-22).** The story goes city by city. You help the people there first, then somebody trusts you with a page your mum left, and
+each city gives your ship something new that opens places you've already flown past. The outline Steve said yes to: Highstair (a great lamp, for
+dark places in the storm), Cinder (the sinking weight, earned there and not bought), Elsewhere (a sail for the fast winds, and racing Vender to
+the last page), then going down. Story missions after chapter one don't wait for ordinary jobs. Ideas for later: calls for help on the way, and
+people you've helped living aboard.
+- **Highstair's missions are built (2026-12-22):** the furnace, the hoist, the cloud counter's glasses and the page. They're in `chapters.gd`, and the words
+  are development's, so they're open to change. Its trouble is there from the start, so you can help before the story sends you. Voyages that
+  had already taken "Calling home" find everything working. Check "highstair", pictures "highstairs".
+- **Still to do for Highstair:** the lamp and the dark places. **Then:** Cinder and Elsewhere.
+
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,
 `tools/cut_highstair.py` cuts them, and `STREETS` in `city.gd` says where the stalls, lights and sparks are. Pictures "highstair".

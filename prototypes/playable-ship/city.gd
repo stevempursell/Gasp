@@ -427,6 +427,14 @@ func passer(x: float, near: float) -> Dictionary:
 	return best
 
 
+## Somebody out in this street, by their number, or {}.
+func person(who: int) -> Dictionary:
+	for f: Dictionary in _folk:
+		if int(f["who"]) == who and not f.has("stands"):
+			return f
+	return {}
+
+
 ## They stop where they are and look at you.
 func stop_passer(f: Dictionary, seconds: float, x: float) -> void:
 	f["v"] = 0.0
@@ -450,6 +458,15 @@ func _process(dt: float) -> void:
 	for f: Dictionary in _folk:
 		if f.has("stands"):
 			f["x"] = where(f["stands"])
+			continue
+		if int(f["who"]) == int(waiting.get("who", -1)):
+			f["home"] = float(waiting["x"])
+			var way: float = float(waiting["x"]) - float(f["x"])
+			f["v"] = signf(way) * 44.0 if absf(way) > 3.0 else 0.0
+			f["wait"] = 0.5
+			if float(f["v"]) != 0.0:
+				f["face"] = signf(way)
+				f["x"] = float(f["x"]) + float(f["v"]) * dt
 			continue
 		f["wait"] = float(f["wait"]) - dt
 		if float(f["wait"]) <= 0.0:
@@ -534,7 +551,10 @@ func _step_street(dt: float) -> void:
 			_weld = _rng.randf_range(2.5, 6.0)
 		if _weld < 0.0 and _rng.randf() < dt * 26.0:
 			_throw_sparks(here["weld"], 2, true)
-	if here.has("embers") and _rng.randf() < dt * (1.5 if steady else 4.0):
+	for at: Vector2 in spits:
+		if _rng.randf() < dt * (3.0 if steady else 9.0):
+			_throw_sparks(at, 3, true)
+	if here.has("embers") and not cold and _rng.randf() < dt * (1.5 if steady else 4.0):
 		var from: Rect2 = here["embers"]
 		_sparks.append({"at": from.position + from.size * Vector2(_rng.randf(), _rng.randf()), "v": Vector2(_rng.randf_range(-12.0, 12.0), _rng.randf_range(-46.0, -18.0)),
 			"age": 0.0, "life": _rng.randf_range(0.8, 1.8), "hot": true, "float": true})
@@ -589,6 +609,39 @@ func set_docked(on: bool) -> void:
 func _draw_town() -> void:
 	if _picture != null:
 		_town.draw_texture_rect(_picture, street()["rect"] if painted() else PICTURE, false)
+	if cold and painted():
+		_draw_cold()
+
+
+## Low Street's furnace has gone out, and the heat pump's tanks with it, so they're dark.
+var cold: bool = false:
+	set(on):
+		if on != cold:
+			cold = on
+			if _town != null:
+				_town.queue_redraw()
+## In the painting's own measure, like STREETS: the furnace's mouth, and the glass of the two tanks.
+const COLD_FIRE := Vector2(451.0, -90.0)
+const COLD_TANKS: Array[Rect2] = [Rect2(774, -146, 72, 108), Rect2(863, -146, 72, 108)]
+## Whoever's waiting to talk to you, by their number, and where. They stop walking about, and there's a diamond over their head.
+var waiting: Dictionary = {}
+## Where the big rail's joints are spitting sparks, from this pier's end.
+var spits: Array[Vector2] = []
+var _diamond: Texture2D = preload("res://pictures/hud/diamond.png")
+
+
+func _draw_cold() -> void:
+	var k: float = STREETS[pier]["size"]
+	var dark: Color = Color(0.10, 0.085, 0.10)
+	var mid: Vector2 = COLD_FIRE * k
+	for i: int in 24:
+		var a: Vector2 = Vector2.from_angle(TAU * float(i) / 24.0) * k
+		var b: Vector2 = Vector2.from_angle(TAU * float(i + 1) / 24.0) * k
+		_town.draw_colored_polygon(PackedVector2Array([mid, mid + a * 52.0, mid + b * 52.0]), Color(dark, 0.94))
+		_town.draw_polygon(PackedVector2Array([mid + a * 52.0, mid + a * 105.0, mid + b * 105.0, mid + b * 52.0]),
+			PackedColorArray([Color(dark, 0.7), Color(dark, 0.0), Color(dark, 0.0), Color(dark, 0.7)]))
+	for r: Rect2 in COLD_TANKS:
+		_town.draw_rect(Rect2(r.position * k, r.size * k), Color(dark, 0.84))
 
 
 ## The Flue carries on down out of sight: the same painted length of shaft, again and again, darker each time.
@@ -700,6 +753,9 @@ func _draw_people() -> void:
 		var at: Vector2 = Vector2(float(f["x"]), bob)
 		draw_set_transform(at, step * 0.045, Vector2(float(f["face"]), 1.0))
 		draw_texture_rect(tex, Rect2(-size.x * 0.5, -size.y, size.x, size.y), false)
+		if int(f["who"]) == int(waiting.get("who", -1)) and not waiting.get("busy", false):
+			draw_set_transform(Vector2(float(f["x"]), -size.y - 14.0 + sin(_t * 2.6) * 2.5), 0.0, Vector2.ONE)
+			draw_texture_rect(_diamond, Rect2(-9.0, -9.0, 18.0, 18.0), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -742,10 +798,17 @@ func _light(at: Vector2, r: float, colour: Color) -> void:
 func _draw_street_lights() -> void:
 	var here: Dictionary = street()
 	var lights: Array = here["lights"]
-	for i: int in lights.size():
+	# The first three are the tanks and the furnace.
+	for i: int in range(3 if cold else 0, lights.size()):
 		var waver: float = 1.0 if steady else 0.9 + 0.07 * sin(_t * 2.3 + float(i) * 2.0) + 0.05 * sin(_t * 7.1 + float(i))
 		var colour: Color = lights[i][2]
 		_light(lights[i][0], lights[i][1], Color(colour, colour.a * waver))
+	for i: int in spits.size():
+		# Bright enough to spot from the ship, and each to its own beat.
+		var spit: float = 0.6 if steady else 0.35 + 0.65 * absf(sin(_t * 31.0 + float(i) * 2.0) * sin(_t * 5.3 + float(i)))
+		_light(spits[i], 120.0, Color(1.0, 0.6, 0.25, 0.6 * spit))
+		_light(spits[i], 46.0, Color(0.65, 0.85, 1.0, 0.95 * spit))
+		_light(spits[i], 14.0, Color(1.0, 1.0, 1.0, spit))
 	if here.has("weld") and _weld < 0.0:
 		var burn: float = 0.6 if steady else 0.45 + 0.55 * absf(sin(_t * 37.0) * sin(_t * 23.0))
 		_light(here["weld"], 46.0, Color(0.6, 0.8, 1.0, 0.75 * burn))

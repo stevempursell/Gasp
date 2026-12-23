@@ -6895,6 +6895,9 @@ func _in_the_fire() -> void:
 	f.height = T.EMPTY_HEIGHT + 3.0
 	f.x = 1000.0
 	game.at_city = false
+	# Highstair as it is once its chapter's done. The check "highstair" plays the chapter itself.
+	for key: String in ["h_furnace", "h_hoist", "h_glasses"]:
+		f.jobs[key] = Jobs.DONE
 
 
 ## The dark under the fire: only a sinking weight takes her there, and winding it in always brings her back.
@@ -10285,6 +10288,11 @@ func _story_check() -> void:
 	say(await _fly_home(), "home again")
 
 	# Nine: your gran, on Josie's long set from high over the weather.
+	# Chapter two comes in between, and the check "highstair" plays it.
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("page_high") and not World.board.has("call_home"), "the page at Highstair comes before calling home (%s)" % [World.board])
+	for key: String in ["h_furnace", "h_hoist", "h_glasses", "page_high"]:
+		f.jobs[key] = Jobs.DONE
 	clip("Mission 9, Calling home")
 	began = _time
 	f.standing += 1
@@ -10643,7 +10651,7 @@ func _trips_check() -> void:
 	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
 	f.jobs["first_room"] = Jobs.DONE
 	# The story's missions (check "story") are done already, so they don't come up on the board here.
-	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook"]:
+	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "call_home", "getting_ready"]:
 		f.jobs[key] = Jobs.DONE
 	f.standing = 4
 	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
@@ -11242,3 +11250,230 @@ func _demo_ride() -> void:
 	await _tie_up("ember")
 	await wait(2.6)
 	await shot("home")
+
+
+## Walks up to whoever's waiting to talk, and hears them out.
+func _hear_chapter() -> String:
+	await _down_from_wheel()
+	var c: Node = game._city
+	await until(func() -> bool: return c.waiting.has("x") and absf(float(c.person(int(c.waiting["who"])).get("x", INF)) - float(c.waiting["x"])) < 5.0, 30.0)
+	if not c.waiting.has("x"):
+		return ""
+	await run_to(c.position.x + float(c.waiting["x"]) + 34.0, 30.0)
+	await until(func() -> bool: return game.hud.passer != "", 4.0)
+	await wait(0.6)
+	var heard: String = game.hud.passer
+	await shot("talk")
+	for i: int in 12:
+		if game._chapter_lines.is_empty() and game.hud.passer == "":
+			break
+		await tap("next")
+		await wait(0.5)
+		if game.hud.passer != "" and not heard.ends_with(game.hud.passer):
+			heard += " / " + game.hud.passer
+	return heard
+
+
+## Flies her bow up beside a height at Highstair with the wheel, and lets go.
+func _hover_at(height: float) -> bool:
+	const World := preload("res://world.gd")
+	var f: Flight = game.flight
+	if not game.at_wheel:
+		await _to_wheel()
+	var x: float = World.pier_at("high_low").x - (Ship.DECK_RIGHT + 70.0) / T.UNIT
+	var t: float = 0.0
+	while t < 90.0:
+		steer_to(height, clampf((x - f.x) * 0.05, -0.6, 0.6))
+		if absf(f.height - height) < 1.6 and absf(f.climb_speed) < 0.5 and absf(f.x - x) < 2.5 and absf(f.speed) < 0.4:
+			break
+		await wait(0.1)
+		t += 0.1
+	let_go()
+	await put_down()
+	return t < 90.0
+
+
+## Chapter two: Highstair's furnace, its hoist and the cloud counter's glasses, and the page your mum left up there.
+func _highstair_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Chapters := preload("res://chapters.gd")
+	const Passers := preload("res://passers.gd")
+	const People := preload("res://people.gd")
+	const Save := preload("res://save.gd")
+	var ok: String = ""
+	for key: String in Chapters.JOBS:
+		if preload("res://open_sky.gd").story(key).is_empty():
+			ok += " no-job:" + key
+		for s: Dictionary in Chapters.JOBS[key]["steps"]:
+			if s["kind"] == "talk" and not int(s["who"]) in Passers.OUT[s["pier"]]:
+				ok += " nobody:" + key
+			for l: String in s.get("lines", []):
+				if l.length() > 140:
+					ok += " long:" + l.left(20)
+	say(ok == "", "every step has somebody there to talk to%s" % ok)
+	await _in_the_fire()
+	var f: Flight = game.flight
+	for key: String in ["h_furnace", "h_hoist", "h_glasses"]:
+		f.jobs.erase(key)
+	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook"]:
+		f.jobs[key] = Jobs.DONE
+	for k: String in People.TALKS:
+		if not k in ["fig_stairs", "josie_page"]:
+			game._told["talk_" + k] = true
+	f.standing = 11
+	f.money = 200
+	World.heard.clear()
+	game.talks_in_checks = true
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("page_high") and not World.board.has("call_home") and not World.board.any(func(k: String) -> bool: return k.begins_with("h_")), "Josie's put the page on the board, and calling home waits (%s)" % [World.board])
+	say(not Jobs.missing(f, "h_furnace") == "" and Jobs.moons_near(f) < 1.0, "Highstair's trouble hasn't been seen to")
+	Jobs.take(f, "page_high")
+	# Fig knows what the note means.
+	f.x = -300.0
+	f.height = 60.0
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "fig_stairs", 5.0)
+	say(game.hud.dialogue.get("key", "") == "fig_stairs", "Fig knows where the top of the stairs is")
+	await shot("fig")
+	say(World.heard.has("highstair") and World.target == Cities.target_of("highstair"), "and the beacon's on Highstair")
+	for i: int in 6:
+		await tap("next")
+		await wait(0.3)
+	say(game._sky_objective().contains("bottom street") or game._sky_objective().contains("Highstair"), "to do: " + game._sky_objective())
+
+	# Up top there's nobody to catch your line.
+	await _down_from_wheel()
+	_off_pier("high_top")
+	await wait(0.5)
+	say(not game.hands.city_close, "with the hoist stuck you can't tie up at Sun Street")
+	game.zoom_fixed = 0.3
+	_off_pier("high_low")
+	await wait(1.0)
+	await shot("cold-far")
+	game.zoom_fixed = 0.0
+	await _tie_up("high_low")
+	say(game._piers["high_low"].cold and not game.hands.hoist_up, "the furnace is out and the hoist won't move")
+	await _use_stall("high_low_fill")
+	say(f.money == 200, "the heat pump's cold")
+	f.tank = 20.0
+	var heard: String = await _hear_chapter()
+	say(heard.contains("furnace went out") and heard.contains("forty heat"), "told about the furnace (%s)" % heard)
+	say(game._sky_objective().contains("forty heat"), "to do: " + game._sky_objective())
+	await run_to(game._city.position.x + 700.0, 20.0)
+	await run_to(game._city.position.x + 414.0, 20.0)
+	await until(func() -> bool: return game.hud.passer.contains("haven't got that much"), 12.0)
+	say(game.hud.passer.contains("haven't got that much") and f.tank >= 19.0, "with too little heat they say so, and take none")
+	await run_to(100.0, 40.0)
+	# Out for the heat, and back.
+	await _to_wheel()
+	tap("grab")
+	await wait(1.0)
+	f.tank = 52.0
+	await _tie_up("high_low")
+	var purse: int = f.money
+	heard = await _hear_chapter()
+	say(heard.contains("There she goes") and f.tank < 13.0 and f.money == purse + 60, "the furnace is lit, and they've paid you (%.0f heat left, %d)" % [f.tank, f.money - purse])
+	say(not game._piers["high_low"].cold, "and it's burning again")
+	await wait(0.5)
+	await shot("lit")
+	var parts: int = f.stores.count["part"]
+	heard = await _hear_chapter()
+	say(heard.contains("Three joints") and f.stores.count["part"] == parts + 3, "the porter's given you three parts for the rail (%s)" % heard)
+	say(game._piers["high_low"].spits.size() == 3 and not game.hands.hoist_up, "three joints are spitting")
+	await _use_stall("high_low_fill")
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	tap("grab")
+	await wait(1.0)
+
+	# The joints, flown.
+	for i: int in Chapters.JOINTS.size():
+		var began: float = _time
+		var there: bool = await _hover_at(Chapters.JOINTS[i])
+		say(there, "held her beside the rail at %.0f (%.1f up, %.0fs, %.0f heat)" % [Chapters.JOINTS[i], f.height, _time - began, f.tank])
+		await get_to(Vector2(Ship.LINE_AT.x - 64.0, 0.0))
+		await _face(Ship.LINE_AT.x)
+		say(game._joint_near() == i and game.hands.mend_spot().has("outside"), "the joint's in reach of the bow (%s)" % game._joint_at(i))
+		await shot("joint-%d" % i)
+		say(game._sky_objective().contains("(%d to go)" % (3 - i)), "to do: " + game._sky_objective())
+		hold("mend", true)
+		await until(func() -> bool: return i in f.joints, 6.0)
+		hold("mend", false)
+		say(i in f.joints, "and it's mended")
+		if i == 0:
+			Save.unpack(game, JSON.parse_string(JSON.stringify(Save.pack(game))))
+			f = game.flight
+			await wait(0.4)
+			say(f.joints.size() == 1 and 0 in f.joints and int(f.chapter["h_hoist"]) == 1, "a save remembers which ones you've done")
+		f.parts.fill(Flight.State.FINE)
+		f.tank = maxf(f.tank, 30.0)
+	say(game._piers["high_low"].spits.is_empty() or game._joints_left().is_empty(), "no more sparks")
+	say(not game._hoist_works(), "the hoist waits until you've told the porter")
+	await _tie_up("high_low")
+	purse = f.money
+	heard = await _hear_chapter()
+	say(heard.contains("It's moving") and f.money == purse + 90 and game._hoist_works(), "the hoist's moving, and you're paid (%d)" % (f.money - purse))
+
+	# The glasses.
+	await _tie_up_top()
+	say(game._city.pier == "high_top", "up on Sun Street at last")
+	heard = await _hear_chapter()
+	say(heard.contains("sat on my glasses"), "the cloud counter needs new glasses (%s)" % heard)
+	await run_to(100.0, 40.0)
+	await _down_hoist(2)
+	f.stores.count["crystal"] = 0
+	heard = await _hear_chapter()
+	say(heard.contains("two amber crystals"), "lenses take two crystals (%s)" % heard)
+	f.stores.count["crystal"] = 2
+	await run_to(game._city.position.x + 800.0, 20.0)
+	heard = await _hear_chapter()
+	say(heard.contains("two lenses") and f.stores.count["crystal"] == 0, "and there they are")
+	await _down_hoist(1, "up")
+	say(game._city.pier == "high_mid", "one street up")
+	f.stores.count["scrap"] = 5
+	heard = await _hear_chapter()
+	say(heard.contains("mind their feet") and f.stores.count["scrap"] == 2, "Middle Street made the frames")
+	await _down_hoist(1, "up")
+	purse = f.money
+	heard = await _hear_chapter()
+	say(heard.contains("Four hundred and twelve") and f.money == purse + 70, "the cloud counter can see (%d)" % (f.money - purse))
+	say(heard.contains("under last year's clouds"), "and goes straight on to give you your mum's page (%s)" % heard)
+	say(Jobs.missing(f, "page_high") == "" and World.target == 0, "which goes home to Josie")
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	tap("grab")
+	await wait(1.0)
+	say(game._sky_objective().contains("Head home"), "to do: " + game._sky_objective())
+	await _tie_up("ember")
+	await _hand_in_story("page_high", 100)
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_page", 5.0)
+	say(game.hud.dialogue.get("key", "") == "josie_page", "Josie's pleased, and your gran's heard")
+	await shot("josie_page")
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("call_home"), "and now you can call home (%s)" % [World.board])
+	# A voyage that had already called home before this was written isn't sent back.
+	f.jobs.erase("page_high")
+	for key: String in ["h_furnace", "h_hoist", "h_glasses"]:
+		f.jobs.erase(key)
+	f.jobs["call_home"] = Jobs.DONE
+	World.board.clear()
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("page_high") and World.board.has("getting_ready") and game._hoist_works() and game._furnace_lit(), "an older voyage carries on from where it was")
+	game.talks_in_checks = false
+
+
+## Rides the hoist some streets, down unless you say up.
+func _down_hoist(streets: int, way: String = "down") -> void:
+	await run_to(100.0, 40.0)
+	await _to_wheel()
+	for i: int in streets:
+		await wait(0.5)
+		hold(way, true)
+		await wait(0.5)
+		hold(way, false)
+		await until(func() -> bool: return game.docked, 15.0)
+	await put_down()
+
+
+func _demo_highstairs() -> void:
+	await _highstair_check()

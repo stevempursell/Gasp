@@ -121,13 +121,23 @@ const STORY: Array[Dictionary] = [
 			"log": "Tender Wagtail. We're leaving her here and taking the Horizon on. The workings are in the bundle under the bench, wrapped up dry. A. and G."},
 		"salvage": [["parcel", -150.0], ["junk", -50.0], ["junk", 40.0]],
 		"thanks": "Josie had the bundle sent up the Watchtower stairs before you'd let go of it."},
+	# Chapter two, Highstair (chapters.gd). Its own three jobs are found by talking to people there, so they're never on a board ("town").
+	{"key": "h_furnace", "town": "highstair", "after": 99, "type": "chapter", "from": "The glassblower on Low Street", "short": "the glassblower", "title": "The furnace on Low Street", "pay": 60,
+		"ask": "The furnace on Low Street has gone out, and it won't catch again without forty heat.", "thanks": "Low Street's furnace is lit."},
+	{"key": "h_hoist", "town": "highstair", "after": 99, "type": "chapter", "from": "The porter on Low Street", "short": "the porter", "title": "The stuck hoist", "pay": 90,
+		"ask": "Three joints have jumped on the big rail up the side of Highstair, and they can only be reached from a ship.", "thanks": "Highstair's hoist is moving."},
+	{"key": "h_glasses", "town": "highstair", "after": 99, "type": "chapter", "from": "The cloud counter on Sun Street", "short": "the cloud counter", "title": "New glasses", "pay": 70,
+		"ask": "The cloud counter sat on their glasses. The lenses come from Low Street and the frames from Middle Street.", "thanks": "The cloud counter can see again."},
+	{"key": "page_high", "after": 99, "built": 0, "mark": 4, "story_after": "notebook", "before": "call_home", "type": "chapter", "from": "Josie", "short": "Josie", "title": "The top of the stairs",
+		"ask": "Somebody's cut a page out of that notebook, very neatly. Your mum's written inside the cover where it went. It says it's with whoever counts the clouds, at the top of the stairs. I've been up every stair in this city. If it doesn't mean anything to you, ask your uncle.",
+		"pay": 100, "thanks": "Josie's pinned the page to the middle of her chart already."},
 	# Nine: your gran wants you on Josie's long set, and it only reaches her from high over the weather.
-	{"key": "call_home", "after": 99, "built": 11, "mark": 4, "story_after": "notebook", "from": "Josie", "short": "Josie", "title": "Calling home",
+	{"key": "call_home", "after": 99, "built": 0, "mark": 4, "story_after": "page_high", "from": "Josie", "short": "Josie", "title": "Calling home",
 		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather or past all the iron in this city. Take her up high over the top of it and out east past the Long Table, then wait. It's a long way so go with full tanks. Don't look at me like that. Go on.",
 		"proof": {"high": 90.0, "far": 850.0}, "pay": 0,
 		"thanks": "Josie doesn't ask what your gran said. She puts the kettle on and finds you the good cup."},
 	# Ten: Greta makes her fit to go all the way down and bring people back up.
-	{"key": "getting_ready", "after": 99, "built": 12, "mark": 4, "story_after": "call_home", "from": "Greta", "short": "Greta", "title": "Getting ready",
+	{"key": "getting_ready", "after": 99, "built": 0, "mark": 4, "story_after": "call_home", "from": "Greta", "short": "Greta", "title": "Getting ready",
 		"ask": "If you're going down there you want air for three on the way back up, so fit a tank room. And a forge, because the way down won't be kind to her. Her burners want two amber crystals as well if they're to take her that deep. They grow on the Lantern Rock, far out east and down in the deep, so fill up before you go. Come and show me when she's got the lot.",
 		"proof": {"rooms": ["tank", "forge"]}, "give": {"crystal": 2}, "pay": 0,
 		"thanks": "Greta went over every rivet twice and said she'd do."},
@@ -141,7 +151,7 @@ const STORY: Array[Dictionary] = [
 ]
 
 ## The story's steps in order. The moons come nearer with each one you finish, and they line up on the night.
-const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "call_home", "getting_ready"]
+const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "call_home", "getting_ready"]
 
 
 ## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and

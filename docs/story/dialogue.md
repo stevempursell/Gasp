@@ -598,3 +598,14 @@ Josie, over the radio, the first time you see each one. They're in `people.gd`. 
 - **Cinder:** "What do you mean, there are lamps? You're in the fire. There isn't anything in the fire." / "That'll be Cinder, then. I've
   told everybody for years that somebody made it up. Go and have a look!"
 - **Elsewhere:** "That's Elsewhere, right in front of you! Quick, before it's somewhere else."
+
+## Chapter two, Highstair (2026-12-22)
+
+What the people there say is in `chapters.gd`. These two are in `people.gd`.
+
+- **Fig**, once you're out of the city with the job: "The top of the stairs? That's out of one of mine!" / "It's the city that kept building
+  upwards because nobody would tell it to stop." / "Somebody at the top counted the clouds and could never get them to add up. You always
+  wanted that one twice." / "Your dad told me that one. He said it was out west, in all that white. I thought he'd made it up." / "Ansel, I don't
+  think they were stories. I think he was telling me where they'd been."
+- **Josie**, when you bring the page home: "I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge." /
+  "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."

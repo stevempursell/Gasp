@@ -878,6 +878,10 @@ func _input(event: InputEvent) -> void:
 		toggle_logbook()
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("next") and dialogue.is_empty() and passer != "" and _passer_age > 0.3 and not get_tree().paused:
+		hush_passer()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("next") and not dialogue.is_empty() and not talk_held() and not get_tree().paused:
 		next_box()
 		get_viewport().set_input_as_handled()

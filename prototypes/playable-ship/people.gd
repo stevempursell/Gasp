@@ -188,6 +188,17 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"josie_elsewhere": {"who": "josie", "when": "now", "lines": [
 		"That's Elsewhere, right in front of you! Quick, before it's somewhere else.",
 	]},
+	"fig_stairs": {"who": "fig", "when": "now", "lines": [
+		"The top of the stairs? That's out of one of mine!",
+		"It's the city that kept building upwards because nobody would tell it to stop.",
+		"Somebody at the top counted the clouds and could never get them to add up. You always wanted that one twice.",
+		"Your dad told me that one. He said it was out west, in all that white. I thought he'd made it up.",
+		"Ansel, I don't think they were stories. I think he was telling me where they'd been.",
+	]},
+	"josie_page": {"who": "josie", "when": "now", "lines": [
+		"I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge.",
+		"Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you.",
+	]},
 	"josie_random": {"who": "josie", "when": "now", "lines": [
 		"There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes.",
 	]},
@@ -346,7 +357,7 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"Then let Greta make that ship fit to go all the way down, and you call me before you go.",
 	]},
 	"josie_where": {"who": "josie", "when": "now", "lines": [
-		"I've laid all three pieces over my chart, and your mum's crossing out isn't a mistake.",
+		"I've laid every piece of it over my chart, and your mum's crossing out isn't a mistake.",
 		"It's a line straight down, far out west, further than anybody goes.",
 		"And the moons are nearly there. Look up next time you're over the weather.",
 		"I'll tell you the night as soon as I'm sure. Be ready when I do.",

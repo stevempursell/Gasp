@@ -584,6 +584,8 @@ func restart() -> void:
 	_hoisting = false
 	_rumour_in = -1.0
 	_news = ""
+	_chapter_lines.clear()
+	_chapter_who = {}
 	_passer = {}
 	_passer_gap = 0.0
 	flight.sheltered = false
@@ -771,7 +773,7 @@ func _step_passers(dt: float) -> void:
 	_passer_gap = maxf(0.0, _passer_gap - dt)
 	var ashore: bool = at_city and docked and player.position.x > Ship.DECK_RIGHT and absf(player.position.y - _city.position.y) < 90.0
 	var x: float = player.position.x - _city.position.x if at_city else 0.0
-	if hud.passer != "" and _passer_pier == ABOARD:
+	if not _chapter_lines.is_empty() or hud.passer != "" and _passer_pier in [ABOARD, CHAPTER]:
 		return
 	if hud.passer != "":
 		if not ashore or _passer_pier != _city.pier or not hud.dialogue.is_empty() or absf(float(_passer["x"]) - x) > TALK_FAR:
@@ -805,6 +807,8 @@ func _step_passers(dt: float) -> void:
 ## Whether something a passer-by would mention is true just now (the "if" in passers.gd).
 func _passer_when(what: String) -> bool:
 	match what:
+		"hoist":
+			return _hoist_works()
 		"fire_ice", "crystal":
 			return flight.stores.count[what] > 0
 		"food":
@@ -960,12 +964,18 @@ func _point_at_keel() -> void:
 	if key != "" and Jobs.job(key).has("patches") and flight.patched < int(Jobs.job(key)["patches"]):
 		hands.outside_mend = Vector2(Ship.LINE_AT.x + 34.0, 40.0)
 		hands.outside_stand = Vector2(Ship.LINE_AT.x - 64.0, 0.0)
+	elif _joint_near() >= 0:
+		hands.outside_mend = _joint_at(_joint_near())
+		hands.outside_stand = Vector2(Ship.LINE_AT.x - 64.0, 0.0)
 	else:
 		hands.outside_mend = Vector2.INF
 		hands.outside_stand = Vector2.INF
 
 
 func _on_mended_outside() -> void:
+	if _joint_near() >= 0:
+		_mend_joint(_joint_near())
+		return
 	var key: String = _raft_job()
 	if key == "" or not Jobs.job(key).has("patches"):
 		return
@@ -1020,6 +1030,7 @@ func _at_raft() -> void:
 
 func _step_talks(dt: float) -> void:
 	_step_people()
+	_step_chapters()
 	_step_passers(dt)
 	_step_rider()
 	_step_radio()
@@ -2449,8 +2460,8 @@ func _step_city(dt: float) -> void:
 	hands.city_at = _city.position
 	hands.city_stalls = _city.stalls()
 	hands.city_docked = at_city and docked
-	hands.hoist_up = hands.city_docked and Cities.next_pier(_city.pier, 1) != ""
-	hands.hoist_down = hands.city_docked and Cities.next_pier(_city.pier, -1) != ""
+	hands.hoist_up = hands.city_docked and _hoist_works() and Cities.next_pier(_city.pier, 1) != ""
+	hands.hoist_down = hands.city_docked and _hoist_works() and Cities.next_pier(_city.pier, -1) != ""
 	hands.hoisting = _hoisting
 	hud.haven = City.AT
 	if not at_city:
@@ -2503,6 +2514,11 @@ func _pass_cities() -> void:
 		var c: City = _piers[key]
 		if c.visible:
 			_fend_off_city(c, StormView.offset_to(flight, c.place()).rotated(-flight.lean))
+	if hands.city_close and _city.pier in ["high_mid", "high_top"] and not _hoist_works():
+		hands.city_close = false
+		if not _told.has("pier_shut"):
+			_told["pier_shut"] = true
+			hud.tell("There's nobody up here to catch your line. The hoist's crew do that, and they're all down on Low Street.")
 	if hands.city_close and _city.home() and absf(flight.speed) < flight.full_speed() * 0.5:
 		_tell("city", "There's home. Stop beside the pier and throw the line from the bow.", 7.0)
 
@@ -2633,7 +2649,7 @@ func _on_hoist(way: int) -> void:
 	if not at_city or not docked:
 		return
 	var to: String = Cities.next_pier(_city.pier, way)
-	if to == "":
+	if to == "" or not _hoist_works():
 		return
 	for c: Crate in crates:
 		if not c.gone() and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:
@@ -2804,6 +2820,9 @@ func _on_stall(s: Dictionary) -> void:
 			flight.tank = flight.tank_holds()
 			_sounds.play("clunk", 0.6, 0.9)
 			hud.say("They opened a hatch in the floor and let the fire in. Her heat tank's full, and nobody wants paying for it.", 6.0)
+		"fill" when _city.pier == "high_low" and not _furnace_lit():
+			hud.no("The heat pump's stone cold. The furnace is out")
+			return
 		"fill":
 			if flight.tank >= flight.tank_holds() - 0.5 and (Flight.AIR_HOLDS <= 0.0 or flight.air_tank >= flight.air_holds() - 0.5):
 				hud.no("Her tanks are full")
@@ -2930,6 +2949,8 @@ func _on_jobs_closed() -> void:
 		return
 	if Jobs.state(flight, "getting_ready") == Jobs.DONE:
 		start_talk("josie_where")
+	elif Jobs.state(flight, "page_high") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_page"):
+		start_talk("josie_page")
 	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
 		start_talk("marlow_vender")
 	elif Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
@@ -3710,6 +3731,11 @@ func _next_target() -> int:
 		var key: String = String(p["job"])
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
 			return int(p["id"])
+	# The story waits its turn behind a job you've picked up.
+	for key: String in Chapters.JOBS:
+		var town: String = Chapters.JOBS[key]["town"]
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) != "" and World.heard.has(town):
+			return Cities.target_of(town)
 	return 0
 
 
@@ -3764,6 +3790,219 @@ func _step_soup(dt: float) -> void:
 		flight.soup = maxf(0.0, flight.soup - dt / OpenSky.SOUP_COLD_IN * (OpenSky.SOUP_KEEPS if flight.height < T.STORM_TOP else 1.0))
 
 
+# --- Chapters: the trouble each city's in, and what you came for (chapters.gd) ---
+
+const Chapters := preload("res://chapters.gd")
+const CHAPTER := "chapter"
+## What somebody still has to say, a bubble at a time, and who they are.
+var _chapter_lines: Array[String] = []
+var _chapter_who: Dictionary = {}
+## They say they still need something once each time you come up to them.
+var _chapter_short: String = ""
+
+
+## Voyages that were past this part of the story before it was written find everything working.
+func _past_highstair() -> bool:
+	return Jobs.state(flight, "call_home") != Jobs.NEW or not World.open
+
+
+func _furnace_lit() -> bool:
+	return Jobs.state(flight, "h_furnace") == Jobs.DONE or _past_highstair()
+
+
+func _hoist_works() -> bool:
+	return Jobs.state(flight, "h_hoist") == Jobs.DONE or _past_highstair()
+
+
+## The chapter job that has something for you to do now, or "". The page comes last, when you've asked for it and they can see who you are.
+func _chapter_job(town: String) -> String:
+	if Jobs.learning(flight) or _past_highstair():
+		return ""
+	for key: String in Chapters.JOBS:
+		var c: Dictionary = Chapters.JOBS[key]
+		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or Jobs.missing(flight, key) == "":
+			continue
+		if c.get("board", false) and Jobs.state(flight, key) != Jobs.TAKEN:
+			continue
+		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE or c.has("needs") and Jobs.state(flight, c["needs"]) != Jobs.DONE:
+			continue
+		return key
+	return ""
+
+
+func _step_chapters() -> void:
+	_step_clues()
+	var low: City = _piers.get("high_low")
+	if low != null:
+		low.cold = World.open and not _furnace_lit()
+		low.spits.clear()
+		for i: int in _joints_left():
+			low.spits.append(Vector2(Chapters.RAIL_X, -(Chapters.JOINTS[i] - low.place().y) * T.UNIT))
+	var here: String = _city.town["key"] if at_city and docked else ""
+	var job: String = _chapter_job(here) if here != "" else ""
+	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0))) if job != "" else {}
+	var talking: bool = not _chapter_lines.is_empty() or hud.passer != "" and _passer_pier == CHAPTER
+	for key: String in _piers:
+		var c: City = _piers[key]
+		c.waiting = {}
+		if talking and c == _city and not _chapter_who.is_empty():
+			c.waiting = {"who": _chapter_who["who"], "x": _chapter_who["x"], "busy": true}
+		elif not talking and step.get("kind", "") == "talk" and step["pier"] == key:
+			c.waiting = {"who": step["who"], "x": step["x"]}
+	if here == "" or player.position.x <= Ship.DECK_RIGHT or absf(player.position.y - _city.position.y) > 90.0:
+		if talking:
+			_chapter_lines.clear()
+			hud.hush_passer()
+		_chapter_short = ""
+		return
+	if hud.passer != "" and _passer_pier == CHAPTER:
+		hud.passer_at = _over_head(_chapter_who)
+		return
+	if not _chapter_lines.is_empty():
+		_chapter_says(_chapter_lines.pop_front())
+		return
+	if step.get("kind", "") != "talk" or step["pier"] != _city.pier or choice != "" or get_tree().paused or not hud.dialogue.is_empty() or hud.talk_held():
+		return
+	var who: Dictionary = _city.person(int(step["who"]))
+	var gap: float = absf(float(who.get("x", INF)) - (player.position.x - _city.position.x))
+	if gap > PASSER_NEAR:
+		if gap > PASSER_NEAR * 2.5:
+			_chapter_short = ""
+		return
+	if hud.passer != "":
+		hud.hush_passer()
+		return
+	_chapter_who = who
+	who["v"] = 0.0
+	who["face"] = signf(player.position.x - _city.position.x - float(who["x"]) + 0.01)
+	for k: String in step.get("give", {}):
+		if Jobs.have(flight, k) < int(step["give"][k]):
+			if _chapter_short != job:
+				_chapter_short = job
+				_chapter_says(step["short"])
+			return
+	_chapter_lines.assign(step["lines"])
+	_do_chapter_step(job, step)
+
+
+## Fig knows what a clue in the notebook means. Then it's on the chart, and the beacon's on it.
+func _step_clues() -> void:
+	for key: String in Chapters.CLUES:
+		if Jobs.state(flight, key) != Jobs.TAKEN or _told.has("clue_" + key) or at_city or docked or _raft >= 0 or not hud.dialogue.is_empty():
+			continue
+		_told["clue_" + key] = true
+		var town: String = Chapters.CLUES[key]["town"]
+		if not World.heard.has(town):
+			World.heard.append(town)
+		start_talk(Chapters.CLUES[key]["talk"])
+		if World.target == 0:
+			_aim(Cities.target_of(town))
+
+
+func _over_head(who: Dictionary) -> Vector2:
+	return _screen(_city.position + Vector2(float(who["x"]), 8.0 - _city.height_of(who)))
+
+
+func _chapter_says(text: String) -> void:
+	_passer_pier = CHAPTER
+	hud.passer_says(text)
+	hud.passer_at = _over_head(_chapter_who)
+
+
+## They take what they asked for and hand over what they've got, and it's on to the next thing.
+func _do_chapter_step(job: String, step: Dictionary) -> void:
+	for k: String in step.get("give", {}):
+		if k == "heat":
+			flight.tank -= float(step["give"][k])
+			_sounds.play("whoosh", 0.8, 0.6)
+			_bump(0.25)
+		else:
+			flight.stores.take(k, int(step["give"][k]))
+			_sounds.play("clink", 0.6, 1.0)
+	for k: String in step.get("lend", {}):
+		flight.stores.add(k, int(step["lend"][k]))
+		_sounds.play("clink", 0.6, 1.2)
+	if Jobs.state(flight, job) == Jobs.NEW:
+		flight.jobs[job] = Jobs.TAKEN
+	_next_chapter_step(job)
+
+
+## The last step pays you, unless it's one you take home to Josie.
+func _next_chapter_step(job: String) -> void:
+	flight.chapter[job] = int(flight.chapter.get(job, 0)) + 1
+	if Jobs.missing(flight, job) != "":
+		_sounds.play("click", 0.5, 1.0)
+	elif Chapters.JOBS[job].get("board", false):
+		_sounds.play("bell", 0.6, 1.3)
+	elif Jobs.hand_in(flight, job):
+		hud.job_handed_in.emit(job)
+	_chosen = -1
+	_aim(_next_target())
+	save_now()
+
+
+## The hoist's joints that still need mending, by their places in the list.
+func _joints_left() -> Array[int]:
+	var out: Array[int] = []
+	if _hoist_works() or int(flight.chapter.get("h_hoist", 0)) > 1:
+		return out
+	for i: int in Chapters.JOINTS.size():
+		if not i in flight.joints:
+			out.append(i)
+	return out
+
+
+## Where one is, from the ship.
+func _joint_at(i: int) -> Vector2:
+	var low: City = _piers["high_low"]
+	return StormView.offset_to(flight, Vector2(low.place().x, Chapters.JOINTS[i])).rotated(-flight.lean) + Vector2(Chapters.RAIL_X, 0.0)
+
+
+## The joint you could reach from the bow, or -1.
+func _joint_near() -> int:
+	if at_city or docked or grappled or int(flight.chapter.get("h_hoist", 0)) != 1:
+		return -1
+	for i: int in _joints_left():
+		var off: Vector2 = _joint_at(i) - Vector2(Ship.LINE_AT.x, -10.0)
+		if absf(off.x) < Chapters.REACH.x and absf(off.y) < Chapters.REACH.y:
+			return i
+	return -1
+
+
+func _mend_joint(i: int) -> void:
+	flight.joints.append(i)
+	_bump(0.15)
+	if _joints_left().is_empty():
+		_sounds.play("bell", 0.5, 0.8)
+		_next_chapter_step("h_hoist")
+	else:
+		save_now()
+	_point_at_keel()
+
+
+## What to do next in a chapter, if you're there or on the way, or "".
+func _chapter_step() -> String:
+	if at_home():
+		for key: String in Chapters.CLUES:
+			if Jobs.state(flight, key) == Jobs.TAKEN and not _told.has("clue_" + key):
+				return "Cast off, and ask your uncle Fig what your mum's note means."
+		return ""
+	var there: bool = at_city and docked
+	var town: String = _city.town["key"] if there else "highstair"
+	var beside: bool = World.pier_at("high_low").distance_to(Vector2(flight.x, flight.height)) < 90.0
+	var job: String = _chapter_job(town)
+	if job == "" or not there and not beside and World.target != Cities.target_of(town):
+		return ""
+	if not there and Jobs.state(flight, job) == Jobs.NEW:
+		return "Follow the beacon to Highstair, and tie up at the bottom street." if Jobs.state(flight, "page_high") == Jobs.TAKEN else ""
+	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0)))
+	if step["kind"] != "joints":
+		return step["todo"]
+	if not flight.stores.has("part", 1):
+		return "You're out of repair parts, and the rail needs %d more. Greta sells them at her yard." % _joints_left().size()
+	return step["todo"] % [hud.word_for("mend"), _joints_left().size()]
+
+
 # --- Work from the other cities (errands.gd) ---
 
 const Errands := preload("res://errands.gd")
@@ -3785,7 +4024,10 @@ func _errand_at(market: String) -> Dictionary:
 		return {}
 	for e: Dictionary in Errands.ERRANDS:
 		if e["stall"] == market and not Jobs.errands(flight).any(func(k: String) -> bool: return Jobs.job(k)["errand"] == e["key"]):
-			return Errands.make(e, World.made_count + 1, Jobs.errands_done(flight, e["key"]), Errands.bound_for(e, World.wander))
+			if e["at"] == "high_low" and not _furnace_lit():
+				return {}
+			var shut: Array = [] if _hoist_works() else ["high_mid", "high_top"]
+			return Errands.make(e, World.made_count + 1, Jobs.errands_done(flight, e["key"]), Errands.bound_for(e, World.wander, shut))
 	return {}
 
 
@@ -4080,6 +4322,8 @@ func _sky_objective() -> String:
 		return _module_step()
 	if _hoisting:
 		return "Riding the hoist to %s." % Cities.pier(_city.pier)["name"]
+	if _chapter_step() != "":
+		return _chapter_step()
 	if at_city and docked and not at_home():
 		if _carry_step() != "":
 			return _carry_step()
