@@ -583,6 +583,9 @@ func restart() -> void:
 	at_city = false
 	_hoisting = false
 	_rumour_in = -1.0
+	_news = ""
+	_passer = {}
+	_passer_gap = 0.0
 	flight.sheltered = false
 	if _piers.is_empty():
 		for c: Dictionary in Cities.CITIES:
@@ -748,6 +751,71 @@ func _step_people() -> void:
 		_speaks_of("soup", "odile_soup", "odile_fed")
 	elif _by("elias"):
 		_speaks_of("strikes", "elias_strikes", "elias_caught")
+
+
+# --- Passers-by (passers.gd) ---
+
+const Passers := preload("res://passers.gd")
+const PASSER_NEAR := 62.0
+## Nobody else pipes up for this long after somebody has, so a busy street isn't all talking at you at once.
+const PASSER_GAP := 5.0
+## Whoever's saying something now, and which pier they're on.
+var _passer: Dictionary = {}
+var _passer_pier: String = ""
+var _passer_gap: float = 0.0
+## News of another city. The next person you walk past tells you.
+var _news: String = ""
+
+
+func _step_passers(dt: float) -> void:
+	_passer_gap = maxf(0.0, _passer_gap - dt)
+	var ashore: bool = at_city and docked and player.position.x > Ship.DECK_RIGHT and absf(player.position.y - _city.position.y) < 90.0
+	var x: float = player.position.x - _city.position.x if at_city else 0.0
+	if hud.passer != "":
+		if not ashore or _passer_pier != _city.pier or not hud.dialogue.is_empty() or absf(float(_passer["x"]) - x) > TALK_FAR:
+			hud.hush_passer()
+		else:
+			hud.passer_at = _screen(_city.position + Vector2(float(_passer["x"]), 8.0 - _city.height_of(_passer)))
+		return
+	if not ashore or _passer_gap > 0.0 or not _talking() or choice != "" or get_tree().paused or Jobs.first_flight(flight) or not hud.dialogue.is_empty() or hud.talk_held():
+		return
+	var who: Dictionary = _city.passer(x, PASSER_NEAR)
+	if who.is_empty():
+		return
+	var text: String = ""
+	if _news != "" and not int(who["who"]) in Passers.KIDS:
+		text = _news
+		_news = ""
+	else:
+		var l: Dictionary = Passers.line(_city.pier, int(who["who"]), _told, _passer_when)
+		if l.is_empty():
+			return
+		_told["pass_" + String(l["key"])] = true
+		text = l["text"]
+	_passer = who
+	_passer_pier = _city.pier
+	var seconds: float = hud.passer_says(text)
+	hud.passer_at = _screen(_city.position + Vector2(float(who["x"]), 8.0 - _city.height_of(who)))
+	_city.stop_passer(who, seconds + 0.6, x)
+	_passer_gap = seconds + PASSER_GAP
+
+
+## Whether something a passer-by would mention is true just now (the "if" in passers.gd).
+func _passer_when(what: String) -> bool:
+	match what:
+		"fire_ice", "crystal":
+			return flight.stores.count[what] > 0
+		"food":
+			return _goods_aboard("fish") + _goods_aboard("apples") + _goods_aboard("pumpkin") > 0
+		"broken":
+			return flight.how_many_broken() > 0
+		"under":
+			return Planet.under(flight.deepest) > 0.3
+		"not_under":
+			return Planet.under(flight.deepest) <= 0.3
+		"again":
+			return _told.has("elsewhere_again")
+	return false
 
 
 ## Somebody has a word about the work they've given you (one of OpenSky.TRIPS), or about how it went.
@@ -950,6 +1018,7 @@ func _at_raft() -> void:
 
 func _step_talks(dt: float) -> void:
 	_step_people()
+	_step_passers(dt)
 	_step_radio()
 	if hud.dialogue.is_empty():
 		_talk_gap = maxf(0.0, _talk_gap - dt)
@@ -2542,6 +2611,12 @@ func _dock_away(rode: bool) -> void:
 	if _city.town.get("wanders", false):
 		World.wander["met"] = true
 		World.wander["known"] = (World.wander["at"] as Array).duplicate()
+		var was: Array = World.wander["at"]
+		var spot: String = "elsewhere_at_%d_%d" % [roundi(float(was[0])), roundi(float(was[1]))]
+		if _told.has("elsewhere_been") and not _told.has(spot):
+			_told["elsewhere_again"] = true
+		_told["elsewhere_been"] = true
+		_told[spot] = true
 	# You've got where the beacon was sending you.
 	if World.target == Cities.target_of(_city.town["key"]):
 		_chosen = -1
@@ -2600,10 +2675,12 @@ func _step_cities(dt: float) -> void:
 				World.wander["known"] = (World.wander["at"] as Array).duplicate()
 				if not World.wander["met"]:
 					World.wander["met"] = true
-					hud.say(String(node.town["found"]), 8.0)
+					if not start_talk("josie_elsewhere"):
+						hud.say(String(node.town["found"]), 8.0)
 			elif not _told.has("found_" + name):
 				_told["found_" + name] = true
-				hud.say(String(node.town["found"]), 9.0)
+				if not start_talk("josie_" + name):
+					hud.say(String(node.town["found"]), 9.0)
 			if not World.heard.has(name):
 				World.heard.append(name)
 	if _rumour_in >= 0.0 and hud.dialogue.is_empty():
@@ -2665,12 +2742,22 @@ func _hear_rumour() -> void:
 		var more: String = ""
 		if c.get("wanders", false):
 			more = " " + _word_of_elsewhere()
-		hud.say(String(c["word"]) + more, 10.0)
+		_bring_news(String(c["word"]) + more)
 		return
 	if at_city and _city.town.get("wanders", false):
 		return
 	if not World.wander.has("known") or World.wander["known"] != World.wander["at"]:
-		hud.say(_word_of_elsewhere(), 8.0)
+		_bring_news(_word_of_elsewhere())
+
+
+## It comes from whoever you walk past next on a pier. On a raft there's only the one lot of people, so they say it there and then.
+func _bring_news(text: String) -> void:
+	if _raft >= 0 and not docked:
+		hud.tell(text)
+	elif _talking():
+		_news = text
+	else:
+		hud.say(text, 10.0)
 
 
 ## Where it is just now. It'll stay there for a good while after this.

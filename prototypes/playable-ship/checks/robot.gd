@@ -10958,3 +10958,122 @@ func _demo_classes() -> void:
 		game.zoom_fixed = 1.0
 		await wait(1.5)
 		await shot("class-" + cls)
+
+
+## People in the street say something as you walk past, once each, and it's about you when it can be.
+func _passers_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const City := preload("res://city.gd")
+	const Passers := preload("res://passers.gd")
+	const Jobs := preload("res://jobs.gd")
+	var keys: Array[String] = []
+	var long: int = 0
+	var lost: String = ""
+	for pier: String in Passers.LINES:
+		for l: Dictionary in Passers.LINES[pier]:
+			if String(l["key"]) in keys:
+				lost += " twice:" + String(l["key"])
+			keys.append(String(l["key"]))
+			long = maxi(long, String(l["text"]).length())
+			# Somebody who can say it has to be out in that street.
+			var said_by: bool = pier == "ember"
+			for who: int in Passers.OUT.get(pier, []):
+				said_by = said_by or (who in l["who"] if l.has("who") else not who in Passers.KIDS)
+			if not said_by:
+				lost += " nobody:" + String(l["key"])
+	say(lost == "", "everything there is to say has somebody out in the street to say it%s" % lost)
+	say(long <= 125, "nobody goes on for more than a few lines (%d letters)" % long)
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.jobs["test_flight"] = Jobs.DONE
+	f.money = 1000
+	for key: String in Passers.OUT:
+		var named: bool = false
+		for who: String in City.STANDS:
+			named = named or int(City.STANDS[who][0]) in Passers.OUT[key]
+		for who: int in City.ELSEWHERE:
+			named = named or who in Passers.OUT[key]
+		say(not named and game._piers[key]._folk.size() == Passers.OUT[key].size(), "the street at %s has its own people out, and nobody with a name from home" % key)
+	await _tie_up("cinder")
+	await wait(2.0)
+	say(game.hud.passer == "", "nobody shouts at the ship")
+	f.stores.count["fish"] = 2
+	game.talks_in_checks = true
+	var c: City = game._city
+	var first: String = await _pass_somebody(true)
+	say(first.contains("smell food"), "with fish aboard, somebody in Cinder smells it (%s)" % first)
+	var who: Dictionary = game._passer
+	var stood: float = who["x"]
+	await wait(1.5)
+	say(absf(float(who["x"]) - stood) < 1.0 and game.hud.passer == first, "they stop walking while they say it")
+	say(game.hud.passer_at.distance_to(game._screen(c.position + Vector2(stood, -55.0))) < 60.0, "and it's over their head")
+	var heard: Array[String] = [first]
+	for i: int in 5:
+		await until(func() -> bool: return game.hud.passer == "", 12.0)
+		game._passer_gap = 0.0
+		var next: String = await _pass_somebody()
+		if next != "":
+			say(not next in heard, "something new each time (%s)" % next)
+			heard.append(next)
+	say(heard.size() >= 5, "plenty of people had something to say (%d)" % heard.size())
+	say(heard.any(func(t: String) -> bool: return t.contains("We always wave")), "you haven't been under the fire, so they wonder about it")
+	# News of another city comes from somebody in the street.
+	await until(func() -> bool: return game.hud.passer == "", 12.0)
+	World.heard.assign(["cinder"])
+	for j: Dictionary in preload("res://open_sky.gd").STORY:
+		f.jobs[j["key"]] = Jobs.DONE
+	game._hear_rumour()
+	say(World.heard.has("highstair"), "there's word of Highstair")
+	game._passer_gap = 0.0
+	var news: String = ""
+	for i: int in 4:
+		news = await _pass_somebody(true)
+		if news.contains("Highstair"):
+			break
+		await until(func() -> bool: return game.hud.passer == "", 12.0)
+		game._passer_gap = 0.0
+	say(news.contains("Highstair"), "and the next grown-up you pass tells you (%s)" % news)
+	# Walk off and they leave it there.
+	game.player.position.x = 60.0
+	await wait(0.6)
+	say(game.hud.passer == "", "they stop once you've gone")
+	game.talks_in_checks = false
+
+
+## Goes and stands by whoever's out, one after another, until somebody speaks. Returns what they said.
+func _pass_somebody(grown: bool = false) -> String:
+	for f: Dictionary in game._city._folk:
+		if grown and int(f["who"]) in [5, 13]:
+			continue
+		game.player.position.x = game._city.position.x + clampf(float(f["x"]) + 24.0, 200.0, game._city.quay() - 40.0)
+		await wait(0.4)
+		if game.hud.passer != "":
+			return game.hud.passer
+	return ""
+
+
+func _demo_passers() -> void:
+	const Jobs := preload("res://jobs.gd")
+	await _in_the_fire()
+	game.flight.jobs["test_flight"] = Jobs.DONE
+	game.flight.stores.count["fish"] = 2
+	game.flight.stores.count["fire_ice"] = 2
+	for key: String in ["cinder", "high_low", "high_mid", "high_top", "elsewhere"]:
+		if key == "elsewhere":
+			game._move_elsewhere()
+		await _tie_up(key)
+		await wait(1.0)
+		game.talks_in_checks = true
+		for i: int in 3:
+			game._passer_gap = 0.0
+			await _pass_somebody()
+			await wait(1.2)
+			await shot("%s-%d" % [key, i])
+			await until(func() -> bool: return game.hud.passer == "", 12.0)
+		game.talks_in_checks = false
+		game.player.position.x = 100.0
+		await wait(0.4)
+		await _to_wheel()
+		await tap("grab")
+		await wait(1.0)

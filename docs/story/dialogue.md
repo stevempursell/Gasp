@@ -588,3 +588,13 @@ any of them. In the air Josie says hello, and then you'll usually hear josie_cur
 josie_home_heat, then one or two of josie_vent, josie_oxygen and josie_wheel depending on what you do. At home it's Greta
 twice and Marlow once. If that's too much before the first cast off, marlow_fill is the first one to drop, because Greta
 could say it instead.
+
+## The first sight of each city (2026-12-22)
+
+Josie, over the radio, the first time you see each one. They're in `people.gd`. What passers-by say in the street is in `passers.gd`.
+
+- **Highstair:** "That's Highstair! I've had it down on my chart as a smudge on the lens." / "You can't get in from that side. Go right
+  under it, and tie up at the bottom street."
+- **Cinder:** "What do you mean, there are lamps? You're in the fire. There isn't anything in the fire." / "That'll be Cinder, then. I've
+  told everybody for years that somebody made it up. Go and have a look!"
+- **Elsewhere:** "That's Elsewhere, right in front of you! Quick, before it's somewhere else."

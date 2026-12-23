@@ -177,6 +177,17 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"You're dropping. Is your tank empty? It's all right! There's loads of heat where the clouds glow.",
 		"That's right at the bottom. Point yourself at it and you'll come back up. Everybody does this once.",
 	]},
+	"josie_highstair": {"who": "josie", "when": "now", "lines": [
+		"That's Highstair! I've had it down on my chart as a smudge on the lens.",
+		"You can't get in from that side. Go right under it, and tie up at the bottom street.",
+	]},
+	"josie_cinder": {"who": "josie", "when": "now", "lines": [
+		"What do you mean, there are lamps? You're in the fire. There isn't anything in the fire.",
+		"That'll be Cinder, then. I've told everybody for years that somebody made it up. Go and have a look!",
+	]},
+	"josie_elsewhere": {"who": "josie", "when": "now", "lines": [
+		"That's Elsewhere, right in front of you! Quick, before it's somewhere else.",
+	]},
 	"josie_random": {"who": "josie", "when": "now", "lines": [
 		"There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes.",
 	]},

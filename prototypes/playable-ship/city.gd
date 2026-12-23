@@ -11,6 +11,7 @@ const Shield := preload("res://effects/shield.gd")
 
 const Cities := preload("res://cities.gd")
 const World := preload("res://world.gd")
+const Passers := preload("res://passers.gd")
 
 const NAME := "Ember Reach"
 const FLUE := "the Deep Flue"
@@ -395,18 +396,39 @@ func _people_out() -> void:
 			continue
 		kept.append(int(STANDS[who][0]))
 		_folk.append({"who": int(STANDS[who][0]), "stands": who, "x": at, "home": at, "roam": 0.0, "v": 0.0, "wait": 0.0, "face": -1.0})
-	# A smaller street has fewer people out, and not the same ones as the next.
+	# The other cities have their own, so nobody with a name at home turns up in one of them.
 	var out: Array[int] = []
 	for i: int in _people.size():
-		if i not in kept:
+		if i in Passers.OUT[pier] if Passers.OUT.has(pier) else i not in kept:
 			out.append(i)
-	if painted():
+	if not home():
 		rng.seed = hash(pier)
-		while out.size() > int(quay() / 190.0):
-			out.remove_at(rng.randi_range(0, out.size() - 1))
 	for i: int in out:
 		var x: float = rng.randf_range(236.0, quay() - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
+
+
+## Whoever's out for a walk nearest to somewhere along the street, or {} if there's nobody that close.
+func passer(x: float, near: float) -> Dictionary:
+	var best: Dictionary = {}
+	for f: Dictionary in _folk:
+		var far: float = absf(float(f["x"]) - x)
+		if not f.has("stands") and far < near:
+			near = far
+			best = f
+	return best
+
+
+## They stop where they are and look at you.
+func stop_passer(f: Dictionary, seconds: float, x: float) -> void:
+	f["v"] = 0.0
+	f["wait"] = seconds
+	f["face"] = 1.0 if x >= float(f["x"]) else -1.0
+
+
+## How tall somebody in the street is.
+func height_of(f: Dictionary) -> float:
+	return float(_people[int(f["who"])].get_height()) * 0.178
 
 
 func _process(dt: float) -> void:

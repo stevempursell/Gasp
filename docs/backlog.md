@@ -38,7 +38,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
 | M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
-| M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). Highstair and Cinder have their own paintings; Elsewhere still borrows Ember Reach's. They need people and work of their own. See "More cities" below |
+| M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). Highstair and Cinder have their own paintings; Elsewhere still borrows Ember Reach's. The people in the street talk (2026-12-22). They still need work of their own, and named characters. See "More cities" below |
 
 ### The bigger map (M14)
 
@@ -100,6 +100,13 @@ is never in the same place twice". All three are built. The names, words, places
 
 You hear of them one at a time on the pier or at a raft once the teaching jobs are done, or find them by flying. Then they're on the chart, the scope
 and the map room's list. Only Ember Reach has a mission office and a yard. It's all data in `cities.gd`. Check "cities", pictures "cities".
+
+**People in the street (2026-12-22).** Walk past somebody and they stop, look at you and say something in a small bubble over their
+head. It's one line each, once a voyage, and it's about you when it can be: the fish you're carrying, a rattle in the ship, having been under the fire.
+The words are in `passers.gd`, and they're development's, so they're open to change. News of the other cities comes this way too. Before
+this it only went into the logbook, so nobody would have seen it. Josie also calls on the radio the first time you see each city. Passers-by have no names
+or portraits, and nobody with a name from Ember Reach is out in another city any more. Named characters there need portraits
+painted. Check "passers", pictures "passers".
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,

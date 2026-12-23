@@ -601,17 +601,20 @@ func _draw_talk() -> void:
 	if not is_talking() or mate_at == Vector2.INF:
 		return
 	var fade: float = minf(1.0, _message_left * 4.0) * (1.0 - exp(-_message_age * 14.0))
-	var rows: Array[String] = _lines(_shown, TALK_PX, TALK_WIDE)
+	_bubble(_shown, mate_at, TALK_WIDE, Color("ffa13d") if _shown_how == "danger" else Color(0.61, 0.54, 0.42), fade)
+
+
+func _bubble(text: String, whose: Vector2, wide: float, edge: Color, fade: float) -> void:
+	var rows: Array[String] = _lines(text, TALK_PX, wide)
 	var w: float = 0.0
 	for row: String in rows:
 		w = maxf(w, _text_width(row, TALK_PX))
 	var line_h: float = _text_size("A", TALK_PX).y
 	var h: float = (line_h + 1.0) * float(rows.size()) - 1.0 + TOP * 2.0
 	w += SIDE * 2.0
-	var from: Vector2 = mate_at.clamp(Vector2(20, 20), size - Vector2(20, 20)).round()
+	var from: Vector2 = whose.clamp(Vector2(20, 20), size - Vector2(20, 20)).round()
 	var box: Rect2 = _make_room(Rect2(from.x - w * 0.5, from.y - 34.0 - h, w, h))
-	var edge: Color = Color("ffa13d") if _shown_how == "danger" else Color(0.61, 0.54, 0.42)
-	# The tail, down or up to the robot.
+	# The tail, down or up to whoever it is.
 	var below: bool = from.y > box.get_center().y
 	var foot: Vector2 = Vector2(clampf(from.x, box.position.x + 22.0, box.end.x - 22.0), box.end.y - 1.0 if below else box.position.y + 1.0)
 	var tip: Vector2 = foot + (from - foot).limit_length(16.0)
@@ -634,6 +637,37 @@ func _draw_talk() -> void:
 	for row: String in rows:
 		draw_string(_font, Vector2(box.position.x + SIDE, y + _font.get_ascent(TALK_PX)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, TALK_PX, Color(PAPER, fade))
 		y += line_h + 1.0
+
+
+# --- People in the street, as you walk past (passers.gd) ---
+
+const PASSER_WIDE := 330.0
+## What somebody's saying, and where the top of their head is on the screen.
+var passer: String = ""
+var passer_at: Vector2 = Vector2.INF
+var _passer_left: float = 0.0
+var _passer_age: float = 0.0
+
+
+## They say it, and it's kept with everything else that's been said. Returns how long it's up for.
+func passer_says(text: String) -> float:
+	passer = text
+	_passer_left = clampf(1.8 + text.length() * 0.06, 3.5, 9.0)
+	_passer_age = 0.0
+	said.append(text)
+	if said.size() > KEPT:
+		said.pop_front()
+	return _passer_left
+
+
+## You've walked off, or somebody with more to say has started.
+func hush_passer() -> void:
+	_passer_left = minf(_passer_left, 0.25)
+
+
+func _draw_passer() -> void:
+	if passer != "" and passer_at != Vector2.INF and not is_talking() and dialogue.is_empty():
+		_bubble(passer, passer_at, PASSER_WIDE, Color(0.61, 0.54, 0.42), minf(1.0, _passer_left * 4.0) * (1.0 - exp(-_passer_age * 14.0)))
 
 
 ## Somebody talking: their picture in a cog, their name, and what they say. The box is only there while they're talking.
@@ -739,6 +773,8 @@ func new_run() -> void:
 	_shown = ""
 	_message_left = 0.0
 	_no_left = 0.0
+	passer = ""
+	_passer_left = 0.0
 	_reply_left = 0.0
 	_warned.clear()
 	_alert_left = 0.0
@@ -1341,6 +1377,10 @@ func _process(dt: float) -> void:
 			if _message_left <= 0.0:
 				_next_said()
 		_no_left = maxf(0.0, _no_left - real)
+		_passer_age += real
+		_passer_left = maxf(0.0, _passer_left - real)
+		if _passer_left <= 0.0:
+			passer = ""
 		_reply_left = maxf(0.0, _reply_left - real)
 		for gauge: String in _warned:
 			_warned[gauge] = maxf(0.0, _warned[gauge] - real)
@@ -1418,6 +1458,7 @@ func _draw() -> void:
 				_draw_no()
 				if _christen_age >= CHRISTEN_TIME:
 					_draw_talk()
+					_draw_passer()
 					_draw_dialogue()
 			_draw_warned()
 			boxes.erase(grab_avoid)

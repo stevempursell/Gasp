@@ -4,6 +4,14 @@ One entry per build that goes to playtesters. The newest is at the top. The vers
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **People in the street talk to you.** Walk past somebody in any of the cities and they might stop and say something, often about
+  what you're carrying or where you've been.
+- **Fixed:** news of the other cities only ever went into the logbook. Now somebody on the pier tells you, and Josie calls when you first
+  see one.
+- **Fixed:** people from Ember Reach were turning up in the other cities.
+
 ## v0.0.10, 2026-12-22: Cinder's painting, and cities the right size
 
 A voyage saved in an earlier version still loads.
