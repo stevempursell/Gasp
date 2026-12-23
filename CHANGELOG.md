@@ -44,7 +44,7 @@ A voyage saved in an earlier version still loads.
   ship and you could walk off the edge of the screen.
 
 **Known to be wrong:** nobody has flown all the way from home to the new cities yet, only the last stretch to each pier, so
-tell me if one's too far or too hard to reach. The prices out there are first guesses. The Linux build has never been run on Linux.
+tell me if one's too far or too hard to reach. The prices out there are first guesses. The Linux version has run on a Steam Deck, but I haven't run this build on Linux myself.
 
 ## v0.0.8, 2026-12-18: people to meet, a gentler start, and a new look on the screen
 
