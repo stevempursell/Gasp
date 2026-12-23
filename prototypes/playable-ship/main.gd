@@ -1031,6 +1031,7 @@ func _at_raft() -> void:
 func _step_talks(dt: float) -> void:
 	_step_people()
 	_step_chapters()
+	_step_glooms(dt)
 	_step_passers(dt)
 	_step_rider()
 	_step_radio()
@@ -3816,15 +3817,17 @@ func _hoist_works() -> bool:
 
 ## The chapter job that has something for you to do now, or "". The page comes last, when you've asked for it and they can see who you are.
 func _chapter_job(town: String) -> String:
-	if Jobs.learning(flight) or _past_highstair():
+	if Jobs.learning(flight):
 		return ""
 	for key: String in Chapters.JOBS:
 		var c: Dictionary = Chapters.JOBS[key]
+		if _past_highstair() and key != "h_lamp":
+			continue
 		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or Jobs.missing(flight, key) == "":
 			continue
 		if c.get("board", false) and Jobs.state(flight, key) != Jobs.TAKEN:
 			continue
-		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE or c.has("needs") and Jobs.state(flight, c["needs"]) != Jobs.DONE:
+		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE and not _past_highstair() or c.has("needs") and Jobs.state(flight, c["needs"]) != Jobs.DONE:
 			continue
 		return key
 	return ""
@@ -3994,13 +3997,90 @@ func _chapter_step() -> String:
 	if job == "" or not there and not beside and World.target != Cities.target_of(town):
 		return ""
 	if not there and Jobs.state(flight, job) == Jobs.NEW:
-		return "Follow the beacon to Highstair, and tie up at the bottom street." if Jobs.state(flight, "page_high") == Jobs.TAKEN else ""
+		return "Follow the beacon to Highstair, and tie up at the bottom street." if Jobs.state(flight, "page_high") == Jobs.TAKEN and Jobs.missing(flight, "page_high") != "" else ""
 	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0)))
 	if step["kind"] != "joints":
 		return step["todo"]
 	if not flight.stores.has("part", 1):
 		return "You're out of repair parts, and the rail needs %d more. Greta sells them at her yard." % _joints_left().size()
 	return step["todo"] % [hud.word_for("mend"), _joints_left().size()]
+
+
+# --- The dark places, and the great lamp (glooms.gd) ---
+
+const Glooms := preload("res://glooms.gd")
+var _gloom: ColorRect = null
+
+
+func _has_lamp() -> bool:
+	return World.open and Jobs.state(flight, "h_lamp") == Jobs.DONE
+
+
+func _step_glooms(dt: float) -> void:
+	var here: Vector2 = Vector2(flight.x, flight.height)
+	var deep: float = Glooms.inside(here) if World.open and not at_city else 0.0
+	ship.great_lamp = _has_lamp()
+	# It burns low until it's wanted.
+	ship.lamp_burns = move_toward(ship.lamp_burns, clampf(deep * 1.5, 0.12, 1.0) if ship.great_lamp else 0.0, dt * 0.8)
+	_draw_glooms()
+	if not World.open or at_city:
+		return
+	for g: Dictionary in Glooms.GLOOMS:
+		var at: Vector2 = Vector2(g["at"][0], g["at"][1])
+		var off: Vector2 = here - at
+		if absf(off.x) < float(g["size"][0]) + 45.0 and absf(off.y) < float(g["size"][1]) + 30.0 and not _has_lamp() and not docked:
+			start_talk("josie_gloom")
+		if _has_lamp() and off.length() < Glooms.NEAR and not _told.has("gloom_" + String(g["key"])):
+			# She's been lying there all along, but there was no way to find her.
+			_told["gloom_" + String(g["key"])] = true
+			var w: Dictionary = (g["ship"] as Dictionary).duplicate(true)
+			w["at"] = at
+			w["life"] = 999.0
+			var p: Dictionary = World.live_place(World.add_random_place(w))
+			p["rest"] = true
+			p["gloom"] = g["key"]
+	if deep > 0.6 and _has_lamp() and not docked:
+		start_talk("josie_lit")
+
+
+func _draw_glooms() -> void:
+	var near: Array[Vector4] = []
+	var size: Vector2 = get_viewport_rect().size
+	var scale_now: float = get_viewport().get_canvas_transform().get_scale().x
+	if World.open:
+		for g: Dictionary in Glooms.GLOOMS:
+			var at: Vector2 = _screen(StormView.offset_to(flight, Vector2(g["at"][0], g["at"][1])).rotated(-flight.lean))
+			var reach: Vector2 = Vector2(g["size"][0], g["size"][1]) * T.UNIT * scale_now
+			if absf(at.x - size.x * 0.5) < reach.x * 1.5 + size.x * 0.5 and absf(at.y - size.y * 0.5) < reach.y * 1.5 + size.y * 0.5:
+				near.append(Vector4(at.x, at.y, reach.x, reach.y))
+	if near.is_empty():
+		if _gloom != null:
+			_gloom.visible = false
+		return
+	if _gloom == null:
+		var layer: CanvasLayer = CanvasLayer.new()
+		layer.layer = 2
+		add_child(layer)
+		_gloom = ColorRect.new()
+		_gloom.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_gloom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var paint: ShaderMaterial = ShaderMaterial.new()
+		paint.shader = preload("res://effects/gloom.gdshader")
+		_gloom.material = paint
+		layer.add_child(_gloom)
+	_gloom.visible = true
+	var mat: ShaderMaterial = _gloom.material
+	while near.size() < 4:
+		near.append(Vector4(-99999.0, -99999.0, 1.0, 1.0))
+	mat.set_shader_parameter("view", size)
+	mat.set_shader_parameter("banks", near)
+	mat.set_shader_parameter("count", 4)
+	mat.set_shader_parameter("now", fmod(Time.get_ticks_msec() * 0.001, 4000.0))
+	mat.set_shader_parameter("zoom", scale_now)
+	mat.set_shader_parameter("lean", flight.lean)
+	mat.set_shader_parameter("ship", _screen(Vector2(0.0, 0.0)))
+	mat.set_shader_parameter("lamp", _screen(ship.lamp_glass()))
+	mat.set_shader_parameter("lit", ship.lamp_burns if ship.great_lamp else 0.0)
 
 
 # --- Work from the other cities (errands.gd) ---
@@ -4385,6 +4465,8 @@ func _sky_objective() -> String:
 			return "Take what you can from %s, then cast off at the bow." % p["name"]
 		if grappled:
 			return "Hauling %s alongside." % p["name"]
+		if p.has("gloom"):
+			return "%s is lost in the dark. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
 		if p.get("rest", false):
 			return "%s is lying under the fire. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
 		return "%s is sinking. Stop beside her and throw the line, or fly on." % _capital(String(p["name"]))
@@ -5050,6 +5132,9 @@ func _show_room(note: String = "") -> void:
 		"sonar":
 			for p: Dictionary in World.live:
 				if p.get("random", false) and _off(p) < _sight() * 1.5:
+					if p.has("gloom"):
+						rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), "%s She's in one of the black clouds, and she isn't going anywhere." % _lies(p)))
+						continue
 					if p.get("rest", false):
 						rows.append(_aim_row(int(p["id"]), _capital(String(p["name"])), "%s She's lying under the fire, and she isn't going anywhere." % _lies(p)))
 						continue
@@ -5247,7 +5332,7 @@ func _step_resting(dt: float) -> void:
 	_rest_wait = 4.0
 	var near: int = 0
 	for p: Dictionary in World.live.duplicate():
-		if not p.get("rest", false):
+		if not p.get("rest", false) or p.has("gloom"):
 			continue
 		var off: float = absf((p["at"] as Vector2).x - flight.x)
 		if off < Planet.RESTING_FAR:
@@ -5318,6 +5403,9 @@ func _ping() -> void:
 			continue
 		var side: String = "ahead" if (at.x - flight.x) * (1.0 if flight.x >= City.AT.x else -1.0) > 0.0 else "back towards the city"
 		var below: String = "below you" if at.y < flight.height - 8.0 else ("above you" if at.y > flight.height + 8.0 else "level with you")
+		if p.has("gloom"):
+			bits.append("%s, %s, lost in the dark" % [p["name"], side])
+			continue
 		if p.get("rest", false):
 			bits.append("%s, %s, lying under the fire" % [p["name"], side])
 			continue

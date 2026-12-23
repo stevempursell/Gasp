@@ -11314,7 +11314,7 @@ func _highstair_check() -> void:
 	say(ok == "", "every step has somebody there to talk to%s" % ok)
 	await _in_the_fire()
 	var f: Flight = game.flight
-	for key: String in ["h_furnace", "h_hoist", "h_glasses"]:
+	for key: String in ["h_furnace", "h_hoist", "h_glasses", "h_lamp"]:
 		f.jobs.erase(key)
 	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook"]:
 		f.jobs[key] = Jobs.DONE
@@ -11439,6 +11439,13 @@ func _highstair_check() -> void:
 	say(heard.contains("Four hundred and twelve") and f.money == purse + 70, "the cloud counter can see (%d)" % (f.money - purse))
 	say(heard.contains("under last year's clouds"), "and goes straight on to give you your mum's page (%s)" % heard)
 	say(Jobs.missing(f, "page_high") == "" and World.target == 0, "which goes home to Josie")
+	say(not game.ship.great_lamp, "no lamp yet")
+	await _down_hoist(2)
+	heard = await _hear_chapter()
+	say(heard.contains("great lamp") and Jobs.state(f, "h_lamp") == Jobs.DONE, "on the way out, Low Street has made you a great lamp (%s)" % heard)
+	await wait(0.3)
+	say(game.ship.great_lamp and World.target == 0, "and it's on your bow")
+	await shot("lamp")
 	await run_to(100.0, 40.0)
 	await _to_wheel()
 	tap("grab")
@@ -11477,3 +11484,104 @@ func _down_hoist(streets: int, way: String = "down") -> void:
 
 func _demo_highstairs() -> void:
 	await _highstair_check()
+
+
+func _lost_in_the_dark() -> int:
+	var n: int = 0
+	for p: Dictionary in preload("res://world.gd").live:
+		n += 1 if p.has("gloom") else 0
+	return n
+
+
+## The dark places: nothing to be found in them without the great lamp, and an old ship in each with it.
+func _gloom_check() -> void:
+	const World := preload("res://world.gd")
+	const Glooms := preload("res://glooms.gd")
+	const Cities := preload("res://cities.gd")
+	const OpenSky := preload("res://open_sky.gd")
+	const Modules := preload("res://modules.gd")
+	const Save := preload("res://save.gd")
+	var clear: float = INF
+	for g: Dictionary in Glooms.GLOOMS:
+		var at: Vector2 = Vector2(g["at"][0], g["at"][1])
+		say(absf(Glooms.inside(at) - 1.0) < 0.01 and Glooms.inside(at + Vector2(float(g["size"][0]) + 1.0, 0.0)) == 0.0, "%s is darkest in the middle" % g["key"])
+		var first: Array = g["ship"]["salvage"][0]
+		say(Modules.ROOMS.has(first[2]) or Modules.is_fitting(first[2]), "there's a real %s aboard %s" % [first[2], g["ship"]["name"]])
+		say(at.distance_to(Cities.clear_of(at)) < 0.1, "and she isn't inside a city")
+		for r: Dictionary in OpenSky.RAFTS + OpenSky.ISLANDS:
+			clear = minf(clear, at.distance_to(Vector2(r["at"][0], r["at"][1])))
+	say(clear > 45.0, "nor on top of a raft or an island (%.0f)" % clear)
+	await _in_the_fire()
+	var f: Flight = game.flight
+	for k: String in preload("res://people.gd").TALKS:
+		if not k in ["josie_gloom", "josie_lit"]:
+			game._told["talk_" + k] = true
+	var g: Dictionary = Glooms.GLOOMS[0]
+	var there: Callable = func(dx: float) -> void:
+		f.x = float(g["at"][0]) + dx
+		f.height = float(g["at"][1])
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.trim_to(f.height)
+		f.parts.fill(Flight.State.FINE)
+	await _to_wheel()
+	game.talks_in_checks = true
+	there.call(-130.0)
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_gloom", 4.0)
+	say(game.hud.dialogue.get("key", "") == "josie_gloom", "Josie tells you to go round")
+	there.call(-20.0)
+	await wait(1.0)
+	say(game._gloom != null and game._gloom.visible and not game.ship.great_lamp and _lost_in_the_dark() == 0, "in you go, and there's nothing to be seen")
+	f.jobs["h_lamp"] = Jobs.DONE
+	there.call(-24.0)
+	await wait(2.0)
+	say(game.ship.great_lamp and game.ship.lamp_burns > 0.9 and _lost_in_the_dark() == 1, "with the lamp burning, there she is")
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_lit", 20.0)
+	say(game.hud.dialogue.get("key", "") == "josie_lit", "Josie can see it from the tower")
+	say(game._sky_objective().contains("Night Heron"), "to do: " + game._sky_objective())
+	game.talks_in_checks = false
+	await put_down()
+	Save.unpack(game, JSON.parse_string(JSON.stringify(Save.pack(game))))
+	f = game.flight
+	await wait(1.0)
+	say(_lost_in_the_dark() == 1 and game.ship.great_lamp, "a save keeps her where she is, and your lamp")
+	await _down_from_wheel()
+	say(await _dock_wreck(), "threw the line and tied up to her")
+	say(game.crates.any(func(c: Crate) -> bool: return c.tag.begins_with("fixed-") or c.kind == Crate.Kind.CRYSTAL), "there's something worth having aboard")
+	await shot("aboard")
+	say(_lost_in_the_dark() == 1, "and only the one of her")
+
+
+## Looks at a dark place from outside, and from inside with and without the lamp.
+func _demo_gloom() -> void:
+	const Glooms := preload("res://glooms.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	var g: Dictionary = Glooms.GLOOMS[0]
+	var place: Callable = func(dx: float, dh: float) -> void:
+		f.x = float(g["at"][0]) + dx
+		f.height = float(g["at"][1]) + dh
+		f.speed = 0.0
+		f.climb_speed = 0.0
+		f.trim_to(f.height)
+		f.parts.fill(Flight.State.FINE)
+	await _to_wheel()
+	place.call(-118.0, 4.0)
+	await wait(1.0)
+	await shot("outside")
+	place.call(-40.0, 0.0)
+	await wait(0.6)
+	await shot("no-lamp")
+	f.jobs["h_lamp"] = Jobs.DONE
+	place.call(-30.0, 0.0)
+	await wait(2.5)
+	await shot("lamp")
+	place.call(-16.0, 0.0)
+	await wait(1.0)
+	await shot("found")
+	await _down_from_wheel()
+	game.zoom_fixed = 1.0
+	await run_to(Ship.LINE_AT.x - 150.0, 20.0)
+	await wait(1.0)
+	await shot("bow")
+	game.zoom_fixed = 0.0

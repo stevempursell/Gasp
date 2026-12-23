@@ -607,5 +607,9 @@ What the people there say is in `chapters.gd`. These two are in `people.gd`.
   upwards because nobody would tell it to stop." / "Somebody at the top counted the clouds and could never get them to add up. You always
   wanted that one twice." / "Your dad told me that one. He said it was out west, in all that white. I thought he'd made it up." / "Ansel, I don't
   think they were stories. I think he was telling me where they'd been."
+- **Josie**, the first time you come near one of the black clouds without a lamp: "See that big black cloud? It's been there longer than I have, and it
+  never moves." / "Ships have gone in for a look, but not one of them had a light that was any use. I'd go round if I were you."
+- **Josie**, the first time you take the lamp into one: "You've gone right into the black one and I can still see you! There's a great big glow
+  coming out of it!" / "What's in there? No, look where you're going first. Then tell me what's in there."
 - **Josie**, when you bring the page home: "I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge." /
   "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."

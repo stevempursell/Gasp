@@ -199,6 +199,14 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge.",
 		"Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you.",
 	]},
+	"josie_gloom": {"who": "josie", "when": "now", "lines": [
+		"See that big black cloud? It's been there longer than I have, and it never moves.",
+		"Ships have gone in for a look, but not one of them had a light that was any use. I'd go round if I were you.",
+	]},
+	"josie_lit": {"who": "josie", "when": "now", "lines": [
+		"You've gone right into the black one and I can still see you! There's a great big glow coming out of it!",
+		"What's in there? No, look where you're going first. Then tell me what's in there.",
+	]},
 	"josie_random": {"who": "josie", "when": "now", "lines": [
 		"There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes.",
 	]},

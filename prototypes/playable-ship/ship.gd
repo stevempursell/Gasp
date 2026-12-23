@@ -883,6 +883,7 @@ func _draw() -> void:
 	_fitting(SIGNAL, 12.0)
 	_draw_signal()
 	_fitting_done()
+	_draw_great_lamp()
 	if HAS_HOLD and _painted != null and flight != null and not flight.room_built:
 		# The stores ledger hangs on the hold's wall, by the hammock.
 		_draw_ledger(stores_spot())
@@ -2220,6 +2221,35 @@ func _draw_signal() -> void:
 	var puff: Texture2D = soft_puff()
 	var r: float = 10.0 + 54.0 * lit
 	draw_texture_rect(puff, Rect2(glass.get_center() - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.5, 0.15 + 0.5 * lit))
+
+
+## The great lamp from Highstair, on its own post at her bow. Its glass faces ahead.
+var great_lamp: bool = false
+var lamp_burns: float = 0.0
+const LAMP_TALL := 74.0
+
+
+func lamp_post() -> Vector2:
+	return Vector2(BOOM.position.x - 26.0, 0.0) if BOOM.size != Vector2.ZERO else Vector2(DECK_RIGHT - 60.0, 0.0)
+
+
+func lamp_glass() -> Vector2:
+	return lamp_post() + Vector2(4.0, -LAMP_TALL * 0.655)
+
+
+func _draw_great_lamp() -> void:
+	if not great_lamp:
+		return
+	var painted: Texture2D = _prop("signal")
+	var wide: float = LAMP_TALL * float(painted.get_width()) / float(painted.get_height())
+	var foot: Vector2 = lamp_post()
+	# The picture's glass is on its left, so it's turned round to face ahead.
+	draw_set_transform(foot, 0.0, Vector2(-1.0, 1.0))
+	draw_texture_rect(painted, Rect2(-wide * 0.5, -LAMP_TALL, wide, LAMP_TALL), false)
+	draw_rect(Rect2(-wide * 0.40, -LAMP_TALL * 0.765, wide * 0.52, LAMP_TALL * 0.225), Color(1.0, 0.92, 0.66, 0.25 + 0.7 * lamp_burns))
+	draw_set_transform(Vector2.ZERO)
+	var r: float = 20.0 + 44.0 * lamp_burns
+	draw_texture_rect(soft_puff(), Rect2(lamp_glass() - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.86, 0.5, 0.2 + 0.5 * lamp_burns))
 
 
 func _draw_sonar() -> void:

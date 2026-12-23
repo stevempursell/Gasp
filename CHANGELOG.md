@@ -8,6 +8,7 @@ what was uploaded where.
 
 - **A new chapter of the story, in Highstair.** There's a page missing from your parents' notebook, and your uncle Fig thinks he knows where it
   went. Highstair has troubles of its own when you get there, and you'll have to see to those first.
+- **Four great black clouds in the storm.** You can't see a thing inside them, unless somebody makes you a much better lamp.
 - **People in the street talk to you.** Walk past somebody in any of the cities and they might stop and say something, often about
   what you're carrying or where you've been.
 - **The other cities have work for you.** Highstair wants glass carried without breaking it, somebody in Cinder wants a ride home, and Elsewhere

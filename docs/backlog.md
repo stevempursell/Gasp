@@ -123,7 +123,11 @@ people you've helped living aboard.
 - **Highstair's missions are built (2026-12-22):** the furnace, the hoist, the cloud counter's glasses and the page. They're in `chapters.gd`, and the words
   are development's, so they're open to change. Its trouble is there from the start, so you can help before the story sends you. Voyages that
   had already taken "Calling home" find everything working. Check "highstair", pictures "highstairs".
-- **Still to do for Highstair:** the lamp and the dark places. **Then:** Cinder and Elsewhere.
+- **The great lamp and the dark places (2026-12-23).** The glassblower on Low Street gives you the lamp after the cloud counter's glasses. Four great
+  black clouds hang in the storm and never move, one of them just west of home. Without the lamp you can't see anything in there and there's nothing to
+  find. With it, each has an old ship lost inside, with a room or fitting better than you'd find nearby, and amber crystals. They're in `glooms.gd`, drawn by
+  `effects/gloom.gdshader`, and the lamp is the painted signal lamp from the older ships. Check "gloom", pictures "gloom".
+- **Next:** Cinder, then Elsewhere.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,

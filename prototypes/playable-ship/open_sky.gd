@@ -128,6 +128,8 @@ const STORY: Array[Dictionary] = [
 		"ask": "Three joints have jumped on the big rail up the side of Highstair, and they can only be reached from a ship.", "thanks": "Highstair's hoist is moving."},
 	{"key": "h_glasses", "town": "highstair", "after": 99, "type": "chapter", "from": "The cloud counter on Sun Street", "short": "the cloud counter", "title": "New glasses", "pay": 70,
 		"ask": "The cloud counter sat on their glasses. The lenses come from Low Street and the frames from Middle Street.", "thanks": "The cloud counter can see again."},
+	{"key": "h_lamp", "town": "highstair", "after": 99, "type": "chapter", "from": "The glassblower on Low Street", "short": "the glassblower", "title": "A great lamp", "pay": 0,
+		"ask": "The glassblower on Low Street has made something for your ship.", "thanks": "There's a great lamp on your bow."},
 	{"key": "page_high", "after": 99, "built": 0, "mark": 4, "story_after": "notebook", "before": "call_home", "type": "chapter", "from": "Josie", "short": "Josie", "title": "The top of the stairs",
 		"ask": "Somebody's cut a page out of that notebook, very neatly. Your mum's written inside the cover where it went. It says it's with whoever counts the clouds, at the top of the stairs. I've been up every stair in this city. If it doesn't mean anything to you, ask your uncle.",
 		"pay": 100, "thanks": "Josie's pinned the page to the middle of her chart already."},

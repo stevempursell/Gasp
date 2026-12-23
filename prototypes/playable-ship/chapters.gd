@@ -50,6 +50,12 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"You've come for the page! She said it'd be somebody who knew where the top of the stairs was.",
 			"They were up here three nights, the two of them, looking at the moons. They laughed so much that I lost count and had to start again.",
 			"Here it is. I've kept it flat under last year's clouds. I'm glad it's you."]}]},
+	# What Highstair does for your ship. It comes after the page if you're there for that.
+	"h_lamp": {"town": "highstair", "after": "h_glasses", "steps": [
+		{"kind": "talk", "pier": "high_low", "who": 15, "x": 380.0, "todo": "The one in goggles on Low Street has made you something.", "lines": [
+			"The cloud counter's told everybody about those lenses, so I've made you a bigger one. It's a great lamp, and it's going on your bow.",
+			"You know those black clouds that never move? This'll show you what's inside. Nobody's ever had a light that could.",
+			"There's one a bit to the west of Ember Reach. If there's anything good in it, come back and tell us."]}]},
 }
 ## The clues in the notebook that only make sense if you grew up on Fig's stories: what he says, and where it sends you.
 const CLUES: Dictionary[String, Dictionary] = {"page_high": {"talk": "fig_stairs", "town": "highstair"}}
