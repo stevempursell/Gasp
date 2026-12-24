@@ -10291,7 +10291,7 @@ func _story_check() -> void:
 	# Chapter two comes in between, and the check "highstair" plays it.
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("page_high") and not World.board.has("call_home"), "the page at Highstair comes before calling home (%s)" % [World.board])
-	for key: String in ["h_furnace", "h_hoist", "h_glasses", "page_high"]:
+	for key: String in ["h_furnace", "h_hoist", "h_glasses", "page_high", "page_cinder"]:
 		f.jobs[key] = Jobs.DONE
 	clip("Mission 9, Calling home")
 	began = _time
@@ -10651,7 +10651,7 @@ func _trips_check() -> void:
 	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
 	f.jobs["first_room"] = Jobs.DONE
 	# The story's missions (check "story") are done already, so they don't come up on the board here.
-	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "call_home", "getting_ready"]:
+	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "call_home", "getting_ready"]:
 		f.jobs[key] = Jobs.DONE
 	f.standing = 4
 	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
@@ -11457,6 +11457,9 @@ func _highstair_check() -> void:
 	say(game.hud.dialogue.get("key", "") == "josie_page", "Josie's pleased, and your gran's heard")
 	await shot("josie_page")
 	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("call_home"), "calling home waits for Cinder's page too")
+	f.jobs["page_cinder"] = Jobs.DONE
+	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("call_home"), "and now you can call home (%s)" % [World.board])
 	# A voyage that had already called home before this was written isn't sent back.
 	f.jobs.erase("page_high")
@@ -11467,6 +11470,224 @@ func _highstair_check() -> void:
 	Jobs.refresh_board(f, game._rng)
 	say(not World.board.has("page_high") and World.board.has("getting_ready") and game._hoist_works() and game._furnace_lit(), "an older voyage carries on from where it was")
 	game.talks_in_checks = false
+
+
+## Chapter three, Cinder: air for the lamps, somebody off a ship that's come down cold, the sinking weight, and the page from under the fire.
+func _cinder_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Chapters := preload("res://chapters.gd")
+	const Design := preload("res://design.gd")
+	const Planet := preload("res://planet.gd")
+	const People := preload("res://people.gd")
+	const Built := preload("res://marks/built.gd")
+	const Save := preload("res://save.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	# She hasn't got a weight yet: that's what Cinder's for.
+	var d: RefCounted = Built.design
+	d.parts.erase(d.column_of("sinker"))
+	game.relayout(d)
+	await wait(0.3)
+	say(not Flight.HAS_SINKER, "she starts without a sinking weight")
+	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook"]:
+		f.jobs[key] = Jobs.DONE
+	for k: String in People.TALKS:
+		if not k in ["fig_cold", "josie_deep"]:
+			game._told["talk_" + k] = true
+	f.standing = 11
+	f.money = 200
+	f.band_reached = 3
+	World.heard.clear()
+	game.talks_in_checks = true
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("page_cinder") and World.board.has("page_high") and not World.board.has("call_home"), "both pages are on the board, and calling home waits for the two of them (%s)" % [World.board])
+	await wait(0.2)
+	say(Design.LOCKED.has("sinker"), "Greta hasn't got a sinking weight to sell")
+	var asked: bool = false
+	for i: int in 40:
+		asked = asked or String(Jobs._pick_trip(f, game._rng).get("trip", "")) == "under"
+	say(not asked, "and Josie doesn't ask what's under the fire until you could go")
+	Jobs.take(f, "page_cinder")
+	say(World.place_for_job("page_cinder").is_empty(), "nobody's said where the page is yet, so there's no wreck on the dial")
+	# Fig knows what the note means.
+	f.x = 200.0
+	f.height = 60.0
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "fig_cold", 5.0)
+	say(game.hud.dialogue.get("key", "") == "fig_cold", "Fig knows who stopped for the night")
+	await shot("fig")
+	say(World.heard.has("cinder") and World.target == Cities.target_of("cinder"), "and the beacon's on Cinder")
+	for i: int in 6:
+		await tap("next")
+		await wait(0.3)
+	say(game._sky_objective().contains("down in the fire"), "to do: " + game._sky_objective())
+
+	# Air.
+	await _tie_up("cinder")
+	say(game._piers["cinder"].faint, "Cinder's lamps are burning low")
+	await wait(0.5)
+	await shot("faint")
+	f.air_tank = 30.0
+	var heard: String = await _hear_chapter()
+	say(heard.contains("last one") and heard.contains("Sixty seconds"), "told about the air (%s)" % heard)
+	say(game._sky_objective().contains("sixty seconds"), "to do: " + game._sky_objective())
+	await run_to(game._city.position.x + 800.0, 20.0)
+	await run_to(game._city.position.x + 464.0, 20.0)
+	await until(func() -> bool: return game.hud.passer.contains("hasn't got it"), 12.0)
+	say(game.hud.passer.contains("hasn't got it") and f.air_tank >= 29.0, "with too little air they say so, and take none")
+	f.air_tank = 200.0
+	await run_to(game._city.position.x + 800.0, 20.0)
+	var purse: int = f.money
+	heard = await _hear_chapter()
+	say(heard.contains("ring for a year") and absf(f.air_tank - 140.0) < 3.0 and f.money == purse + 70, "sixty seconds go into the bottles, and they've paid you (%.0f left, %d)" % [f.air_tank, f.money - purse])
+	say(not game._piers["cinder"].faint, "and the lamps come up")
+	await wait(0.5)
+	await shot("lit")
+
+	# The one who's just come down.
+	heard = await _hear_chapter()
+	say(heard.contains("came down cold"), "the messenger saw a lamp out east (%s)" % heard)
+	var cold: Dictionary = World.place_for_job("c_cold")
+	say(not cold.is_empty() and World.target == int(cold.get("id", -1)), "and she's on the dial")
+	say(game._sky_objective().contains("come down cold"), "to do: " + game._sky_objective())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	say(game._sky_objective().contains("Tie up to her"), "to do: " + game._sky_objective())
+	# She lies where a cold ship comes to rest, so you let yours go cold beside her.
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 0.0)
+	f.x = World.at().x - 32.0
+	f.height = f.floats_at(0.0)
+	f.speed = 0.0
+	f.set_speed = 0.0
+	await wait(3.0)
+	say(game.hands.wreck_close() and game.hands.slow_enough(), "resting in the fire beside her, she's in reach of a line (%.0f, and she's at %.0f)" % [f.height, World.at().y])
+	say(await _dock_wreck(), "alongside the Onion Run")
+	await until(func() -> bool: return game._rider != null and game._rider.visible, 5.0)
+	say(game._rider != null and game._rider.visible and int(f.chapter["c_cold"]) == 2, "whoever was aboard has come across and gone below")
+	say(game.hud.passer.contains("onions"), "and has something to say (%s)" % game.hud.passer)
+	await shot("aboard")
+	await tap("next")
+	await wait(0.5)
+	say(game.hud.passer == "", "a press and they've said their piece")
+	say(game._sky_objective().contains("Cast off at the bow. Take them in"), "to do: " + game._sky_objective())
+	await _leave_by_wheel()
+	await wait(0.3)
+	say(World.target == Cities.target_of("cinder") and game._sky_objective().contains("Take them in"), "to do: " + game._sky_objective())
+	Save.unpack(game, JSON.parse_string(JSON.stringify(Save.pack(game))))
+	f = game.flight
+	await wait(0.5)
+	say(int(f.chapter["c_cold"]) == 2 and game._rider != null and game._rider.visible, "a save remembers you've got them aboard")
+	await _tie_up("cinder")
+	purse = f.money
+	heard = await _hear_chapter()
+	say(heard.contains("mind the gap") and f.money == purse + 110, "they're ashore, and you're paid (%d)" % (f.money - purse))
+	await wait(0.3)
+	say((game._rider == null or not game._rider.visible) and World.place_for_job("c_cold").is_empty(), "nobody's below any more, and the Onion Run is off the dial")
+
+	# The weight. With no clear deck there's nowhere to bolt it.
+	d = Built.design
+	var filled: Array[int] = []
+	for col: int in range(d.first(), d.last() + 1):
+		if d.no_part(col) == "":
+			d.parts[col] = "coil"
+			filled.append(col)
+	game.relayout(d)
+	await wait(0.3)
+	await run_to(game._city.position.x + 800.0, 20.0)
+	await run_to(game._city.position.x + 334.0, 20.0)
+	await until(func() -> bool: return game.hud.passer.contains("clear bit of deck"), 12.0)
+	say(game.hud.passer.contains("clear bit of deck") and not Flight.HAS_SINKER, "with a full deck there's nowhere for the drum, and they say so")
+	d.parts.erase(filled[0])
+	game.relayout(d)
+	await wait(0.3)
+	await run_to(game._city.position.x + 800.0, 20.0)
+	heard = await _hear_chapter()
+	say(heard.contains("fire ice") and Flight.HAS_SINKER and Jobs.state(f, "c_weight") == Jobs.DONE, "the ice fisher's bolted a sinking weight to your deck (%s)" % heard)
+	say(Built.design.column_of("sinker") == filled[0], "in the clear space")
+	await wait(0.3)
+	say(not Design.LOCKED.has("sinker"), "and now Greta can sell you another")
+	await shot("weight")
+
+	# The page.
+	heard = await _hear_chapter()
+	say(heard.contains("Slow Morning") and heard.contains("waved"), "the baker knows where the page went (%s)" % heard)
+	var deep: Dictionary = World.place_for_job("page_cinder")
+	say(not deep.is_empty() and World.target == int(deep.get("id", -1)) and (deep["at"] as Vector2).y < Planet.FIRE_ENDS, "she's on the dial, under the fire")
+	say(game._sky_objective().contains("straight down under Cinder"), "to do: " + game._sky_objective())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	for q: Storm.Stream in f.storm.streams:
+		q.drift = 0.0
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 0.0)
+	if not holding("wheel"):
+		await take("wheel")
+	await until(func() -> bool: return f.may_sink, 30.0)
+	say(f.may_sink, "cast off from Cinder with cold balloons, and the weight's ready to go out")
+	hold("down", true)
+	await until(func() -> bool: return f.height < Planet.FIRE_ENDS - 8.0, 60.0)
+	hold("down", false)
+	say(f.height < Planet.FIRE_ENDS - 8.0, "down through the fire (%.0f)" % f.height)
+	var set_out: float = _time
+	say(await fly_to_wreck(200.0), "found the Slow Morning in the dark (%.0fs)" % (_time - set_out))
+	say(await _dock_wreck(), "and tied up to her")
+	await wait(1.0)
+	await shot("under")
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if c.tag == "job:page_cinder":
+			box = c
+	say(box != null and await carry_crate(box, Ship.DECK_RIGHT - 95.0), "carried the tin from her safe back aboard")
+	await put_down()
+	say(Jobs.missing(f, "page_cinder") == "", "that's the page")
+	# The tin's between it and the wheel, and it can't jump one as a person would.
+	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
+	await wait(0.5)
+	await _leave_by_wheel()
+	say(World.target == 0 and game._sky_objective().contains("Head home"), "to do: " + game._sky_objective())
+	if not holding("wheel"):
+		await take("wheel")
+	hold("up", true)
+	await until(func() -> bool: return f.sinker <= 0.0, 30.0)
+	hold("up", false)
+	say(f.sinker <= 0.0, "the weight winds in")
+	await put_down()
+	await _tie_up("ember")
+	await _hand_in_story("page_cinder", 100)
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_deep", 5.0)
+	say(game.hud.dialogue.get("key", "") == "josie_deep", "Josie has the page")
+	await shot("josie_deep")
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.has("call_home"), "calling home still waits for Highstair's page")
+	f.jobs["page_high"] = Jobs.DONE
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("call_home"), "and with both, you can call home (%s)" % [World.board])
+	# A voyage that had already called home before this was written isn't sent back, and can still be given the weight.
+	for key: String in ["c_air", "c_cold", "c_weight", "page_cinder"]:
+		f.jobs.erase(key)
+		f.chapter.erase(key)
+	f.jobs["call_home"] = Jobs.DONE
+	World.board.clear()
+	Jobs.refresh_board(f, game._rng)
+	await wait(0.2)
+	say(not World.board.has("page_cinder") and World.board.has("getting_ready") and game._air_brought() and not Design.LOCKED.has("sinker"), "an older voyage carries on from where it was")
+	say(game._chapter_job("cinder") == "", "and one that has a weight isn't offered another")
+	game.talks_in_checks = false
+
+
+## Up to the wheel, wherever she keeps it, and cast off.
+func _leave_by_wheel() -> void:
+	await put_down()
+	await _to_wheel()
+	await wait(0.5)
+	await tap("grab")
+	await wait(1.2)
+	say(not game.docked, "cast off from the wheel")
+
+
+func _demo_cinders() -> void:
+	await _cinder_check()
 
 
 ## Rides the hoist some streets, down unless you say up.

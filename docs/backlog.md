@@ -46,7 +46,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 all open to change:
 - The bottom of the storm is a bed of fire where a ship with no heat comes to rest, and the scoop always finds some. That's
   unchanged, so nobody can be stranded.
-- A **sinking weight** from the yard (160 crowns and 10 scrap, first guesses) stands on deck. Resting in the fire, let go of down
+- A **sinking weight** stands on deck. You earn it in Cinder, where the ice fisher bolts one on for you (2026-12-24). Greta only sells them once you've been given one, or if your voyage is past "Calling home" already (160 crowns and 10 scrap, first guesses). Resting in the fire, let go of down
   and press it again, and the weight goes out on its chain and pulls her through. Up winds it in, and she floats back to the fire
   with no heat at all.
 - Under the fire it's dark and nearly still. There's no heat and no air to scoop down there, so what she carries is how long she can stay.
@@ -127,7 +127,13 @@ people you've helped living aboard.
   black clouds hang in the storm and never move, one of them just west of home. Without the lamp you can't see anything in there and there's nothing to
   find. With it, each has an old ship lost inside, with a room or fitting better than you'd find nearby, and amber crystals. They're in `glooms.gd`, drawn by
   `effects/gloom.gdshader`, and the lamp is the painted signal lamp from the older ships. Check "gloom", pictures "gloom".
-- **Next:** Cinder, then Elsewhere.
+- **Cinder's missions are built (2026-12-24).** The town has all the heat there is and hardly any air, so its lamps burn low until you give it sixty
+  seconds out of your oxygen tank. Then a market boat comes down cold to the east with somebody aboard, and you tie up to her and bring them in. The outline
+  said "take somebody home", but Cinder's ordinary job already does that, so this is fetching somebody who's just arrived. After both, the ice fisher bolts
+  a sinking weight to your deck, in the first clear space. The page is with a ship of the town that sank under the street, so you dive for it with the
+  new weight. Josie puts "Stopped for the night" on the board alongside Highstair's page, in either order, and "Calling home" waits for both. Josie doesn't
+  ask what's under the fire until you have a weight. The words are development's. Check "cinder", pictures "cinders".
+- **Next:** Elsewhere.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,

@@ -4,6 +4,13 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **A new chapter of the story, in Cinder.** Another page is missing from the notebook, and this time the note is your dad's. Cinder is down
+  in the fire and short of something you carry with you, and there's somebody out to the east who needs fetching in.
+- **The sinking weight is earned now.** Greta doesn't sell one until somebody in Cinder has made you one. A ship that already has one keeps it.
+- "Calling home" waits for both pages, Highstair's and Cinder's, and you can fetch them in either order.
+
 ## v0.0.11, 2026-12-23: Highstair's troubles, and four black clouds
 
 A voyage saved in an earlier version still loads.

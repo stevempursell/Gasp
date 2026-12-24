@@ -252,7 +252,8 @@ func _card(i: int) -> Rect2:
 func _on_shelf() -> Array[String]:
 	var out: Array[String] = crated.duplicate()
 	for id: String in Design.PRICES:
-		out.append(id)
+		if not id in Design.LOCKED:
+			out.append(id)
 	return out
 
 

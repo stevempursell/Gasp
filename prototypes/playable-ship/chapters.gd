@@ -1,14 +1,18 @@
 extends RefCounted
 ## The story's chapters away from Ember Reach. Each city has trouble of its own, and once you've helped, somebody there trusts you with what
-## you came for. This is the first of them, Highstair. main.gd's "Chapters" part plays them.
+## you came for. Highstair came first and Cinder second, and you can do them in either order. main.gd's "Chapters" part plays them.
 ##
 ## Each job goes through its steps in order. The one you're on is in flight.chapter, by the job's key.
-##   kind    "talk" to somebody in the street, or "joints" to mend on the big rail from your bow
+##   kind    "talk" to somebody in the street, "joints" to mend on the big rail from your bow, or "rescue": tie up to the job's wreck
+##           (open_sky.gd's STORY has it) and whoever's aboard comes across. "rider" is which painted person, and "says" what they say
 ##   pier    the street it's in, "who" is which painted person (passers.gd says who's who), and "x" is where they wait for you
 ##   lines   what they say, one bubble after another
 ##   give    what they need from you first, and "short" is what they say if you haven't got it
 ##   lend    what they hand you to do it with
+##   fit     a deck fitting they bolt on for you. "short" is what they say if there's no clear deck for it, "heavy" if she
+##           couldn't lift it, and "had" is what they say if she has one already
 ##   todo    what to do about this step, for the corner of the screen
+## A job with "fetch" in open_sky.gd has a wreck too, and it's put in the sky once the steps are done. "then" is what to do about it.
 
 const JOBS: Dictionary[String, Dictionary] = {
 	"h_furnace": {"town": "highstair", "after": "", "steps": [
@@ -56,9 +60,58 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"The cloud counter's told everybody about those lenses, so I've made you a bigger one. It's a great lamp, and it's going on your bow.",
 			"You know those black clouds that never move? This'll show you what's inside. Nobody's ever had a light that could.",
 			"There's one a bit to the west of Ember Reach. If there's anything good in it, come back and tell us."]}]},
+	# Chapter three, Cinder. They've all the heat there is and hardly any air.
+	"c_air": {"town": "cinder", "after": "", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "todo": "Cinder's lamps are burning low. Ask the lamplighter why.", "lines": [
+			"Don't mind the lamps. There isn't the air down here to keep a flame up, and we're breathing what's left of it.",
+			"We keep good air in bottles at the cold counter, and we're on the last one.",
+			"Sixty seconds of air out of your oxygen tank would fill the lot. Keep enough to get home on, mind."]},
+		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "give": {"air": 60},
+			"short": "The bottles want sixty seconds of air and your tank hasn't got it. You can't fill it down here, so it'll have to come from up top.",
+			"todo": "Bring sixty seconds of air in your oxygen tank to the lamplighter in Cinder. Keep some back to breathe on the way up.", "lines": [
+			"That's it going in. Listen to that! I haven't heard those bottles ring for a year.",
+			"And there go the lamps. I'd forgotten they were that colour.",
+			"The one in the flying cap has been watching the east all morning. Go and ask, if you've a minute."]}]},
+	"c_cold": {"town": "cinder", "after": "c_air", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 9, "x": 560.0, "todo": "The one in the flying cap in Cinder keeps watching the east. Ask what's out there.", "lines": [
+			"A ship came down cold in the night. She's lying in the fire a little way east, and there's somebody aboard, because I saw their lamp.",
+			"That's how we all got here, only we drifted close enough to be pulled in. She's too far out, and nothing here has flown for years.",
+			"They'll be on the last of their air by now. Would you tie up to her and bring them in?"]},
+		{"kind": "rescue", "pier": "cinder", "rider": 16, "says": "Oh, thank goodness, a ship that goes up as well as down. I only went out for onions.",
+			"todo": "A ship's come down cold, east of Cinder. Tie up to her, and whoever's aboard will come across."},
+		{"kind": "talk", "pier": "cinder", "who": 9, "x": 560.0, "todo": "Take them in to Cinder. The one in the flying cap is waiting on the pier.", "lines": [
+			"You've got them! Come on, mind the gap, that's it.",
+			"That's one more of us, then. I'll show them where the bottles are, now there's something in them.",
+			"I haven't flown in six years, and I'd forgotten how a ship looks coming in. Thank you."]}]},
+	# What Cinder does for your ship: the sinking weight, bolted to her deck there and then.
+	"c_weight": {"town": "cinder", "after": "c_cold", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "fit": "sinker", "todo": "The one with the crate in Cinder wants a word about your ship.",
+			"short": "I've made you something, but its drum wants a clear bit of deck and yours is full. Take something off or make her longer, and come back.",
+			"heavy": "I've made you something, but she'd never lift it with that balloon. Get her a bigger one and come back.",
+			"had": ["I was going to make you a sinking weight, and I see she's got one of ours already.", "I'd love to know who's been copying me."],
+			"lines": [
+			"Do you know how we get fire ice? I let an iron weight down through the fire on a chain, and haul up whatever's landed on it.",
+			"I've made you a bigger one, with a drum to wind it on, and bolted it to your deck. No ship that had one could ever get back up before.",
+			"Come to rest in the fire with your balloons cold, then press down again and it'll take you through. Wind it in and you'll float back up."]}]},
+	# The page. Josie puts it on the board at home, like Highstair's, and it's the tin from the wreck that you take her.
+	"page_cinder": {"town": "cinder", "after": "", "needs": "c_weight", "board": true,
+		"then": "The Slow Morning's lying straight down under Cinder. Cast off, let her rest in the fire with cold balloons, then press down again to let the weight out.",
+		"steps": [
+		{"kind": "talk", "pier": "cinder", "who": 10, "x": 500.0, "todo": "Ask round Cinder about your dad's page. Try the one with the bread.", "lines": [
+			"A page? Then you're theirs, and you look like both of them. They stopped here one night and I baked for them. We had flour then.",
+			"They left a page with the captain of the Slow Morning, who had the only safe in town. Four winters ago her chain parted, and down she went.",
+			"We all stood on the pier and waved. She'll be lying straight down under the street, and you've got the weight to go and look."]}]},
+}
+## What to do about a town's page before you've been there, once Fig's said where it is.
+const WAYS: Dictionary[String, String] = {
+	"highstair": "Follow the beacon to Highstair, and tie up at the bottom street.",
+	"cinder": "Follow the beacon to Cinder. It's down in the fire, so let her go cold over it and she'll come to rest by the pier.",
 }
 ## The clues in the notebook that only make sense if you grew up on Fig's stories: what he says, and where it sends you.
-const CLUES: Dictionary[String, Dictionary] = {"page_high": {"talk": "fig_stairs", "town": "highstair"}}
+const CLUES: Dictionary[String, Dictionary] = {
+	"page_high": {"talk": "fig_stairs", "town": "highstair", "whose": "mum"},
+	"page_cinder": {"talk": "fig_cold", "town": "cinder", "whose": "dad"},
+}
 ## Where the big rail's joints have jumped, as heights, and how far along from the pier's end the rail is.
 const JOINTS: Array[float] = [15.0, 26.0, 47.0]
 const RAIL_X := 77.0

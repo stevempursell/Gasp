@@ -620,6 +620,8 @@ var cold: bool = false:
 			cold = on
 			if _town != null:
 				_town.queue_redraw()
+## Cinder's short of air, so its lamps and fires burn low.
+var faint: bool = false
 ## In the painting's own measure, like STREETS: the furnace's mouth, and the glass of the two tanks.
 const COLD_FIRE := Vector2(451.0, -90.0)
 const COLD_TANKS: Array[Rect2] = [Rect2(774, -146, 72, 108), Rect2(863, -146, 72, 108)]
@@ -802,7 +804,7 @@ func _draw_street_lights() -> void:
 	for i: int in range(3 if cold else 0, lights.size()):
 		var waver: float = 1.0 if steady else 0.9 + 0.07 * sin(_t * 2.3 + float(i) * 2.0) + 0.05 * sin(_t * 7.1 + float(i))
 		var colour: Color = lights[i][2]
-		_light(lights[i][0], lights[i][1], Color(colour, colour.a * waver))
+		_light(lights[i][0], lights[i][1], Color(colour, colour.a * waver * (0.28 if faint else 1.0)))
 	for i: int in spits.size():
 		# Bright enough to spot from the ship, and each to its own beat.
 		var spit: float = 0.6 if steady else 0.35 + 0.65 * absf(sin(_t * 31.0 + float(i) * 2.0) * sin(_t * 5.3 + float(i)))

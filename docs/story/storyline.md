@@ -121,7 +121,13 @@ slow. But you can look up at any time and see how close they are.
   sums: the moons come round soon. Marlow laughs and Doctor Sen goes for a lie down. Then Fig calls: he has to tell your gran.
 - **Chapter two, Highstair** (2026-12-22). A page has been cut out of the notebook. Your mum's note says it's with whoever counts the clouds, at the top of the
   stairs, and Fig knows it from a story your dad told him. Low Street's furnace is out and the hoist's stuck, so you scoop heat for the
-  one and mend the other's rail from your bow. Then you get the cloud counter new glasses, and they give you the page. It's the top half of the way down.
+  one and mend the other's rail from your bow. Then you get the cloud counter new glasses, and they give you the page. It's the top of the way down.
+- **Chapter three, Cinder** (2026-12-24). Another page is gone, and this time the note is your dad's: he left it with the ones who stopped for the night. Fig
+  knows that one too, the story of the cold ships that sink as far as the fire and never get up in the morning. Cinder is nearly out of air to breathe, so you
+  fill its bottles from your own tank and the lamps come up. A market boat has come down cold to the east, and you bring the cook aboard her in to
+  the town. The ice fisher, who lets a weight down through the fire on a chain for fire ice, makes you a sinking weight. The baker remembers your
+  parents, who stayed one night and left the page in the safe of the Slow Morning. Her chain parted four winters ago and she lies under the street, so
+  you go down for it. Nobody in Cinder knows where your parents were going. Chapters two and three can be done in either order.
 - **Mission 9, Calling home** (2026-12-15). Josie sends you up high over the weather and far out east past the Long Table, where her long set reaches your gran. It's a long way, so you need full tanks and may have to scoop on the way. Gran
   tells you all of it: they called her from up high like this, the night they went down, and she thinks they're alive. She tells
   you to come home and you don't. Her lines are mine, written from Steve's outline, so they're his to change.

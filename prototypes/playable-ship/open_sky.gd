@@ -133,8 +133,26 @@ const STORY: Array[Dictionary] = [
 	{"key": "page_high", "after": 99, "built": 0, "mark": 4, "story_after": "notebook", "before": "call_home", "type": "chapter", "from": "Josie", "short": "Josie", "title": "The top of the stairs",
 		"ask": "Somebody's cut a page out of that notebook, very neatly. Your mum's written inside the cover where it went. It says it's with whoever counts the clouds, at the top of the stairs. I've been up every stair in this city. If it doesn't mean anything to you, ask your uncle.",
 		"pay": 100, "thanks": "Josie's pinned the page to the middle of her chart already."},
+	# Chapter three, Cinder (chapters.gd). The ship that's just come down cold is the second job's wreck, and the page's is under the fire.
+	{"key": "c_air", "town": "cinder", "after": 99, "type": "chapter", "from": "The lamplighter in Cinder", "short": "the lamplighter", "title": "Something to breathe", "pay": 70,
+		"ask": "Cinder's bottles of good air are nearly empty, and sixty seconds from your oxygen tank would fill them.", "thanks": "Cinder's lamps are burning properly."},
+	{"key": "c_cold", "town": "cinder", "after": 99, "type": "chapter", "from": "The messenger in Cinder", "short": "the messenger", "title": "The one who's just come down", "pay": 110,
+		"ask": "A ship came down cold east of Cinder with somebody still aboard, and nobody in the town has a ship that flies.",
+		"wreck": {"name": "the Onion Run", "at": [700.0, -88.0], "found": "She's a little market boat, quite whole, with cold balloons and one lamp still lit in her cabin.",
+			"log": "Market boat Onion Run. Burner's out and the tank's dry. I can see lamps to the west, down here in the fire, which can't be right."},
+		"salvage": [["junk", -60.0], ["apples", 40.0]],
+		"thanks": "There's one more living in Cinder."},
+	{"key": "c_weight", "town": "cinder", "after": 99, "type": "chapter", "from": "The ice fisher in Cinder", "short": "the ice fisher", "title": "A sinking weight", "pay": 0,
+		"ask": "The one who fishes fire ice up from under Cinder has made something for your ship.", "thanks": "There's a sinking weight on your deck."},
+	{"key": "page_cinder", "after": 99, "built": 0, "mark": 4, "story_after": "notebook", "before": "call_home", "type": "chapter", "fetch": true, "from": "Josie", "short": "Josie", "title": "Stopped for the night",
+		"crate": "the tin from her safe", "crate_say": "The tin from the captain's safe is the one we want. There's no air down here at all, so be quick.",
+		"ask": "There's another page gone from that notebook, further on, and this time it's your dad who's written where it went. He says he left it with the ones who stopped for the night. Does he mean an inn? There are a lot of inns. Ask your uncle.",
+		"pay": 100, "wreck": {"name": "the Slow Morning", "at": [540.0, -152.0], "found": "She's lying on her side under Cinder, with a length of the town's chain still shackled to her bow.",
+			"log": "Slow Morning, of Cinder. The chain's parted and we're going down slowly, so there's time to write this. The page those two left is in the safe. I said I'd keep it, and I have."},
+		"salvage": [["parcel", -150.0], ["junk", -50.0], ["crystal", 40.0], ["junk", 110.0]],
+		"thanks": "Josie's pinned the page to her chart and stood back to look."},
 	# Nine: your gran wants you on Josie's long set, and it only reaches her from high over the weather.
-	{"key": "call_home", "after": 99, "built": 0, "mark": 4, "story_after": "page_high", "from": "Josie", "short": "Josie", "title": "Calling home",
+	{"key": "call_home", "after": 99, "built": 0, "mark": 4, "story_after": ["page_high", "page_cinder"], "from": "Josie", "short": "Josie", "title": "Calling home",
 		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather or past all the iron in this city. Take her up high over the top of it and out east past the Long Table, then wait. It's a long way so go with full tanks. Don't look at me like that. Go on.",
 		"proof": {"high": 90.0, "far": 850.0}, "pay": 0,
 		"thanks": "Josie doesn't ask what your gran said. She puts the kettle on and finds you the good cup."},
@@ -153,14 +171,14 @@ const STORY: Array[Dictionary] = [
 ]
 
 ## The story's steps in order. The moons come nearer with each one you finish, and they line up on the night.
-const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "call_home", "getting_ready"]
+const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "call_home", "getting_ready"]
 
 
 ## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and
 ## they come round again. "asks" is how it's put the first time, and then every time after. "raft" is who it's for, and
 ## "band" is how deep you have to have been before anybody asks.
 ## "carry" is what you take them. "fresh" means only what you do after taking it counts, and "needs" is the room your ship
-## has to have before anybody asks.
+## has to have before anybody asks, and "part" is a deck fitting she has to have.
 const TRIPS: Array[Dictionary] = [
 	{"trip": "soup", "from": "Odile at the Kettle", "short": "Odile", "title": "Supper for the Long Table", "raft": "long_table", "carry": "soup", "pay": 95,
 		"asks": ["There's a pot of soup going out to the Long Table and I want it to get there hot. It cools quickest up high in the wind, so don't dawdle. They'll pay you less for it cold.",
@@ -174,9 +192,9 @@ const TRIPS: Array[Dictionary] = [
 		"asks": ["I want to know what three strikes do to a storm battery, and I'm not going out there to find out. Let yours catch three and then bring it home so I can look at it.",
 			"Your battery looked all right after the last three. I'd like to see it after three more."],
 		"thanks": "Elias put his ear to the battery, nodded and paid you."},
-	{"trip": "under", "from": "Josie", "short": "Josie", "title": "What's under the fire?", "band": 3, "fresh": true, "pay": 160,
+	{"trip": "under", "from": "Josie", "short": "Josie", "title": "What's under the fire?", "band": 3, "part": "sinker", "fresh": true, "pay": 160,
 		"proof": {"depth": -140.0, "depth_words": "a dive down through the fire, into the dark underneath"},
-		"asks": ["My chart stops at the fire because everybody does. But things sink through it, so there has to be something underneath. Greta sells a sinking weight that'd take you down there. Go and look, then come back and tell me what to draw!",
+		"asks": ["My chart stops at the fire because everybody does. But things sink through it, so there has to be something underneath. And now you've got that weight from Cinder, so you can go and look. Go on, then come back and tell me what to draw!",
 			"I've drawn what you told me and now there's a hole in the middle of it. Could you go down under the fire again and tell me what's in the gap?"],
 		"thanks": "Josie made you say it all again slowly while she drew, and glued another sheet on the bottom of her chart."},
 ]

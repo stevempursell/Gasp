@@ -63,6 +63,8 @@ const LINES: Dictionary[String, Array] = {
 		{"key": "ci_lamp", "who": [8], "text": "There's fire under us and fire all the way round, and they still want the lamps lit by six."},
 		{"key": "ci_moons", "who": [5], "text": "Is it true you can see the moons from where you live? What do they do all night?"},
 		{"key": "ci_air", "who": [7, 8], "text": "We've got all the heat in the world down here and hardly anything to breathe. If you can spare any air, they'll buy it."},
+		{"key": "ci_lamps", "if": "c_air", "text": "Have you seen the lamps? I could have read by them last night. I've nothing to read, but I could have."},
+		{"key": "ci_onions", "if": "c_cold", "text": "The new one's asked for onions at the cold counter four times now. Somebody ought to tell them."},
 		{"key": "ci_home", "who": [7, 10], "text": "I only came down here because my tank ran dry. I've been meaning to go home for eleven years."}],
 	"elsewhere": [
 		{"key": "el_again", "if": "again", "text": "You found us twice! Most people decide they dreamt it the first time."},

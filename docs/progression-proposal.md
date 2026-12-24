@@ -130,7 +130,7 @@ Most jobs are built from a small set of mission types. A few hand-written jobs f
 | Delivery | Carry goods from the city to a raft or outpost | The route crosses rough weather | Nothing extra |
 | Bulk salvage | Bring back any 5 crates of a kind (scrap, bottles, fish) | More weight means more heat, so more dives | A cargo hold |
 | Recovery | Find a lost ship and bring back its logbook page | The wreck lies deeper than usual | Class C hull plating |
-| Depth survey | Take the ship down to a named band and come back | The depth is the job | Nothing extra for the third band. A sinking weight for the dark under the fire |
+| Depth survey | Take the ship down to a named band and come back | The depth is the job | Nothing extra for the third band. A sinking weight (earned in Cinder) for the dark under the fire |
 | Storm work | Catch lightning strikes and store them | Lightning only happens down in the storm | A storm battery room |
 
 **Job wrecks don't sink** until the job is done. Only random wrecks drift and sink.

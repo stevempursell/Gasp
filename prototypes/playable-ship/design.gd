@@ -30,6 +30,8 @@ const PRICES: Dictionary[String, Array] = {
 	"small": [60, 4], "medium": [120, 10], "large": [280, 24],
 	"propeller": [70, 6], "bench": [40, 4], "winch": [60, 6], "telescope": [30, 0], "funnel": [20, 2], "lantern": [15, 0], "crates": [10, 0], "coil": [8, 0], "sinker": [160, 10],
 }
+## What the shipwright hasn't got yet. Cinder's sinking weight is here until you've been given one (main.gd's chapters).
+static var LOCKED: Array[String] = []
 ## What you can do with the ones that do more than change her numbers.
 const WORTH: Dictionary[String, String] = {
 	"bench": "You can make things at it.", "winch": "It lets the scoop down on a long line, so you can reach gas below you.",

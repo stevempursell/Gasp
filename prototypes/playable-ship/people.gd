@@ -196,7 +196,20 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"Ansel, I don't think they were stories. I think he was telling me where they'd been.",
 	]},
 	"josie_page": {"who": "josie", "when": "now", "lines": [
-		"I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge.",
+		"I've got the page! It's their way down, or the top of it. It just stops at the bottom edge.",
+	]},
+	"fig_cold": {"who": "fig", "when": "now", "lines": [
+		"Stopped for the night? Oh, that's the one about the cold ships!",
+		"Your dad said a ship that runs out of heat doesn't crash. She sinks to the fire and stops there for the night.",
+		"He said there was a whole town of them down there that never got up in the morning.",
+		"You wouldn't go to sleep until I'd done all their voices.",
+		"It'd be right down in the fire, out east where it never stops thundering. Go carefully.",
+	]},
+	"josie_deep": {"who": "josie", "when": "now", "lines": [
+		"This one's been under the fire and it still reads! It's more of their way down, from deeper than my chart goes.",
+		"It runs off the bottom edge as well. How many pages did they cut out of this thing?",
+	]},
+	"josie_gran": {"who": "josie", "when": "now", "lines": [
 		"Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you.",
 	]},
 	"josie_gloom": {"who": "josie", "when": "now", "lines": [

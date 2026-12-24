@@ -611,5 +611,17 @@ What the people there say is in `chapters.gd`. These two are in `people.gd`.
   never moves." / "Ships have gone in for a look, but not one of them had a light that was any use. I'd go round if I were you."
 - **Josie**, the first time you take the lamp into one: "You've gone right into the black one and I can still see you! There's a great big glow
   coming out of it!" / "What's in there? No, look where you're going first. Then tell me what's in there."
-- **Josie**, when you bring the page home: "I've got the page! It's their way down, or the top half of it. It just stops at the bottom edge." /
-  "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."
+- **Josie**, when you bring the page home: "I've got the page! It's their way down, or the top of it. It just stops at the bottom edge."
+
+## Chapter three, Cinder (2026-12-24)
+
+What the people there say is in `chapters.gd`. These are in `people.gd`.
+
+- **Fig**, once you're out of the city with the job: "Stopped for the night? Oh, that's the one about the cold ships!" / "Your dad said a ship
+  that runs out of heat doesn't crash. She sinks to the fire and stops there for the night." / "He said there was a whole town of them
+  down there that never got up in the morning." / "You wouldn't go to sleep until I'd done all their voices." / "It'd be right down in the fire, out
+  east where it never stops thundering. Go carefully."
+- **Josie**, when you bring Cinder's page home: "This one's been under the fire and it still reads! It's more of their way down, from deeper than
+  my chart goes." / "It runs off the bottom edge as well. How many pages did they cut out of this thing?"
+- **Josie**, once both pages are home: "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."
+- **The cook off the Onion Run**, coming aboard: "Oh, thank goodness, a ship that goes up as well as down. I only went out for onions."

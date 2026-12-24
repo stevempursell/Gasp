@@ -821,6 +821,8 @@ func _passer_when(what: String) -> bool:
 			return Planet.under(flight.deepest) <= 0.3
 		"again":
 			return _told.has("elsewhere_again")
+		"c_air", "c_cold":
+			return Jobs.state(flight, what) == Jobs.DONE
 	return false
 
 
@@ -2952,6 +2954,10 @@ func _on_jobs_closed() -> void:
 		start_talk("josie_where")
 	elif Jobs.state(flight, "page_high") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_page"):
 		start_talk("josie_page")
+	elif Jobs.state(flight, "page_cinder") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_deep"):
+		start_talk("josie_deep")
+	elif Jobs.state(flight, "page_high") == Jobs.DONE and Jobs.state(flight, "page_cinder") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_gran"):
+		start_talk("josie_gran")
 	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
 		start_talk("marlow_vender")
 	elif Jobs.state(flight, "survey_kit") == Jobs.DONE and Jobs.state(flight, "first_room") == Jobs.NEW:
@@ -3730,6 +3736,8 @@ func _next_target() -> int:
 			return _errand_target(key)
 	for p: Dictionary in World.live:
 		var key: String = String(p["job"])
+		if Chapters.JOBS.has(key) and not _chapter_at_wreck(key):
+			continue
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
 			return int(p["id"])
 	# The story waits its turn behind a job you've picked up.
@@ -3755,7 +3763,7 @@ func _job_taken(key: String) -> void:
 		_aim(World.raft_target(String(j["raft"])))
 		hud.say("I've put %s on the dial, %s." % [String(World.place()["name"]), _bearing(World.at())], 8.0)
 		return
-	if not j.has("wreck"):
+	if not j.has("wreck") or Chapters.JOBS.has(key):
 		return
 	var before: int = World.target
 	var id: int = World.add_job_place(j)
@@ -3794,6 +3802,7 @@ func _step_soup(dt: float) -> void:
 # --- Chapters: the trouble each city's in, and what you came for (chapters.gd) ---
 
 const Chapters := preload("res://chapters.gd")
+const Design := preload("res://design.gd")
 const CHAPTER := "chapter"
 ## What somebody still has to say, a bubble at a time, and who they are.
 var _chapter_lines: Array[String] = []
@@ -3815,19 +3824,47 @@ func _hoist_works() -> bool:
 	return Jobs.state(flight, "h_hoist") == Jobs.DONE or _past_highstair()
 
 
+func _air_brought() -> bool:
+	return Jobs.state(flight, "c_air") == Jobs.DONE or _past_highstair()
+
+
+## Whether a chapter job's been seen to. A ship that already has a weight doesn't need Cinder's.
+func _chapter_has(key: String) -> bool:
+	return Jobs.state(flight, key) == Jobs.DONE or key == "c_weight" and Flight.HAS_SINKER
+
+
+## Whether the step you're on in a chapter job is out at its wreck.
+func _chapter_at_wreck(key: String) -> bool:
+	var at: int = int(flight.chapter.get(key, 0))
+	if at >= Chapters.JOBS[key]["steps"].size():
+		return Jobs.job(key).get("fetch", false)
+	return Chapters.step(key, at)["kind"] == "rescue"
+
+
+## Whoever you've fetched off a cold ship, until you've taken them in: their painted number, or -1.
+func _chapter_rider() -> int:
+	for key: String in Chapters.JOBS:
+		if Jobs.state(flight, key) != Jobs.TAKEN:
+			continue
+		var at: int = int(flight.chapter.get(key, 0))
+		if at > 0 and Chapters.step(key, at - 1).get("kind", "") == "rescue":
+			return int(Chapters.step(key, at - 1)["rider"])
+	return -1
+
+
 ## The chapter job that has something for you to do now, or "". The page comes last, when you've asked for it and they can see who you are.
 func _chapter_job(town: String) -> String:
 	if Jobs.learning(flight):
 		return ""
 	for key: String in Chapters.JOBS:
 		var c: Dictionary = Chapters.JOBS[key]
-		if _past_highstair() and key != "h_lamp":
+		if _past_highstair() and (not key in ["h_lamp", "c_weight"] or key == "c_weight" and Flight.HAS_SINKER):
 			continue
-		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or Jobs.missing(flight, key) == "":
+		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or int(flight.chapter.get(key, 0)) >= c["steps"].size():
 			continue
 		if c.get("board", false) and Jobs.state(flight, key) != Jobs.TAKEN:
 			continue
-		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE and not _past_highstair() or c.has("needs") and Jobs.state(flight, c["needs"]) != Jobs.DONE:
+		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE and not _past_highstair() or c.has("needs") and not _chapter_has(c["needs"]):
 			continue
 		return key
 	return ""
@@ -3841,6 +3878,12 @@ func _step_chapters() -> void:
 		low.spits.clear()
 		for i: int in _joints_left():
 			low.spits.append(Vector2(Chapters.RAIL_X, -(Chapters.JOINTS[i] - low.place().y) * T.UNIT))
+	var fire: City = _piers.get("cinder")
+	if fire != null:
+		fire.faint = World.open and not _air_brought()
+	# Greta hasn't got a sinking weight to sell until Cinder's made you one.
+	Design.LOCKED.assign([] if not World.open or _past_highstair() or _chapter_has("c_weight") else ["sinker"])
+	_step_rescue()
 	var here: String = _city.town["key"] if at_city and docked else ""
 	var job: String = _chapter_job(here) if here != "" else ""
 	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0))) if job != "" else {}
@@ -3884,8 +3927,69 @@ func _step_chapters() -> void:
 				_chapter_short = job
 				_chapter_says(step["short"])
 			return
-	_chapter_lines.assign(step["lines"])
+	var fitted: String = _fit_gift(String(step["fit"])) if step.has("fit") else ""
+	if fitted in ["short", "heavy"]:
+		if _chapter_short != job:
+			_chapter_short = job
+			_chapter_says(step[fitted])
+		return
+	_chapter_lines.assign(step["had"] if fitted == "had" else step["lines"])
 	_do_chapter_step(job, step)
+
+
+## Somebody bolts a fitting to her deck, in the first clear space. "" if it's on, "had" if she has one, and otherwise why not:
+## "short" of deck, or too "heavy" for her balloons.
+func _fit_gift(part: String) -> String:
+	if World.mark != Marks.BUILT:
+		return "short"
+	var d: RefCounted = Built.design
+	if d.column_of(part) != Design.NOWHERE.x:
+		return "had"
+	var was: Dictionary = d.copy()
+	for col: int in range(d.first(), d.last() + 1):
+		if d.no_part(col) != "":
+			continue
+		d.parts[col] = part
+		if not d.must().is_empty():
+			d.become(was)
+			return "heavy"
+		relayout(d)
+		_sounds.play("clang", 0.6, 0.8)
+		_bump(0.3)
+		return ""
+	return "short"
+
+
+## Tied up to a ship that's come down cold: whoever's aboard comes across, and goes below.
+func _step_rescue() -> void:
+	for key: String in Chapters.JOBS:
+		if Jobs.state(flight, key) != Jobs.TAKEN:
+			continue
+		var step: Dictionary = Chapters.step(key, int(flight.chapter.get(key, 0)))
+		if step.get("kind", "") != "rescue":
+			continue
+		var p: Dictionary = World.place_for_job(key)
+		if p.is_empty():
+			_put_chapter_wreck(key)
+		elif docked and not at_city and World.target == int(p["id"]) and hud.dialogue.is_empty():
+			# The beacon stays on her until you've cast off: moving it would let go of her.
+			_seat_rider(int(step["rider"]))
+			flight.chapter[key] = int(flight.chapter.get(key, 0)) + 1
+			_sounds.play("click", 0.5, 1.0)
+			_passer_pier = ABOARD
+			hud.passer_says(step["says"])
+			save_now()
+	var on: String = String(World.live_place(World.target).get("job", ""))
+	if not docked and not grappled and Chapters.JOBS.has(on) and not _chapter_at_wreck(on):
+		_chosen = -1
+		_aim(_next_target())
+
+
+## A chapter job's wreck goes in the sky. The beacon stays where it was.
+func _put_chapter_wreck(key: String) -> void:
+	var was: int = World.target
+	World.add_job_place(Jobs.job(key))
+	World.target = was
 
 
 ## Fig knows what a clue in the notebook means. Then it's on the chart, and the beacon's on it.
@@ -3919,6 +4023,9 @@ func _do_chapter_step(job: String, step: Dictionary) -> void:
 			flight.tank -= float(step["give"][k])
 			_sounds.play("whoosh", 0.8, 0.6)
 			_bump(0.25)
+		elif k == "air":
+			flight.air_tank -= float(step["give"][k])
+			_sounds.play("whoosh", 0.7, 1.3)
 		else:
 			flight.stores.take(k, int(step["give"][k]))
 			_sounds.play("clink", 0.6, 1.0)
@@ -3933,6 +4040,8 @@ func _do_chapter_step(job: String, step: Dictionary) -> void:
 ## The last step pays you, unless it's one you take home to Josie.
 func _next_chapter_step(job: String) -> void:
 	flight.chapter[job] = int(flight.chapter.get(job, 0)) + 1
+	if _chapter_at_wreck(job):
+		_put_chapter_wreck(job)
 	if Jobs.missing(flight, job) != "":
 		_sounds.play("click", 0.5, 1.0)
 	elif Chapters.JOBS[job].get("board", false):
@@ -3988,16 +4097,35 @@ func _chapter_step() -> String:
 	if at_home():
 		for key: String in Chapters.CLUES:
 			if Jobs.state(flight, key) == Jobs.TAKEN and not _told.has("clue_" + key):
-				return "Cast off, and ask your uncle Fig what your mum's note means."
+				return "Cast off, and ask your uncle Fig what your %s's note means." % Chapters.CLUES[key]["whose"]
 		return ""
 	var there: bool = at_city and docked
-	var town: String = _city.town["key"] if there else "highstair"
-	var beside: bool = World.pier_at("high_low").distance_to(Vector2(flight.x, flight.height)) < 90.0
+	# Out at a cold ship, with the beacon on her.
+	for key: String in Chapters.JOBS:
+		var at: int = int(flight.chapter.get(key, 0))
+		if Jobs.state(flight, key) == Jobs.TAKEN and at < Chapters.JOBS[key]["steps"].size() and _chapter_at_wreck(key) and not there:
+			if World.target == int(World.place_for_job(key).get("id", -999)):
+				return Chapters.step(key, at)["todo"]
+	# The town you're in, or the one the beacon's on, or one you're right beside.
+	var town: String = _city.town["key"] if there else String(Cities.by_target(World.target).get("key", ""))
+	if not there and town == "":
+		for t: String in Chapters.WAYS:
+			if World.pier_at(Cities.city(t)["piers"][0]["key"]).distance_to(Vector2(flight.x, flight.height)) < 90.0:
+				town = t
+	if town == "":
+		return ""
 	var job: String = _chapter_job(town)
-	if job == "" or not there and not beside and World.target != Cities.target_of(town):
+	if job == "":
+		# Everybody's said their piece, and what you came for is out at a wreck.
+		for key: String in Chapters.JOBS:
+			if there and Chapters.JOBS[key]["town"] == town and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key) and _chapter_at_wreck(key):
+				return Chapters.JOBS[key]["then"]
 		return ""
 	if not there and Jobs.state(flight, job) == Jobs.NEW:
-		return "Follow the beacon to Highstair, and tie up at the bottom street." if Jobs.state(flight, "page_high") == Jobs.TAKEN and Jobs.missing(flight, "page_high") != "" else ""
+		for key: String in Chapters.CLUES:
+			if Chapters.CLUES[key]["town"] == town and Jobs.state(flight, key) == Jobs.TAKEN and int(flight.chapter.get(key, 0)) == 0:
+				return Chapters.WAYS[town]
+		return ""
 	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0)))
 	if step["kind"] != "joints":
 		return step["todo"]
@@ -4161,7 +4289,7 @@ func _step_errands(dt: float) -> void:
 			flight.kept[key] = maxf(0.0, float(flight.kept.get(key, 1.0)) - worse * dt)
 			if Jobs.errand_is(flight, key) != was and String(j["errand"]) == "glass":
 				_sounds.play("clink", 0.7, 0.7)
-	_seat_rider(rider)
+	_seat_rider(rider if rider >= 0 else _chapter_rider())
 	# It's handed over a moment after you tie up, once the bump's died down.
 	_handing = _handing + dt if there != "" and hud.dialogue.is_empty() and not hud.panel.is_open() else 0.0
 	if _handing > 1.2:
@@ -4268,7 +4396,7 @@ func _errand_step() -> String:
 	key = Jobs.trip_taken(flight, "under")
 	if key != "" and Jobs.missing(flight, key) != "":
 		if not Flight.HAS_SINKER:
-			return "Josie wants to know what's under the fire. You'll need a sinking weight, and Greta sells them at her yard."
+			return "Josie wants to know what's under the fire. You'll need a sinking weight, and they make those in Cinder."
 		return "Josie wants to know what's under the fire. Come to rest in it with cold balloons, then press down again to let the weight out."
 	key = Jobs.trip_taken(flight, "strikes")
 	if key != "" and Jobs.missing(flight, key) != "":
@@ -4495,6 +4623,10 @@ func _sky_objective() -> String:
 			return _module_step()
 		if job.get("type", "") == "bulk" and Jobs.missing(flight, String(p["job"])) != "":
 			return "Carry her junk aboard and hold %s on it for scrap. You still need %s." % [hud.word_for("grab"), Jobs.missing(flight, String(p["job"]))]
+		# Whoever was aboard a cold ship has come across.
+		var on: String = String(p["job"])
+		if Chapters.JOBS.has(on) and not _chapter_at_wreck(on) and Jobs.state(flight, on) == Jobs.TAKEN:
+			return "Cast off at the bow. " + String(Chapters.step(on, int(flight.chapter.get(on, 0)))["todo"])
 		return "Cast off at the bow and head home to %s." % City.NAME
 	if grappled:
 		return "Hauling %s alongside." % p["name"]

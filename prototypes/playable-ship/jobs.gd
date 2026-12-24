@@ -125,10 +125,10 @@ static func missing(f: Flight, key: String) -> String:
 	if j.has("patches") and f.patched < int(j["patches"]):
 		var left: int = int(j["patches"]) - f.patched
 		return "%s fitted to the keel at %s" % ["a repair part" if left == 1 else "%d repair parts" % left, World.raft_name(String(j["raft"]))]
-	if Chapters.JOBS.has(key):
-		if int(f.chapter.get(key, 0)) >= Chapters.JOBS[key]["steps"].size():
-			return ""
-		return "the page from Highstair" if Chapters.JOBS[key].get("board", false) else "a bit more doing in Highstair"
+	# A chapter job's steps come first. One with a wreck goes on to that.
+	if Chapters.JOBS.has(key) and int(f.chapter.get(key, 0)) < Chapters.JOBS[key]["steps"].size():
+		var town: String = preload("res://cities.gd").city(String(Chapters.JOBS[key]["town"]))["name"]
+		return ("the page from %s" if Chapters.JOBS[key].get("board", false) else "a bit more doing in %s") % town
 	if j.has("city"):
 		return "" if pier == String(j["city"]) else "the %s to get to %s" % [j["carry"], Errands.street(String(j["city"]))]
 	if j.has("carry") and beside != String(j["raft"]):
@@ -240,7 +240,7 @@ static func _pick_trip(f: Flight, rng: RandomNumberGenerator) -> Dictionary:
 			last = OpenSky.trip_of(key)
 	var hat: Array[Dictionary] = []
 	for t: Dictionary in OpenSky.TRIPS:
-		if f.band_reached < int(t.get("band", 0)) or t.has("needs") and not has_room(f, t["needs"]) or trip_taken(f, t["trip"]) != "" or t["trip"] == last:
+		if f.band_reached < int(t.get("band", 0)) or t.has("needs") and not has_room(f, t["needs"]) or t.has("part") and not Flight.HAS_SINKER or trip_taken(f, t["trip"]) != "" or t["trip"] == last:
 			continue
 		for i: int in 3 if trips_done(f, t["trip"]) == 0 else 1:
 			hat.append(t)
@@ -345,8 +345,13 @@ static func _due(f: Flight, s: Dictionary) -> bool:
 		return false
 	if state(f, key) != NEW or World.mark < int(s.get("mark", 0)) or s.has("plans") and built:
 		return false
-	if s.has("story_after") and state(f, String(s["story_after"])) != DONE:
-		return false
+	# One job, or several that all have to be done.
+	var afters: Array = []
+	if s.has("story_after"):
+		afters = s["story_after"] if s["story_after"] is Array else [s["story_after"]]
+	for k: Variant in afters:
+		if state(f, String(k)) != DONE:
+			return false
 	if s.get("lesson", false):
 		# One at a time, and only for somebody who's starting out: a voyage from before they were written goes on without.
 		return built and f.standing == int(s["after"]) and state(f, "first_room") == NEW and (f.standing == 0 or state(f, "test_flight") == DONE)
