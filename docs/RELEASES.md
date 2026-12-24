@@ -13,7 +13,7 @@ Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.
 - The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
 - `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
 - `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
-- The current version is **0.0.11**, the build with the Highstair chapter, the great lamp and the black clouds.
+- The current version is **0.0.12**, the build with the Cinder chapter. It is on GitHub and in the playable copy, and has not been uploaded to itch, which still has 0.0.11.
 
 ## Where builds go
 
@@ -67,3 +67,4 @@ test checks it. An update never wipes a player.
 | 2026-12-22 | 0.0.9 | Web, Windows and Linux, 12:14 | `90bac3f`, tag `v0.0.9` | itch `neon-arterial/skyship-project:html5`, build #2825157; `:windows`, build #2825159; `:linux`, build #2825161 (not run on Linux before the upload) | Three more cities, Highstair with its own painting, six skies, the dark under the fire, fittings painted by class. Whole check 1999 of 1999; six checks on the exported Windows build passed (cities, skies, under, opensky, save, firstroom); the web build opened to its title screen. See `CHANGELOG.md` |
 | 2026-12-22 | 0.0.10 | Web, Windows and Linux, 15:54 | `63d0c0c`, tag `v0.0.10` | itch `neon-arterial/skyship-project:html5`, build #2828814; `:windows`, build #2828815; `:linux`, build #2828817 (not run on Linux before the upload) | Cinder's own painting, and Highstair and Cinder sized to the people. Whole check 2005 of 2005; six checks on the exported Windows build passed (cities, skies, under, opensky, save, firstroom); the web build opened to its title screen. See `CHANGELOG.md` |
 | 2026-12-23 | 0.0.11 | Web, Windows and Linux, 10:53 | `4e663bf`, tag `v0.0.11` | itch `neon-arterial/skyship-project:html5`, build #2843769; `:windows`, build #2843770; `:linux`, build #2843771 (this build not yet played from itch) | The Highstair chapter, the great lamp and the black clouds. See `CHANGELOG.md` |
+| 2026-12-24 | 0.0.12 | None exported | tag `v0.0.12` | GitHub main and the playable copy only; not uploaded to itch | The Cinder chapter and the earned sinking weight. See `CHANGELOG.md` |

@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.12, 2026-12-24: Cinder is short of air
 
 - **A new chapter of the story, in Cinder.** Another page is missing from the notebook, and this time the note is your dad's. Cinder is down
   in the fire and short of something you carry with you, and there's somebody out to the east who needs fetching in.
