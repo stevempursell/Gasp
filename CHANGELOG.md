@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.13, 2026-12-25: Cinder's Needle
 
 - **Cinder has a great lightning rod, the Needle.** Lightning hits it every few seconds, and a ship tied up under it is left alone. You still
   have to get there the first time with nothing.
