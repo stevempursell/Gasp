@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.14, 2026-12-25: Earn your gear
 
 - **New gear for your ship is earned now.** The great lamp, the lightning rod, the sinking weight and the storm battery each take proper work for the
   person who builds them, and there are five new wrecks to go out to for it. If you've been given one already you keep it.
