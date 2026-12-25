@@ -625,3 +625,4 @@ What the people there say is in `chapters.gd`. These are in `people.gd`.
   my chart goes." / "It runs off the bottom edge as well. How many pages did they cut out of this thing?"
 - **Josie**, once both pages are home: "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."
 - **The cook off the Onion Run**, coming aboard: "Oh, thank goodness, a ship that goes up as well as down. I only went out for onions."
+- The words about the Needle, the rod and the battery are the street people's, in `chapters.gd` ("c_rod" and "c_battery").

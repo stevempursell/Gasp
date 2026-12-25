@@ -133,6 +133,14 @@ people you've helped living aboard.
   a sinking weight to your deck, in the first clear space. The page is with a ship of the town that sank under the street, so you dive for it with the
   new weight. Josie puts "Stopped for the night" on the board alongside Highstair's page, in either order, and "Calling home" waits for both. Josie doesn't
   ask what's under the fire until you have a weight. The words are development's. Check "cinder", pictures "cinders".
+- **Lightning gear comes from Cinder (Steve, 2026-12-24).** His words: "You should have to fly down without either the first time. Then seeing a big
+  rod in action at the city, ask around about the tech and have a mission path to outfit yourself with a rod and then later a battery to store it", and
+  "we'd want a functional city rod". Built the same day. Cinder's tower carries the Needle, a great rod that lightning hits every few seconds, and a ship
+  within 85 of the pier is under it: a strike that builds up on her goes to the Needle and does her no harm. After the rescue, the child with the kite and
+  the lamplighter explain it and the lamplighter puts a rod up at your stern, which takes strikes harmlessly. After the weight, the ice fisher builds a
+  storm battery for three lumps of fire ice and crates it for Greta to fit. A battery keeps half as much again of each strike with a rod to feed it. Development's
+  choices, open to change: a storm battery found by luck in a wreck still works without a rod, and the rod is free because you filled their bottles.
+  Electricity doing more than making heat (the lamp, the sonar, the weight's winch) is an idea for later.
 - **Next:** Elsewhere.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:

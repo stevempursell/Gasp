@@ -68,8 +68,13 @@ func _layer(shader: Shader, draws: Callable) -> Node2D:
 
 
 ## Shows a bolt from that place in the sky to the ship.
-func strike(from: Vector2) -> void:
+## Where the bolt lands, from the ship in pixels, when it isn't her it hits.
+var _strike_to: Vector2 = Vector2.INF
+
+
+func strike(from: Vector2, to: Vector2 = Vector2.INF) -> void:
 	_strike_from = from
+	_strike_to = to
 	_strike_left = 0.32
 	_strike_seed = randf() * 100.0
 
@@ -338,6 +343,8 @@ func _draw_strike() -> void:
 	var to: Vector2 = Vector2(0, -220)
 	if flight.fitted.has("rod") and Ship.ROD_AT.x < 80000.0:
 		to = Ship.ROD_AT + Vector2(0, -168.0 * Ship.PROP_SCALE)
+	if _strike_to != Vector2.INF:
+		to = _strike_to
 	PixelFx.draw_bolt(self, PixelFx.bolt(_rng, from / PX, to / PX, 0.22, 0.5), Vector2.ZERO, PX, k)
 
 

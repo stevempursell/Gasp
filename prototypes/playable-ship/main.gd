@@ -1289,7 +1289,7 @@ func _step_story(dt: float) -> void:
 		_fx.dust(where, 2, 0.5 + flight.charge, Color("cfd8ff"))
 		if flight.charge > 0.6:
 			_sounds.play("click", 0.25 + 0.3 * flight.charge, randf_range(1.6, 2.4))
-	if flight.charge > 0.3:
+	if flight.charge > 0.3 and flight.shelter == Vector2.INF:
 		if _static_wait <= 0.0:
 			_static_wait = T.MATE_STATIC
 			_piped.erase("static")
@@ -1297,6 +1297,9 @@ func _step_story(dt: float) -> void:
 		_tell("static", "My antenna's tingling. Lightning's about to hit us, so get away from that dark cloud!", 7.0, "danger")
 	_step_ice(dt)
 	for hit: Dictionary in flight.just_struck:
+		if String(hit["kind"]) == "city":
+			_needle_struck(hit["from"])
+			continue
 		_view.strike(hit["from"])
 		hud.flash = 1.0
 		_sounds.play("thunder", 1.0, 1.3)
@@ -3858,7 +3861,10 @@ func _chapter_job(town: String) -> String:
 		return ""
 	for key: String in Chapters.JOBS:
 		var c: Dictionary = Chapters.JOBS[key]
-		if _past_highstair() and (not key in ["h_lamp", "c_weight"] or key == "c_weight" and Flight.HAS_SINKER):
+		if _past_highstair() and (not key in ["h_lamp", "c_weight", "c_rod", "c_battery"] or key == "c_weight" and Flight.HAS_SINKER):
+			continue
+		# A ship that has the thing already isn't offered another.
+		if key == "c_rod" and flight.fitted.has("rod") or key == "c_battery" and Jobs.has_room(flight, "storm") and int(flight.chapter.get(key, 0)) == 0:
 			continue
 		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or int(flight.chapter.get(key, 0)) >= c["steps"].size():
 			continue
@@ -3884,6 +3890,7 @@ func _step_chapters() -> void:
 	# Greta hasn't got a sinking weight to sell until Cinder's made you one.
 	Design.LOCKED.assign([] if not World.open or _past_highstair() or _chapter_has("c_weight") else ["sinker"])
 	_step_rescue()
+	_step_needle()
 	var here: String = _city.town["key"] if at_city and docked else ""
 	var job: String = _chapter_job(here) if here != "" else ""
 	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0))) if job != "" else {}
@@ -3985,6 +3992,41 @@ func _step_rescue() -> void:
 		_aim(_next_target())
 
 
+## Cinder's great rod. Lightning hits it every few seconds, and a ship close under it is left alone.
+const NEEDLE_SHELTERS := 85.0
+const NEEDLE_SEEN := 320.0
+var _needle_wait: float = 3.0
+
+
+func _step_needle() -> void:
+	flight.shelter = Vector2.INF
+	var c: City = _piers.get("cinder")
+	if c == null or not World.open or c.rod_tip() == Vector2.INF:
+		return
+	var pier: Vector2 = World.pier_at("cinder")
+	var off: float = pier.distance_to(Vector2(flight.x, flight.height))
+	if off < NEEDLE_SHELTERS:
+		flight.shelter = pier
+	if off > NEEDLE_SEEN:
+		return
+	_needle_wait -= get_process_delta_time() * flight.storm.sky("strike", pier.x)
+	if _needle_wait <= 0.0:
+		_needle_wait = randf_range(5.0, 11.0)
+		_needle_struck(pier + Vector2(randf_range(-45.0, 45.0), randf_range(45.0, 70.0)))
+
+
+## A bolt from somewhere in the sky to the top of the Needle.
+func _needle_struck(from: Vector2) -> void:
+	var c: City = _piers.get("cinder")
+	if c == null or c.rod_tip() == Vector2.INF:
+		return
+	var near: float = clampf(1.0 - World.pier_at("cinder").distance_to(Vector2(flight.x, flight.height)) / NEEDLE_SEEN, 0.15, 1.0)
+	_view.strike(from, c.position + c.rod_tip())
+	c.rod_flash = 1.0
+	hud.flash = maxf(hud.flash, 0.45 * near)
+	_sounds.play("thunder", near, 1.3)
+
+
 ## A chapter job's wreck goes in the sky. The beacon stays where it was.
 func _put_chapter_wreck(key: String) -> void:
 	var was: int = World.target
@@ -4032,6 +4074,16 @@ func _do_chapter_step(job: String, step: Dictionary) -> void:
 	for k: String in step.get("lend", {}):
 		flight.stores.add(k, int(step["lend"][k]))
 		_sounds.play("clink", 0.6, 1.2)
+	if step.has("kit"):
+		flight.fit_upgrade(String(step["kit"]))
+		_sounds.play("clang", 0.6, 1.1)
+	if step.has("crate"):
+		var c: Crate = _add_crate(Crate.Kind.MODULE, Vector2(player.position.x + 70.0, -2.0))
+		c.tag = Modules.tag(String(step["crate"]), "d")
+		c._pack()
+		c.position.y = -c.size.y * 0.5 - 2.0
+		c.reset_physics_interpolation()
+		_sounds.play("clink", 0.6, 1.1)
 	if Jobs.state(flight, job) == Jobs.NEW:
 		flight.jobs[job] = Jobs.TAKEN
 	_next_chapter_step(job)
@@ -4114,12 +4166,12 @@ func _chapter_step() -> String:
 				town = t
 	if town == "":
 		return ""
+	# What you came for is out at a wreck, and that comes before anybody else's errand.
+	for key: String in Chapters.JOBS:
+		if there and Chapters.JOBS[key]["town"] == town and Chapters.JOBS[key].has("then") and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key) and _chapter_at_wreck(key):
+			return Chapters.JOBS[key]["then"]
 	var job: String = _chapter_job(town)
 	if job == "":
-		# Everybody's said their piece, and what you came for is out at a wreck.
-		for key: String in Chapters.JOBS:
-			if there and Chapters.JOBS[key]["town"] == town and Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key) and _chapter_at_wreck(key):
-				return Chapters.JOBS[key]["then"]
 		return ""
 	if not there and Jobs.state(flight, job) == Jobs.NEW:
 		for key: String in Chapters.CLUES:

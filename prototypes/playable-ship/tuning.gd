@@ -100,6 +100,7 @@ const STRIKE_FADES := 9.0       # Seconds for a full charge to leak away in clea
 const STRIKE_HEAT := 7.0        # Heat a strike knocks out of the tank.
 const STRIKE_BEATING := 0.55    # How much of the way to breaking something one strike takes you.
 const STRIKE_GAIN := 9.0
+const ROD_FEEDS := 1.5          # A storm battery keeps this many times as much of a strike with a rod to feed it.
 const FAR_ROUGH := 0.8           # In the open sky, how much harder the weather hits at the far edge than by the city.
 const FAR_EDGE := 1200.0         # How far across from the city the far edge is.
 const FOUL_FILL := 4.0           # Foul air into its tank a second, with the scoop in the thickest of it on oxygen.

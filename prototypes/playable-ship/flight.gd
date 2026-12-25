@@ -913,6 +913,10 @@ func _feel_storm(dt: float) -> void:
 		_break_something(zone)
 
 
+## Where a city's great lightning rod is, while she's close enough for it to take her strikes. main.gd sets it each moment.
+var shelter: Vector2 = Vector2.INF
+
+
 ## Lightning. Close to a rough patch the ship charges up, and at full charge the patch strikes her. With nothing
 ## fitted, a strike knocks heat out of the tank and shakes her most of the way to breaking something. A lightning
 ## rod takes it harmlessly, and a battery behind the rod keeps it as heat.
@@ -933,9 +937,13 @@ func _feel_lightning(dt: float) -> void:
 	if charge < 1.0:
 		return
 	charge = 0.0
+	# Close under a city's great rod, the strike goes there and not to her.
+	if shelter != Vector2.INF:
+		just_struck.append({"from": from, "kind": "city", "heat": 0.0})
+		return
 	strikes += 1
 	var kind: String = "hit"
-	var keeps: float = float(STATS.get("strike", 0.0)) + (T.STRIKE_GAIN if fitted.has("battery") and fitted.has("rod") else 0.0)
+	var keeps: float = float(STATS.get("strike", 0.0)) * (T.ROD_FEEDS if fitted.has("rod") else 1.0) + (T.STRIKE_GAIN if fitted.has("battery") and fitted.has("rod") else 0.0)
 	if keeps > 0.0:
 		kind = "battery"
 		caught += 1

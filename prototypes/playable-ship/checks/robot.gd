@@ -11585,7 +11585,30 @@ func _cinder_check() -> void:
 	await wait(0.3)
 	say((game._rider == null or not game._rider.visible) and World.place_for_job("c_cold").is_empty(), "nobody's below any more, and the Onion Run is off the dial")
 
-	# The weight. With no clear deck there's nowhere to bolt it.
+	# The Needle. Tied up under it, the lightning that was meant for you goes to it.
+	var needle: Node = game._piers["cinder"]
+	say(needle.rod_tip() != Vector2.INF and f.shelter != Vector2.INF, "Cinder has a great rod on its tower, and she's close enough to be under it")
+	f.parts.fill(Flight.State.FINE)
+	var patch: Storm.Patch = f.storm.patches[0]
+	var heat_was: float = f.tank
+	var hits: int = f.strikes
+	patch.x = f.x
+	patch.h = f.height + patch.r * 1.5
+	game.zoom_fixed = 0.3
+	await wait(1.5)
+	f.charge = 0.97
+	await until(func() -> bool: return needle.rod_flash > 0.0, 12.0)
+	say(needle.rod_flash > 0.0, "a strike that had built up on her goes to the Needle")
+	patch.x = f.x + 400.0
+	await wait(1.0)
+	# One more for the picture, caught as it lands.
+	game._needle_struck(World.pier_at("cinder") + Vector2(-20.0, 60.0))
+	await shot("needle")
+	game.zoom_fixed = 0.0
+	patch.x = f.x + 400.0
+	say(f.strikes == hits and f.tank >= heat_was - 0.5 and f.how_many_broken() == 0, "and she isn't touched (%.0f heat)" % f.tank)
+	say(not f.fitted.has("rod"), "she has no rod of her own yet")
+	# Her deck's filled now, so that when the weight comes up there's nowhere to bolt it.
 	d = Built.design
 	var filled: Array[int] = []
 	for col: int in range(d.first(), d.last() + 1):
@@ -11594,6 +11617,14 @@ func _cinder_check() -> void:
 			filled.append(col)
 	game.relayout(d)
 	await wait(0.3)
+	# People standing close together speak one after another, so from here it listens until each thing's done.
+	var said: String = await _hear_through(func() -> bool: return f.fitted.has("rod"))
+	say(said.contains("Needle") and said.contains("lamplighter"), "the child with the kite knows what it is (%s)" % said)
+	say(said.contains("copper") and f.fitted.has("rod") and Jobs.state(f, "c_rod") == Jobs.DONE, "and the lamplighter's put a rod up at your stern")
+	await wait(0.3)
+	await shot("rod")
+
+	# The weight.
 	await run_to(game._city.position.x + 800.0, 20.0)
 	await run_to(game._city.position.x + 334.0, 20.0)
 	await until(func() -> bool: return game.hud.passer.contains("clear bit of deck"), 12.0)
@@ -11602,19 +11633,29 @@ func _cinder_check() -> void:
 	game.relayout(d)
 	await wait(0.3)
 	await run_to(game._city.position.x + 800.0, 20.0)
-	heard = await _hear_chapter()
-	say(heard.contains("fire ice") and Flight.HAS_SINKER and Jobs.state(f, "c_weight") == Jobs.DONE, "the ice fisher's bolted a sinking weight to your deck (%s)" % heard)
+	said += await _hear_through(func() -> bool: return Flight.HAS_SINKER)
+	say(said.contains("fire ice") and Flight.HAS_SINKER and Jobs.state(f, "c_weight") == Jobs.DONE, "the ice fisher's bolted a sinking weight to your deck (%s)" % said.right(200))
 	say(Built.design.column_of("sinker") == filled[0], "in the clear space")
 	await wait(0.3)
 	say(not Design.LOCKED.has("sinker"), "and now Greta can sell you another")
 	await shot("weight")
 
 	# The page.
-	heard = await _hear_chapter()
-	say(heard.contains("Slow Morning") and heard.contains("waved"), "the baker knows where the page went (%s)" % heard)
+	said += await _hear_through(func() -> bool: return int(f.chapter.get("page_cinder", 0)) >= 1)
+	say(said.contains("Slow Morning") and said.contains("waved"), "the baker knows where the page went (%s)" % said.right(200))
 	var deep: Dictionary = World.place_for_job("page_cinder")
 	say(not deep.is_empty() and World.target == int(deep.get("id", -1)) and (deep["at"] as Vector2).y < Planet.FIRE_ENDS, "she's on the dial, under the fire")
 	say(game._sky_objective().contains("straight down under Cinder"), "to do: " + game._sky_objective())
+	# Somewhere to keep the lightning.
+	f.stores.count["fire_ice"] = 0
+	said += await _hear_through(func() -> bool: return int(f.chapter.get("c_battery", 0)) >= 1)
+	say(said.contains("jars") and said.contains("Bring me three lumps"), "the ice fisher would build you a battery for fire ice (%s)" % said.right(200))
+	await run_to(game._city.position.x + 800.0, 20.0)
+	f.stores.count["fire_ice"] = 3
+	heard = await _hear_through(func() -> bool: return Jobs.state(f, "c_battery") == Jobs.DONE)
+	var packed: bool = game.crates.any(func(c: Crate) -> bool: return c.kind == Crate.Kind.MODULE and c.tag.contains("storm"))
+	say(heard.contains("crate") and f.stores.count["fire_ice"] == 0 and packed and Jobs.state(f, "c_battery") == Jobs.DONE, "three lumps, and there's a storm battery in a crate on the pier (%s)" % heard)
+	say(game._sky_objective().contains("straight down under Cinder"), "and the page is still what the corner of the screen is about")
 	await run_to(100.0, 40.0)
 	await _leave_by_wheel()
 	for q: Storm.Stream in f.storm.streams:
@@ -11664,7 +11705,7 @@ func _cinder_check() -> void:
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("call_home"), "and with both, you can call home (%s)" % [World.board])
 	# A voyage that had already called home before this was written isn't sent back, and can still be given the weight.
-	for key: String in ["c_air", "c_cold", "c_weight", "page_cinder"]:
+	for key: String in ["c_air", "c_cold", "c_rod", "c_weight", "c_battery", "page_cinder"]:
 		f.jobs.erase(key)
 		f.chapter.erase(key)
 	f.jobs["call_home"] = Jobs.DONE
@@ -11672,8 +11713,19 @@ func _cinder_check() -> void:
 	Jobs.refresh_board(f, game._rng)
 	await wait(0.2)
 	say(not World.board.has("page_cinder") and World.board.has("getting_ready") and game._air_brought() and not Design.LOCKED.has("sinker"), "an older voyage carries on from where it was")
-	say(game._chapter_job("cinder") == "", "and one that has a weight isn't offered another")
+	say(game._chapter_job("cinder") == "c_battery", "one that has a weight and a rod isn't offered another, and can still ask about a battery (%s)" % game._chapter_job("cinder"))
 	game.talks_in_checks = false
+
+
+## Listens to whoever's waiting to talk, one after another, until something's come of it. What they all said.
+func _hear_through(done: Callable) -> String:
+	var all: String = ""
+	for i: int in 4:
+		if done.call() and game._chapter_lines.is_empty() and game.hud.passer == "":
+			break
+		all += " / " + await _hear_chapter()
+		await wait(0.4)
+	return all
 
 
 ## Up to the wheel, wherever she keeps it, and cast off.

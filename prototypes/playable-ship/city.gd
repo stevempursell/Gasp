@@ -86,7 +86,7 @@ const STREETS: Dictionary[String, Dictionary] = {
 		"stalls": {"kettle": {"x": 1265.0, "sign": Vector2(1265, -287), "px": 23, "wide": 190.0}},
 		"lights": []},
 	# Everything in it is a piece of a ship that came down cold.
-	"cinder": {"picture": "cinder", "size": 0.57, "door": 125.0, "rect": Rect2(-12.9, -901.0, 1760.0, 1149.0), "quay": 1625.0,
+	"cinder": {"picture": "cinder", "size": 0.57, "door": 125.0, "rect": Rect2(-12.9, -901.0, 1760.0, 1149.0), "quay": 1625.0, "rod": Vector2(841.0, -872.0),
 		"stalls": {"repair": {"x": 556.0, "sign": Vector2(523, -250), "px": 20, "wide": 145.0}, "fuel": {"x": 836.0, "sign": Vector2(836, -226), "px": 17, "wide": 118.0},
 			"kettle": {"x": 1125.0, "sign": Vector2(1164, -331), "px": 21, "wide": 158.0}},
 		"lights": [[Vector2(836, -142), 190.0, Color(1.0, 0.5, 0.18, 0.55)], [Vector2(836, 0), 130.0, Color(1.0, 0.42, 0.15, 0.25)], [Vector2(447, -112), 110.0, Color(1.0, 0.5, 0.18, 0.5)],
@@ -135,6 +135,8 @@ func street() -> Dictionary:
 		for l: Array in _street["lights"]:
 			l[0] = (l[0] as Vector2) * k
 			l[1] = float(l[1]) * k
+		if _street.has("rod"):
+			_street["rod"] = (_street["rod"] as Vector2) * k
 		if _street.has("weld"):
 			_street["weld"] = (_street["weld"] as Vector2) * k
 		if _street.has("embers"):
@@ -449,6 +451,7 @@ func height_of(f: Dictionary) -> float:
 
 func _process(dt: float) -> void:
 	_t += dt
+	rod_flash = maxf(0.0, rod_flash - dt * 1.6)
 	if not visible:
 		return
 	# The bubble shows from the wheel as a faint dome, but its chunky pixels would be blocks over the street up close,
@@ -606,7 +609,25 @@ func set_docked(on: bool) -> void:
 	queue_redraw()
 
 
+## The town's great lightning rod (Cinder's Needle): how tall it stands above its foot, and how long ago it was last struck, 1 to 0.
+const ROD_TALL := 250.0
+var rod_flash: float = 0.0
+var _rod: Texture2D = preload("res://pictures/props/rod.png")
+
+
+## The top of it, from this pier's end, or INF if the town hasn't one.
+func rod_tip() -> Vector2:
+	if not painted() or not street().has("rod"):
+		return Vector2.INF
+	return (street()["rod"] as Vector2) + Vector2(0.0, -ROD_TALL * 0.965)
+
+
 func _draw_town() -> void:
+	# The rod stands on the tower's tip, so it goes in behind the painting.
+	if painted() and street().has("rod"):
+		var foot: Vector2 = street()["rod"]
+		var wide: float = ROD_TALL * float(_rod.get_width()) / float(_rod.get_height())
+		_town.draw_texture_rect(_rod, Rect2(foot + Vector2(-wide * 0.5, -ROD_TALL), Vector2(wide, ROD_TALL)), false)
 	if _picture != null:
 		_town.draw_texture_rect(_picture, street()["rect"] if painted() else PICTURE, false)
 	if cold and painted():
@@ -862,6 +883,12 @@ func _draw_sparks() -> void:
 func _draw_glow() -> void:
 	if painted():
 		_draw_street_lights()
+		# A strike on the rod: its tip flares, and the light runs down the tower to the fire.
+		if rod_flash > 0.0 and rod_tip() != Vector2.INF:
+			var tip: Vector2 = rod_tip()
+			_light(tip, 150.0 * rod_flash + 30.0, Color(0.8, 0.9, 1.0, 0.9 * rod_flash))
+			for i: int in 5:
+				_light(tip.lerp(Vector2(tip.x, -80.0), float(i + 1) / 5.0), 70.0, Color(0.7, 0.85, 1.0, 0.35 * rod_flash))
 		return
 	_draw_lights()
 	for i: int in ENGINES.size():

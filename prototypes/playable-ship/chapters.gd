@@ -11,6 +11,8 @@ extends RefCounted
 ##   lend    what they hand you to do it with
 ##   fit     a deck fitting they bolt on for you. "short" is what they say if there's no clear deck for it, "heavy" if she
 ##           couldn't lift it, and "had" is what they say if she has one already
+##   kit     something they fit to her that can't come off again, like a lightning rod
+##   crate   a room they pack in a crate and stand on the pier beside you, for a shipyard to fit
 ##   todo    what to do about this step, for the corner of the screen
 ## A job with "fetch" in open_sky.gd has a wreck too, and it's put in the sky once the steps are done. "then" is what to do about it.
 
@@ -83,6 +85,15 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"You've got them! Come on, mind the gap, that's it.",
 			"That's one more of us, then. I'll show them where the bottles are, now there's something in them.",
 			"I haven't flown in six years, and I'd forgotten how a ship looks coming in. Thank you."]}]},
+	# Lightning hits you all the way down to Cinder, and then you see the Needle taking it for the whole town.
+	"c_rod": {"town": "cinder", "after": "c_cold", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 5, "x": 380.0, "todo": "Lightning keeps hitting the top of Cinder's tower and nobody minds. Ask the child with the kite.", "lines": [
+			"That's the Needle. The lightning likes it better than it likes us, so it goes there and leaves the houses alone.",
+			"I'm not allowed to fly my kite near it. Ask the lamplighter, they're the one who climbs it."]},
+		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "kit": "rod", "todo": "Ask the lamplighter in Cinder about the Needle.", "lines": [
+			"The Needle? It's an old ship's stem with a copper strip all the way down. Lightning wants the tallest thing, so we gave it one.",
+			"You were hit on your way down, weren't you? Everybody is. I've put a length of the same copper up at your stern.",
+			"It'll take every strike and do you no harm. Keeping what it catches is another thing, and that wants jars."]}]},
 	# What Cinder does for your ship: the sinking weight, bolted to her deck there and then.
 	"c_weight": {"town": "cinder", "after": "c_cold", "steps": [
 		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "fit": "sinker", "todo": "The one with the crate in Cinder wants a word about your ship.",
@@ -101,6 +112,16 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"A page? Then you're theirs, and you look like both of them. They stopped here one night and I baked for them. We had flour then.",
 			"They left a page with the captain of the Slow Morning, who had the only safe in town. Four winters ago her chain parted, and down she went.",
 			"We all stood on the pier and waved. She'll be lying straight down under the street, and you've got the weight to go and look."]}]},
+	# And later, somewhere to keep the lightning: a storm battery, for your shipwright to fit.
+	"c_battery": {"town": "cinder", "after": "c_weight", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "todo": "Ask the ice fisher in Cinder where the Needle's lightning goes.", "lines": [
+			"Where does it go? Into jars under the street. That's what winds my chain in, and keeps the cold counter cold.",
+			"I could build you a set to go behind that rod of yours, but the jars want fire ice. Bring me three lumps and I'll crate one up."]},
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "give": {"fire_ice": 3}, "crate": "storm",
+			"short": "The jars want three lumps of fire ice. It falls in streams under the fire, so let your scoop down in one.",
+			"todo": "Bring three lumps of fire ice to the ice fisher in Cinder. It falls in streams under the fire, and your scoop catches it.", "lines": [
+			"Three lumps, that'll do. Mind your feet. There, it's in the crate beside you.",
+			"Carry it aboard and take it to your shipwright. With that behind your rod, every strike is heat in your tank."]}]},
 }
 ## What to do about a town's page before you've been there, once Fig's said where it is.
 const WAYS: Dictionary[String, String] = {

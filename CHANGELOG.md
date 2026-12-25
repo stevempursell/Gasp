@@ -4,6 +4,13 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **Cinder has a great lightning rod, the Needle.** Lightning hits it every few seconds, and a ship tied up under it is left alone. You still
+  have to get there the first time with nothing.
+- **A lightning rod of your own, and then a storm battery.** Ask round Cinder about the Needle. Somebody there will put a rod on your ship, and
+  later somebody else will build you a battery to keep what it catches.
+
 ## v0.0.12, 2026-12-24: Cinder is short of air
 
 - **A new chapter of the story, in Cinder.** Another page is missing from the notebook, and this time the note is your dad's. Cinder is down

@@ -128,6 +128,8 @@ slow. But you can look up at any time and see how close they are.
   the town. The ice fisher, who lets a weight down through the fire on a chain for fire ice, makes you a sinking weight. The baker remembers your
   parents, who stayed one night and left the page in the safe of the Slow Morning. Her chain parted four winters ago and she lies under the street, so
   you go down for it. Nobody in Cinder knows where your parents were going. Chapters two and three can be done in either order.
+  Cinder also has the Needle, a great lightning rod on its tower. The lamplighter puts a rod on your ship, and later the ice fisher builds you a storm
+  battery for fire ice.
 - **Mission 9, Calling home** (2026-12-15). Josie sends you up high over the weather and far out east past the Long Table, where her long set reaches your gran. It's a long way, so you need full tanks and may have to scoop on the way. Gran
   tells you all of it: they called her from up high like this, the night they went down, and she thinks they're alive. She tells
   you to come home and you don't. Her lines are mine, written from Steve's outline, so they're his to change.
