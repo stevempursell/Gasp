@@ -8,13 +8,19 @@ extends RefCounted
 ##   pier    the street it's in, "who" is which painted person (passers.gd says who's who), and "x" is where they wait for you
 ##   lines   what they say, one bubble after another
 ##   give    what they need from you first, and "short" is what they say if you haven't got it
+##   bring   they want what's aboard the job's wreck (its "crate" in open_sky.gd). The wreck's put in the sky for this step. "todo" is
+##           what to do until you've got it, "then" is what to do once it's aboard, and "short" is what they say if you come without it
 ##   lend    what they hand you to do it with
-##   fit     a deck fitting they bolt on for you. "short" is what they say if there's no clear deck for it, "heavy" if she
+##   fit     a deck fitting they bolt on for you. "full" is what they say if there's no clear deck for it, "heavy" if she
 ##           couldn't lift it, and "had" is what they say if she has one already
 ##   kit     something they fit to her that can't come off again, like a lightning rod
 ##   crate   a room they pack in a crate and stand on the pier beside you, for a shipyard to fit
 ##   todo    what to do about this step, for the corner of the screen
-## A job with "fetch" in open_sky.gd has a wreck too, and it's put in the sky once the steps are done. "then" is what to do about it.
+## The page from Cinder has a wreck you go to once the steps are done, and take home to Josie. "then" is what to do about it.
+##
+## Nothing new for your ship is ever handed over for a chat (Steve, 2026-12-25). It's what you get for one to three jobs done for the
+## person who gives it: the glassblower's furnace and a lens for the lamp, the lamplighter's air and copper for the rod, and the ice
+## fisher's drum and chain for the weight, and then jars for the battery.
 
 const JOBS: Dictionary[String, Dictionary] = {
 	"h_furnace": {"town": "highstair", "after": "", "steps": [
@@ -56,10 +62,16 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"You've come for the page! She said it'd be somebody who knew where the top of the stairs was.",
 			"They were up here three nights, the two of them, looking at the moons. They laughed so much that I lost count and had to start again.",
 			"Here it is. I've kept it flat under last year's clouds. I'm glad it's you."]}]},
-	# What Highstair does for your ship. It comes after the page if you're there for that.
+	# What Highstair does for your ship. You've lit the glassblower's furnace, and the lens for this has to be fetched too.
 	"h_lamp": {"town": "highstair", "after": "h_glasses", "steps": [
-		{"kind": "talk", "pier": "high_low", "who": 15, "x": 380.0, "todo": "The one in goggles on Low Street has made you something.", "lines": [
-			"The cloud counter's told everybody about those lenses, so I've made you a bigger one. It's a great lamp, and it's going on your bow.",
+		{"kind": "talk", "pier": "high_low", "who": 15, "x": 380.0, "todo": "The one in goggles on Low Street has an idea for your ship.", "lines": [
+			"The cloud counter's told everybody about those lenses, and now I want to make a bigger one. A great lamp, for your bow.",
+			"I can blow the glass for it but I can't grind a lens that size. The old lightship had one, and she sank out west of here.",
+			"She's called the Steady Light. Bring me that lens in one piece and I'll build you the lamp to go round it."]},
+		{"kind": "talk", "pier": "high_low", "who": 15, "x": 380.0, "bring": true, "short": "I can't start on your lamp without that lens. The Steady Light's out to the west of here.",
+			"todo": "An old lightship, the Steady Light, sank out west of Highstair. Tie up to her and bring back her big lens.",
+			"then": "Take the lens to the one in goggles on Low Street in Highstair.", "lines": [
+			"Look at the size of it! Don't breathe on it. There, that's it in, and that's your great lamp on your bow.",
 			"You know those black clouds that never move? This'll show you what's inside. Nobody's ever had a light that could.",
 			"There's one a bit to the west of Ember Reach. If there's anything good in it, come back and tell us."]}]},
 	# Chapter three, Cinder. They've all the heat there is and hardly any air.
@@ -85,25 +97,50 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"You've got them! Come on, mind the gap, that's it.",
 			"That's one more of us, then. I'll show them where the bottles are, now there's something in them.",
 			"I haven't flown in six years, and I'd forgotten how a ship looks coming in. Thank you."]}]},
-	# Lightning hits you all the way down to Cinder, and then you see the Needle taking it for the whole town.
+	# Lightning hits you all the way down to Cinder, and then you see the Needle taking it for the whole town. The lamplighter would
+	# put a rod on your ship for the air you brought, but you have to go out in the worst of it for the copper.
 	"c_rod": {"town": "cinder", "after": "c_cold", "steps": [
 		{"kind": "talk", "pier": "cinder", "who": 5, "x": 380.0, "todo": "Lightning keeps hitting the top of Cinder's tower and nobody minds. Ask the child with the kite.", "lines": [
 			"That's the Needle. The lightning likes it better than it likes us, so it goes there and leaves the houses alone.",
 			"I'm not allowed to fly my kite near it. Ask the lamplighter, they're the one who climbs it."]},
-		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "kit": "rod", "todo": "Ask the lamplighter in Cinder about the Needle.", "lines": [
+		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "todo": "Ask the lamplighter in Cinder about the Needle.", "lines": [
 			"The Needle? It's an old ship's stem with a copper strip all the way down. Lightning wants the tallest thing, so we gave it one.",
-			"You were hit on your way down, weren't you? Everybody is. I've put a length of the same copper up at your stern.",
-			"It'll take every strike and do you no harm. Keeping what it catches is another thing, and that wants jars."]}]},
-	# What Cinder does for your ship: the sinking weight, bolted to her deck there and then.
-	"c_weight": {"town": "cinder", "after": "c_cold", "steps": [
-		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "fit": "sinker", "todo": "The one with the crate in Cinder wants a word about your ship.",
-			"short": "I've made you something, but its drum wants a clear bit of deck and yours is full. Take something off or make her longer, and come back.",
-			"heavy": "I've made you something, but she'd never lift it with that balloon. Get her a bigger one and come back.",
+			"I'd put one on your stern for what you did with the bottles, but I used the last of my copper on this.",
+			"There's a wreck called the Tall Order with copper all over her. She's up in the storm to the east, and it's hit her so often she glows."]},
+		{"kind": "talk", "pier": "cinder", "who": 8, "x": 430.0, "bring": true, "kit": "rod", "short": "I can't make you a rod without copper. The Tall Order's up in the storm, to the east.",
+			"todo": "The Tall Order's up in the storm east of Cinder, where the lightning's worst. Tie up to her and bring back her copper.",
+			"then": "Take the copper to the lamplighter in Cinder.", "lines": [
+			"That's good thick copper, and you went and stood in that for it. Hold the end while I climb up.",
+			"There, it's on your stern. It'll take every strike from now on and do you no harm.",
+			"Keeping what it catches is another thing, and that wants jars. The one with the crate knows about jars."]}]},
+	# The ice fisher's two jobs. First the drum that winds their own chain, and then the chain for yours.
+	"c_drum": {"town": "cinder", "after": "c_cold", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "todo": "The one with the crate in Cinder has stopped work. Ask what's wrong.", "lines": [
+			"Do you know how we get fire ice? I let an iron weight down through the fire on a chain, and haul up whatever's landed on it.",
+			"Only the drum that winds the chain has worn right through, and it's the ice that keeps the cold counter cold.",
+			"A salvage tug came down cold to the west of here, the Big Nora, with a good drum on her deck. Would you unbolt it for me?"]},
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "bring": true, "short": "It's the drum off the Big Nora I'm after. She's lying in the fire, to the west.",
+			"todo": "A salvage tug, the Big Nora, came down cold west of Cinder. Rest in the fire beside her, tie up and bring back her drum.",
+			"then": "Take the drum to the one with the crate in Cinder.", "lines": [
+			"That's a lovely drum. Let me get the chain on it. There, it turns!",
+			"That's the cold counter saved, and here's your money. Don't go off yet, because I've been looking at your ship."]}]},
+	# And what it was all for: a sinking weight, bolted to her deck there and then.
+	"c_weight": {"town": "cinder", "after": "c_drum", "steps": [
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "todo": "The ice fisher in Cinder has had an idea about your ship.", "lines": [
+			"Things go down through the fire and they don't come back. You could, with a weight like mine and a drum to wind it in.",
+			"I'll cast you the weight and build the drum, but I haven't any chain that'll reach. The Deep Breath had plenty.",
+			"She was a diving ship, and she sank up in the storm to the west. It's in her bottom locker, so go with your oxygen full."]},
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "bring": true, "fit": "sinker",
+			"todo": "The Deep Breath's in the storm west of Cinder, three decks deep. Go down through her on your mask and bring up her chain.",
+			"then": "Take the chain to the ice fisher in Cinder.",
+			"short": "The weight's cast and the drum's built, so all I want now is the chain. It's right at the bottom of the Deep Breath.",
+			"full": "It's all ready for you, but the drum wants a clear bit of deck and yours is full. Take something off or make her longer, and come back.",
+			"heavy": "It's all ready for you, but she'd never lift it with that balloon. Get her a bigger one and come back.",
 			"had": ["I was going to make you a sinking weight, and I see she's got one of ours already.", "I'd love to know who's been copying me."],
 			"lines": [
-			"Do you know how we get fire ice? I let an iron weight down through the fire on a chain, and haul up whatever's landed on it.",
-			"I've made you a bigger one, with a drum to wind it on, and bolted it to your deck. No ship that had one could ever get back up before.",
-			"Come to rest in the fire with your balloons cold, then press down again and it'll take you through. Wind it in and you'll float back up."]}]},
+			"All that way down for it, on one mask! Right, I'll wind it on, and that's it bolted to your deck.",
+			"No ship that let a weight out could ever get back up before. This one winds in, and you'll float up after it.",
+			"Come to rest in the fire with your balloons cold, then press down again and it'll take you through."]}]},
 	# The page. Josie puts it on the board at home, like Highstair's, and it's the tin from the wreck that you take her.
 	"page_cinder": {"town": "cinder", "after": "", "needs": "c_weight", "board": true,
 		"then": "The Slow Morning's lying straight down under Cinder. Cast off, let her rest in the fire with cold balloons, then press down again to let the weight out.",
@@ -112,15 +149,17 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"A page? Then you're theirs, and you look like both of them. They stopped here one night and I baked for them. We had flour then.",
 			"They left a page with the captain of the Slow Morning, who had the only safe in town. Four winters ago her chain parted, and down she went.",
 			"We all stood on the pier and waved. She'll be lying straight down under the street, and you've got the weight to go and look."]}]},
-	# And later, somewhere to keep the lightning: a storm battery, for your shipwright to fit.
+	# And later, somewhere to keep the lightning: a storm battery, for your shipwright to fit. It's a dive under the fire.
 	"c_battery": {"town": "cinder", "after": "c_weight", "steps": [
 		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "todo": "Ask the ice fisher in Cinder where the Needle's lightning goes.", "lines": [
 			"Where does it go? Into jars under the street. That's what winds my chain in, and keeps the cold counter cold.",
-			"I could build you a set to go behind that rod of yours, but the jars want fire ice. Bring me three lumps and I'll crate one up."]},
-		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "give": {"fire_ice": 3}, "crate": "storm",
-			"short": "The jars want three lumps of fire ice. It falls in streams under the fire, so let your scoop down in one.",
-			"todo": "Bring three lumps of fire ice to the ice fisher in Cinder. It falls in streams under the fire, and your scoop catches it.", "lines": [
-			"Three lumps, that'll do. Mind your feet. There, it's in the crate beside you.",
+			"I could build you a set to go behind that rod of yours, but I'd want three lumps of fire ice, and I'd want the jars.",
+			"The Sour Grapes had the best jars in the sky. She was a pickle boat, and she went down through the fire. I still miss the pickles."]},
+		{"kind": "talk", "pier": "cinder", "who": 7, "x": 300.0, "bring": true, "give": {"fire_ice": 3}, "crate": "storm",
+			"short": "I want the jars off the Sour Grapes and three lumps of fire ice. They're all under the fire, so you could do it in one go.",
+			"todo": "The Sour Grapes is under the fire near Cinder. Bring back her jars, and three lumps of fire ice from the streams down there.",
+			"then": "Take the jars and three lumps of fire ice to the ice fisher in Cinder. Your scoop catches the ice in the streams under the fire.", "lines": [
+			"Three lumps and all the jars, and you've left me a pickle. Mind your feet while I pack it. There, it's in that crate.",
 			"Carry it aboard and take it to your shipwright. With that behind your rod, every strike is heat in your tank."]}]},
 }
 ## What to do about a town's page before you've been there, once Fig's said where it is.

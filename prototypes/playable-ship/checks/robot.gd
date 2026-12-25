@@ -6761,6 +6761,10 @@ func _economy_check() -> void:
 	for s: Dictionary in OpenSky.STORY:
 		if not s.has("wreck"):
 			continue
+		# These pay you in what they build for your ship.
+		if s["key"] in ["h_lamp", "c_rod", "c_weight", "c_battery"]:
+			say(int(s["pay"]) == 0, "\"%s\" pays in gear and not in crowns" % s["title"])
+			continue
 		var at: Array = s["wreck"]["at"]
 		var ring: int = OpenSky.ring_at(float(at[0]))
 		say(int(s["pay"]) >= int(OpenSky.RINGS[ring]["pay"][0]), "\"%s\" pays as well as any crate from out there (%d)" % [s["title"], s["pay"]])
@@ -11311,7 +11315,16 @@ func _highstair_check() -> void:
 			for l: String in s.get("lines", []):
 				if l.length() > 140:
 					ok += " long:" + l.left(20)
+			if s.get("bring", false) and not (s.has("then") and s.has("short") and preload("res://open_sky.gd").story(key).get("fetch", false)):
+				ok += " nothing-to-bring:" + key
 	say(ok == "", "every step has somebody there to talk to%s" % ok)
+	# Nothing new for your ship is handed over for a chat: you've been out and fetched something for it.
+	ok = ""
+	for key: String in Chapters.JOBS:
+		for s: Dictionary in Chapters.JOBS[key]["steps"]:
+			if (s.has("kit") or s.has("crate") or s.has("fit") or key == "h_lamp" and s == Chapters.JOBS[key]["steps"].back()) and not s.get("bring", false):
+				ok += " " + key
+	say(ok == "", "and everything they give your ship has been worked for%s" % ok)
 	await _in_the_fire()
 	var f: Flight = game.flight
 	for key: String in ["h_furnace", "h_hoist", "h_glasses", "h_lamp"]:
@@ -11442,7 +11455,11 @@ func _highstair_check() -> void:
 	say(not game.ship.great_lamp, "no lamp yet")
 	await _down_hoist(2)
 	heard = await _hear_chapter()
-	say(heard.contains("great lamp") and Jobs.state(f, "h_lamp") == Jobs.DONE, "on the way out, Low Street has made you a great lamp (%s)" % heard)
+	say(heard.contains("Steady Light") and Jobs.state(f, "h_lamp") == Jobs.TAKEN and not game.ship.great_lamp, "on the way out, Low Street wants a lens for a great lamp (%s)" % heard)
+	await _bring_back("h_lamp", "high_low", -95.0)
+	heard = await _hear_chapter()
+	say(heard.contains("great lamp") and Jobs.state(f, "h_lamp") == Jobs.DONE, "and with the lens, there's a great lamp (%s)" % heard)
+	say(World.place_for_job("h_lamp").is_empty() and not Jobs.aboard.has("job:h_lamp"), "the lens has been handed over")
 	await wait(0.3)
 	say(game.ship.great_lamp and World.target == 0, "and it's on your bow")
 	await shot("lamp")
@@ -11618,13 +11635,26 @@ func _cinder_check() -> void:
 	game.relayout(d)
 	await wait(0.3)
 	# People standing close together speak one after another, so from here it listens until each thing's done.
-	var said: String = await _hear_through(func() -> bool: return f.fitted.has("rod"))
+	var said: String = await _hear_through(func() -> bool: return int(f.chapter.get("c_rod", 0)) >= 2)
 	say(said.contains("Needle") and said.contains("lamplighter"), "the child with the kite knows what it is (%s)" % said)
-	say(said.contains("copper") and f.fitted.has("rod") and Jobs.state(f, "c_rod") == Jobs.DONE, "and the lamplighter's put a rod up at your stern")
+	say(said.contains("Tall Order") and not f.fitted.has("rod"), "and the lamplighter needs copper before there's a rod for you")
+	await _bring_back("c_rod", "cinder", -95.0)
+	said = await _hear_through(func() -> bool: return f.fitted.has("rod"))
+	say(said.contains("good thick copper") and f.fitted.has("rod") and Jobs.state(f, "c_rod") == Jobs.DONE, "with the copper, there's a rod up at your stern (%s)" % said)
 	await wait(0.3)
 	await shot("rod")
 
-	# The weight.
+	# The ice fisher's drum, off a ship resting in the fire.
+	said = await _hear_through(func() -> bool: return int(f.chapter.get("c_drum", 0)) >= 1)
+	say(said.contains("worn right through") and said.contains("Big Nora"), "the ice fisher's drum has gone (%s)" % said)
+	await _bring_back("c_drum", "cinder", -95.0, true)
+	purse = f.money
+	said = await _hear_through(func() -> bool: return int(f.chapter.get("c_weight", 0)) >= 1)
+	say(said.contains("it turns") and f.money == purse + 80 and Jobs.state(f, "c_drum") == Jobs.DONE, "their chain's winding again, and you're paid (%d)" % (f.money - purse))
+	say(said.contains("Deep Breath") and not Flight.HAS_SINKER, "and they'll build you a weight, if you fetch the chain (%s)" % said.right(200))
+
+	# The weight, with the chain from the bottom of a deep wreck.
+	await _bring_back("c_weight", "cinder", -95.0)
 	await run_to(game._city.position.x + 800.0, 20.0)
 	await run_to(game._city.position.x + 334.0, 20.0)
 	await until(func() -> bool: return game.hud.passer.contains("clear bit of deck"), 12.0)
@@ -11634,13 +11664,40 @@ func _cinder_check() -> void:
 	await wait(0.3)
 	await run_to(game._city.position.x + 800.0, 20.0)
 	said += await _hear_through(func() -> bool: return Flight.HAS_SINKER)
-	say(said.contains("fire ice") and Flight.HAS_SINKER and Jobs.state(f, "c_weight") == Jobs.DONE, "the ice fisher's bolted a sinking weight to your deck (%s)" % said.right(200))
+	say(said.contains("one mask") and Flight.HAS_SINKER and Jobs.state(f, "c_weight") == Jobs.DONE, "the ice fisher's bolted a sinking weight to your deck (%s)" % said.right(200))
 	say(Built.design.column_of("sinker") == filled[0], "in the clear space")
 	await wait(0.3)
 	say(not Design.LOCKED.has("sinker"), "and now Greta can sell you another")
 	await shot("weight")
+	say(game._chapter_job("cinder") == "page_cinder", "and the baker's next, about the page")
+	game.talks_in_checks = false
 
-	# The page.
+
+## The rest of Cinder, once you've the weight: the page from under the fire, and the jars for a storm battery on the same dive.
+func _cinderdeep_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Design := preload("res://design.gd")
+	const Planet := preload("res://planet.gd")
+	const People := preload("res://people.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	var heard: String = ""
+	var said: String = ""
+	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook", "c_air", "c_cold", "c_rod", "c_drum", "c_weight"]:
+		f.jobs[key] = Jobs.DONE
+	for k: String in People.TALKS:
+		if k != "josie_deep":
+			game._told["talk_" + k] = true
+	f.fit_upgrade("rod")
+	f.standing = 16
+	f.money = 200
+	f.band_reached = 3
+	World.heard.assign(["cinder", "highstair", "elsewhere"])
+	Jobs.take(f, "page_cinder")
+	game._told["clue_page_cinder"] = true
+	game.talks_in_checks = true
+	await _tie_up("cinder")
 	said += await _hear_through(func() -> bool: return int(f.chapter.get("page_cinder", 0)) >= 1)
 	say(said.contains("Slow Morning") and said.contains("waved"), "the baker knows where the page went (%s)" % said.right(200))
 	var deep: Dictionary = World.place_for_job("page_cinder")
@@ -11649,12 +11706,9 @@ func _cinder_check() -> void:
 	# Somewhere to keep the lightning.
 	f.stores.count["fire_ice"] = 0
 	said += await _hear_through(func() -> bool: return int(f.chapter.get("c_battery", 0)) >= 1)
-	say(said.contains("jars") and said.contains("Bring me three lumps"), "the ice fisher would build you a battery for fire ice (%s)" % said.right(200))
-	await run_to(game._city.position.x + 800.0, 20.0)
-	f.stores.count["fire_ice"] = 3
-	heard = await _hear_through(func() -> bool: return Jobs.state(f, "c_battery") == Jobs.DONE)
-	var packed: bool = game.crates.any(func(c: Crate) -> bool: return c.kind == Crate.Kind.MODULE and c.tag.contains("storm"))
-	say(heard.contains("crate") and f.stores.count["fire_ice"] == 0 and packed and Jobs.state(f, "c_battery") == Jobs.DONE, "three lumps, and there's a storm battery in a crate on the pier (%s)" % heard)
+	say(said.contains("jars") and said.contains("three lumps"), "the ice fisher would build you a battery for jars and fire ice (%s)" % said.right(200))
+	var pickles: Dictionary = World.place_for_job("c_battery")
+	say(not pickles.is_empty() and (pickles["at"] as Vector2).y < Planet.FIRE_ENDS, "the Sour Grapes is under the fire too")
 	say(game._sky_objective().contains("straight down under Cinder"), "and the page is still what the corner of the screen is about")
 	await run_to(100.0, 40.0)
 	await _leave_by_wheel()
@@ -11679,21 +11733,33 @@ func _cinder_check() -> void:
 	for c: Crate in game.crates:
 		if c.tag == "job:page_cinder":
 			box = c
-	say(box != null and await carry_crate(box, Ship.DECK_RIGHT - 95.0), "carried the tin from her safe back aboard")
+	say(box != null and await carry_crate(box, Ship.DECK_RIGHT - 230.0), "carried the tin from her safe back aboard")
 	await put_down()
 	say(Jobs.missing(f, "page_cinder") == "", "that's the page")
 	# The tin's between it and the wheel, and it can't jump one as a person would.
 	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
 	await wait(0.5)
 	await _leave_by_wheel()
-	say(World.target == 0 and game._sky_objective().contains("Head home"), "to do: " + game._sky_objective())
+	# The jars while you're down there, and the ice.
+	say(World.target == int(pickles["id"]), "the beacon goes on to the Sour Grapes")
+	await put_down()
+	await _bring_aboard("c_battery", -95.0)
+	say(World.target == Cities.target_of("cinder") and game._sky_objective().contains("three lumps"), "to do: " + game._sky_objective())
+	f.stores.count["fire_ice"] = 3
 	if not holding("wheel"):
-		await take("wheel")
+		await _to_wheel()
 	hold("up", true)
 	await until(func() -> bool: return f.sinker <= 0.0, 30.0)
 	hold("up", false)
 	say(f.sinker <= 0.0, "the weight winds in")
 	await put_down()
+	await _tie_up("cinder")
+	heard = await _hear_through(func() -> bool: return Jobs.state(f, "c_battery") == Jobs.DONE)
+	var packed: bool = game.crates.any(func(c: Crate) -> bool: return c.kind == Crate.Kind.MODULE and c.tag.contains("storm"))
+	say(heard.contains("pickle") and f.stores.count["fire_ice"] == 0 and packed and Jobs.state(f, "c_battery") == Jobs.DONE, "the jars and three lumps, and there's a storm battery in a crate on the pier (%s)" % heard)
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	say(World.target == 0 and game._sky_objective().contains("Head home"), "to do: " + game._sky_objective())
 	await _tie_up("ember")
 	await _hand_in_story("page_cinder", 100)
 	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_deep", 5.0)
@@ -11705,7 +11771,7 @@ func _cinder_check() -> void:
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("call_home"), "and with both, you can call home (%s)" % [World.board])
 	# A voyage that had already called home before this was written isn't sent back, and can still be given the weight.
-	for key: String in ["c_air", "c_cold", "c_rod", "c_weight", "c_battery", "page_cinder"]:
+	for key: String in ["c_air", "c_cold", "c_rod", "c_drum", "c_weight", "c_battery", "page_cinder"]:
 		f.jobs.erase(key)
 		f.chapter.erase(key)
 	f.jobs["call_home"] = Jobs.DONE
@@ -11728,6 +11794,73 @@ func _hear_through(done: Callable) -> String:
 	return all
 
 
+## Out to the wreck somebody's sent you to and back to their pier with what they want. "x" is where it's put down, from the end of the
+## deck, and "cold" is for a wreck that's resting in the fire.
+func _bring_back(key: String, pier: String, x: float, cold: bool = false) -> void:
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await _bring_aboard(key, x, cold)
+	say(World.target == preload("res://cities.gd").target_of("highstair" if pier.begins_with("high") else pier), "the beacon's back on the town (%d, and she was %d)" % [World.target, int(World.place_for_job(key).get("id", -1))])
+	await _tie_up(pier)
+
+
+func _bring_aboard(key: String, x: float, cold: bool = false) -> void:
+	const Chapters := preload("res://chapters.gd")
+	var f: Flight = game.flight
+	var job: Dictionary = Jobs.job(key)
+	var called: String = job["wreck"]["name"]
+	var at: int = int(f.chapter[key])
+	# It's put down beside her and hasn't flown there, so the weather it lands in hasn't been seen coming.
+	var late_was: Array[String] = _late.duplicate()
+	# No passing wrecks to take the beacon off her.
+	game._random_wait = 99999.0
+	say(World.target == int(World.place_for_job(key).get("id", -1)) and game._sky_objective() == Chapters.step(key, at)["todo"], "to do: " + game._sky_objective())
+	f.tank = f.tank_holds() * 0.8
+	f.air_tank = f.air_holds()
+	f.parts.fill(Flight.State.FINE)
+	await put_down()
+	if cold:
+		for side: String in ["left", "right", "set_left", "set_right"]:
+			f.set(side, 0.0)
+		f.x = World.at().x - 32.0
+		f.height = f.floats_at(0.0)
+		f.speed = 0.0
+		f.set_speed = 0.0
+		await wait(3.0)
+	elif World.at().y < preload("res://planet.gd").FIRE_ENDS:
+		say(await fly_to_wreck(200.0), "found %s in the dark" % called)
+	else:
+		f.x = World.at().x - 32.0
+		f.height = World.at().y + 3.0
+		f.speed = 0.0
+		f.set_speed = 0.0
+		f.climb_speed = 0.0
+		f.trim_to(f.height)
+		await wait(1.0)
+	await _down_from_wheel()
+	say(await _dock_wreck(), "alongside %s (%.0f, %.0f from her, close %s, slow %s)" % [called, f.x - World.at().x, f.height - World.at().y, game.hands.wreck_close(), game.hands.slow_enough()])
+	await wait(0.5)
+	await shot(key)
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if c.tag == "job:" + key:
+			box = c
+	say(game._sky_objective().begins_with("Carry"), "to do: " + game._sky_objective())
+	if box != null and preload("res://wrecks.gd").deep(World.place()):
+		say(await deep_fetch(box), "down through %s on the mask, and up with %s" % [called, job["crate"]])
+	say(box != null and await carry_crate(box, Ship.DECK_RIGHT + x), "carried %s aboard" % job["crate"])
+	await put_down()
+	await wait(0.3)
+	say(int(f.chapter[key]) == at and game._sky_objective() == "Cast off at the bow. " + String(Chapters.step(key, at)["then"]), "to do: " + game._sky_objective())
+	# What it's carried is between it and the wheel, and it can't jump a crate as a person would.
+	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
+	await wait(0.5)
+	f.parts.fill(Flight.State.FINE)
+	await _leave_by_wheel()
+	await wait(0.3)
+	_late = late_was
+
+
 ## Up to the wheel, wherever she keeps it, and cast off.
 func _leave_by_wheel() -> void:
 	await put_down()
@@ -11740,6 +11873,10 @@ func _leave_by_wheel() -> void:
 
 func _demo_cinders() -> void:
 	await _cinder_check()
+
+
+func _demo_cindersdeep() -> void:
+	await _cinderdeep_check()
 
 
 ## Rides the hoist some streets, down unless you say up.

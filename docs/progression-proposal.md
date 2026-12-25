@@ -77,7 +77,7 @@ There's one ship and it's yours for the whole voyage. She's a layout on a grid, 
 | Tank room | Holds heat and oxygen, and you can let the foul air out | Longer dives, more air, then foul air and ember gas | None. Small tanks on deck |
 | Forge | Makes repair parts from scrap, and makes her tougher. Until then, parts are bought in the city | More parts from the same scrap, tougher still | None |
 | Filter room | Works by itself: scrubs foul air from its tank into oxygen | Scrubs faster | None |
-| Storm battery | Works by itself: a lightning strike goes in as heat and does no harm. It doesn't need a rod on the ship you build | More heat from each strike | None. Mid-game |
+| Storm battery | Built for you in Cinder for jars and fire ice from under the fire, or found by luck in a wreck. Works by itself: a lightning strike goes in as heat and does no harm. It doesn't need a rod on the ship you build | More heat from each strike | None. Mid-game |
 
 **On the ship you build**, the deck has its own parts, bought at the yard: balloons in three sizes, more propellers (one for each row of rooms below deck, and one more), and a telescope, lantern, funnel, crates and rope that each help one number a little. Burners, scoops and hull plating in classes are only on the older ships so far.
 
@@ -90,7 +90,7 @@ There's one ship and it's yours for the whole voyage. She's a layout on a grid, 
 | Scoop | Gathers heat and gas | Faster, reaches richer gases | Class D |
 | Propeller | Pushes the ship sideways | Faster | Class D |
 | Hull plating | Toughness in the storm | Fewer breaks, deeper bands | Class D |
-| Lightning rod | Stops strike damage | Feeds the storm battery | None. Mid-game |
+| Lightning rod | Earned in Cinder with two jobs for the lamplighter. Stops strike damage | Feeds the storm battery | None. Mid-game |
 
 **For development to decide: are fittings mostly cosmetic?** Steve sees them that way. If they are, the hull sets lift, speed and toughness, and fittings only change the look. The catch: the balloon and burner are what keep the weight trade-off alive. Without them, the only answer to a heavy hold is a new ship. One middle way: the balloon, burner and plating change stats, and the rest are cosmetic. Steve has left this call to development (2026-12-10).
 

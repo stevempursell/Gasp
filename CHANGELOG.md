@@ -4,6 +4,13 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **New gear for your ship is earned now.** The great lamp, the lightning rod, the sinking weight and the storm battery each take proper work for the
+  person who builds them, and there are five new wrecks to go out to for it. If you've been given one already you keep it.
+- Whoever's talking to you doesn't get cut off if you hop up on a crate.
+- The beacon doesn't jump back to a wreck you've finished with, and old wrecks under the fire don't lie on top of the one you were sent to.
+
 ## v0.0.13, 2026-12-25: Cinder's Needle
 
 - **Cinder has a great lightning rod, the Needle.** Lightning hits it every few seconds, and a ship tied up under it is left alone. You still

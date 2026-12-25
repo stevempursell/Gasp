@@ -46,7 +46,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 all open to change:
 - The bottom of the storm is a bed of fire where a ship with no heat comes to rest, and the scoop always finds some. That's
   unchanged, so nobody can be stranded.
-- A **sinking weight** stands on deck. You earn it in Cinder, where the ice fisher bolts one on for you (2026-12-24). Greta only sells them once you've been given one, or if your voyage is past "Calling home" already (160 crowns and 10 scrap, first guesses). Resting in the fire, let go of down
+- A **sinking weight** stands on deck. You earn it in Cinder, where the ice fisher builds one for you after two jobs (2026-12-25). Greta only sells them once you've been given one, or if your voyage is past "Calling home" already (160 crowns and 10 scrap, first guesses). Resting in the fire, let go of down
   and press it again, and the weight goes out on its chain and pulls her through. Up winds it in, and she floats back to the fire
   with no heat at all.
 - Under the fire it's dark and nearly still. There's no heat and no air to scoop down there, so what she carries is how long she can stay.
@@ -123,24 +123,34 @@ people you've helped living aboard.
 - **Highstair's missions are built (2026-12-22):** the furnace, the hoist, the cloud counter's glasses and the page. They're in `chapters.gd`, and the words
   are development's, so they're open to change. Its trouble is there from the start, so you can help before the story sends you. Voyages that
   had already taken "Calling home" find everything working. Check "highstair", pictures "highstairs".
-- **The great lamp and the dark places (2026-12-23).** The glassblower on Low Street gives you the lamp after the cloud counter's glasses. Four great
+- **The great lamp and the dark places (2026-12-23).** The glassblower on Low Street builds you the lamp once you've fetched its lens (2026-12-25). Four great
   black clouds hang in the storm and never move, one of them just west of home. Without the lamp you can't see anything in there and there's nothing to
   find. With it, each has an old ship lost inside, with a room or fitting better than you'd find nearby, and amber crystals. They're in `glooms.gd`, drawn by
   `effects/gloom.gdshader`, and the lamp is the painted signal lamp from the older ships. Check "gloom", pictures "gloom".
 - **Cinder's missions are built (2026-12-24).** The town has all the heat there is and hardly any air, so its lamps burn low until you give it sixty
   seconds out of your oxygen tank. Then a market boat comes down cold to the east with somebody aboard, and you tie up to her and bring them in. The outline
-  said "take somebody home", but Cinder's ordinary job already does that, so this is fetching somebody who's just arrived. After both, the ice fisher bolts
-  a sinking weight to your deck, in the first clear space. The page is with a ship of the town that sank under the street, so you dive for it with the
+  said "take somebody home", but Cinder's ordinary job already does that, so this is fetching somebody who's just arrived. After both, there are two jobs
+  for the ice fisher (2026-12-25), who then bolts a sinking weight to your deck, in the first clear space. The page is with a ship of the town that sank under the street, so you dive for it with the
   new weight. Josie puts "Stopped for the night" on the board alongside Highstair's page, in either order, and "Calling home" waits for both. Josie doesn't
   ask what's under the fire until you have a weight. The words are development's. Check "cinder", pictures "cinders".
 - **Lightning gear comes from Cinder (Steve, 2026-12-24).** His words: "You should have to fly down without either the first time. Then seeing a big
   rod in action at the city, ask around about the tech and have a mission path to outfit yourself with a rod and then later a battery to store it", and
   "we'd want a functional city rod". Built the same day. Cinder's tower carries the Needle, a great rod that lightning hits every few seconds, and a ship
   within 85 of the pier is under it: a strike that builds up on her goes to the Needle and does her no harm. After the rescue, the child with the kite and
-  the lamplighter explain it and the lamplighter puts a rod up at your stern, which takes strikes harmlessly. After the weight, the ice fisher builds a
-  storm battery for three lumps of fire ice and crates it for Greta to fit. A battery keeps half as much again of each strike with a rod to feed it. Development's
-  choices, open to change: a storm battery found by luck in a wreck still works without a rod, and the rod is free because you filled their bottles.
+  the lamplighter explain it, and the lamplighter puts a rod up at your stern for copper you fetch, which takes strikes harmlessly. After the weight, the ice
+  fisher builds a storm battery for jars and three lumps of fire ice and crates it for Greta to fit. A battery keeps half as much again of each strike with a rod to feed it. Development's
+  choices, open to change: a storm battery found by luck in a wreck still works without a rod.
   Electricity doing more than making heat (the lamp, the sonar, the weight's winch) is an idea for later.
+- **New gear is earned (Steve, 2026-12-25).** His words: "Your consistently handing new tech over without it feeling earned. A single button press and then
+  you have a whole new room. I suggest making these things mission rewards for completing 1-3 missions for a person." So nobody gives your ship anything for
+  a chat now. Each piece is the end of one to three jobs for the person who gives it, and the check "highstair" fails if one isn't:
+  - **The great lamp**, from the glassblower: relight their furnace, then fetch the big lens off a sunken lightship, the Steady Light, out west.
+  - **The lightning rod**, from the lamplighter: fill the air bottles, then fetch copper off the Tall Order, in the storm where the lightning's worst.
+  - **The sinking weight**, from the ice fisher: fetch a drum for their own chain off the Big Nora, resting in the fire, then bring up chain from the bottom
+    of the Deep Breath, three decks down on your mask.
+  - **The storm battery**, from the ice fisher again: a dive under the fire for the jars off the Sour Grapes and three lumps of fire ice.
+  - The words, wrecks and places are development's. In `chapters.gd` a step with "bring" is one of these. The second half of Cinder has its own check, "cinderdeep".
+  - Elsewhere's sail has to be earned the same way.
 - **Next:** Elsewhere.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:

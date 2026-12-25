@@ -3840,8 +3840,14 @@ func _chapter_has(key: String) -> bool:
 func _chapter_at_wreck(key: String) -> bool:
 	var at: int = int(flight.chapter.get(key, 0))
 	if at >= Chapters.JOBS[key]["steps"].size():
-		return Jobs.job(key).get("fetch", false)
-	return Chapters.step(key, at)["kind"] == "rescue"
+		return Chapters.JOBS[key].get("board", false) and Jobs.job(key).get("fetch", false)
+	var step: Dictionary = Chapters.step(key, at)
+	return step["kind"] == "rescue" or step.get("bring", false) and not Jobs.aboard.has("job:" + key)
+
+
+## What to do about a step. Once you've got what they want aboard, it's to take it to them.
+func _chapter_todo(key: String, step: Dictionary) -> String:
+	return step["then"] if step.get("bring", false) and not _chapter_at_wreck(key) else step["todo"]
 
 
 ## Whoever you've fetched off a cold ship, until you've taken them in: their painted number, or -1.
@@ -3864,13 +3870,14 @@ func _chapter_job(town: String) -> String:
 		if _past_highstair() and (not key in ["h_lamp", "c_weight", "c_rod", "c_battery"] or key == "c_weight" and Flight.HAS_SINKER):
 			continue
 		# A ship that has the thing already isn't offered another.
-		if key == "c_rod" and flight.fitted.has("rod") or key == "c_battery" and Jobs.has_room(flight, "storm") and int(flight.chapter.get(key, 0)) == 0:
+		var begun: bool = int(flight.chapter.get(key, 0)) > 0
+		if not begun and (key == "c_rod" and flight.fitted.has("rod") or key == "c_battery" and Jobs.has_room(flight, "storm") or key in ["c_drum", "c_weight"] and Flight.HAS_SINKER):
 			continue
 		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or int(flight.chapter.get(key, 0)) >= c["steps"].size():
 			continue
 		if c.get("board", false) and Jobs.state(flight, key) != Jobs.TAKEN:
 			continue
-		if c["after"] != "" and Jobs.state(flight, c["after"]) != Jobs.DONE and not _past_highstair() or c.has("needs") and not _chapter_has(c["needs"]):
+		if c["after"] != "" and not _chapter_has(c["after"]) and not _past_highstair() or c.has("needs") and not _chapter_has(c["needs"]):
 			continue
 		return key
 	return ""
@@ -3902,7 +3909,7 @@ func _step_chapters() -> void:
 			c.waiting = {"who": _chapter_who["who"], "x": _chapter_who["x"], "busy": true}
 		elif not talking and step.get("kind", "") == "talk" and step["pier"] == key:
 			c.waiting = {"who": step["who"], "x": step["x"]}
-	if here == "" or player.position.x <= Ship.DECK_RIGHT or absf(player.position.y - _city.position.y) > 90.0:
+	if here == "" or player.position.x <= Ship.DECK_RIGHT or absf(player.position.y - _city.position.y) > 180.0:
 		if talking:
 			_chapter_lines.clear()
 			hud.hush_passer()
@@ -3928,14 +3935,16 @@ func _step_chapters() -> void:
 	_chapter_who = who
 	who["v"] = 0.0
 	who["face"] = signf(player.position.x - _city.position.x - float(who["x"]) + 0.01)
+	var lacks: bool = step.get("bring", false) and _chapter_at_wreck(job)
 	for k: String in step.get("give", {}):
-		if Jobs.have(flight, k) < int(step["give"][k]):
-			if _chapter_short != job:
-				_chapter_short = job
-				_chapter_says(step["short"])
-			return
+		lacks = lacks or Jobs.have(flight, k) < int(step["give"][k])
+	if lacks:
+		if _chapter_short != job:
+			_chapter_short = job
+			_chapter_says(step["short"])
+		return
 	var fitted: String = _fit_gift(String(step["fit"])) if step.has("fit") else ""
-	if fitted in ["short", "heavy"]:
+	if fitted in ["full", "heavy"]:
 		if _chapter_short != job:
 			_chapter_short = job
 			_chapter_says(step[fitted])
@@ -3945,10 +3954,10 @@ func _step_chapters() -> void:
 
 
 ## Somebody bolts a fitting to her deck, in the first clear space. "" if it's on, "had" if she has one, and otherwise why not:
-## "short" of deck, or too "heavy" for her balloons.
+## her deck's "full", or it's too "heavy" for her balloons.
 func _fit_gift(part: String) -> String:
 	if World.mark != Marks.BUILT:
-		return "short"
+		return "full"
 	var d: RefCounted = Built.design
 	if d.column_of(part) != Design.NOWHERE.x:
 		return "had"
@@ -3964,7 +3973,7 @@ func _fit_gift(part: String) -> String:
 		_sounds.play("clang", 0.6, 0.8)
 		_bump(0.3)
 		return ""
-	return "short"
+	return "full"
 
 
 ## Tied up to a ship that's come down cold: whoever's aboard comes across, and goes below.
@@ -3973,6 +3982,9 @@ func _step_rescue() -> void:
 		if Jobs.state(flight, key) != Jobs.TAKEN:
 			continue
 		var step: Dictionary = Chapters.step(key, int(flight.chapter.get(key, 0)))
+		# What they asked for is still out there.
+		if step.get("bring", false) and _chapter_at_wreck(key) and World.place_for_job(key).is_empty():
+			_put_chapter_wreck(key)
 		if step.get("kind", "") != "rescue":
 			continue
 		var p: Dictionary = World.place_for_job(key)
@@ -3989,6 +4001,7 @@ func _step_rescue() -> void:
 	var on: String = String(World.live_place(World.target).get("job", ""))
 	if not docked and not grappled and Chapters.JOBS.has(on) and not _chapter_at_wreck(on):
 		_chosen = -1
+		_done_with = World.target
 		_aim(_next_target())
 
 
@@ -4032,6 +4045,11 @@ func _put_chapter_wreck(key: String) -> void:
 	var was: int = World.target
 	World.add_job_place(Jobs.job(key))
 	World.target = was
+	# Any old wreck that happened to be lying in the same place makes way for her.
+	var at: Vector2 = World.place_for_job(key)["at"]
+	for p: Dictionary in World.live.duplicate():
+		if p.get("random", false) and int(p["id"]) != World.target and absf((p["at"] as Vector2).x - at.x) < Planet.RESTING_APART and absf((p["at"] as Vector2).y - at.y) < 40.0:
+			World.remove_place(int(p["id"]))
 
 
 ## Fig knows what a clue in the notebook means. Then it's on the chart, and the beacon's on it.
@@ -4078,7 +4096,9 @@ func _do_chapter_step(job: String, step: Dictionary) -> void:
 		flight.fit_upgrade(String(step["kit"]))
 		_sounds.play("clang", 0.6, 1.1)
 	if step.has("crate"):
-		var c: Crate = _add_crate(Crate.Kind.MODULE, Vector2(player.position.x + 70.0, -2.0))
+		# On the far side of whoever's giving it to you, so it doesn't land on your toes.
+		var beside: float = _city.position.x + float(_chapter_who["x"])
+		var c: Crate = _add_crate(Crate.Kind.MODULE, Vector2(beside - 95.0 * (1.0 if player.position.x >= beside else -1.0), -2.0))
 		c.tag = Modules.tag(String(step["crate"]), "d")
 		c._pack()
 		c.position.y = -c.size.y * 0.5 - 2.0
@@ -4155,7 +4175,7 @@ func _chapter_step() -> String:
 	# Out at a cold ship, with the beacon on her.
 	for key: String in Chapters.JOBS:
 		var at: int = int(flight.chapter.get(key, 0))
-		if Jobs.state(flight, key) == Jobs.TAKEN and at < Chapters.JOBS[key]["steps"].size() and _chapter_at_wreck(key) and not there:
+		if Jobs.state(flight, key) == Jobs.TAKEN and at < Chapters.JOBS[key]["steps"].size() and _chapter_at_wreck(key) and not there and not (docked and Chapters.step(key, at).get("bring", false)):
 			if World.target == int(World.place_for_job(key).get("id", -999)):
 				return Chapters.step(key, at)["todo"]
 	# The town you're in, or the one the beacon's on, or one you're right beside.
@@ -4180,7 +4200,7 @@ func _chapter_step() -> String:
 		return ""
 	var step: Dictionary = Chapters.step(job, int(flight.chapter.get(job, 0)))
 	if step["kind"] != "joints":
-		return step["todo"]
+		return _chapter_todo(job, step)
 	if not flight.stores.has("part", 1):
 		return "You're out of repair parts, and the rail needs %d more. Greta sells them at her yard." % _joints_left().size()
 	return step["todo"] % [hud.word_for("mend"), _joints_left().size()]
@@ -4667,7 +4687,7 @@ func _sky_objective() -> String:
 	if docked and loose != null and loose.position.x > Ship.DECK_RIGHT + 30.0:
 		return _module_step()
 	if docked:
-		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "":
+		if job.get("fetch", false) and Jobs.missing(flight, String(p["job"])) != "" and not (Chapters.JOBS.has(p["job"]) and Jobs.aboard.has("job:" + String(p["job"]))):
 			return "Carry %s back from %s." % [String(job.get("crate", "the sealed crate")), p["name"]]
 		if job.get("type", "") == "plans" and plans == 0:
 			return "Carry the long crate of ship plans back aboard."
@@ -4678,7 +4698,7 @@ func _sky_objective() -> String:
 		# Whoever was aboard a cold ship has come across.
 		var on: String = String(p["job"])
 		if Chapters.JOBS.has(on) and not _chapter_at_wreck(on) and Jobs.state(flight, on) == Jobs.TAKEN:
-			return "Cast off at the bow. " + String(Chapters.step(on, int(flight.chapter.get(on, 0)))["todo"])
+			return "Cast off at the bow. " + _chapter_todo(on, Chapters.step(on, int(flight.chapter.get(on, 0))))
 		return "Cast off at the bow and head home to %s." % City.NAME
 	if grappled:
 		return "Hauling %s alongside." % p["name"]
@@ -5544,7 +5564,7 @@ func _step_resting(dt: float) -> void:
 		for s: Storm.Stream in flight.storm.streams:
 			gap = minf(gap, absf(Storm.gap(s.x, try_x)) - s.half)
 		for q: Dictionary in World.live:
-			if q.get("rest", false):
+			if (q["at"] as Vector2).y < Planet.FIRE_ENDS:
 				gap = minf(gap, absf((q["at"] as Vector2).x - try_x) - Planet.RESTING_APART)
 		if gap > clear:
 			clear = gap
