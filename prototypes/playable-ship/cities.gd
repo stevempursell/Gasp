@@ -86,7 +86,7 @@ const FILL_PRICE := 15
 # --- Elsewhere ---
 
 ## How far across and how high it can be, and how far it keeps from anywhere it's been before, and from everything else.
-const WANDER_X: Array[float] = [-780.0, 1000.0]
+const WANDER_X: Array[float] = [-780.0, 1080.0]
 ## No higher, or its towers would be up in the fast winds (planet.gd).
 const WANDER_Y: Array[float] = [38.0, 52.0]
 const WANDER_AGAIN := 60.0
@@ -185,7 +185,8 @@ static func wander(was: Dictionary, keep_off: Array[Vector2], ship: Vector2, rng
 			# It's wide, so measure from the nearest part of it, and only what's near its own height is in the way.
 			var gap: float = maxf(maxf(at.x - k.x, k.x - at.x - WIDE), 0.0)
 			if k.y > at.y - UNDER - 25.0 and k.y < at.y + OVER + 20.0:
-				room = minf(room, (gap - WANDER_CLEAR) * 4.0)
+				# This matters far more than going back near an old spot, or it'd have to move off again straight away.
+				room = minf(room, (gap - WANDER_CLEAR) * 40.0)
 		for b: Variant in been:
 			room = minf(room, (at.distance_to(Vector2(float(b[0]), float(b[1]))) - WANDER_AGAIN) * 4.0)
 		if room > best_room:

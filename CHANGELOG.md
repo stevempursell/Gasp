@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.15, 2026-12-26: The kite from Elsewhere
 
 - **A new chapter of the story, in Elsewhere.** The last page is missing from the notebook, and both your parents have written where they left it. That
   doesn't help much, because the town they left it with won't stay still. You aren't the only one looking for it, either.
