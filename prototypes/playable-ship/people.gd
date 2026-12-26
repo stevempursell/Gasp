@@ -209,6 +209,27 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"This one's been under the fire and it still reads! It's more of their way down, from deeper than my chart goes.",
 		"It runs off the bottom edge as well. How many pages did they cut out of this thing?",
 	]},
+	"fig_drift": {"who": "fig", "when": "now", "lines": [
+		"Oh, I know who that is! That's the town that cut its own ropes!",
+		"They never could agree where to live, so somebody took an axe to the moorings. Now they live everywhere.",
+		"Your mum told that one better than I do. She did the axe.",
+		"She always said it was no good looking for them. You had to ask whoever saw them last.",
+	]},
+	"josie_drift": {"who": "josie", "when": "now", "lines": [
+		"It's got jam on it, and a hole where the string went, and it's the best thing I've ever seen!",
+		"That's all three, and they join up! That's the way they went, from over the weather to right past the fire.",
+		"I still don't know what they thought was at the bottom. But I've never had a chart with a bottom before.",
+	]},
+	"vender_race": {"who": "vender", "when": "now", "lines": [
+		"Ahoy the little boat! Is that a sail? How charming.",
+		"I bought supper for that whole town, and nobody would tell me a thing.",
+		"Never mind. I can see it from here. Good day to you!",
+	]},
+	"vender_beaten": {"who": "vender", "when": "now", "lines": [
+		"Well. That was nicely flown. Your father would have gone on about it for a week.",
+		"Keep your bit of paper. I know what night it is, and now I know whose stern to follow.",
+		"Most kind, as ever.",
+	]},
 	"josie_gran": {"who": "josie", "when": "now", "lines": [
 		"Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you.",
 	]},

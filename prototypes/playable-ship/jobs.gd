@@ -390,7 +390,8 @@ static func first_flight(f: Flight) -> bool:
 static func refresh_board(f: Flight, rng: RandomNumberGenerator) -> void:
 	var kept: Array[String] = []
 	for key: String in World.board:
-		if state(f, key) == TAKEN or (state(f, key) == NEW and OpenSky.story(key).size() > 0):
+		# Calling home goes back to waiting on a voyage that had it up before Elsewhere's page was written.
+		if state(f, key) == TAKEN or (state(f, key) == NEW and OpenSky.story(key).size() > 0 and (key != "call_home" or _due(f, OpenSky.story(key)))):
 			kept.append(key)
 	for s: Dictionary in OpenSky.STORY:
 		var key: String = s["key"]

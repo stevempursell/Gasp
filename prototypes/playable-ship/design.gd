@@ -16,6 +16,7 @@ const PARTS: Dictionary[String, Dictionary] = {
 	"crates": {"name": "Crates", "weight": 1.0, "space": 2.0},
 	"coil": {"name": "Rope", "weight": 0.5, "tough": 5.0},
 	"sinker": {"name": "Sinking weight", "weight": 3.0},
+	"sail": {"name": "Sail", "weight": 1.5},
 }
 ## Every ship has one propeller. More go under it at the stern, one for each row of rooms below deck.
 const PROPELLER: Dictionary = {"name": "Propeller", "weight": 2.0, "speed": 18.0}
@@ -28,18 +29,19 @@ const BALLOONS: Dictionary[String, Dictionary] = {
 ## What the shipwright asks for each, in crowns and scrap. She buys them back for half the crowns.
 const PRICES: Dictionary[String, Array] = {
 	"small": [60, 4], "medium": [120, 10], "large": [280, 24],
-	"propeller": [70, 6], "bench": [40, 4], "winch": [60, 6], "telescope": [30, 0], "funnel": [20, 2], "lantern": [15, 0], "crates": [10, 0], "coil": [8, 0], "sinker": [160, 10],
+	"propeller": [70, 6], "bench": [40, 4], "winch": [60, 6], "telescope": [30, 0], "funnel": [20, 2], "lantern": [15, 0], "crates": [10, 0], "coil": [8, 0], "sinker": [160, 10], "sail": [140, 8],
 }
-## What the shipwright hasn't got yet. Cinder's sinking weight is here until you've been given one (main.gd's chapters).
+## What the shipwright hasn't got yet. Cinder's sinking weight and Elsewhere's sail are here until you've earned one (main.gd's chapters).
 static var LOCKED: Array[String] = []
 ## What you can do with the ones that do more than change her numbers.
 const WORTH: Dictionary[String, String] = {
 	"bench": "You can make things at it.", "winch": "It lets the scoop down on a long line, so you can reach gas below you.",
 	"sinker": "It takes her down through the fire at the bottom of the storm. Come to rest in the fire, then press down again to let it out.",
+	"sail": "Let it out up in the fast winds, six thousand feet or so, and they'll carry her right across the sky.",
 }
 ## What she has one of and can't do without, and what she can only have one of.
 const MUST_HAVE: Array[String] = ["wheelhouse", "tank"]
-const ONLY_ONE: Array[String] = ["bench", "winch", "sinker"]
+const ONLY_ONE: Array[String] = ["bench", "winch", "sinker", "sail"]
 const WIDEST := 10
 const DEEPEST := 3
 const HIGHEST := -3

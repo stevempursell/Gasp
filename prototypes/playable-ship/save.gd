@@ -110,6 +110,7 @@ static func pack(game: Node) -> Dictionary:
 	flight["joints"] = f.joints.duplicate()
 	flight["band_reached"] = f.band_reached
 	flight["sinker"] = f.sinker
+	flight["sail_up"] = f.sail_up
 	flight["dust"] = f.dust
 	flight["air_tank"] = f.air_tank
 	flight["scoop_to"] = f.scoop_to
@@ -261,6 +262,8 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 		f.joints.append(int(n))
 	f.band_reached = int(flight.get("band_reached", 0))
 	f.sinker = float(flight.get("sinker", 0.0))
+	f.sail_up = bool(flight.get("sail_up", false))
+	f.sail = 1.0 if f.sail_up else 0.0
 	f.dust = float(flight.get("dust", 0.0))
 	f.room_at = _to_v(flight["room_at"])
 	f.fitted.clear()

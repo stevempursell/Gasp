@@ -1792,7 +1792,7 @@ func _draw_height() -> void:
 		_piece("flame_medal", p + Vector2(13.0, 0.0), 24.0)
 		if at_wheel:
 			var enough: bool = best > goal.y
-			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and (World.target == 0 or World.target <= -100) else "the raft" if World.open and World.target < 0 else "the wreck")
+			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and (World.target == 0 or World.target <= -100) else "the kite" if World.open and World.target == World.KITE else "the raft" if World.open and World.target < 0 else "the wreck")
 			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
 				words = "Damage is wasting the heat you need"
 			var s: Vector2 = _text_size(words, 14)
@@ -1862,6 +1862,8 @@ func _draw_speed() -> void:
 			words = "Slowing to a stop"
 		elif flight.propeller_power < 0.3:
 			words = "Coasting"
+	if absf(flight.wind) > 5.0:
+		words = "Riding the wind east" if flight.wind > 0.0 else "Riding the wind west"
 	var mid: Vector2 = Vector2(size.x * 0.5, 28.0)
 	var half: float = 76.0
 	var s: Vector2 = _text_size(words, 15)
@@ -1871,6 +1873,10 @@ func _draw_speed() -> void:
 	var end: float = half * clampf(flight.speed / (T.FULL_SPEED * (1.0 + T.WARM_SPEED) * (1.0 + T.CLEAR_AIR)), -1.0, 1.0)
 	if absf(end) > 2.0:
 		draw_rect(Rect2(mid + Vector2(minf(0.0, end), -6), Vector2(absf(end), 12)), Color(AMBER, 0.9))
+	# What the wind adds is a paler strip along the top of that.
+	var blown: float = half * clampf(flight.wind / 13.0, -1.0, 1.0)
+	if absf(blown) > 8.0:
+		draw_rect(Rect2(mid + Vector2(minf(0.0, blown), -6), Vector2(absf(blown), 4)), Color("cfeaff", 0.95))
 	draw_line(mid + Vector2(0, -5), mid + Vector2(0, 5), Color(CREAM, 0.6), 1.5)
 	for way: float in [-1.0, 1.0]:
 		var lit: bool = signf(flight.set_speed) == way and absf(flight.set_speed) > 0.01

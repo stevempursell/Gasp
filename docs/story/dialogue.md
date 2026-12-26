@@ -626,3 +626,14 @@ What the people there say is in `chapters.gd`. These are in `people.gd`.
 - **Josie**, once both pages are home: "Your gran's heard. Fig told her, and now he's hiding in the engine room. She wants to talk to you."
 - **The cook off the Onion Run**, coming aboard: "Oh, thank goodness, a ship that goes up as well as down. I only went out for onions."
 - The words about the Needle, the rod and the battery are the street people's, in `chapters.gd` ("c_rod", "c_drum", "c_weight" and "c_battery").
+
+## Chapter four, Elsewhere (2026-12-25)
+
+What people say in the street is in `chapters.gd`, and the radio talks are in `people.gd`. The words are development's first guesses, so they're Steve's to change.
+
+- **Fig, about the note** (`fig_drift`): "That's the town that cut its own ropes!" Your mum told the story better, and she did the axe.
+- **The one with the crate:** "We're all very nice to visitors, but nobody tells them anything. You only ever get the one visit, you see." When you go back: "You came back! Everybody, look, they came back!"
+- **The rigger:** "New canvas tears the first time the wind leans on it."
+- **The child with the kite:** "Gran said paper that good ought to fly, so we made this."
+- **Vender, as the race starts** (`vender_race`): "I bought supper for that whole town, and nobody would tell me a thing." And after it (`vender_beaten`): "Your father would have gone on about it for a week."
+- **Josie, with the last page** (`josie_drift`): "It's got jam on it, and a hole where the string went." The three pages join up, from over the weather to right down past the fire.

@@ -209,9 +209,16 @@ static func said(name: String) -> String:
 	return "the " + name.substr(4) if name.begins_with("The ") else name
 
 
+## The beacon's number for the kite from Elsewhere while it's loose, and where that is (chase.gd).
+const KITE := -50
+static var kite_at: Vector2 = Vector2.ZERO
+
+
 static func place() -> Dictionary:
 	if open and target <= -100:
 		return city_place(Cities.by_target(target))
+	if open and target == KITE:
+		return {"name": "the kite", "at": kite_at, "kind": "kite", "job": "", "salvage": [], "key": -1, "gives": "", "finds": {}, "found": "", "log": ""}
 	if open and target < 0:
 		return _raft_place(-1 - target)
 	if open:
@@ -497,6 +504,10 @@ static func from_save(d: Dictionary) -> void:
 	for k: Variant in d.get("heard", []):
 		heard.append(String(k))
 	wander = (d.get("wander", {}) as Dictionary).duplicate(true)
+	# It used to drift higher than this, where the fast winds are now.
+	for k: String in ["at", "known"]:
+		if wander.has(k):
+			wander[k][1] = minf(float(wander[k][1]), Cities.WANDER_Y[1])
 	next_id = int(d.get("next_id", 1))
 	board = []
 	for k: Variant in d.get("board", []):

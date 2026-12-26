@@ -4,6 +4,16 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **A new chapter of the story, in Elsewhere.** The last page is missing from the notebook, and both your parents have written where they left it. That
+  doesn't help much, because the town they left it with won't stay still. You aren't the only one looking for it, either.
+- **There are fast winds high over the weather.** One blows east and the one above it blows west.
+- **A sail.** Somebody in Elsewhere will build you one, if you do a few jobs first, and then the winds will carry you right across the sky.
+- Once people in Elsewhere know you, they send word whenever the town moves. It doesn't drift as high as it did, either.
+- "Calling home" waits for all three pages now. A voyage that's already called home carries on from where it was.
+- **Fixed:** if Elsewhere drifted close to the wreck you were tied up to, the to-do list talked about the town and not the wreck.
+
 ## v0.0.14, 2026-12-25: Earn your gear
 
 - **New gear for your ship is earned now.** The great lamp, the lightning rod, the sinking weight and the storm battery each take proper work for the

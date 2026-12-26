@@ -226,6 +226,8 @@ static var HELM_POST := false
 static var LINE_AT := Vector2.ZERO
 ## The sinking weight: how far across its drum is, where the chain leaves it, and where her keel is under it.
 static var SINKER := Vector3.ZERO
+## The foot of the mast, for a ship that has a sail.
+static var SAIL := Vector2.ZERO
 const SINKER_CHAIN := 330.0
 ## The pipes the ship is built with: to the left burner, the right burner, the forge, the engine, and from the scoop.
 static var PIPE_ROUTES: Array[PackedVector2Array] = [
@@ -859,6 +861,8 @@ func _draw() -> void:
 		_draw_gap()
 	if Flight.HAS_SINKER:
 		_draw_sinker()
+	if Flight.HAS_SAIL:
+		_draw_sail()
 	if HAS_REEL:
 		_draw_scoop()
 	else:
@@ -1448,6 +1452,38 @@ func _draw_sinker() -> void:
 	draw_set_transform(ring, swing, Vector2.ONE)
 	draw_texture_rect(preload("res://pictures/props/sinker_bob.png"), Rect2(-20.0, -5.0, 40.0, 73.0), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# --- The sail: it's rolled up under the yard in her painting, and drops down over that when you let it out ---
+
+const SAIL_CLOTH := preload("res://pictures/props/sail_cloth.png")
+const SAIL_SIZE := Vector2(88.0, 98.0)
+const SAIL_HANGS := 138.0        # How far up the mast its top edge is.
+
+func _draw_sail() -> void:
+	if flight == null or flight.sail < 0.03:
+		return
+	var out: float = smoothstep(0.0, 1.0, flight.sail)
+	var top: Vector2 = SAIL + Vector2(-SAIL_SIZE.x * 0.5, -SAIL_HANGS)
+	# It fills the way the wind blows, and flaps a bit when there isn't any.
+	var full: float = clampf(flight.wind / 8.0, -1.0, 1.0)
+	const ROWS := 9
+	var last_left: Vector2
+	var last_right: Vector2
+	for k: int in ROWS + 1:
+		var down: float = float(k) / float(ROWS)
+		var belly: float = sin(down * PI * 0.8) * 17.0 * full + sin(_t * 5.0 + down * 5.0) * down * lerpf(3.0, 1.2, absf(full))
+		var y: float = top.y + SAIL_SIZE.y * down * out * (1.0 - 0.07 * absf(full))
+		var a: Vector2 = Vector2(top.x + belly, y)
+		var b: Vector2 = Vector2(top.x + SAIL_SIZE.x + belly, y)
+		if k > 0:
+			var before: float = float(k - 1) / float(ROWS)
+			var light: float = 1.0 - 0.13 * absf(full) * sin(down * PI)
+			var tint: Color = Color(light, light, light)
+			draw_polygon(PackedVector2Array([last_left, last_right, b, a]), PackedColorArray([tint, tint, tint, tint]),
+				PackedVector2Array([Vector2(0, before), Vector2(1, before), Vector2(1, down), Vector2(0, down)]), SAIL_CLOTH)
+		last_left = a
+		last_right = b
 
 
 # --- The scoop: a wide mouth on a hose ---

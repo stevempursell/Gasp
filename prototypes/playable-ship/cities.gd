@@ -87,7 +87,8 @@ const FILL_PRICE := 15
 
 ## How far across and how high it can be, and how far it keeps from anywhere it's been before, and from everything else.
 const WANDER_X: Array[float] = [-780.0, 1000.0]
-const WANDER_Y: Array[float] = [46.0, 88.0]
+## No higher, or its towers would be up in the fast winds (planet.gd).
+const WANDER_Y: Array[float] = [38.0, 52.0]
 const WANDER_AGAIN := 60.0
 const WANDER_CLEAR := 70.0
 ## And how far from home, so it's never on the way out of the harbour.

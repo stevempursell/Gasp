@@ -127,10 +127,16 @@ slow. But you can look up at any time and see how close they are.
   fill its bottles from your own tank and the lamps come up. A market boat has come down cold to the east, and you bring the cook aboard her in to
   the town. The ice fisher, who lets a weight down through the fire on a chain for fire ice, needs a new drum, and then builds you a sinking weight for the chain off a diving ship. The baker remembers your
   parents, who stayed one night and left the page in the safe of the Slow Morning. Her chain parted four winters ago and she lies under the street, so
-  you go down for it. Nobody in Cinder knows where your parents were going. Chapters two and three can be done in either order.
+  you go down for it. Nobody in Cinder knows where your parents were going. Chapters two and three can be done in either order, and four comes after both.
   Cinder also has the Needle, a great lightning rod on its tower. The lamplighter puts a rod on your ship for copper out of the storm,
   and later the ice fisher builds you a storm battery for jars and fire ice from under the fire. Everything new for your ship is earned like this, with one to
   three jobs for the person who gives it (Steve, 2026-12-25).
+- **Chapter four, Elsewhere** (2026-12-25). It comes after both the others. The last page is gone, and this time there's a note from each parent: they left it
+  with friends who won't be where they left them. Fig knows it's the town that cut its own moorings. Nobody in Elsewhere tells a visitor anything, because visitors only
+  ever come once, so you take a parcel to a neighbour who was left behind on the Holloway raft and then go back and say so. The rigger builds you a sail for a mast from under the
+  fire and canvas out of a black cloud. The page itself was given to a child's gran to look after, and it's been a kite for years. Vender has bought the whole
+  town supper to find it. The child lets it go sooner than hand it over, and you race Vender for it along the fast winds. You always catch it in the end, and Vender takes that well.
+  Vender still doesn't learn where the way down is, and nobody says whether it's real.
 - **Mission 9, Calling home** (2026-12-15). Josie sends you up high over the weather and far out east past the Long Table, where her long set reaches your gran. It's a long way, so you need full tanks and may have to scoop on the way. Gran
   tells you all of it: they called her from up high like this, the night they went down, and she thinks they're alive. She tells
   you to come home and you don't. Her lines are mine, written from Steve's outline, so they're his to change.

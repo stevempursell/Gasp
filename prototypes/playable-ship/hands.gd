@@ -235,6 +235,8 @@ func things(everything: bool = false) -> Array[Thing]:
 	if raft_trade != "":
 		var bow: Vector2 = Vector2(Ship.LINE_AT.x - 64.0, 0.0)
 		out.append(_thing("trade", bow, bow + Vector2(0, -40), Vector2(60, 80)))
+	if Flight.HAS_SAIL and Ship.BUILT != null:
+		out.append(_thing("sail", Ship.SAIL, Ship.SAIL + Vector2(0, -60), Vector2(44, 120)))
 	if refit_ready:
 		out.append(_thing("refit", Ship.refit_at(), Ship.refit_at() + Vector2(0, -40), Vector2(50, 70)))
 	if flight.boiler_built:
@@ -349,6 +351,8 @@ func action_words(t: Thing) -> String:
 			return "Use forge"
 		"scoop":
 			return "Reel in scoop" if flight.scoop_going_out() else "Lower scoop"
+		"sail":
+			return "Take in the sail" if flight.sail_up else "Let out the sail"
 		"line":
 			return "Cast off" if grappled or docked else "Throw the line"
 		"room":
@@ -664,6 +668,10 @@ func _begin(t: Thing, down: bool) -> void:
 			_reach_for(t)
 		"refit":
 			refit.emit()
+		"sail":
+			flight.sail_up = not flight.sail_up
+			sounds.play("unrope" if flight.sail_up else "rope", 0.7, 0.8)
+			_reach_for(t)
 		"scoop_valve":
 			flight.scoop_to = 1 - flight.scoop_to
 			sounds.play("clunk", 0.6, 1.1)

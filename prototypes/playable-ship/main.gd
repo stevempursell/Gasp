@@ -821,7 +821,7 @@ func _passer_when(what: String) -> bool:
 			return Planet.under(flight.deepest) <= 0.3
 		"again":
 			return _told.has("elsewhere_again")
-		"c_air", "c_cold":
+		"c_air", "c_cold", "e_sail", "page_else":
 			return Jobs.state(flight, what) == Jobs.DONE
 	return false
 
@@ -955,6 +955,8 @@ func _gives(key: String) -> String:
 
 
 func _raft_word() -> String:
+	if _post_here() != "":
+		return "Pass them the %s" % Chapters.step(_post_here(), int(flight.chapter.get(_post_here(), 0)))["gives"]
 	if _raft_job() != "":
 		return "Pass them the %s" % Jobs.job(_raft_job()).get("carry", _gives(_raft_job()))
 	return "Trade with %s" % OpenSky.RAFTS[_raft]["folk"]
@@ -997,6 +999,9 @@ const HOLLOWAY_SORRY := 15
 ## What the key does at the bow beside a raft: hands over what you promised them, or opens the trade.
 func _at_raft() -> void:
 	if _raft < 0:
+		return
+	if _post_here() != "":
+		_hand_over_post()
 		return
 	var key: String = _raft_job()
 	if key == "":
@@ -1566,6 +1571,7 @@ func _update_mate(dt: float) -> void:
 	hud.mate_at = _screen(mate.position)
 	_static_wait = maxf(0.0, _static_wait - dt)
 	_step_talks(dt)
+	_step_wind()
 	# Filling the oxygen tank again means he can warn you the next time it runs low.
 	if flight.air_tank > flight.air_holds() * 0.5:
 		_piped.erase("oxygen")
@@ -1830,7 +1836,7 @@ func _update_hud() -> void:
 ## What each thing you can use is called, for the labels you see while holding Alt.
 const THING_NAMES: Dictionary[String, String] = {
 	"wheel": "Wheel", "winch": "Winch", "crank_left": "Left burner", "crank_right": "Right burner",
-	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "refit": "Shipwright's board", "scoop_valve": "Scoop valve", "stores": "Stores", "boiler": "Boiler door",
+	"bench": "Forge", "valve": "Forge valve", "scoop": "Scoop", "line": "Grappling line", "sail": "Sail", "refit": "Shipwright's board", "scoop_valve": "Scoop valve", "stores": "Stores", "boiler": "Boiler door",
 	"pipe_valve": "Valve"}
 
 
@@ -2754,6 +2760,9 @@ func _move_elsewhere() -> void:
 		off.append(p["at"])
 	World.wander = Cities.wander(World.wander, off, Vector2(flight.x, flight.height), _rng)
 	_stock.erase("elsewhere_market")
+	if Jobs.state(flight, "e_post") == Jobs.DONE:
+		# They send you word now.
+		World.wander["known"] = (World.wander["at"] as Array).duplicate()
 
 
 ## Somebody on the pier or the raft has news: a city you hadn't heard of, or where Elsewhere's got to.
@@ -2791,6 +2800,8 @@ func _word_of_elsewhere() -> String:
 		_move_elsewhere()
 	World.wander["known"] = (World.wander["at"] as Array).duplicate()
 	World.wander["wait"] = Cities.WANDER_WAIT
+	if World.target == 0:
+		_aim(_next_target())
 	return "Somebody saw Elsewhere %s." % Cities.whereabouts(World.pier_at("elsewhere"))
 
 
@@ -2959,7 +2970,9 @@ func _on_jobs_closed() -> void:
 		start_talk("josie_page")
 	elif Jobs.state(flight, "page_cinder") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_deep"):
 		start_talk("josie_deep")
-	elif Jobs.state(flight, "page_high") == Jobs.DONE and Jobs.state(flight, "page_cinder") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_gran"):
+	elif Jobs.state(flight, "page_else") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_drift"):
+		start_talk("josie_drift")
+	elif Jobs.state(flight, "page_else") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_gran"):
 		start_talk("josie_gran")
 	elif Jobs.state(flight, "second_piece") == Jobs.DONE:
 		start_talk("marlow_vender")
@@ -3743,10 +3756,14 @@ func _next_target() -> int:
 			continue
 		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.to_fetch(flight, key):
 			return int(p["id"])
+	if _chapter_on("kite") != "":
+		return World.KITE
+	if _chapter_on("raft") != "":
+		return World.raft_target(_post_raft())
 	# The story waits its turn behind a job you've picked up.
 	for key: String in Chapters.JOBS:
 		var town: String = Chapters.JOBS[key]["town"]
-		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) != "" and World.heard.has(town):
+		if Jobs.state(flight, key) == Jobs.TAKEN and Jobs.missing(flight, key) != "" and World.heard.has(town) and (town != "elsewhere" or World.wander.has("known")):
 			return Cities.target_of(town)
 	return 0
 
@@ -3831,9 +3848,9 @@ func _air_brought() -> bool:
 	return Jobs.state(flight, "c_air") == Jobs.DONE or _past_highstair()
 
 
-## Whether a chapter job's been seen to. A ship that already has a weight doesn't need Cinder's.
+## Whether a chapter job's been seen to. A ship that already has a weight or a sail doesn't need to be given one.
 func _chapter_has(key: String) -> bool:
-	return Jobs.state(flight, key) == Jobs.DONE or key == "c_weight" and Flight.HAS_SINKER
+	return Jobs.state(flight, key) == Jobs.DONE or key == "c_weight" and Flight.HAS_SINKER or key == "e_sail" and Flight.HAS_SAIL
 
 
 ## Whether the step you're on in a chapter job is out at its wreck.
@@ -3847,7 +3864,122 @@ func _chapter_at_wreck(key: String) -> bool:
 
 ## What to do about a step. Once you've got what they want aboard, it's to take it to them.
 func _chapter_todo(key: String, step: Dictionary) -> String:
-	return step["then"] if step.get("bring", false) and not _chapter_at_wreck(key) else step["todo"]
+	if step.get("bring", false) and not _chapter_at_wreck(key):
+		return step["then"]
+	return step["dark"] if step.has("dark") and not _has_lamp() else step["todo"]
+
+
+## The job you've taken that's on a step of this kind now, or "".
+func _chapter_on(kind: String) -> String:
+	for key: String in Chapters.JOBS:
+		if Jobs.state(flight, key) == Jobs.TAKEN and Chapters.step(key, int(flight.chapter.get(key, 0))).get("kind", "") == kind:
+			return key
+	return ""
+
+
+## The raft something's to be passed across to, or "".
+func _post_raft() -> String:
+	var key: String = _chapter_on("raft")
+	return "" if key == "" else String(Chapters.step(key, int(flight.chapter.get(key, 0)))["raft"])
+
+
+## The job with something for the raft you're beside, or "".
+func _post_here() -> String:
+	return _chapter_on("raft") if _raft >= 0 and String(OpenSky.RAFTS[_raft]["key"]) == _post_raft() else ""
+
+
+## The neighbour's got their parcel, and they've been watching to see which way home went.
+func _hand_over_post() -> void:
+	var key: String = _post_here()
+	var says: String = Chapters.step(key, int(flight.chapter.get(key, 0)))["says"]
+	_sounds.play("clunk", 0.6, 0.9)
+	_fx.poof(Vector2(Ship.LINE_AT.x, -40.0))
+	hud.tell(says + " " + _word_of_elsewhere())
+	_rumour_in = -1.0
+	_next_chapter_step(key)
+	hands.raft_trade = _raft_word()
+
+
+# --- The fast winds, and the race for the kite (planet.gd's WINDS, chase.gd) ---
+
+const Chase := preload("res://chase.gd")
+var _chase: Chase = null
+
+
+func _step_wind() -> void:
+	if not World.open:
+		return
+	if flight.sail_blown:
+		flight.sail_blown = false
+		_sounds.play("unrope", 0.7, 0.6)
+		hud.say("That blew the sail in. It wants smoother air than this.", 5.0, "chat")
+	var blows: float = Planet.wind(flight.height)
+	if absf(blows) > 0.5 and not docked and not grappled:
+		var side: String = "east" if blows > 0.0 else "west"
+		if Flight.HAS_SAIL:
+			_tell("wind_sail_" + side, "This is the wind that blows %s. Let the sail out at the mast and it'll carry us." % side, 7.0, "chat")
+		else:
+			_tell("wind_" + side, "There's a fast wind up here, blowing %s. It'd take us right across the sky if we had something to catch it with." % side, 8.0, "chat")
+	_step_chase(get_process_delta_time())
+
+
+func _step_chase(dt: float) -> void:
+	var key: String = _chapter_on("kite")
+	if key == "":
+		_chase = null
+		_view.chase = null
+		return
+	if get_tree().paused or not _chapter_lines.is_empty():
+		return
+	if _chase == null:
+		_chase = Chase.new()
+		# It goes up from the end of the pier, or it's a little way ahead if you've come back to a voyage half way through.
+		var pier: Vector2 = World.pier_at("elsewhere")
+		_chase.wait_at(pier.x + 90.0 if pier != Vector2.INF and absf(pier.x - flight.x) < 300.0 else flight.x + 130.0)
+		_view.chase = _chase
+	if docked or grappled:
+		World.kite_at = _chase.at
+		return
+	match _chase.step(dt, Vector2(flight.x, flight.height)):
+		"off":
+			_sounds.play("whoosh", 0.7, 1.4)
+			if not start_talk("vender_race"):
+				hud.say("There it goes! Keep up with it!", 4.0, "news")
+		"turned":
+			hud.say("The other wind's caught it, and it's coming back over the top! It's blowing west up there.", 7.0, "news")
+		"gust":
+			_sounds.play("whoosh", 0.7, 1.4)
+			hud.say("I had my fingers on it! That was a gust, and there it goes again.", 5.0, "news")
+		"tail":
+			_sounds.play("unrope", 0.7, 1.4)
+			hud.say("Vender nearly had it! He's only got a bit of its tail, and it's away again.", 6.0, "news")
+		"lost":
+			hud.say("We've lost sight of the kite. It'll be further along in the wind that blows east.", 6.0, "chat")
+		"caught":
+			_sounds.play("bell", 0.6, 1.3)
+			_bump(0.15)
+			_fx.poof(Vector2(Ship.LINE_AT.x, -60.0))
+			hud.say("Got it! It's got sums all over it, and two moons in the corner. Josie will want to see this.", 8.0, "news")
+			_next_chapter_step(key)
+			_chase = null
+			_view.chase = null
+			start_talk("vender_beaten")
+			return
+	World.kite_at = _chase.at
+
+
+## What to do about the kite just now.
+func _kite_step(key: String) -> String:
+	if not _chapter_lines.is_empty():
+		return "Hear what the child with the kite has to say."
+	if docked or _chase == null:
+		return Chapters.step(key, int(flight.chapter.get(key, 0)))["todo"]
+	var blows: float = Planet.wind(flight.height) * _chase.way
+	if blows <= 0.0:
+		return "The kite's in the wind that blows %s, at about %s feet. Get up there after it." % ["east" if _chase.way > 0.0 else "west", "6,000" if _chase.way > 0.0 else "6,400"]
+	if Flight.HAS_SAIL and not flight.sail_up:
+		return "Let the sail out at the mast, and the wind will carry you."
+	return "Catch the kite up, and keep right beside it until you've got hold of it."
 
 
 ## Whoever you've fetched off a cold ship, until you've taken them in: their painted number, or -1.
@@ -3867,17 +3999,17 @@ func _chapter_job(town: String) -> String:
 		return ""
 	for key: String in Chapters.JOBS:
 		var c: Dictionary = Chapters.JOBS[key]
-		if _past_highstair() and (not key in ["h_lamp", "c_weight", "c_rod", "c_battery"] or key == "c_weight" and Flight.HAS_SINKER):
+		if _past_highstair() and (not key in ["h_lamp", "c_weight", "c_rod", "c_battery", "e_post", "e_mast", "e_sail"] or key == "c_weight" and Flight.HAS_SINKER):
 			continue
 		# A ship that has the thing already isn't offered another.
 		var begun: bool = int(flight.chapter.get(key, 0)) > 0
-		if not begun and (key == "c_rod" and flight.fitted.has("rod") or key == "c_battery" and Jobs.has_room(flight, "storm") or key in ["c_drum", "c_weight"] and Flight.HAS_SINKER):
+		if not begun and (key == "c_rod" and flight.fitted.has("rod") or key == "c_battery" and Jobs.has_room(flight, "storm") or key in ["c_drum", "c_weight"] and Flight.HAS_SINKER or key in ["e_mast", "e_sail"] and Flight.HAS_SAIL):
 			continue
 		if c["town"] != town or Jobs.state(flight, key) == Jobs.DONE or int(flight.chapter.get(key, 0)) >= c["steps"].size():
 			continue
 		if c.get("board", false) and Jobs.state(flight, key) != Jobs.TAKEN:
 			continue
-		if c["after"] != "" and not _chapter_has(c["after"]) and not _past_highstair() or c.has("needs") and not _chapter_has(c["needs"]):
+		if c["after"] != "" and not _chapter_has(c["after"]) and (not _past_highstair() or c["town"] == "elsewhere") or c.has("needs") and not _chapter_has(c["needs"]):
 			continue
 		return key
 	return ""
@@ -3896,6 +4028,9 @@ func _step_chapters() -> void:
 		fire.faint = World.open and not _air_brought()
 	# Greta hasn't got a sinking weight to sell until Cinder's made you one.
 	Design.LOCKED.assign([] if not World.open or _past_highstair() or _chapter_has("c_weight") else ["sinker"])
+	# Nor a sail until somebody in Elsewhere has.
+	if World.open and not _chapter_has("e_sail"):
+		Design.LOCKED.append("sail")
 	_step_rescue()
 	_step_needle()
 	var here: String = _city.town["key"] if at_city and docked else ""
@@ -4062,6 +4197,8 @@ func _step_clues() -> void:
 		if not World.heard.has(town):
 			World.heard.append(town)
 		start_talk(Chapters.CLUES[key]["talk"])
+		if town == "elsewhere":
+			hud.say(_word_of_elsewhere(), 9.0, "news")
 		if World.target == 0:
 			_aim(Cities.target_of(town))
 
@@ -4169,18 +4306,23 @@ func _chapter_step() -> String:
 	if at_home():
 		for key: String in Chapters.CLUES:
 			if Jobs.state(flight, key) == Jobs.TAKEN and not _told.has("clue_" + key):
-				return "Cast off, and ask your uncle Fig what your %s's note means." % Chapters.CLUES[key]["whose"]
+				return "Cast off, and ask your uncle Fig what your %s note means." % Chapters.CLUES[key]["whose"]
 		return ""
 	var there: bool = at_city and docked
+	if _chapter_on("kite") != "" and (World.target == World.KITE or there):
+		return _kite_step(_chapter_on("kite"))
+	var post: String = _chapter_on("raft")
+	if post != "" and (World.target == World.raft_target(_post_raft()) or there and _city.town["key"] == Chapters.JOBS[post]["town"]):
+		return Chapters.step(post, int(flight.chapter.get(post, 0)))["todo"]
 	# Out at a cold ship, with the beacon on her.
 	for key: String in Chapters.JOBS:
 		var at: int = int(flight.chapter.get(key, 0))
 		if Jobs.state(flight, key) == Jobs.TAKEN and at < Chapters.JOBS[key]["steps"].size() and _chapter_at_wreck(key) and not there and not (docked and Chapters.step(key, at).get("bring", false)):
 			if World.target == int(World.place_for_job(key).get("id", -999)):
-				return Chapters.step(key, at)["todo"]
+				return _chapter_todo(key, Chapters.step(key, at))
 	# The town you're in, or the one the beacon's on, or one you're right beside.
 	var town: String = _city.town["key"] if there else String(Cities.by_target(World.target).get("key", ""))
-	if not there and town == "":
+	if not there and town == "" and not docked and not grappled:
 		for t: String in Chapters.WAYS:
 			if World.pier_at(Cities.city(t)["piers"][0]["key"]).distance_to(Vector2(flight.x, flight.height)) < 90.0:
 				town = t

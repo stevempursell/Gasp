@@ -68,6 +68,8 @@ const LINES: Dictionary[String, Array] = {
 		{"key": "ci_home", "who": [7, 10], "text": "I only came down here because my tank ran dry. I've been meaning to go home for eleven years."}],
 	"elsewhere": [
 		{"key": "el_again", "if": "again", "text": "You found us twice! Most people decide they dreamt it the first time."},
+		{"key": "el_kite_two", "if": "page_else", "who": [5], "text": "I've made another one. It's only a shopping list, but it goes just as high."},
+		{"key": "el_sail", "if": "e_sail", "who": [1], "text": "Is it holding? Don't tell me if it isn't."},
 		{"key": "el_kite", "who": [5], "text": "I never tie my kite to anything. That's what we did with the city, and look how well it's gone."},
 		{"key": "el_crate", "who": [7], "text": "This is for somebody in another city. When I picked it up, they lived next door."},
 		{"key": "el_lamp", "who": [8], "text": "I light the lamps so that people can find us, and then we move."},

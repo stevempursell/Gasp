@@ -164,6 +164,8 @@ func _draw() -> void:
 	if show_winch_reach > 0.0:
 		_draw_winch_reach()
 	_draw_streams()
+	_draw_winds()
+	_draw_chase()
 
 
 # --- Hot currents: rivers of glowing gas inside the storm. A shader paints them, so they fray into the cloud ---
@@ -178,6 +180,78 @@ func _draw_embers() -> void:
 	for q: Vector2 in pts:
 		uvs.append(Vector2(q.x / T.UNIT + flight.x, (q.y - top) / T.UNIT))
 	RenderingServer.canvas_item_add_triangle_array(_glow.get_canvas_item(), PackedInt32Array([0, 1, 2, 0, 2, 3]), pts, PackedColorArray([Color.WHITE]), uvs)
+
+
+# --- The fast winds: long pale streaks racing along inside each one, so you can see it from under it too ---
+
+const WIND_SPAN := 150.0
+const WIND_RUNS := 34.0          # How fast the streaks go, in units a second.
+
+func _draw_winds() -> void:
+	if not World.open:
+		return
+	var puff: Texture2D = preload("res://ship.gd").soft_puff()
+	for w: Dictionary in Planet.WINDS:
+		var low: float = float(w["from"])
+		var high: float = float(w["to"])
+		if flight.height < low - 45.0 or flight.height > high + 45.0:
+			continue
+		for i: int in 54:
+			var a: float = float(hash(i * 7 + 1) % 1000) / 1000.0
+			var b: float = float(hash(i * 7 + 2) % 1000) / 1000.0
+			var c: float = float(hash(i * 7 + 3) % 1000) / 1000.0
+			var across: float = fposmod(a * WIND_SPAN + float(w["way"]) * WIND_RUNS * (0.7 + 0.6 * c) * _t - flight.x * (0.8 + 0.4 * c), WIND_SPAN) - WIND_SPAN * 0.5
+			var up: float = lerpf(low + 0.8, high - 0.8, b) + 0.5 * sin(_t * 1.3 + a * 9.0)
+			var at: Vector2 = Vector2(across, flight.height - up) * T.UNIT
+			var long: float = lerpf(6.0, 17.0, c) * T.UNIT
+			var thick: float = lerpf(7.0, 20.0, a)
+			var faint: float = (0.16 + 0.26 * c) * clampf(minf(up - low, high - up) / 3.0, 0.25, 1.0)
+			draw_texture_rect(puff, Rect2(at - Vector2(long, thick) * 0.5, Vector2(long, thick)), false, Color(0.93, 0.97, 1.0, faint))
+			draw_texture_rect(puff, Rect2(at - Vector2(long * 0.4, 2.5), Vector2(long * 0.8, 5.0)), false, Color(1.0, 1.0, 1.0, faint * 1.6))
+
+
+# --- The kite from Elsewhere, and Captain Vender after it (chase.gd) ---
+
+## The race while it's on, or null.
+var chase: RefCounted = null
+const KITE_PIC := preload("res://pictures/things/kite.png")
+const BOW_PIC := preload("res://pictures/things/kite_bow.png")
+const VENDER_PIC := preload("res://pictures/vender_ship.png")
+const VENDER_SIZE := Vector2(900.0, 582.0)
+
+func _draw_chase() -> void:
+	if chase == null:
+		return
+	if chase.vender != Vector2.INF:
+		# Where he is in the race is where his bow is.
+		var v: Vector2 = offset_to(flight, chase.vender) - Vector2(VENDER_SIZE.x * 0.5 * chase.way, 0.0)
+		if absf(v.x) < 4200.0 and absf(v.y) < 2800.0:
+			draw_set_transform(v + Vector2(0, sin(_t * 0.8) * 7.0), -0.02 * chase.way + sin(_t * 0.6) * 0.012, Vector2(chase.way, 1.0))
+			draw_texture_rect(VENDER_PIC, Rect2(-VENDER_SIZE * 0.5, VENDER_SIZE), false, FAR)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var k: Vector2 = offset_to(flight, chase.at)
+	if absf(k.x) > 4200.0 or absf(k.y) > 2800.0:
+		return
+	var turn: float = chase.way * 0.55 + sin(_t * 2.6) * 0.2
+	var foot: Vector2 = k + Vector2(0, 20.0).rotated(turn)
+	# Its tail streams out behind it.
+	var last: Vector2 = foot
+	for i: int in chase.tail * 4:
+		var far: float = float(i + 1) * 5.5
+		var p: Vector2 = foot + Vector2(-chase.way * far * 0.94, 6.0 + far * 0.18 + sin(_t * 7.0 - far * 0.09) * minf(9.0, far * 0.16))
+		draw_line(last, p, Color("3a2430"), 2.0)
+		if i % 4 == 3:
+			draw_set_transform(p, (p - last).angle(), Vector2.ONE * 0.62)
+			draw_texture(BOW_PIC, -BOW_PIC.get_size() * 0.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		last = p
+	# A warm glow behind it, that closes in on it as you get hold of it.
+	var got: float = clampf(chase.held / chase.HOLD, 0.0, 1.0)
+	var puff: Texture2D = preload("res://ship.gd").soft_puff()
+	draw_texture_rect(puff, Rect2(k - Vector2(70, 70), Vector2(140, 140)), false, Color(1.0, 0.88, 0.55, 0.28 + 0.5 * got))
+	draw_set_transform(k, turn, Vector2.ONE * 0.32)
+	draw_texture(KITE_PIC, -KITE_PIC.get_size() * 0.5)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # --- Under the fire: lumps of burning ice falling in streams through the dark ---

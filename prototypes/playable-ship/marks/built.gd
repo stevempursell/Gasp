@@ -179,6 +179,8 @@ static func fit() -> void:
 		# Its chain comes off the drum, down outside her hull and under her keel.
 		var drum: Vector2 = _stand("sinker", Vector2.ZERO)
 		Ship.SINKER = Vector3(drum.x, drum.y - 32.0, view.keel_y((drum.x - shift()) / SCALE) * SCALE)
+	if design.column_of("sail") != Design.NOWHERE.x:
+		Ship.SAIL = _stand("sail", Vector2.ZERO)
 	view.free()
 	# Where pipe can run.
 	Pipes.LEFT = floori(Ship.DECK_LEFT / 20.0)
@@ -208,6 +210,7 @@ static func fit() -> void:
 	Flight.BUILT_WEIGHT = design.weight()
 	Flight.BUILT_LIFT = design.lift()
 	Flight.HAS_SINKER = design.column_of("sinker") != Design.NOWHERE.x
+	Flight.HAS_SAIL = design.column_of("sail") != Design.NOWHERE.x
 	Flight.HULL_WARMTH = float(Flight.STATS["warm"]) / 100.0
 	Flight.AIR_HOLDS = Stats.base("air")
 	Flight.SCOOP_FIXED = not Ship.HAS_REEL

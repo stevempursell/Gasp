@@ -382,7 +382,7 @@ func grab(key: String, place: Vector2, part: int = -1) -> bool:
 			await _face(place.x)
 		if lit() == key and (part < 0 or game.hands.target.part == part):
 			await tap("grab")
-			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line" or key == "refit" or key == "scoop_valve":
+			if holding(key) or key == "part" or menu_open() or key in VALVE_KEYS or key == "scoop" or key == "line" or key == "refit" or key == "scoop_valve" or key == "sail":
 				return true
 	if _loud:
 		var s: String = "  couldn't grab %s at %s, from %s, lean %.1f, lit %s, held %s: " % [key, place, game.player.position.round(), rad_to_deg(game.flight.lean), lit(), game.hands.held]
@@ -396,7 +396,7 @@ func take(key: String) -> bool:
 	# No ship has a winch and hook any more: what used to be the winch is the line thrown from the bow.
 	if key == "winch" and not Ship.HAS_CRANE:
 		key = "line"
-	return await grab(key, PLACES[key])
+	return await grab(key, Ship.SAIL if key == "sail" else PLACES[key])
 
 
 const VALVE_KEYS: Array[String] = ["valve", "pipe_valve", "boiler"]
@@ -6762,7 +6762,7 @@ func _economy_check() -> void:
 		if not s.has("wreck"):
 			continue
 		# These pay you in what they build for your ship.
-		if s["key"] in ["h_lamp", "c_rod", "c_weight", "c_battery"]:
+		if s["key"] in ["h_lamp", "c_rod", "c_weight", "c_battery", "e_sail"]:
 			say(int(s["pay"]) == 0, "\"%s\" pays in gear and not in crowns" % s["title"])
 			continue
 		var at: Array = s["wreck"]["at"]
@@ -10295,7 +10295,7 @@ func _story_check() -> void:
 	# Chapter two comes in between, and the check "highstair" plays it.
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("page_high") and not World.board.has("call_home"), "the page at Highstair comes before calling home (%s)" % [World.board])
-	for key: String in ["h_furnace", "h_hoist", "h_glasses", "page_high", "page_cinder"]:
+	for key: String in ["h_furnace", "h_hoist", "h_glasses", "page_high", "page_cinder", "page_else"]:
 		f.jobs[key] = Jobs.DONE
 	clip("Mission 9, Calling home")
 	began = _time
@@ -10655,7 +10655,7 @@ func _trips_check() -> void:
 	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
 	f.jobs["first_room"] = Jobs.DONE
 	# The story's missions (check "story") are done already, so they don't come up on the board here.
-	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "call_home", "getting_ready"]:
+	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "page_else", "call_home", "getting_ready"]:
 		f.jobs[key] = Jobs.DONE
 	f.standing = 4
 	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
@@ -11476,6 +11476,10 @@ func _highstair_check() -> void:
 	Jobs.refresh_board(f, game._rng)
 	say(not World.board.has("call_home"), "calling home waits for Cinder's page too")
 	f.jobs["page_cinder"] = Jobs.DONE
+	World.board.append("call_home")
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("page_else") and not World.board.has("call_home"), "with both of those there's a last page to find first, even on a voyage that had calling home up already (%s)" % [World.board])
+	f.jobs["page_else"] = Jobs.DONE
 	Jobs.refresh_board(f, game._rng)
 	say(World.board.has("call_home"), "and now you can call home (%s)" % [World.board])
 	# A voyage that had already called home before this was written isn't sent back.
@@ -11769,7 +11773,7 @@ func _cinderdeep_check() -> void:
 	say(not World.board.has("call_home"), "calling home still waits for Highstair's page")
 	f.jobs["page_high"] = Jobs.DONE
 	Jobs.refresh_board(f, game._rng)
-	say(World.board.has("call_home"), "and with both, you can call home (%s)" % [World.board])
+	say(World.board.has("page_else") and not World.board.has("call_home"), "and with both, there's the last one to find (%s)" % [World.board])
 	# A voyage that had already called home before this was written isn't sent back, and can still be given the weight.
 	for key: String in ["c_air", "c_cold", "c_rod", "c_drum", "c_weight", "c_battery", "page_cinder"]:
 		f.jobs.erase(key)
@@ -11781,6 +11785,284 @@ func _cinderdeep_check() -> void:
 	say(not World.board.has("page_cinder") and World.board.has("getting_ready") and game._air_brought() and not Design.LOCKED.has("sinker"), "an older voyage carries on from where it was")
 	say(game._chapter_job("cinder") == "c_battery", "one that has a weight and a rod isn't offered another, and can still ask about a battery (%s)" % game._chapter_job("cinder"))
 	game.talks_in_checks = false
+
+
+## Chapter four, Elsewhere: a parcel for somebody who was left behind, and then a mast and some canvas for a sail.
+func _elsewhere_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Design := preload("res://design.gd")
+	const Planet := preload("res://planet.gd")
+	const People := preload("res://people.gd")
+	const Built := preload("res://marks/built.gd")
+	const OpenSky := preload("res://open_sky.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	var said: String = ""
+	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook", "c_air", "c_cold", "c_rod", "c_drum", "c_weight"]:
+		f.jobs[key] = Jobs.DONE
+	for k: String in People.TALKS:
+		game._told["talk_" + k] = true
+	f.standing = 16
+	f.money = 200
+	f.band_reached = 3
+	World.heard.assign(["cinder", "highstair", "elsewhere"])
+	game.talks_in_checks = true
+	game._word_of_elsewhere()
+	World.wander["at"] = [640.0, 50.0]
+	World.wander["known"] = [640.0, 50.0]
+	await wait(0.2)
+	say(Design.LOCKED.has("sail"), "Greta hasn't got a sail to sell")
+	await _tie_up("elsewhere")
+	var first: Vector2 = World.pier_at("elsewhere")
+	say(game._chapter_job("elsewhere") == "e_post", "somebody's got a parcel (%s)" % game._chapter_job("elsewhere"))
+	said = await _hear_through(func() -> bool: return int(f.chapter.get("e_post", 0)) >= 1)
+	say(said.contains("only ever get the one visit") and said.contains("Holloway"), "they don't expect to see you twice (%s)" % said)
+	say(World.target == World.raft_target("holloway") and game._sky_objective().contains("Holloway raft"), "to do: " + game._sky_objective())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	var raft: Vector2 = World.at()
+	f.x = raft.x - 4.0
+	f.height = raft.y
+	f.speed = 0.0
+	f.set_speed = 0.0
+	f.trim_to(raft.y)
+	await until(func() -> bool: return game._raft >= 0, 5.0)
+	await _down_from_wheel()
+	await wait(0.4)
+	say(World.pier_at("elsewhere") != first, "Elsewhere's gone somewhere else by now")
+	say(game.hands.raft_trade == "Pass them the parcel", "you can pass it across (%s)" % game.hands.raft_trade)
+	await _at_bow()
+	await wait(0.5)
+	say(int(f.chapter["e_post"]) == 2 and game.hud._no.contains("slippers") and game.hud._no.contains("Somebody saw Elsewhere"), "they know where it went (%s)" % game.hud._no)
+	say(World.target == Cities.target_of("elsewhere") and World.at() == World.pier_at("elsewhere"), "and the beacon's on where it is now")
+	await shot("post")
+	await _tie_up("elsewhere")
+	var purse: int = f.money
+	said = await _hear_through(func() -> bool: return int(f.chapter.get("e_mast", 0)) >= 1)
+	say(said.contains("You came back!") and f.money == purse + 80 and Jobs.state(f, "e_post") == Jobs.DONE, "coming back is what counts (%s)" % said.left(200))
+	say(said.contains("Quick Sister"), "and the rigger would build you a sail, if you fetch a mast (%s)" % said.right(200))
+	say((World.place_for_job("e_mast")["at"] as Vector2).y < Planet.FIRE_ENDS, "the Quick Sister's under the fire")
+	# Past the fire, which the check "cinderdeep" flies, so here she's put beside her.
+	f.sinker = 1.0
+	await _bring_back_deep("e_mast")
+	purse = f.money
+	said = await _hear_through(func() -> bool: return int(f.chapter.get("e_sail", 0)) >= 1)
+	say(f.money == purse + 110 and said.contains("Paper Moon") and not Flight.HAS_SAIL, "a mast, and now it wants canvas (%s)" % said.right(220))
+	say(game._sky_objective().contains("no light"), "without a great lamp, you're told who makes them: " + game._sky_objective())
+	f.jobs["h_lamp"] = Jobs.DONE
+	say(preload("res://glooms.gd").inside(World.place_for_job("e_sail")["at"]) > 0.5, "the Paper Moon's well inside the black cloud")
+	var d: RefCounted = Built.design
+	# The other ship lost in there would have the beacon as you went by.
+	game._told["gloom_rattles"] = true
+	await _bring_back("e_sail", "elsewhere", -95.0)
+	if not range(d.first(), d.last() + 1).any(func(col: int) -> bool: return d.no_part(col) == ""):
+		d.parts.erase(d.column_of("coil"))
+		game.relayout(d)
+		await wait(0.3)
+	said = await _hear_through(func() -> bool: return Flight.HAS_SAIL)
+	say(said.contains("the other end") and Flight.HAS_SAIL and Jobs.state(f, "e_sail") == Jobs.DONE, "there's a sail on your deck (%s)" % said.left(200))
+	await wait(0.3)
+	say(not Design.LOCKED.has("sail") and d.column_of("sail") != Design.NOWHERE.x, "and now Greta can sell them")
+	await shot("sail")
+	# It always sends word from now on.
+	var was: Vector2 = World.pier_at("elsewhere")
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	f.x = was.x - 500.0 if was.x > 100.0 else was.x + 500.0
+	await wait(0.5)
+	say(World.pier_at("elsewhere") != was and World.wander["known"] == World.wander["at"], "it's moved on, and they've sent word of where")
+
+	# The winds. Without the sail out one hardly moves her, and with it she flies.
+	await put_down()
+	var went: Array[float] = []
+	for out: bool in [false, true]:
+		for way: float in [1.0, -1.0]:
+			f.x = 0.0
+			f.height = Planet.wind_height(way)
+			f.trim_to(f.height)
+			f.climb_speed = 0.0
+			f.speed = 0.0
+			f.set_speed = 0.0
+			f.wind = 0.0
+			f.tank = f.tank_holds()
+			if out != f.sail_up:
+				await take("sail")
+			await wait(2.0)
+			var from: float = f.x
+			await wait(3.0)
+			went.append((f.x - from) / 3.0)
+			if out:
+				await shot("wind_%s" % ("east" if way > 0.0 else "west"))
+	say(went[0] > 0.5 and went[0] < 3.0 and went[1] < -0.5 and went[1] > -3.0, "with no sail out the winds only nudge her (%s)" % [went])
+	say(went[2] > 10.0 and went[3] < -10.0, "with it out they carry her east, and west on the one above (%s, at %.0f)" % [went, f.height])
+	say(f.height > 118.0, "and she can stay up there (%.0f)" % f.height)
+	f.height = 10.0
+	f.trim_to(10.0)
+	f.rough = 0.6
+	f.sail_blown = false
+	f._fly(0.016)
+	say(not f.sail_up, "rough air takes it in for you")
+	# Once you've called home there's no page to look for, but they'll still build you a sail.
+	for key: String in ["e_post", "e_mast", "e_sail"]:
+		f.jobs.erase(key)
+		f.chapter.erase(key)
+	f.jobs["call_home"] = Jobs.DONE
+	d.parts.erase(d.column_of("sail"))
+	game.relayout(d)
+	await wait(0.3)
+	say(game._chapter_job("elsewhere") == "e_post" and Design.LOCKED.has("sail"), "an older voyage can earn a sail too")
+	game.talks_in_checks = false
+
+
+## For a wreck under the fire: she's put beside it with her weight out, and brought back up with it in.
+func _bring_back_deep(key: String) -> void:
+	const World := preload("res://world.gd")
+	var f: Flight = game.flight
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await put_down()
+	f.air_tank = f.air_holds()
+	for side: String in ["left", "right", "set_left", "set_right"]:
+		f.set(side, 0.0)
+	var at: Vector2 = World.at()
+	f.x = at.x - 32.0
+	f.sinker = clampf((f.floats_at(0.0) - at.y) / (f.floats_at(0.0) - preload("res://planet.gd").GROUND), 0.0, 1.0)
+	f.height = at.y + 2.0
+	await wait(1.0)
+	say(await _dock_wreck(), "alongside %s" % World.place()["name"])
+	await shot(key)
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if c.tag == "job:" + key:
+			box = c
+	say(box != null and await carry_crate(box, Ship.DECK_RIGHT - 95.0), "carried %s aboard" % Jobs.job(key)["crate"])
+	await put_down()
+	await wait(0.3)
+	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
+	await wait(0.5)
+	await _leave_by_wheel()
+	f.sinker = 0.0
+	await wait(0.3)
+	say(World.target == preload("res://cities.gd").target_of("elsewhere"), "and the beacon's back on Elsewhere")
+	await _tie_up("elsewhere")
+
+
+## The last page: Fig, the child who's made a kite of it, the race with Captain Vender down the fast winds, and Josie.
+func _kite_check() -> void:
+	const World := preload("res://world.gd")
+	const Cities := preload("res://cities.gd")
+	const Planet := preload("res://planet.gd")
+	const People := preload("res://people.gd")
+	const Chase := preload("res://chase.gd")
+	const Built := preload("res://marks/built.gd")
+	# The race by itself, with nobody in it: the kite always comes back, and Vender never gets it.
+	var alone := Chase.new()
+	alone.wait_at(500.0)
+	var seen: Dictionary = {}
+	var ship: Vector2 = Vector2(500.0, Planet.wind_height(1.0))
+	for i: int in 60 * 400:
+		var what: String = alone.step(1.0 / 60.0, ship)
+		if what != "":
+			seen[what] = int(seen.get(what, 0)) + 1
+		# A ship that follows a long way behind.
+		ship = Vector2(move_toward(ship.x, alone.at.x - 100.0 * alone.way, 20.0 / 60.0), Planet.wind_height(alone.way))
+	say(int(seen.get("turned", 0)) >= 2 and int(seen.get("tail", 0)) >= 1 and not seen.has("caught"), "left alone it goes round and round, and Vender only ever gets its tail (%s)" % seen)
+	await _in_the_fire()
+	# Nothing solid ever stands in the winds, wherever Elsewhere's got to.
+	var tallest: float = -INF
+	for key: String in game._piers:
+		var stands: float = Cities.WANDER_Y[1] if key == "elsewhere" else World.pier_at(key).y
+		tallest = maxf(tallest, stands - game._piers[key].solid().position.y / T.UNIT)
+	var lowest: float = INF
+	for w: Dictionary in Planet.WINDS:
+		lowest = minf(lowest, float(w["from"]))
+	say(lowest - 280.0 / T.UNIT >= tallest, "the winds blow clear over every town (the tallest's %.0f, the lowest wind's %.0f)" % [tallest, lowest])
+	var f: Flight = game.flight
+	for key: String in ["first_room", "tams_keel", "first_piece", "second_piece", "notebook", "c_air", "c_cold", "c_rod", "c_drum", "c_weight", "h_lamp", "e_post", "e_mast", "e_sail", "page_high", "page_cinder"]:
+		f.jobs[key] = Jobs.DONE
+	for k: String in People.TALKS:
+		if not k in ["fig_drift", "vender_race", "vender_beaten", "josie_drift", "josie_gran"]:
+			game._told["talk_" + k] = true
+	var d: RefCounted = Built.design
+	d.parts[d.column_of("coil")] = "sail"
+	game.relayout(d)
+	await wait(0.3)
+	f.standing = 20
+	f.money = 200
+	f.band_reached = 3
+	World.heard.assign(["cinder", "highstair"])
+	game.talks_in_checks = true
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("page_else") and not World.board.has("call_home"), "Josie's put the last page on the board (%s)" % [World.board])
+	Jobs.take(f, "page_else")
+	f.x = -300.0
+	f.height = 60.0
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "fig_drift", 5.0)
+	say(game.hud.dialogue.get("key", "") == "fig_drift", "Fig knows who won't be where they were left")
+	say(World.target == Cities.target_of("elsewhere") and World.at() == World.pier_at("elsewhere"), "and the beacon's on Elsewhere (%s)" % game._sky_objective())
+	for i: int in 6:
+		await tap("next")
+		await wait(0.3)
+	await _tie_up("elsewhere")
+	var said: String = await _hear_through(func() -> bool: return int(f.chapter.get("page_else", 0)) >= 1)
+	say(said.contains("paper that good") and said.contains("captain"), "the page is a kite, and somebody else wants it (%s)" % said)
+	say(World.target == World.KITE and game._sky_objective().contains("kite"), "to do: " + game._sky_objective())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await wait(0.3)
+	say(game._chase != null and World.at() == game._chase.at and absf(game._chase.at.x - f.x) < 300.0, "it's up in the wind near by")
+	say(game._sky_objective().contains("Get up there"), "to do: " + game._sky_objective())
+	f.tank = f.tank_holds()
+	f.x = game._chase.at.x - 60.0
+	f.height = Planet.wind_height(1.0)
+	f.trim_to(f.height)
+	await put_down()
+	await until(func() -> bool: return game._chase.running, 5.0)
+	await wait(0.3)
+	say(game._chase.running and game.hud.dialogue.get("key", "") == "vender_race", "it's off, and here comes Captain Vender (%s, you're at %.0f, %.0f and it's at %s, balloons %.0f, tank %.0f)" % [game.hud.dialogue.get("key", ""), f.x, f.height, game._chase.at, f.left + f.right, f.tank])
+	say(game._sky_objective().contains("sail out"), "to do: " + game._sky_objective())
+	say(await take("sail") and f.sail_up, "let the sail out")
+	await _to_wheel()
+	var began: float = _time
+	var shown: bool = false
+	while f.jobs.get("page_else", 0) == Jobs.TAKEN and Jobs.missing(f, "page_else") != "" and _time - began < 200.0:
+		var c: RefCounted = game._chase
+		if c == null:
+			break
+		var gap: float = c.at.x - f.x
+		var going: float = f.speed + f.wind
+		var want: float = clampf(gap * 0.5, -8.0, 8.0) + c.way * 14.0
+		steer_to(c.at.y, clampf(f.set_speed + (want - going) * 0.1, -1.0, 1.0))
+		if not shown and absf(gap) < 22.0 and absf(c.vender.x - f.x) < 60.0:
+			shown = true
+			await shot("race")
+		await wait(0.1)
+	for k: String in ["right", "left", "up", "down"]:
+		hold(k, false)
+	say(_time - began > 25.0 and _time - began < 150.0, "and it was a proper race (%.0f seconds)" % (_time - began))
+	say(Jobs.missing(f, "page_else") == "", "caught it, flying with the keys, in %.0f seconds" % (_time - began))
+	await shot("caught")
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "vender_beaten", 60.0)
+	say(game.hud.dialogue.get("key", "") == "vender_beaten", "Vender takes it well enough")
+	say(World.target == 0 and game._chase == null and game._sky_objective().contains("Head home"), "to do: %s (target %d)" % [game._sky_objective(), World.target])
+	await put_down()
+	await _tie_up("ember")
+	await _hand_in_story("page_else", 120)
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "josie_drift", 5.0)
+	say(game.hud.dialogue.get("key", "") == "josie_drift", "Josie has all three pages")
+	await shot("josie")
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("call_home"), "and you can call home (%s)" % [World.board])
+	game.talks_in_checks = false
+
+
+func _demo_elsewhere() -> void:
+	await _elsewhere_check()
+
+
+func _demo_kite() -> void:
+	await _kite_check()
 
 
 ## Listens to whoever's waiting to talk, one after another, until something's come of it. What they all said.
@@ -11814,7 +12096,7 @@ func _bring_aboard(key: String, x: float, cold: bool = false) -> void:
 	var late_was: Array[String] = _late.duplicate()
 	# No passing wrecks to take the beacon off her.
 	game._random_wait = 99999.0
-	say(World.target == int(World.place_for_job(key).get("id", -1)) and game._sky_objective() == Chapters.step(key, at)["todo"], "to do: " + game._sky_objective())
+	say(World.target == int(World.place_for_job(key).get("id", -1)) and game._sky_objective() == Chapters.step(key, at)["todo"], "to do: %s (target %d, she's %s)" % [game._sky_objective(), World.target, World.place_for_job(key).get("id", -1)])
 	f.tank = f.tank_holds() * 0.8
 	f.air_tank = f.air_holds()
 	f.parts.fill(Flight.State.FINE)
@@ -11851,7 +12133,7 @@ func _bring_aboard(key: String, x: float, cold: bool = false) -> void:
 	say(box != null and await carry_crate(box, Ship.DECK_RIGHT + x), "carried %s aboard" % job["crate"])
 	await put_down()
 	await wait(0.3)
-	say(int(f.chapter[key]) == at and game._sky_objective() == "Cast off at the bow. " + String(Chapters.step(key, at)["then"]), "to do: " + game._sky_objective())
+	say(int(f.chapter[key]) == at and game._sky_objective() == "Cast off at the bow. " + String(Chapters.step(key, at)["then"]), "to do: %s (step %d, was %d, docked %s, target %d, aboard %s)" % [game._sky_objective(), int(f.chapter[key]), at, game.docked, World.target, Jobs.aboard])
 	# What it's carried is between it and the wheel, and it can't jump a crate as a person would.
 	game.player.wake_at(Ship.WAKE_AT + Vector2(30, 0))
 	await wait(0.5)

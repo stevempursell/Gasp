@@ -143,6 +143,14 @@ var joints: Array[int] = []
 var band_reached: int = 0
 ## How far the sinking weight's been let out, from 0 (wound in) to 1.
 var sinker: float = 0.0
+## The sail: whether you've let it out, how far out it is, and what the wind's adding to her speed. Rough air takes it in for you.
+static var HAS_SAIL: bool = false
+const SAIL_TIME := 1.4
+const SAIL_BLOWN := 0.35
+var sail_up: bool = false
+var sail: float = 0.0
+var sail_blown: bool = false
+var wind: float = 0.0
 ## She's come to rest in the fire and you've let go of the wheel's down key, so pressing it again lets the weight out.
 var may_sink: bool = false
 ## Bits of fire ice in the scoop, not yet a whole one, and how many whole ones have just come aboard.
@@ -648,7 +656,12 @@ func _fly(dt: float) -> void:
 	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
 	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick if turning else T.COAST) * dt))
-	x += speed * dt
+	if sail_up and (not HAS_SAIL or rough > SAIL_BLOWN):
+		sail_blown = HAS_SAIL
+		sail_up = false
+	sail = move_toward(sail, 1.0 if sail_up else 0.0, dt / SAIL_TIME)
+	wind = lerpf(wind, Planet.wind(height) * lerpf(Planet.WIND_BARE, Planet.WIND_SAIL, sail), 1.0 - exp(-1.2 * dt))
+	x += (speed + wind) * dt
 	var up: float = clampf((height_with(left + right) - height) * T.DRIFT, -T.TOP_SPEED, T.TOP_SPEED)
 	climb_speed = lerpf(climb_speed, up, 1.0 - exp(-T.HEAVE * quick * dt))
 	height += climb_speed * dt

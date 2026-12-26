@@ -150,8 +150,14 @@ people you've helped living aboard.
     of the Deep Breath, three decks down on your mask.
   - **The storm battery**, from the ice fisher again: a dive under the fire for the jars off the Sour Grapes and three lumps of fire ice.
   - The words, wrecks and places are development's. In `chapters.gd` a step with "bring" is one of these. The second half of Cinder has its own check, "cinderdeep".
-  - Elsewhere's sail has to be earned the same way.
-- **Next:** Elsewhere.
+  - **The sail**, from the rigger in Elsewhere: a parcel for a neighbour first, then a mast off the Quick Sister under the fire, and canvas off the Paper Moon in a black cloud.
+- **Elsewhere is built (2026-12-25, not released yet).** Everything about it past the outline Steve said yes to is development's choice: the jobs, the wrecks, the words, and how the race goes.
+  - **The fast winds** are at 112 to 127 (east) and 132 to 147 (west), over the top of every town. `WINDS` in `planet.gd`. They add 1.5 to any ship's speed and 13 with the sail out.
+  - Rough air takes the sail in for you. It never tears.
+  - **The race** is in `chase.gd`. The kite turns round at each edge of the map, Vender only ever gets a bit of its tail, and if you drop out it waits for you.
+  - Elsewhere drifts between 38 and 52 now. It used to go up to 88, which would put its towers in the wind.
+  - Checks "elsewhere" and "kite", with pictures of the same names.
+- **Next:** Elsewhere's own painting, which needs Gemini credit. Then chapter five with Steve.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,

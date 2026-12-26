@@ -51,6 +51,34 @@ const RESTING_FOUND: Array[String] = [
 ]
 
 
+# --- The fast winds, high over the weather ---
+
+## Two rivers of wind, one over the other: "from" and "to" are the heights each runs between, and "way" is 1 for east and -1 for west.
+## They push any ship a little. With a sail let out they carry her.
+## Both are clear over the top of every town, with room for a ship's hull, so nothing's ever in the way (the check "kite" measures it).
+const WINDS: Array[Dictionary] = [
+	{"key": "east", "from": 112.0, "to": 127.0, "way": 1.0},
+	{"key": "west", "from": 132.0, "to": 147.0, "way": -1.0},
+]
+const WIND_EDGE := 4.0           # How far in from its edge a wind reaches its full strength.
+const WIND_BARE := 1.5           # What it adds to a ship with no sail out, in units a second...
+const WIND_SAIL := 13.0          # ...and to one with her sail right out.
+
+
+## How hard the wind blows at a height, and which way: 1 is full strength to the east, -1 to the west.
+static func wind(height: float) -> float:
+	for w: Dictionary in WINDS:
+		if height > float(w["from"]) and height < float(w["to"]):
+			return float(w["way"]) * minf(1.0, minf(height - float(w["from"]), float(w["to"]) - height) / WIND_EDGE)
+	return 0.0
+
+
+## The height of the middle of the wind that blows a way.
+static func wind_height(way: float) -> float:
+	var w: Dictionary = WINDS[0 if way > 0.0 else 1]
+	return (float(w["from"]) + float(w["to"])) * 0.5
+
+
 ## Which band a height is in: 0 above them all, then 1, 2 and so on down.
 static func band_at(height: float) -> int:
 	var n: int = 0

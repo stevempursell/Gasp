@@ -182,8 +182,28 @@ const STORY: Array[Dictionary] = [
 			"log": "Slow Morning, of Cinder. The chain's parted and we're going down slowly, so there's time to write this. The page those two left is in the safe. I said I'd keep it, and I have."},
 		"salvage": [["parcel", -150.0], ["junk", -50.0], ["crystal", 40.0], ["junk", 110.0]],
 		"thanks": "Josie's pinned the page to her chart and stood back to look."},
+	# Chapter four, Elsewhere (chapters.gd). The last page has been made into a kite.
+	{"key": "e_post", "town": "elsewhere", "after": 99, "type": "chapter", "from": "The one with the crate in Elsewhere", "short": "the one with the crate", "title": "A parcel for next door", "pay": 80,
+		"ask": "Somebody from Elsewhere got off at the Holloway raft and was left behind. Take them their parcel, and then go back and say you did.", "thanks": "Elsewhere always sends you word when it moves."},
+	{"key": "e_mast", "town": "elsewhere", "after": 99, "type": "chapter", "fetch": true, "from": "The rigger in Elsewhere", "short": "the rigger", "title": "A mast", "pay": 110,
+		"crate": "her mast", "crate_say": "The mast comes apart in three, and it's already packed. There's no air down here at all, so be quick.",
+		"ask": "The rigger in Elsewhere will build you a sail. The mast for it is on a clipper that went down through the fire.",
+		"wreck": {"name": "the Quick Sister", "at": [235.0, -152.0], "found": "She's a clipper, as thin as a knife, and she looks as if she's still going somewhere.",
+			"log": "Clipper Quick Sister. Ember Reach to the Furnace in half a day. We'd have told everybody, but we didn't stop in time."},
+		"salvage": [["parcel", -150.0], ["junk", -50.0], ["crystal", 50.0]],
+		"thanks": "There's a mast ready for you in Elsewhere."},
+	{"key": "e_sail", "town": "elsewhere", "after": 99, "type": "chapter", "fetch": true, "from": "The rigger in Elsewhere", "short": "the rigger", "title": "Old canvas", "pay": 0,
+		"crate": "her canvas", "crate_say": "The canvas is folded up in the crate, and it's hardly been rained on. Mind you know which way out is.",
+		"ask": "The mast needs canvas, and the best there is went into the black cloud east of Ember Reach.",
+		"wreck": {"name": "the Paper Moon", "at": [384.0, -15.0], "found": "She's got all her masts and not one sail up, and somebody's painted a face on the moon at her bow.",
+			"log": "Schooner Paper Moon. We took the sails in to be safe. Now there's no wind in here to put them up for."},
+		"salvage": [["parcel", -150.0], ["bottles", -50.0], ["junk", 50.0]],
+		"thanks": "There's a sail on your deck."},
+	{"key": "page_else", "after": 99, "built": 0, "mark": 4, "story_after": ["page_high", "page_cinder"], "before": "call_home", "type": "chapter", "from": "Josie", "short": "Josie", "title": "Not where we left them",
+		"ask": "There's one more gone, right at the back, and they've both written where. Your mum's put that they left it with some friends, and your dad's put that the friends won't be where they left them. Well, that's no help at all. How do you put that on a chart? Ask your uncle.",
+		"pay": 120, "thanks": "Josie's pinned the last page to her chart, string and all."},
 	# Nine: your gran wants you on Josie's long set, and it only reaches her from high over the weather.
-	{"key": "call_home", "after": 99, "built": 0, "mark": 4, "story_after": ["page_high", "page_cinder"], "from": "Josie", "short": "Josie", "title": "Calling home",
+	{"key": "call_home", "after": 99, "built": 0, "mark": 4, "story_after": ["page_high", "page_cinder", "page_else"], "from": "Josie", "short": "Josie", "title": "Calling home",
 		"ask": "Your gran's been on to Fig and she wants you on my long set herself. It won't reach her through the weather or past all the iron in this city. Take her up high over the top of it and out east past the Long Table, then wait. It's a long way so go with full tanks. Don't look at me like that. Go on.",
 		"proof": {"high": 90.0, "far": 850.0}, "pay": 0,
 		"thanks": "Josie doesn't ask what your gran said. She puts the kettle on and finds you the good cup."},
@@ -202,7 +222,7 @@ const STORY: Array[Dictionary] = [
 ]
 
 ## The story's steps in order. The moons come nearer with each one you finish, and they line up on the night.
-const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "call_home", "getting_ready"]
+const STORY_STEPS: Array[String] = ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "page_else", "call_home", "getting_ready"]
 
 
 ## Work that isn't fetching something off a wreck. One of these is on the board at a time, once the ship has her hold, and
