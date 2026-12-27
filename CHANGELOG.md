@@ -4,6 +4,12 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **Fixed:** if you opened every crate you'd taken and she was too full to cast off, it looked as if you were stuck for good. Now what you could
+  throw over the side comes up by itself when you try to leave.
+- A wreck's crates won't open when there's no room aboard for what's in them.
+
 ## v0.0.15, 2026-12-26: The kite from Elsewhere
 
 - **A new chapter of the story, in Elsewhere.** The last page is missing from the notebook, and both your parents have written where they left it. That

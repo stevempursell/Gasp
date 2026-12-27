@@ -1827,6 +1827,7 @@ func _update_hud() -> void:
 		hud.purse = [flight.money, flight.debt]
 		hud.hold = [hold_used(), hold_space()]
 		hands.hold_line = "%s of %s" % [_crates_word(hold_used()), _crates_word(hold_space())]
+		hands.hold_left = hold_space() - hold_used()
 		_count_aboard()
 	hud.beacon_gives = String(World.next_place()["gives"])
 	hud.beacon_at = _sky_to_screen(StormView.offset_to(flight, beacon_place()))
@@ -3017,6 +3018,8 @@ func _cast_off(forced: bool = false) -> void:
 		_sounds.play("click", 0.5, 0.8)
 		hud.no("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())])
 		start_talk("josie_too_full", [1] if Jobs.has_room(flight, "cargo") else [])
+		# Once a crate's open there's nothing to carry back, so show what could go over the side.
+		hands.open_throwing()
 		return
 	for c: Crate in _wreck_crates:
 		if is_instance_valid(c) and not c.gone() and not c.hung and not c.carried and c.position.x > Ship.DECK_RIGHT + 30.0:

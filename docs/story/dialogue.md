@@ -387,7 +387,7 @@ These can happen on the first trip or the tenth.
 - **Replaces:** nothing. The few words beside you stay as they are
 - **Note:** box 2 only shows if she has no cargo hold
 
-1. Josie: "Why aren't you moving? Too much aboard? Put something back on the wreck or drop it over the side."
+1. Josie: "Why aren't you moving? Too much aboard? Carry a crate back, or throw things out from your inventory."
 2. Josie: "A proper cargo hold would fix it. I'm not nagging. I'm just saying it out loud."
 
 ### josie_slip

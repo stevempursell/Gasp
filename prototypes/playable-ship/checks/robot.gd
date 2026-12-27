@@ -7781,11 +7781,8 @@ func _demo_holdspace() -> void:
 	await wait(0.2)
 	say(game.grappled and game.docked, "she won't cast off over-full")
 	say(game.hud._message.contains("too full"), "and says why")
-	# Throw scrap over the side from the inventory until she fits.
-	await tap("inventory")
-	await wait(0.3)
-	game.hands._on_chosen("inventory", "throwing")
-	await wait(0.2)
+	# What you could throw out comes up by itself, as every crate may have been opened by now.
+	say(game.hands.inventory_open() and game.hands._throwing, "and shows you what could go over the side")
 	await shot("throw-out")
 	var throws: int = 0
 	while game.hold_used() > game.hold_space() + 0.01 and throws < 10:
@@ -7813,6 +7810,65 @@ func _demo_holdspace() -> void:
 	say(is_equal_approx(game.hold_space(), 5.0 + extra), "a class C cargo hold adds %d crates' worth" % int(extra))
 	f.rooms.clear()
 	game.start_mark = 3
+
+
+## Every crate opened, so there's nothing left to carry back, and she's too full to go (Steve, 2026-12-26). There's always a way off.
+func _overfull_check() -> void:
+	const World := preload("res://world.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	f.jobs["c_rod"] = Jobs.TAKEN
+	f.chapter["c_rod"] = 2
+	game._random_wait = 99999.0
+	var id: int = World.add_random_place({"name": "the Test", "at": Vector2(-300.0, 60.0), "salvage": [["junk", -150.0], ["junk", -50.0], ["parcel", 60.0]], "found": "", "log": "", "life": 9999.0})
+	game._aim(id)
+	f.x = -332.0
+	f.height = 60.0
+	f.trim_to(60.0)
+	game.talks_in_checks = true
+	await wait(1.0)
+	await _down_from_wheel()
+	say(await _dock_wreck(), "tied up to a wreck")
+	# Fill her until there's half a crate's room, and try to open one over there.
+	f.stores.add("scrap", int((game.hold_space() - game.hold_used() - 0.5) * 6.0))
+	await wait(0.3)
+	var box: Crate = null
+	for c: Crate in game.crates:
+		if not c.gone() and c.kind == Crate.Kind.JUNK and c.position.x > Ship.DECK_RIGHT + 150.0:
+			box = c
+	var had: float = game.hold_used()
+	await run_to(box.position.x - 40.0, 30.0)
+	await _face(box.position.x)
+	await until(func() -> bool: return game.hands.target != null and game.hands.target.crate == box, 5.0)
+	await hold_use(T.UNPACK_TIME + 0.4)
+	say(not box.gone() and is_equal_approx(game.hold_used(), had), "a wreck's crate stays shut when there's no room for what's in it")
+	say(game.hud._message.contains("no room aboard") or game.hud._no.contains("no room aboard"), "and you're told why (%s / %s)" % [game.hud._message, game.hud._no])
+	await run_to(100.0, 40.0)
+	# Now as if they'd all been opened: too full, and nothing to carry back.
+	f.stores.add("scrap", 12)
+	await wait(0.3)
+	say(game.hold_used() > game.hold_space() + 0.4, "too full (%.1f of %.1f)" % [game.hold_used(), game.hold_space()])
+	await take("line")
+	await wait(0.6)
+	say(game.docked and game.hands.inventory_open() and game.hands._throwing, "casting off shows you what could go over the side")
+	await shot("throw")
+	for i: int in 6:
+		if game.hold_used() <= game.hold_space() + 0.01:
+			break
+		await tap("jump")
+		await wait(0.5)
+	say(game.hold_used() <= game.hold_space() + 0.01, "the jump button throws it out until she fits (%.1f of %.1f)" % [game.hold_used(), game.hold_space()])
+	await tap("back" if use_pad else "inventory")
+	await wait(0.5)
+	say(not game.hands.inventory_open() and not game.player.still, "and you can walk about again")
+	await take("line")
+	await wait(0.6)
+	say(not game.docked and not game.grappled, "and now she casts off")
+	game.talks_in_checks = false
+
+
+func _demo_overfull() -> void:
+	await _overfull_check()
 
 
 func _holdspace_check() -> void:

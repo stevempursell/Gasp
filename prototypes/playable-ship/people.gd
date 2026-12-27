@@ -245,7 +245,7 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"There's a wreck near you that isn't on Marlow's board and she's sinking. Will you go? Say yes.",
 	]},
 	"josie_too_full": {"who": "josie", "when": "now", "lines": [
-		"Why aren't you moving? Too much aboard? Put something back on the wreck or drop it over the side.",
+		"Why aren't you moving? Too much aboard? Carry a crate back, or throw things out from your inventory.",
 		"A proper cargo hold would fix it. I'm not nagging. I'm just saying it out loud.",
 	]},
 	"josie_slip": {"who": "josie", "when": "now", "lines": [

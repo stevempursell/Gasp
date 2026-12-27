@@ -726,6 +726,10 @@ func _step_press(dt: float, down: bool) -> void:
 			_end_press()
 			if t.crate.tag != "":
 				sealed.emit(t.crate)
+			elif not _room_for(t.crate):
+				# It'd all go in your stores, and then she'd be too full to cast off.
+				sounds.play("click", 0.5, 0.8)
+				hud.no("There's no room aboard for what's in there. Leave it, or make some room with %s first." % hud.word_for("inventory"))
 			else:
 				_open(t.crate)
 		return
@@ -1062,13 +1066,15 @@ const ITEM_NAMES: Dictionary[String, String] = {
 ## How full the hold is, in words ("3 crates of 4 crates"), in the open sky. "" on the fixed route, where the
 ## stores have no limit.
 var hold_line: String = ""
+## How many more crates' worth would fit aboard. No end of it on the fixed route.
+var hold_left: float = INF
 ## The inventory's showing what you could throw over the side, instead of what you could use.
 var _throwing: bool = false
 
 
 func _inventory_title() -> String:
 	if _throwing:
-		return "Throw over the side"
+		return "Throw over the side  ·  Hold %s" % hold_line
 	return "Inventory" if hold_line == "" else "Inventory  ·  Hold %s" % hold_line
 
 
@@ -1095,6 +1101,27 @@ func _toggle_inventory() -> void:
 	_fill_inventory()
 	panel.open("inventory", _inventory_title(), _inventory_rows())
 	sounds.play("click", 0.5, 1.1)
+
+
+## Straight to what you could throw over the side, for when she's too full to cast off. Nothing happens if there's nothing to throw.
+func open_throwing() -> void:
+	if inventory_open() or not flight.stores.space() > 0.0:
+		return
+	_toggle_inventory()
+	if inventory_open():
+		_throwing = true
+		panel.open("inventory", _inventory_title(), _inventory_rows())
+		panel.pick = 0
+
+
+## Whether there's room aboard for what's in a crate. What's in one that's already on your ship is taking up room as it is.
+func _room_for(c: Crate) -> bool:
+	if not docked or c.position.x <= Ship.DECK_RIGHT + 150.0:
+		return true
+	var needs: float = 0.0
+	for k: String in c.contents:
+		needs += Stores.bulk_each(k) * float(c.contents[k])
+	return needs <= hold_left + 0.01
 
 
 ## A row for each thing in the stores. The ones you can use can be chosen, and the rest are only shown.
