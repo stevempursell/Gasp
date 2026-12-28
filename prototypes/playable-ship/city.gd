@@ -99,8 +99,8 @@ const STREETS: Dictionary[String, Dictionary] = {
 	# that it cut to get away: the post each is still tied to, how long it is, and where it is in its swing.
 	"elsewhere": {"picture": "elsewhere", "size": 1.0, "door": 72.0, "rect": Rect2(-48.0, -770.0, 1542.0, 980.0), "quay": 1238.0,
 		"stalls": {"jobs": {"x": 204.0, "sign": Vector2(204, -119), "px": 10, "wide": 62.0}, "kettle": {"x": 394.0, "sign": Vector2(394, -129), "px": 19, "wide": 150.0, "ink": Color("5a3524")},
-			"fuel": {"x": 1146.0, "sign": Vector2(1146, -134), "px": 12, "wide": 72.0}},
-		"lights": [[Vector2(1107, -60), 70.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(1184, -60), 70.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(38, -62), 34.0, Color(1.0, 0.65, 0.3, 0.5)],
+			"fuel": {"x": 1113.0, "sign": Vector2(1113, -127), "px": 12, "wide": 72.0}},
+		"lights": [[Vector2(1098, -56), 66.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(1163, -56), 66.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(38, -62), 34.0, Color(1.0, 0.65, 0.3, 0.5)],
 			[Vector2(1018, -62), 34.0, Color(1.0, 0.65, 0.3, 0.5)], [Vector2(591, -82), 50.0, Color(1.0, 0.6, 0.25, 0.4)], [Vector2(192, 32), 50.0, Color(1.0, 0.65, 0.3, 0.45)],
 			[Vector2(621, -330), 60.0, Color(1.0, 0.8, 0.4, 0.3)]],
 		"cut": [[Vector2(14, -14), 150.0, 0.0], [Vector2(806, 8), 104.0, 1.7], [Vector2(1200, 10), 126.0, 3.1]]},

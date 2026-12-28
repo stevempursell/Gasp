@@ -107,7 +107,23 @@ def rope(line, thick=2.4, colour=(143, 111, 73)):
 C, P = ART + "/city/", PICS + "/"
 A, CC, UP, OLD, CIN = C + "city-a.png", C + "city-c.png", C + "upper-a.png", P + "ship-structure.png", ART + "/cinder/cinder.png"
 
-house = cut(A, [(1333, 0), (1333, 214), (1372, 214), (1372, 424), (1590, 424), (1590, 292), (1601, 288), (1601, 246), (1588, 244), (1588, 180), (1599, 174), (1599, 64), (1522, 64), (1522, 0)])
+# The tall house is painted from its corner. A bridge ran across its side wall, so that's made good first.
+def mend_house():
+    im = picture(A).copy(); at = lambda x, y: (round(3742 + x * 1.14), round(153 + y * 1.14))
+    x0, y0 = at(140, 500); x1, y1 = at(204, 778); w = at(221, 0)[0] - x1
+    for n in range(1, math.ceil((x1 - x0) / w) + 1):                                               # the clean strip by the corner, carried back along the wall, with its beams running downhill
+        drop = round(w * .68) * n; strip = im.crop((x1, y0 - drop, x1 + w, y1 - drop))
+        l = x1 - w * n; c = max(0, x0 - l); im.paste(strip.crop((c, 0, w, strip.height)), (l + c, y0))
+    a, b = at(122, 412), at(141, 496); post = im.crop(a + b); y = b[1]
+    while y < y1:
+        post = post.transpose(Image.FLIP_TOP_BOTTOM); im.paste(post.crop((0, 0, post.width, min(post.height, y1 - y))), (a[0], y)); y += post.height
+    d = ImageDraw.Draw(im); d.polygon([at(148, 505), at(206, 493), at(206, 506), at(148, 519)], fill=(116, 80, 60, 255)); d.line([at(148, 505), at(206, 493), at(206, 506), at(148, 519), at(148, 505)], fill=(28, 19, 21, 255), width=5, joint="curve")
+    v = np.asarray(im).astype(float); l, r = at(122, 0)[0], at(230, 0)[0]; top, foot = at(0, 405)[1], at(0, 890)[1]
+    v[top:foot, l:r, :3] *= np.linspace(.80, .97, r - l)[None, :, None]
+    _open["house"] = Image.fromarray(v.clip(0, 255).astype(np.uint8))
+mend_house()
+Q = lambda x, y: ((3742 + x * 1.14) / 2.8968, (153 + y * 1.14) / 2.8968)
+house = cut("house", [(1333, 0), Q(104, 0), Q(140, 145), Q(180, 146), Q(131, 196), Q(102, 402), Q(121, 412), (Q(121, 0)[0], 424), (1590, 424), (1590, 292), (1601, 288), (1601, 246), (1588, 244), (1588, 180), (1599, 174), (1599, 64), (1522, 64), (1522, 0)])
 cafe = cut(CC, [(1350, 382), (1597, 382), (1602, 440), (1600, 447), (1600, 670), (1350, 670), (1350, 447), (1345, 440)], key=False)
 d = ImageDraw.Draw(cafe); k = cafe.info["k"]; o = (1345 * k, 382 * k)
 plain = np.median(np.asarray(cafe.crop([round(v) for v in (1385 * k - o[0], 526 * k - o[1], 1420 * k - o[0], 544 * k - o[1])]))[..., :3].reshape(-1, 3), axis=0)
@@ -122,9 +138,26 @@ for x0, x1 in ((417, 482), (807, 863)):                                 # the en
     a, b = T(x0, 779), T(x1, 820); r = [round((a[0] - o[0]) * k), round((a[1] - o[1]) * k), round((b[0] - o[0]) * k), round((b[1] - o[1]) * k)]
     tower.paste(planks.crop((x0, 40, x0 + r[2] - r[0], 40 + r[3] - r[1])).convert("RGB"), r[:2]); ImageDraw.Draw(tower).rectangle(r, outline=(30, 20, 22, 255), width=5)
 door = cut(UP, box(763, 984, 810, 1060), key=False)
-glass = cut(UP, [T(*p) for p in [(25, 290), (180, 122), (520, 122), (518, 262), (478, 335), (450, 372), (443, 420), (443, 490), (25, 490)]], key=False)
+# The greenhouse with its whole side showing. A pipe hid the far end, so the last panes are the ones next to them again.
+def mend_glass():
+    im = picture(UP).copy(); at = lambda x, y: (round(880 + x * .865), round(1966 + y * .865))
+    a, b = at(868, 428), at(966, 822); im.paste(im.crop(a + b), at(965, 428)); _open["glass"] = im
+mend_glass()
+G = lambda x, y: ((880 + x * .865) / 2.8968, (1966 + y * .865) / 2.8968)
+glass = cut("glass", [G(*p) for p in [(158, 402), (464, 109), (1064, 109), (1064, 821), (158, 821)]], key=False)
 cabin = cut(UP, [T(*p) for p in [(1005, 862), (1078, 858), (1078, 845), (1130, 845), (1130, 858), (1168, 858), (1175, 880), (1195, 885), (1193, 897), (1185, 900), (1180, 950), (1165, 1000), (1012, 1000), (997, 950), (1003, 900), (995, 890), (997, 883), (1003, 880)]], key=False)
-pump = cut(CC, box(769, 499, 1028, 669), key=False)
+pump = cut(CC, box(769, 499, 976, 669), key=False)
+_k = pump.info["k"]; _post = picture(CC).crop([round(v * _k) for v in (1017.5, 499, 1028.5, 669)]); pump.paste(_post, (pump.width - _post.width, 0))
+def side_of(wide, high, lit):
+    """The side of the pump room, going away from us: upright boards in the shade, and a window."""
+    w, h = round(wide * K * 2), round(high * K * 2); im = Image.new("RGBA", (w, h), (30, 20, 22, 255)); n = 7; x = 0
+    for i in range(n):
+        bw = round(w * (1.25 - i * .083) / n); b = planks.crop((40 + i * 37, 30 + i * 3, 40 + i * 37 + h, 30 + i * 3 + 60)).rotate(90, expand=True).resize((bw, h), Image.LANCZOS)
+        im.paste(tone(b, (.60 - i * .022, .55 - i * .02, .58 - i * .02)), (x, 0)); ImageDraw.Draw(im).line((x, 0, x, h), fill=(30, 20, 22, 255), width=4); x += bw
+    band = round(18 * K * 2); tiles = pump.crop((round(20 * _k), 0, round(100 * _k), round(18.5 * _k))).resize((w, band), Image.LANCZOS); im.paste(tone(tiles, (.66, .62, .66)), (0, 0))
+    win = lit.resize((round(w * .30), round(h * .36)), Image.LANCZOS); im.paste(tone(win, (.92, .86, .84)), (round(w * .36), round(h * .30)))
+    d = ImageDraw.Draw(im); d.line((0, band, w, band), fill=(30, 20, 22, 255), width=5); d.rectangle((0, 0, w - 1, h - 1), outline=(30, 20, 22, 255), width=6)
+    im.info["k"] = 1; return im
 board = cut(A, [(382, 505), (439, 505), (441, 497), (492, 497), (493, 505), (550, 505), (550, 602), (513, 602), (513, 638), (517, 645), (501, 645), (504, 638), (504, 602), (429, 602), (429, 638), (432, 645), (416, 645), (420, 638), (420, 602), (382, 602)], key=False)
 washing = cut(A, box(1192, 158, 1333, 214))
 awning = cut(CIN, [(1155, 663), (1426, 667), (1482, 758), (1476, 778), (1440, 774), (1412, 764), (1396, 766), (1380, 779), (1350, 768), (1312, 764), (1303, 774), (1240, 767), (1124, 764), (1127, 752)])
@@ -197,7 +230,7 @@ def flags(line, n):
 # --- The town, from the back to the front ---
 HA = lambda v: 60 + (1640 - v) * .56                                    # along the old hull, which is turned round
 # What holds it up.
-for line in ([(624, -640), (624, -425)], [(697, -620), (702, -420)], [(802, -620), (827, -420)], [(864, -645), (982, -330)], [(1070, -600), (1012, -330)], [(1132, -560), (1142, -270)], [(1242, -540), (1297, -290)], [(1322, -560), (1338, -440)]): rope(line, 1.9)
+for line in ([(624, -640), (624, -425)], [(697, -620), (702, -420)], [(802, -620), (827, -420)], [(864, -645), (982, -330)], [(1070, -600), (1012, -330)], [(1132, -560), (1142, -296)], [(1242, -540), (1290, -326)], [(1322, -560), (1338, -440)]): rope(line, 1.9)
 put(tone(part("parts/balloon_large_c.png"), (.94, .90, .84)), 1182, -505, wide=350, turn=-3)
 put(part("parts/balloon_large_a.png"), 744, -556, wide=400, turn=2)
 # The one who tied up and never left.
@@ -216,13 +249,16 @@ put(tone(galleon, (1.0, .96, .92)), 1090, 98, scale=.315, flip=True)
 put(tone(hull, (1.18, 1.12, 1.08)), 60 + 1417 * .56 / 2, 133, scale=.56, flip=True)
 # Homes and stalls.
 put(tone(hut, (1.2, 1.12, 1.05)), (HA(727) + HA(231)) / 2, 0, scale=.56, flip=True)
+_x = [round((v - X0) * K) for v in (571, 632)]; _v = np.asarray(page).astype(float); _r = slice(round((-126 - Y0) * K), round((0 - Y0) * K))
+_v[_r, _x[0]:_x[1], :3] *= np.linspace(.55, .72, _x[1] - _x[0])[None, :, None]; page = Image.fromarray(_v.clip(0, 255).astype(np.uint8))   # the hut's side, under the house's side
+spar((633, 0), (633, -124), 9)
 put(house, 724, -125, scale=1.08, turn=1.2, shadow=120)
+put(tone(cut(OLD, box(655, 505, 697, 584), key=False), (.9, .84, .8)), HA(676), -124, scale=.56, flip=True)
 spar((578, -121), (866, -128), 9)
 put(tone(tower, (1.0, .97, .93)), 990, 0, scale=1.1, turn=-1.0)
 put(door, 990, 0, scale=.95, shadow=90)
-put(tone(glass, (1.02, 1.0, .95)), 1202, -146, scale=.86, turn=-.8)
-put(pump, 1204, 0, scale=.88); put(part("props/plate.png"), 1204, -112, wide=84, turn=1.5)
-put(part("props/sail_cloth.png"), 1295, -134, wide=62, turn=6)
+put(side_of(82, 135, cut("house", [Q(308, 733), Q(393, 733), Q(393, 853), Q(308, 853)], key=False)), 1292, 0, wide=82)
+put(pump, 1171, 0, scale=.795); put(tone(glass, (1.02, 1.0, .95)), 1212, -134, scale=.9); put(part("props/plate.png"), 1171, -106, wide=80, turn=1.5)
 put(cafe, 452, 0, scale=.94, turn=.5, shadow=90)
 spar((205, 2), (205, -92), 5); spar((319, 2), (319, -92), 5)
 for n, x, y, w in (("props/plans_crate.png", 225, 0, 34), ("props/propeller.png", 305, -2, 46), ("props/sonar.png", 231, -34, 21), ("parts/telescope.png", 263, -34, 34), ("props/wheel.png", 297, -34, 34), ("parts/burner_b.png", 278, -34, 11)): put(part(n), x, y, wide=w)
@@ -247,7 +283,7 @@ put(part("things/kite.png"), 40, -640, wide=34, turn=18); put(part("things/kite.
 rope(hang((44, -642), (90, -606), 6), .8); rope(hang((1458, -562), (1338, -466), 18), .8)
 
 if LETTERS:
-    for x, y, says, s in ((262, -119, "The odd stall", 10), (1204, -134, "Heat pump", 12)): ImageDraw.Draw(page).text(px(x, y), says, font=ImageFont.truetype(PICS + "/../fonts/airship.ttf", round(s * K)), fill=(240, 214, 160, 255), anchor="mm")
+    for x, y, says, s in ((262, -119, "The odd stall", 10), (1171, -127, "Heat pump", 12)): ImageDraw.Draw(page).text(px(x, y), says, font=ImageFont.truetype(PICS + "/../fonts/airship.ttf", round(s * K)), fill=(240, 214, 160, 255), anchor="mm")
     f = lambda s: ImageFont.truetype(PICS + "/../fonts/airship.ttf", round(s * K)); d = ImageDraw.Draw(page)
     d.text(px(452, -129), "Today's trade", font=f(20), fill=(84, 52, 36, 255), anchor="mm")
 v = np.asarray(page).copy(); v[v[..., 3] < 6] = 0; page = Image.fromarray(v)
