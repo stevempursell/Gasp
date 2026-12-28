@@ -462,7 +462,7 @@ func _process(dt: float) -> void:
 		if f.has("stands"):
 			f["x"] = where(f["stands"])
 			continue
-		if int(f["who"]) == int(waiting.get("who", -1)):
+		if int(f["who"]) == int(waiting.get("who", -1)) and not staged:
 			f["home"] = float(waiting["x"])
 			var way: float = float(waiting["x"]) - float(f["x"])
 			f["v"] = signf(way) * 44.0 if absf(way) > 3.0 else 0.0
@@ -648,6 +648,8 @@ const COLD_FIRE := Vector2(451.0, -90.0)
 const COLD_TANKS: Array[Rect2] = [Rect2(774, -146, 72, 108), Rect2(863, -146, 72, 108)]
 ## Whoever's waiting to talk to you, by their number, and where. They stop walking about, and there's a diamond over their head.
 var waiting: Dictionary = {}
+## A scene's told everybody where to stand, so nobody goes off to wait for you.
+var staged: bool = false
 ## Where the big rail's joints are spitting sparks, from this pier's end.
 var spits: Array[Vector2] = []
 var _diamond: Texture2D = preload("res://pictures/hud/diamond.png")
@@ -690,6 +692,8 @@ func _draw() -> void:
 				draw_set_transform(Vector2(at.position.x * 2.0 + at.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
 			draw_texture_rect(_upper, at, false, u["shade"])
 			draw_set_transform(Vector2.ZERO)
+	if town.get("wanders", false):
+		_draw_cut_ropes()
 	_draw_signs()
 	_draw_people()
 	if grappled and not docked:
@@ -751,6 +755,33 @@ func _painted_sign(key: String) -> Texture2D:
 	return _sign_pics[key]
 
 
+## The ropes that used to hold the town where it was. They were cut, and they trail from the end of the pier: which post, how long, and its own time.
+const CUT_ROPES: Array[Array] = [[Vector2(71, 1452), 150.0, 0.0], [Vector2(196, 1452), 104.0, 1.7], [Vector2(356, 1452), 176.0, 3.1]]
+
+
+func _draw_cut_ropes() -> void:
+	for rope: Array in CUT_ROPES:
+		var post: Vector2 = on_page(rope[0])
+		var long: float = rope[1]
+		# Twice round the post, then over the edge, and blown back by the way it's going.
+		var line: PackedVector2Array = PackedVector2Array([post, post + Vector2(-7.0, 9.0), Vector2(post.x - 9.0, 3.0)])
+		for i: int in range(1, 13):
+			var q: float = float(i) / 12.0
+			var blown: float = (0.30 + 0.10 * sin(_t * 0.9 + float(rope[2]))) * q * q + 0.05 * q * sin(_t * 2.2 + float(rope[2]) - q * 4.0)
+			line.append(Vector2(post.x - 9.0 - long * blown, 3.0 + long * q * (1.0 - 0.12 * q)))
+		var ends: Array[PackedVector2Array] = []
+		var tip: Vector2 = line[-1]
+		var way: Vector2 = (tip - line[-3]).normalized()
+		for i: int in 4:
+			ends.append(PackedVector2Array([tip, tip + way.rotated(-0.7 + 0.45 * float(i) + 0.12 * sin(_t * 3.0 + float(i))) * (8.0 + float(i % 2) * 3.0)]))
+		for coat: Array in [[Color("2a1d22"), 6.0], [Color("8f6f49"), 3.6], [Color("c9a873"), 1.3]]:
+			for y: float in [0.0, 3.6]:
+				draw_line(post + Vector2(-6.0, y), post + Vector2(6.0, y + 1.0), coat[0], float(coat[1]) * 0.8)
+			draw_polyline(line, coat[0], coat[1])
+			for e: PackedVector2Array in ends:
+				draw_polyline(e, coat[0], float(coat[1]) * 0.45)
+
+
 func _draw_people() -> void:
 	for f: Dictionary in _folk:
 		var tex: Texture2D = _people[int(f["who"])]
@@ -776,7 +807,7 @@ func _draw_people() -> void:
 		var at: Vector2 = Vector2(float(f["x"]), bob)
 		draw_set_transform(at, step * 0.045, Vector2(float(f["face"]), 1.0))
 		draw_texture_rect(tex, Rect2(-size.x * 0.5, -size.y, size.x, size.y), false)
-		if int(f["who"]) == int(waiting.get("who", -1)) and not waiting.get("busy", false):
+		if int(f["who"]) == int(waiting.get("who", -1)) and not waiting.get("busy", false) and not staged:
 			draw_set_transform(Vector2(float(f["x"]), -size.y - 14.0 + sin(_t * 2.6) * 2.5), 0.0, Vector2.ONE)
 			draw_texture_rect(_diamond, Rect2(-9.0, -9.0, 18.0, 18.0), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

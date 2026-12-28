@@ -28,7 +28,7 @@ and the game fills it in.
 | Doctor Sen | Looks after the city's air | By the chart room | Foul air and the rooms that deal with it |
 | Bess Holloway | Keeps the Holloway raft | The raft, out west | Trading with rafts |
 | Old Tam | Retired pilot | The same raft | The deeper bands |
-| P4.RR.0T | Robot | Your ship, always | Nothing new: his six lines stay as they are |
+| P4.RR.0T | Robot | Your ship, always | His six lines stay as they are. Since 2026-12-28 he also shows new players which button does what, and answers when you ask him (`guide.gd`) |
 
 ---
 
@@ -452,7 +452,7 @@ raft along with Bess.
 
 ## P4.RR.0T
 
-He gets a card and nothing else. He keeps his six agreed lines and his own small bubble, he never uses the big box, and he
+He gets a card and nothing else. He keeps his six agreed lines and his own small bubble (the hints he gives new players are in `guide.gd`), he never uses the big box, and he
 never leaves the ship. The card says nothing about where he came from, because Steve hasn't decided if you start with him
 or find him broken. The name's a stand-in.
 

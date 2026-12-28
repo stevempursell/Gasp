@@ -378,6 +378,7 @@ func has_alert() -> bool:
 #   say(...)              News, tips and the long version of a warning. It goes in the logbook, or inside an open menu.
 #   robot(...)            P4.RR.0T says it out loud, in his own bubble beside him. Steve agreed a short list of things he
 #                         says (2026-12-13), all in main.gd through _pipe_up(...). Ask before adding one.
+#   robot_shows(...)      He's showing you how something works, or answering you. All of those are in guide.gd.
 #   talk(...)             One of the people talks, in the big box with a face in it (people.gd). What they say is kept on
 #                         their card in the logbook. Nobody else uses that box.
 
@@ -459,6 +460,28 @@ func robot(text: String, danger: bool = false) -> bool:
 		if not is_talking() and _christen_age >= CHRISTEN_TIME:
 			_next_said()
 	return true
+
+
+## You pressed the button to ask him what to do.
+signal robot_asked
+
+
+## He says this now, even from the ship to the pier, and whatever he's been told about speaking up. Only danger goes before it.
+func robot_shows(text: String) -> void:
+	if is_talking() and _shown_how == "danger":
+		return
+	_shown = text
+	_shown_how = "news"
+	_message_left = clampf(1.8 + text.length() * 0.06, 3.5, 13.0)
+	_hush = _message_left + HUSH
+	_message_age = 0.0
+	spoke.emit("calm", false)
+
+
+## You've done it, so he needn't finish.
+func hush_robot(text: String) -> void:
+	if _shown == text:
+		_message_left = minf(_message_left, 0.25)
 
 
 # --- Characters talking, in the big box ---
@@ -894,6 +917,10 @@ func _input(event: InputEvent) -> void:
 		next_box()
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("next") and not event.is_echo() and dialogue.is_empty() and passer == "" and not is_menu_open() and not _menu.visible and not get_tree().paused and _end_title == "":
+		robot_asked.emit()
+		get_viewport().set_input_as_handled()
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and pause_rect.has_point(click.position) and not _menu.visible:
 		get_tree().paused = not get_tree().paused
@@ -1005,7 +1032,7 @@ var _settings_from: String = ""
 var _setting_rows: Dictionary[String, Button] = {}
 const SETTING_NAMES: Dictionary[String, String] = {
 	"window_mode": "Window", "size": "Window size", "vsync": "VSync", "fps": "Frame rate limit",
-	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view", "talk": "P4.RR.0T"}
+	"master": "Master volume", "music": "Music volume", "effects": "Effects volume", "ambience": "Wind and weather volume", "steady": "Steady view", "talk": "P4.RR.0T", "hints": "Hints"}
 
 
 func _menu_box() -> PanelContainer:
@@ -1026,7 +1053,7 @@ func _build_settings() -> void:
 	list.add_theme_constant_override("separation", 4)
 	_settings_panel.add_child(list)
 	_label(list, "Settings", 28, Color("e8cf9a"))
-	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk"]]]:
+	for group: Array in [["Display", ["window_mode", "size", "vsync", "fps"]], ["Sound", ["master", "music", "effects", "ambience"]], ["Game", ["steady", "talk", "hints"]]]:
 		var head: Label = _label(list, group[0], 17, Color("e9b84e"))
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for key: String in group[1]:
@@ -1086,7 +1113,8 @@ func _fill_settings() -> void:
 		"fps": "%d a second" % settings.fps if settings.fps > 0 else "no limit",
 		"master": _bar(settings.master), "music": _bar(settings.music), "effects": _bar(settings.effects), "ambience": _bar(settings.ambience),
 		"steady": "on (the sky tips, not the ship)" if settings.steady else "off (the ship tips)",
-		"talk": Settings.TALK[settings.talk]}
+		"talk": Settings.TALK[settings.talk],
+		"hints": "on (P4.RR.0T shows you how things work)" if settings.hints else "off (you can still ask him)"}
 	for key: String in _setting_rows:
 		_setting_rows[key].text = "  %s:   ‹ %s ›" % [SETTING_NAMES[key], words[key]]
 	_setting_rows["size"].disabled = settings.window_mode != 0
@@ -1108,6 +1136,8 @@ func _change_setting(key: String, way: int) -> void:
 			steady_chosen.emit(not settings.steady)
 		"talk":
 			settings.talk = wrapi(settings.talk + way, 0, Settings.TALK.size())
+		"hints":
+			settings.hints = not settings.hints
 	if key in ["window_mode", "size", "vsync", "fps"]:
 		settings.apply_display()
 	else:
@@ -1130,7 +1160,7 @@ const CONTROL_ROWS: Array[Array] = [
 	["Hold use: unpack a crate, turn a valve, mend what's broken", "", "Hold E", "Hold X", "Hold Square"],
 	["Jump, or step off the wheel, a crank or the winch", "jump", "", "A", "Cross"],
 	["Back: put down what you carry, cancel building", "", "Esc", "B", "Circle"],
-	["Next thing somebody has to say", "next", "", "D-pad left", "D-pad left"],
+	["Next thing somebody has to say, or ask P4.RR.0T what to do", "next", "", "D-pad left", "D-pad left"],
 	["Open the build list, or stop building", "build", "", "Y", "Triangle"],
 	["Stores, and what you're carrying", "inventory", "", "LB", "L1"],
 	["Logbook", "logbook", "", "RB", "R1"],
@@ -1420,7 +1450,9 @@ func _draw_scene() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.16, 0.5 * scene.night))
 	if scene.black > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.03, scene.black))
-	if scene.name_shown > 0.0:
+	if scene.name_shown > 0.0 and scene.name_of != "":
+		_draw_city_name()
+	elif scene.name_shown > 0.0:
 		var name_art: Texture2D = load("res://pictures/brand/name.png")
 		var wide: float = minf(size.x * 0.56, size.y * 0.9) * (0.96 + 0.04 * scene.name_shown)
 		var tall: float = wide * name_art.get_height() / name_art.get_width()
@@ -1440,6 +1472,37 @@ func _draw_scene() -> void:
 		var from: Vector2 = at + Vector2(_icon_width("back") + 8.0, 5.0)
 		draw_string(_font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.85 * minf(1.0, scene.hint)))
 		draw_rect(Rect2(from + Vector2(0, 6.0), Vector2(_text_width(words, 15) * minf(1.0, scene.skipping), 2.0)), Color("e8cf9a"))
+
+
+## A city's name across the view of it, made of what it's made of. Highstair's goes up a letter at a time, Cinder's flares up out of the
+## dark, and Elsewhere's blows in and doesn't stop.
+func _draw_city_name() -> void:
+	var about: Dictionary = scene.NAMES[scene.name_of]
+	var art: Texture2D = about["art"]
+	var wide: float = minf(size.x * float(about["wide"]), size.y * float(about["wide"]) * 1.9)
+	var box: Vector2 = Vector2(wide, wide * art.get_height() / art.get_width())
+	var at: Vector2 = size * (about["at"] as Vector2)
+	var t: float = scene.name_age
+	var gone: float = scene.name_shown if t > 2.0 else 1.0
+	match String(about["comes"]):
+		"climbs":
+			const STRIPS := 48
+			for i: int in STRIPS:
+				var q: float = float(i) / STRIPS
+				var there: float = clampf((t - q * 1.8) / 0.45, 0.0, 1.0)
+				if there > 0.0:
+					var part: Rect2 = Rect2(Vector2(q, 0.0) * box, Vector2(box.x / STRIPS, box.y))
+					draw_texture_rect_region(art, Rect2(at - box * 0.5 + part.position + Vector2(0.0, 26.0 * pow(1.0 - there, 2.0)), part.size), Rect2(Vector2(q * art.get_width(), 0.0), Vector2(float(art.get_width()) / STRIPS, art.get_height())), Color(1, 1, 1, there * gone))
+		"flares":
+			var hot: float = maxf(0.0, 1.0 - t / 1.3)
+			var big: Vector2 = box * (1.0 + 0.05 * hot)
+			var glow: float = 1.0 + 1.5 * hot + 0.05 * sin(t * 5.1) + 0.04 * sin(t * 13.0)
+			draw_texture_rect(art, Rect2(at - big * 0.5, big), false, Color(glow, glow * (1.0 - 0.12 * hot), glow * (1.0 - 0.25 * hot), minf(1.0, t * 5.0) * gone))
+		"drifts":
+			var come: float = 1.0 - pow(1.0 - clampf(t / 2.0, 0.0, 1.0), 3.0)
+			draw_set_transform(at + Vector2(size.x * (-0.9 * (1.0 - come) + 0.012 * (t - 2.5)), sin(t * 1.1) * 5.0), sin(t * 0.8) * 0.012, Vector2.ONE)
+			draw_texture_rect(art, Rect2(-box * 0.5, box), false, Color(1, 1, 1, gone))
+			draw_set_transform(Vector2.ZERO)
 
 
 ## Talking in the opening: whoever it is stands at the bottom left, painted in full, with their words large beside them.

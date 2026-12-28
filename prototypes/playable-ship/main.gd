@@ -231,6 +231,7 @@ func _ready() -> void:
 	hud.scene = scene
 	music.is_title = func() -> bool: return hud.is_title() or scene.on and scene.tune == "title"
 	hud.spoke.connect(mate.speak)
+	hud.robot_asked.connect(_on_robot_asked)
 	hud.refused.connect(func() -> void: _sounds.play("knock", 0.22, 1.7))
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--check") or arg.begins_with("--demo"):
@@ -1500,7 +1501,10 @@ func _process(dt: float) -> void:
 	var part: float = Engine.get_physics_interpolation_fraction()
 	var lean_now: float = lerpf(_lean_was, flight.lean, part)
 	var shown: float = 0.0 if steady else lean_now
-	var storm: float = minf(1.0, (scene.in_storm() if scene.aloft else flight.in_storm()) * 1.8)
+	# Where the view is in the sky. It's where the ship is, but for a scene that climbs a city or drifts along with one.
+	var high: float = flight.height + scene.up()
+	var along: float = flight.x + scene.slide
+	var storm: float = minf(1.0, (scene.in_storm() if scene.aloft else scene.storm_at(high) if scene.climbs else flight.in_storm()) * 1.8)
 	ship.lean = lean_now
 	ship.at_wheel = at_wheel
 	ship.hook_at = _hook_was.lerp(winch.hook(), part)
@@ -1541,14 +1545,14 @@ func _process(dt: float) -> void:
 		_sky.show_at(dt, scene.fly_x, scene.fly_h, Vector2.ZERO, scene.sky_zoom(), shown, lean_now, flash, steady)
 		scene.match_sky(_sky)
 	else:
-		_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
+		_sky.show_at(dt, along, high, Vector2(_look.x, 0.0) if scene.climbs else _look, _zoom, shown, lean_now, flash, steady)
 	var holder: Node2D = _front.get_parent()
 	holder.position = get_viewport_rect().size * 0.5
 	holder.rotation = shown - lean_now
 	holder.scale = Vector2.ONE * sqrt(_zoom / T.ZOOM_HOME)
 	var mat: ShaderMaterial = _front.material
-	mat.set_shader_parameter("drift", Vector2(_drift + flight.x * T.UNIT * 0.7, 0) + _look)
-	mat.set_shader_parameter("lift", (flight.height - T.START_HEIGHT) * 8.0)
+	mat.set_shader_parameter("drift", Vector2(_drift + along * T.UNIT * 0.7, 0) + _look)
+	mat.set_shader_parameter("lift", (high - T.START_HEIGHT) * 8.0)
 	# The storm's fog stays up in the storm. Under the fire the air's clearer.
 	mat.set_shader_parameter("storm", storm * (1.0 - 0.85 * under))
 	mat.set_shader_parameter("cover", _cover)
@@ -1570,12 +1574,109 @@ func _process(dt: float) -> void:
 
 const Mate := preload("res://mate.gd")
 var mate: Mate
-## The short scenes. Nothing in the game starts one yet: Steve's looking at them on their own first (2026-12-27).
+## The short scenes: the opening, your first hot current and wreck, and the first time at each of the other cities.
 const Cutscene := preload("res://cutscene.gd")
 var scene: Cutscene
 ## The warnings he's given, until each can be given again, and how long before he can warn you of lightning again.
 var _piped: Dictionary[String, bool] = {}
 var _static_wait: float = 0.0
+
+
+## The checks play without them, unless they ask.
+var scenes_in_checks: bool = false
+var guide_in_checks: bool = false
+
+
+## Plays a scene the first time there's a reason to. Returns whether it did.
+func _play_once(which: String) -> bool:
+	if not World.open or checking and not scenes_in_checks or scene.on or _told.has("scene_" + which):
+		return false
+	_told["scene_" + which] = true
+	var steering: bool = at_wheel
+	scene.play(which)
+	if steering:
+		_back_to_wheel()
+	return true
+
+
+## You had the wheel when the scene started, so you've still got it afterwards.
+func _back_to_wheel() -> void:
+	if scene.on:
+		await scene.over
+	for t: Hands.Thing in hands.things(true):
+		if t.key == "wheel" and hands.held == null and hands.near(t.stand):
+			hands._grab(t)
+
+
+## A voyage from before there were scenes and hints: whatever you've done already isn't shown to you as if it were new.
+func _guided_already() -> void:
+	if _told.has("guide_on"):
+		return
+	_told["guide_on"] = true
+	if Jobs.first_flight(flight):
+		return
+	for key: String in ["scene_current", "scene_wreck", "guide_across", "guide_air", "guide_heat"]:
+		_told[key] = true
+	for t: Hands.Thing in hands.things(true):
+		_told["guide_" + Guide.kind_of(self, t)] = true
+	for key: String in Chapters.JOBS:
+		if Jobs.state(flight, key) != Jobs.NEW:
+			_told["scene_" + String(Chapters.JOBS[key]["town"])] = true
+	if _told.has("elsewhere_been"):
+		_told["scene_elsewhere"] = true
+
+
+# --- P4.RR.0T showing you how, and answering when you ask (guide.gd) ---
+
+const Guide := preload("res://guide.gd")
+## He says it this long after there's a reason to, and again after this long if you still haven't. After that his lamp's enough.
+const HINT_AFTER := 1.4
+const HINT_AGAIN := 20.0
+const HINT_TIMES := 3
+var _hint: Dictionary = {}
+var _hint_age: float = 0.0
+var _hint_times: int = 0
+## What he's pointing at because you asked, and for how long.
+var _asked_at: Vector2 = Vector2.INF
+var _asked_left: float = 0.0
+
+
+func _step_guide(dt: float) -> void:
+	_asked_left = maxf(0.0, _asked_left - dt)
+	var now: Dictionary = {}
+	if World.open and settings.hints and (not checking or guide_in_checks) and not scene.on and choice == "" and hud.dialogue.is_empty() and not hud.is_menu_open() and not player.overboard and not player.hauling:
+		now = Guide.hint(self)
+	# Using a thing is all it takes, whether he'd got round to showing you or not.
+	if hands.held != null and Guide.THINGS.has(Guide.kind_of(self, hands.held)):
+		_told["guide_" + Guide.kind_of(self, hands.held)] = true
+	if now.get("key", "") != _hint.get("key", ""):
+		if not _hint.is_empty():
+			hud.hush_robot(_hint["text"])
+			if _hint_times > 0 and hud.dialogue.is_empty() and not hud.is_menu_open():
+				_told["guide_" + String(_hint["key"])] = true
+		_hint_age = 0.0
+		_hint_times = 0
+	_hint = now
+	if now.is_empty():
+		return
+	_hint_age += dt
+	if _hint_times < HINT_TIMES and _hint_age > HINT_AFTER + HINT_AGAIN * _hint_times and not hud.is_talking():
+		_hint_times += 1
+		hud.robot_shows(now["text"])
+	elif _hint_times > 0 and now["key"] in ["ask", "across"] and not hud.is_talking():
+		# There's nothing to do about these, so once is enough.
+		_told["guide_" + String(now["key"])] = true
+
+
+## You asked him what to do.
+func _on_robot_asked() -> void:
+	if not World.open or scene.on or choice != "":
+		return
+	var a: Dictionary = Guide.answer(self)
+	hud.robot_shows(a["text"])
+	_asked_at = a["at"]
+	_asked_left = 8.0
+	_told["guide_ask"] = true
 
 
 func _update_mate(dt: float) -> void:
@@ -1586,7 +1687,10 @@ func _update_mate(dt: float) -> void:
 	mate.facing = 1.0 if off else player.facing
 	mate.low_ceiling = player.in_hold and not off
 	mate.look = 1.0 if off else (signf(beacon_place().x - flight.x) if at_wheel and World.target >= 0 else 0.0)
-	mate.show_at = Vector2.INF if at_city or choice != "" else _to_show()
+	_step_guide(dt)
+	mate.show_at = Vector2.INF if at_city or choice != "" else nearest_broken()
+	if mate.show_at == Vector2.INF and choice == "" and not scene.on:
+		mate.show_at = _asked_at if _asked_left > 0.0 else _hint.get("at", Vector2.INF)
 	mate.talking = hud.is_talking()
 	hud.mate_at = _screen(mate.position)
 	_static_wait = maxf(0.0, _static_wait - dt)
@@ -1598,7 +1702,7 @@ func _update_mate(dt: float) -> void:
 		_piped.erase("oxygen")
 
 
-## P4.RR.0T says something out loud, once for each key. These are the only things he says (agreed with Steve,
+## P4.RR.0T says something out loud, once for each key. These and what's in guide.gd are the only things he says (agreed with Steve,
 ## 2026-12-13): something's broken, lightning, oxygen low, heat to get home, your mask, and a starved burner.
 func _pipe_up(key: String, text: String, danger: bool = false) -> void:
 	if not _piped.has(key) and not _told.has("piped_" + key) and choice == "" and hud.robot(text, danger):
@@ -1610,7 +1714,7 @@ func _pipe_up(key: String, text: String, danger: bool = false) -> void:
 
 
 ## What he wants you to see: the nearest thing on her that's broken.
-func _to_show() -> Vector2:
+func nearest_broken() -> Vector2:
 	var best: Vector2 = Vector2.INF
 	for p: int in flight.parts.size():
 		if flight.broken(p):
@@ -2678,6 +2782,8 @@ func _dock_away(rode: bool) -> void:
 			_told["elsewhere_again"] = true
 		_told["elsewhere_been"] = true
 		_told[spot] = true
+	if not rode:
+		_play_once(_city.town["key"])
 	# You've got where the beacon was sending you.
 	if World.target == Cities.target_of(_city.town["key"]):
 		_chosen = -1
@@ -2744,7 +2850,7 @@ func _step_cities(dt: float) -> void:
 					hud.say(String(node.town["found"]), 9.0)
 			if not World.heard.has(name):
 				World.heard.append(name)
-	if _rumour_in >= 0.0 and hud.dialogue.is_empty():
+	if _rumour_in >= 0.0 and hud.dialogue.is_empty() and not scene.on:
 		_rumour_in -= dt
 		if _rumour_in < 0.0 and (docked and at_city or _raft >= 0):
 			_hear_rumour()
@@ -3373,6 +3479,10 @@ func _step_voyage(dt: float) -> void:
 	if checking and not voyage_in_checks:
 		return
 	if World.open:
+		if not grappled and at_wheel and flight.in_storm() > 0.02 and flight.tank < flight.tank_holds() * 0.9 and flight.rough < 0.01:
+			_play_once("current")
+		if docked and not at_city and not _wreck_crates.is_empty() and not World.place().get("island", false) and hud.dialogue.is_empty():
+			_play_once("wreck")
 		_step_sky(dt)
 		return
 	# The first new beacon ends with a card. After you carry on, getting near the next place makes it the one you're at.
@@ -3645,6 +3755,7 @@ func _on_continue() -> void:
 	if not Save.load_into(self, save_file):
 		hud.tell("The saved voyage couldn't be read, so this is a new one.")
 	else:
+		_guided_already()
 		hud.say("You're back! The logbook's on %s if you've forgotten where we were." % hud.word_for("logbook"), 5.0)
 	get_tree().paused = false
 
@@ -3653,6 +3764,7 @@ func _on_new_voyage() -> void:
 	Save.erase(save_file)
 	new_voyage()
 	get_tree().paused = false
+	_play_once("opening")
 
 
 ## A fresh voyage. In the open sky it starts tied up at the city, in the ship you've just bought on credit.
@@ -3661,6 +3773,7 @@ func new_voyage() -> void:
 	if not World.open:
 		return
 	_moor()
+	_told["guide_on"] = true
 	hud.say("P4.RR.0T here. She's ours! Well, once we've paid off the %s." % OpenSky.money(flight.debt), 9.0)
 
 

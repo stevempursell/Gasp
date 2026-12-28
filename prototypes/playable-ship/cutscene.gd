@@ -1,6 +1,6 @@
 extends Node2D
 ## The short scenes the game plays with its own ship, city and people: arriving at Ember Reach, your first look at a hot
-## current, and your first wreck. main.gd's play_scene() starts one. While one's on, nothing can hurt you, the gauges are put
+## current, your first wreck, and the first time you tie up at each of the other cities. main.gd's play_scene() starts one. While one's on, nothing can hurt you, the gauges are put
 ## away, and holding the back button skips it.
 
 const Ship := preload("res://ship.gd")
@@ -45,6 +45,14 @@ const VISTA_SHADES: Dictionary[String, Array] = {
 const DECK_RISE := 34.0          # Pixels a cloud top goes up the screen for every unit she sinks.
 const SKIP_HOLD := 0.7
 
+## Each city's name, made of what the city's made of (art/city_names/make_names.py): where its middle goes on the screen, and how
+## much of the width it takes. "comes" is how it arrives.
+const NAMES: Dictionary[String, Dictionary] = {
+	"highstair": {"art": preload("res://pictures/city/names/highstair.png"), "at": Vector2(0.315, 0.40), "wide": 0.55, "comes": "climbs"},
+	"cinder": {"art": preload("res://pictures/city/names/cinder.png"), "at": Vector2(0.5, 0.79), "wide": 0.46, "comes": "flares"},
+	"elsewhere": {"art": preload("res://pictures/city/names/elsewhere.png"), "at": Vector2(0.5, 0.20), "wide": 0.60, "comes": "drifts"},
+}
+
 signal over(scene: String)
 
 var game: Node2D
@@ -77,6 +85,14 @@ var space: float = 0.0
 var planet: Vector2 = Vector2.ZERO
 var planet_size: float = 1100.0
 var name_shown: float = 0.0
+## Which city's name is up, or "" for the game's own, and how long it's been there.
+var name_of: String = ""
+var name_age: float = 0.0
+## In a tall city the sky changes as the view climbs it, and in one that drifts it goes by.
+var climbs: bool = false
+var slide: float = 0.0
+var _slides: float = 0.0
+var _staged: Array[Dictionary] = []
 ## Whether people talk large, with their whole painting up. How far in they've come, how long they've been there, and how long this line has.
 var grand: bool = false
 var grand_in: float = 0.0
@@ -279,12 +295,22 @@ func play(scene: String) -> void:
 			await _current()
 		"wreck":
 			await _wreck()
+		"highstair":
+			await _highstair()
+		"cinder":
+			await _cinder()
+		"elsewhere":
+			await _elsewhere()
 	_set_aloft(false)
 	grand = false
 	on = false
 	holds = false
 	name_shown = 0.0
 	_name_to = 0.0
+	name_of = ""
+	climbs = false
+	slide = 0.0
+	_slides = 0.0
 	tune = ""
 	card = ""
 	black = 0.0
@@ -669,6 +695,158 @@ func _wreck() -> void:
 	_act(false)
 
 
+# --- The first time you tie up at a city ---
+
+## How far up the view is from the ship, in the sky's own measure.
+func up() -> float:
+	return -look.y / T.UNIT if on and climbs else 0.0
+
+
+func storm_at(h: float) -> float:
+	return clampf((T.STORM_TOP - h) / T.STORM_DEPTH, 0.0, 1.0)
+
+
+## Somewhere along one of the city's streets.
+func _on_street(pier: String, x: float, y: float = 0.0) -> Vector2:
+	return game._piers[pier].position + Vector2(x, y)
+
+
+## Puts somebody where the scene wants them, and walks them along if "v" isn't 0. They go back to their own business afterwards.
+func _stage(pier: String, who: int, x: float, face: float, v: float = 0.0) -> void:
+	var city: Node2D = game._piers[pier]
+	var f: Dictionary = city.person(who)
+	if f.is_empty():
+		return
+	_staged.append({"f": f, "was": f.duplicate(), "city": city})
+	city.staged = true
+	f["x"] = x
+	f["home"] = x
+	f["roam"] = 0.0
+	f["face"] = face
+	f["v"] = v
+	f["wait"] = 60.0
+
+
+func _unstage() -> void:
+	for s: Dictionary in _staged:
+		(s["f"] as Dictionary).merge(s["was"], true)
+		s["city"].staged = false
+	_staged.clear()
+
+
+## Every one of these starts and ends in the dark, so the view can go anywhere in between.
+func _city_begins() -> Array:
+	holds = true
+	_act(true)
+	_kid = Vector2.INF
+	var was: Array = [look, zoom]
+	await _fade(1.0, 0.5)
+	bars = 1.0
+	return was
+
+
+## The view's gone back until you can see all of it. The name comes up, and you're left to look.
+func _city_ends(city: String, was: Array) -> void:
+	name_of = city
+	name_age = 0.0
+	_name_to = 1.0
+	await _pause(5.2)
+	_name_to = 0.0
+	await _fade(1.0, 0.8)
+	_unstage()
+	name_shown = 0.0
+	climbs = false
+	_slides = 0.0
+	slide = 0.0
+	_cam(was[0], was[1])
+	if not skipped:
+		await _fade(0.0, 0.5)
+	_act(false)
+
+
+## One long climb, from the ice at the bottom to the gardens in the sun.
+func _highstair() -> void:
+	var was: Array = await _city_begins()
+	climbs = true
+	_stage("high_low", 15, 262.0, 1.0)
+	_stage("high_low", 13, 356.0, -1.0)
+	_stage("high_low", 7, 640.0, -1.0, -30.0)
+	_stage("high_low", 8, 760.0, -1.0)
+	_stage("high_mid", 10, 300.0, 1.0, 26.0)
+	_stage("high_mid", 16, 520.0, -1.0)
+	_stage("high_mid", 5, 640.0, 1.0)
+	_stage("high_top", 17, 975.0, 1.0)
+	_stage("high_top", 13, 905.0, 1.0)
+	_stage("high_top", 10, 700.0, 1.0, 22.0)
+	_stage("high_top", 8, 560.0, -1.0)
+	_cam(_on_street("high_low", 250.0, -75.0), 1.9)
+	_fade(0.0, 0.8)
+	_cam(_on_street("high_low", 400.0, -85.0), 1.75, 5.0)
+	await _pause(4.6)
+	if not skipped:
+		game._sounds.play("whoosh", 0.3, 0.5)
+	_cam(_on_street("high_mid", 470.0, -120.0), 1.35, 4.4)
+	await _pause(5.4)
+	_cam(_on_street("high_top", 930.0, -105.0), 1.6, 5.0)
+	await _pause(7.2)
+	_cam(_on_street("high_mid", -560.0, -145.0), 0.235, 4.6)
+	await _pause(3.9)
+	await _city_ends("highstair", was)
+
+
+## A town made of ships that came down cold, all of it round one fire, and the lightning that leaves it alone.
+func _cinder() -> void:
+	var was: Array = await _city_begins()
+	_stage("cinder", 10, 408.0, 1.0)
+	_stage("cinder", 5, 438.0, 1.0)
+	_stage("cinder", 7, 540.0, -1.0)
+	_stage("cinder", 8, 640.0, 1.0, 14.0)
+	_stage("cinder", 9, 730.0, -1.0)
+	game._needle_wait = 30.0
+	_cam(_on_street("cinder", 190.0, 55.0), 1.75)
+	_fade(0.0, 0.8)
+	_cam(_on_street("cinder", 640.0, 60.0), 1.75, 5.4)
+	await _pause(4.9)
+	_cam(_on_street("cinder", 476.0, -62.0), 2.2, 3.2)
+	await _pause(6.0)
+	_cam(_on_street("cinder", 480.0, -610.0), 1.05, 3.0)
+	await _pause(2.9)
+	_strike()
+	await _pause(1.7)
+	_cam(_on_street("cinder", 490.0, -150.0), 0.54, 3.6)
+	await _pause(3.3)
+	_strike()
+	await _city_ends("cinder", was)
+
+
+func _strike() -> void:
+	if not skipped:
+		game._needle_struck(World.pier_at("cinder") + Vector2(-22.0, 62.0))
+
+
+## The ropes were cut years ago, and it's been going wherever the wind does ever since.
+func _elsewhere() -> void:
+	var was: Array = await _city_begins()
+	_slides = 26.0
+	_stage("elsewhere", 5, 1010.0, 1.0)
+	_stage("elsewhere", 1, 700.0, 1.0, 24.0)
+	_stage("elsewhere", 16, 1290.0, -1.0)
+	_stage("elsewhere", 7, 1180.0, -1.0, -26.0)
+	_stage("elsewhere", 8, 1420.0, -1.0)
+	_cam(_on_street("elsewhere", 20.0, 40.0), 2.1)
+	_fade(0.0, 0.8)
+	_cam(_on_street("elsewhere", 95.0, 30.0), 1.9, 5.0)
+	await _pause(4.6)
+	await _fade(1.0, 0.4)
+	_cam(_on_street("elsewhere", 780.0, -85.0), 1.7)
+	_fade(0.0, 0.5)
+	_cam(_on_street("elsewhere", 1280.0, -85.0), 1.6, 7.0)
+	await _pause(6.6)
+	_cam(_on_street("elsewhere", 860.0, -400.0), 0.36, 4.6)
+	await _pause(4.0)
+	await _city_ends("elsewhere", was)
+
+
 # --- Every frame ---
 
 func _place_kid(speed: float) -> void:
@@ -714,6 +892,8 @@ func _process(dt: float) -> void:
 	night = move_toward(night, _night_to, dt)
 	card_shown = move_toward(card_shown, 1.0 if card != "" else 0.0, dt * 2.0)
 	name_shown = move_toward(name_shown, _name_to, dt * 0.8)
+	name_age += dt
+	slide += _slides * dt
 	var said: Dictionary = game.hud.dialogue
 	if grand and not said.is_empty():
 		grand_in = minf(1.0, grand_in + dt * 1.8)

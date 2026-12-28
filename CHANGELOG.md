@@ -6,6 +6,10 @@ what was uploaded where.
 
 ## Not released yet
 
+- **An opening.** A new voyage starts with the ferry coming down from orbit to Ember Reach, the shops, and the deal you make with Greta.
+- **Each city has its own scene** the first time you tie up there. Your first hot current and your first wreck get a short one too. Hold back to skip any of them.
+- **P4.RR.0T shows you how things work.** He goes over to whatever's new and tells you which button it is. If you're stuck, press Q (left on the D-pad) and
+  ask him. You can turn his hints off in the settings.
 - **Fixed:** if you opened every crate you'd taken and she was too full to cast off, it looked as if you were stuck for good. Now what you could
   throw over the side comes up by itself when you try to leave.
 - A wreck's crates won't open when there's no room aboard for what's in them.

@@ -7885,6 +7885,51 @@ func _scene_wreck() -> void:
 	say(not game.player.acting and game.docked, "and you can go across")
 
 
+## The first time you tie up at each of the other cities.
+func _scene_city(town: String, pier: String, every: float) -> void:
+	const World := preload("res://world.gd")
+	await _in_the_fire()
+	game.flight.jobs.erase("h_furnace")
+	if town == "elsewhere" and World.pier_at("elsewhere") == Vector2.INF:
+		game._move_elsewhere()
+	game._random_wait = 99999.0
+	await _tie_up(pier)
+	await wait(1.0)
+	await _watch_scene(town, every)
+	var strays: int = 0
+	for key: String in game._piers:
+		strays += int(game._piers[key].staged)
+	say(not game.player.acting and game.docked and strays == 0, "you can go ashore at %s, and everybody's back to their own business" % town)
+
+
+func _demo_highscene() -> void:
+	await _scene_city("highstair", "high_low", 1.5)
+
+
+func _demo_cinderscene() -> void:
+	await _scene_city("cinder", "cinder", 1.5)
+
+
+## The moments the Needle's struck, close together.
+func _demo_needlescene() -> void:
+	await _in_the_fire()
+	await _tie_up("cinder")
+	await wait(1.0)
+	game.scene.play("cinder")
+	var was: float = 0.0
+	while game.scene.on:
+		await get_tree().process_frame
+		var now: float = game._piers["cinder"].rod_flash
+		if now > was and now > 0.9:
+			for i: int in 3:
+				await shot("struck")
+		was = now
+
+
+func _demo_elsescene() -> void:
+	await _scene_city("elsewhere", "elsewhere", 1.5)
+
+
 ## All three, one after another, to record with --write-movie.
 func _demo_scenesfilm() -> void:
 	game.filming = true
@@ -7937,6 +7982,170 @@ func _scenes_check() -> void:
 	say(game.player.visible and not game.player.acting and game.ship.visible and game.mate.visible and is_equal_approx(game.player.modulate.a, 1.0), "and you're on the pier beside your ship")
 	say(game._told.has("talk_greta_deal"), "and Greta's said her piece")
 	game.talks_in_checks = false
+
+
+## What he's showing you now.
+func _hint_is(key: String, limit: float = 6.0) -> bool:
+	var ok: bool = await until(func() -> bool: return game._hint.get("key", "") == key and game.hud.is_talking() and game.hud._shown == game._hint["text"], limit)
+	say(ok, "he shows you \"%s\" (%s)" % [key, game.hud._shown])
+	await shot("hint_" + key)
+	return ok
+
+
+func _through_talk() -> void:
+	for i: int in 12:
+		if game.hud.dialogue.is_empty():
+			return
+		await tap("next")
+		await wait(0.15)
+
+
+## A new player's first flight with P4.RR.0T showing them how, asking him what to do, and the scenes coming when they should.
+func _guide_check() -> void:
+	await _scene_voyage()
+	var f: Flight = game.flight
+	game.guide_in_checks = true
+	game.player.position = game._city.position + Vector2(120.0, -30.0)
+	game.player.reset_physics_interpolation()
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 6.0)
+	say(game._hint.is_empty(), "he keeps quiet while Greta's talking")
+	await _through_talk()
+	await _hint_is("walk")
+	await run_to(40.0, 40.0)
+	await _hint_is("wheel")
+	say(game.mate.show_at.distance_to(Ship.HELM) < 90.0, "and he's at the wheel with his lamp")
+	await take_wheel()
+	await wait(0.5)
+	await _hint_is("cast_off")
+	# Josie says hello as you leave, and he waits for her. That's in the talk check.
+	game._told["talk_josie_hello"] = true
+	await tap("grab")
+	await _hint_is("sink")
+	say(game._told.has("guide_wheel") and game._told.has("guide_cast_off"), "the ones you've done are behind you")
+	await tap("next")
+	await wait(0.3)
+	say(game.hud.is_talking() and game.hud._shown == game.objective(), "ask him and he says what to do (%s)" % game.hud._shown)
+	await shot("asked")
+	game.scenes_in_checks = true
+	f.height = 20.0
+	f.trim_to(20.0)
+	say(await until(func() -> bool: return game.scene.on and game.scene.called == "current", 4.0), "in the storm, the hot current gets its scene")
+	press("back", true)
+	await wait(1.2)
+	press("back", false)
+	await until(func() -> bool: return not game.scene.on, 4.0)
+	await wait(0.3)
+	say(game.at_wheel, "and you've still got the wheel after it")
+	game.scenes_in_checks = false
+	f.x += 60.0
+	await wait(0.2)
+	if f.flow_scoop < 0.05:
+		await _hint_is("steer", 16.0)
+	f.tank = f.tank_holds()
+	await wait(0.2)
+	game.hud.leave_talks(true)
+	await _hint_is("climb", 8.0)
+	await _down_from_wheel()
+	_off_pier("ember")
+	await wait(0.4)
+	game.hud.leave_talks(true)
+	await _hint_is("let_go", 8.0)
+	await put_down()
+	await _hint_is("line", 8.0)
+	say(await take("line"), "threw the line")
+	await until(func() -> bool: return game.docked, 20.0)
+	await wait(1.6)
+	say(game._hint.is_empty(), "nothing to show you once you're home")
+
+	# After that it's only what's new, and when you ask.
+	f.jobs["test_flight"] = Jobs.DONE
+	game.hud.leave_talks(true)
+	game.hud.leave_talks(false)
+	await _away()
+	# He dropped that one when you asked him by yourself, earlier.
+	game._told.erase("guide_ask")
+	await _hint_is("ask")
+	f.air_tank = f.air_holds() * 0.3
+	await _hint_is("air", 14.0)
+	f.scoop_to = 1
+	f.air_tank = f.air_holds()
+	await _hint_is("heat", 14.0)
+	f.scoop_to = 0
+	await wait(0.5)
+	f.parts[0] = Flight.State.BROKEN
+	await wait(0.2)
+	await tap("next")
+	await wait(0.3)
+	say(game.hud._shown.begins_with("Something's broken"), "ask him with something broken and he says that first (%s)" % game.hud._shown)
+	f.parts[0] = Flight.State.FINE
+	f.tank = 0.0
+	# "Not enough heat to get home" is danger, so that comes first.
+	await wait(0.5)
+	await until(func() -> bool: return not game.hud.is_talking(), 12.0)
+	await tap("next")
+	await wait(0.3)
+	say(game.hud._shown.begins_with("We're out of heat"), "or that you've no heat (%s)" % game.hud._shown)
+
+	# Turned off, he shows you nothing, but still answers.
+	game.hud._change_setting("hints", 1)
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds() * 0.3
+	game._told.erase("guide_air")
+	await wait(2.0)
+	say(game._hint.is_empty(), "with hints off he doesn't show you anything")
+	game.hud._message_left = 0.0
+	await tap("next")
+	await wait(0.3)
+	say(game.hud.is_talking(), "but he'll still answer")
+	game.hud._change_setting("hints", 1)
+
+	# An old voyage isn't shown what it's already done.
+	game._told.clear()
+	f.jobs["h_furnace"] = Jobs.DONE
+	game._guided_already()
+	say(game._told.has("scene_highstair") and game._told.has("scene_current") and not game._told.has("scene_cinder"), "an old voyage only gets the scenes it hasn't been to")
+	game.guide_in_checks = false
+	game.talks_in_checks = false
+
+
+## The first time she ties up at each city plays its scene, and the second time doesn't.
+func _firstdock_check() -> void:
+	await _in_the_fire()
+	game._told["scene_current"] = true   # That one's in the check "guide".
+	game.scenes_in_checks = true
+	game._random_wait = 99999.0
+	if preload("res://world.gd").pier_at("elsewhere") == Vector2.INF:
+		game._move_elsewhere()
+	for row: Array in [["high_low", "highstair"], ["cinder", "cinder"], ["elsewhere", "elsewhere"]]:
+		game._told.erase("scene_" + row[1])
+		await put_down()
+		await _tie_up(row[0])
+		say(game.scene.on and game.scene.called == row[1], "%s has its scene the first time" % row[1])
+		await wait(1.5)
+		press("back", true)
+		await wait(1.2)
+		press("back", false)
+		await until(func() -> bool: return not game.scene.on, 4.0)
+		await wait(0.3)
+		say(not game.scene.on and not game.player.acting and game.docked, "you can skip it, and you're tied up there")
+		await _cast_off()
+		await wait(0.5)
+	await _tie_up("cinder")
+	await wait(0.5)
+	say(not game.scene.on, "and it doesn't come up again")
+	# A whole new game, from the title's own path but without touching any save.
+	await _cast_off()
+	game.start_design = 0
+	game.new_voyage()
+	game._play_once("opening")
+	await wait(1.0)
+	say(game.scene.on and game.scene.called == "opening", "a new voyage starts with the opening")
+	press("back", true)
+	await wait(1.2)
+	press("back", false)
+	await wait(0.6)
+	say(not game.scene.on and game.player.visible, "which you can skip")
+	game.scenes_in_checks = false
 
 
 ## Every crate opened, so there's nothing left to carry back, and she's too full to go (Steve, 2026-12-26). There's always a way off.
@@ -12481,3 +12690,7 @@ func _demo_gloom() -> void:
 	await wait(1.0)
 	await shot("bow")
 	game.zoom_fixed = 0.0
+
+
+func _demo_guide() -> void:
+	await _guide_check()
