@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.16, 2026-12-28: Coming down to Ember Reach
 
 - **An opening.** A new voyage starts with the ferry coming down from orbit to Ember Reach, the shops, and the deal you make with Greta.
 - **Each city has its own scene** the first time you tie up there. Your first hot current and your first wreck get a short one too. Hold back to skip any of them.
