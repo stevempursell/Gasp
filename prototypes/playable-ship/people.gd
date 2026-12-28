@@ -52,6 +52,15 @@ const PEOPLE: Dictionary[String, Dictionary] = {
 ## come over the radio and go by themselves: "now" is no use later, and "later" can go straight in the logbook if
 ## somebody's only just been talking. {debt} is what you owe, filled in when it's said.
 const TALKS: Dictionary[String, Dictionary] = {
+	# In the opening (cutscene.gd). The last line is Steve's own. What she nearly says about his face comes out in "greta_horizon".
+	"greta_deal": {"who": "greta", "when": "city", "lines": [
+		"You're the one who came in on the big ferry, aren't you? You've been up and down this street for days.",
+		"Marlow says you've asked behind every door for something to fly. You never asked me.",
+		"Well, that's her. I built her myself and I've been waiting for somebody daft enough to want her.",
+		"I know you can't pay for her. Go out and find some work, and bring me the {debt} a bit at a time.",
+		"Have we met? You've a look of somebody. No, never mind.",
+		"But before I let you just run off with my property, you've gotta show me you know how the cloud sea works!",
+	]},
 	"greta_hello": {"who": "greta", "when": "city", "lines": [
 		"There she is. Yours to fly today and yours for good once you've paid me the {debt}.",
 		"I haven't put much in her tank. I want to see you fill it yourself before you go anywhere far.",

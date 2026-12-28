@@ -90,6 +90,15 @@ var _squash: float = 0.0
 var _scarf: PackedVector2Array = PackedVector2Array()
 
 
+## In a scene (cutscene.gd), which says where you are and how fast you're walking.
+var acting: bool = false
+var act_speed: float = 0.0
+
+
+func _run_speed() -> float:
+	return act_speed if acting else linear_velocity.x - _floor_v.x
+
+
 func setup(feet_at: Vector2) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	position = feet_at - Vector2(0, HALF)
@@ -135,6 +144,10 @@ func distance_to(c: Crate) -> float:
 func step(dt: float) -> void:
 	_was_at = _now_at
 	_now_at = position
+	if acting:
+		grounded = true
+		overboard = false
+		return
 	_jump_wait = maxf(0.0, _jump_wait - dt)
 	_bonk = maxf(0.0, _bonk - dt)
 	well_fed = maxf(0.0, well_fed - dt)
@@ -523,13 +536,13 @@ func line_anchor() -> Vector2:
 func _process(dt: float) -> void:
 	_art_t += dt
 	var g: Vector2 = shown_position()
-	var run: float = linear_velocity.x - _floor_v.x
+	var run: float = _run_speed()
 	var climbing: bool = ladder >= 0
 	if climbing:
 		_phase += absf(linear_velocity.y) * dt * 0.05
 	elif grounded:
 		var old: float = _phase
-		_phase += absf(run) * dt * 0.052
+		_phase += absf(run) * dt * (0.085 if acting else 0.052)
 		if absf(run) > 40.0 and int(old / PI) != int(_phase / PI):
 			stepped.emit()
 	_squash = lerpf(_squash, 0.0, 1.0 - exp(-12.0 * dt))
@@ -583,8 +596,8 @@ func _draw() -> void:
 	var flailing: bool = _bonk > 0.0 or overboard or hauling
 	var flip: Transform2D = Transform2D(0.0, Vector2((1.0 + _squash * 0.5) * facing, 1.0 - _squash * 0.5), 0.0, Vector2.ZERO)
 	var base: Transform2D = Transform2D(_tilt, Vector2(0, HALF)) * flip
-	var run: float = (linear_velocity.x - _floor_v.x) * facing
-	var stride: float = clampf(absf(run) / 260.0, 0.0, 1.0) if grounded else 0.0
+	var run: float = _run_speed() * facing
+	var stride: float = clampf(absf(run) / (120.0 if acting else 260.0), 0.0, 1.0) if grounded else 0.0
 	var working: bool = held != null or fixing
 	var climbing: bool = ladder >= 0
 	var breath: float = sin(_art_t * 2.2) * 0.6 * (1.0 - stride)

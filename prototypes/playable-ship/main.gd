@@ -224,6 +224,11 @@ func _ready() -> void:
 	mate = Mate.new()
 	mate.sounds = _sounds
 	add_child(mate)
+	scene = Cutscene.new()
+	scene.game = self
+	add_child(scene)
+	hud.scene = scene
+	music.is_title = func() -> bool: return hud.is_title() or scene.on and scene.tune == "title"
 	hud.spoke.connect(mate.speak)
 	hud.refused.connect(func() -> void: _sounds.play("knock", 0.22, 1.7))
 	for arg: String in OS.get_cmdline_user_args():
@@ -837,7 +842,7 @@ func _speaks_of(trip: String, before: String, after: String) -> bool:
 func _greta_speaks() -> void:
 	if Jobs.first_flight(flight):
 		if Jobs.state(flight, "test_flight") == Jobs.NEW:
-			start_talk("greta_hello")
+			start_talk("greta_hello", [0] if _told.has("talk_greta_deal") else [])
 			_take_test_flight()
 		elif Jobs.missing(flight, "test_flight") == "":
 			# She pays you herself, out on the pier.
@@ -1187,9 +1192,11 @@ func _physics_process(dt: float) -> void:
 	_lean_was = flight.lean
 	_hook_was = winch.hook()
 	_trolley_was = winch.at
-	_use_things(dt)
+	if not scene.on:
+		_use_things(dt)
 	_weigh_cargo()
-	flight.step(dt)
+	if not scene.holds:
+		flight.step(dt)
 	_step_dock(dt)
 	var down: Vector2 = Vector2.DOWN.rotated(-flight.lean)
 	_set_gravity(down)
@@ -1553,6 +1560,9 @@ func _process(dt: float) -> void:
 
 const Mate := preload("res://mate.gd")
 var mate: Mate
+## The short scenes. Nothing in the game starts one yet: Steve's looking at them on their own first (2026-12-27).
+const Cutscene := preload("res://cutscene.gd")
+var scene: Cutscene
 ## The warnings he's given, until each can be given again, and how long before he can warn you of lightning again.
 var _piped: Dictionary[String, bool] = {}
 var _static_wait: float = 0.0
@@ -1570,8 +1580,9 @@ func _update_mate(dt: float) -> void:
 	mate.talking = hud.is_talking()
 	hud.mate_at = _screen(mate.position)
 	_static_wait = maxf(0.0, _static_wait - dt)
-	_step_talks(dt)
-	_step_wind()
+	if not scene.on:
+		_step_talks(dt)
+		_step_wind()
 	# Filling the oxygen tank again means he can warn you the next time it runs low.
 	if flight.air_tank > flight.air_holds() * 0.5:
 		_piped.erase("oxygen")
@@ -1661,6 +1672,14 @@ func _update_held() -> void:
 
 ## At the wheel, you see a lot more sky, and more of it ahead of you. Walking around, the ship's closer.
 func _move_camera(dt: float, shown: float, storm: float) -> void:
+	if scene.on:
+		_zoom = scene.zoom
+		_look = scene.look
+		_camera.zoom = Vector2(_zoom, _zoom)
+		_camera.position = _look.rotated(-shown)
+		_camera.rotation = -shown
+		_camera.force_update_scroll()
+		return
 	if at_wheel:
 		var push: float = Input.get_axis("zoom_out", "zoom_in")
 		if push != 0.0:

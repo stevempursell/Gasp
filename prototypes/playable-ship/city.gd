@@ -782,6 +782,19 @@ func _draw_people() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## One step of somebody's walk, drawn on something else, for the scenes. "at" is where their feet are.
+func draw_walker(onto: Node2D, who: int, at: Vector2, face: float, along: float) -> void:
+	if who >= _walks.size() or _walks[who] == null:
+		return
+	var strip: Texture2D = _walks[who]
+	var beat: float = absf(along) / 11.0
+	var cell: float = float(strip.get_width()) / 4.0
+	var tall: float = float(_people[who].get_height()) * 0.178
+	onto.draw_set_transform(at + Vector2(0.0, -absf(sin(beat * PI)) * 0.8), 0.0, Vector2(face, 1.0))
+	onto.draw_texture_rect_region(strip, Rect2(-cell * 0.089, -tall, cell * 0.178, tall), Rect2(cell * float(int(beat) % 4), 0.0, cell, float(strip.get_height())))
+	onto.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 ## The line you hauled in on. Once she's in, her bow gate folds down onto the pier.
 func _draw_gangway() -> void:
 	var a: Vector2 = Vector2(Ship.DECK_RIGHT + 20.0 - position.x, -position.y)

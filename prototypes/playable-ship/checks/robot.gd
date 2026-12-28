@@ -7812,6 +7812,120 @@ func _demo_holdspace() -> void:
 	game.start_mark = 3
 
 
+# --- The short scenes (cutscene.gd), each on its own ---
+
+func _scene_voyage() -> void:
+	game.city_in_checks = true
+	game.air_in_checks = true
+	game.voyage_in_checks = true
+	game.boarding_in_checks = true
+	game.talks_in_checks = true
+	game.open_sky = true
+	game.start_design = 0
+	game.start_mark = Marks.BUILT
+	game._rng.seed = 5
+	game.new_voyage()
+	game._random_wait = 99999.0
+
+
+## Plays one through, taking a picture every so often, and says how long it was.
+func _watch_scene(scene: String, every: float) -> float:
+	game.scene.auto = true
+	clip(scene)
+	game.scene.play(scene)
+	var t: float = 0.0
+	var next: float = every
+	while game.scene.on and t < 150.0:
+		await wait(0.1)
+		t += 0.1
+		if t >= next:
+			next += every
+			await shot("%s%03d" % [scene, int(t)])
+	say(not game.scene.on, "%s played to the end (%.0fs)" % [scene, t])
+	return t
+
+
+func _scene_opening() -> void:
+	await _scene_voyage()
+	await _watch_scene("opening", 3.0)
+	say(game.player.visible and not game.player.acting and game.ship.visible and not game.hud.scene.on, "you can walk about afterwards")
+	await wait(0.8)
+	say(String(game.hud.dialogue.get("key", "")) == "greta_hello" and String(game.hud.dialogue["lines"][0]).begins_with("I haven't"), "and Greta carries straight on")
+
+
+func _scene_current() -> void:
+	await _scene_voyage()
+	var f: Flight = game.flight
+	await _away()
+	f.tank = 30.0
+	f.height = 20.0
+	f.trim_to(20.0)
+	await wait(2.0)
+	var x: float = f.x
+	await _watch_scene("current", 1.5)
+	say(absf(f.x - x) < 6.0, "she hung where she was (%.1f)" % absf(f.x - x))
+
+
+func _scene_wreck() -> void:
+	const World := preload("res://world.gd")
+	await _scene_voyage()
+	var f: Flight = game.flight
+	await _away()
+	var id: int = World.add_random_place({"name": "the Test", "at": Vector2(-140.0, 74.0), "salvage": [["parcel", -150.0], ["junk", -50.0], ["junk", 60.0]], "found": "", "log": "", "life": 9999.0})
+	game._aim(id)
+	f.x = -172.0
+	f.height = 74.0
+	f.trim_to(74.0)
+	game.talks_in_checks = false
+	await wait(1.0)
+	await _down_from_wheel()
+	say(await _dock_wreck(), "tied up to a wreck")
+	await wait(1.0)
+	await _watch_scene("wreck", 1.5)
+	say(not game.player.acting and game.docked, "and you can go across")
+
+
+## All three, one after another, to record with --write-movie.
+func _demo_scenesfilm() -> void:
+	game.filming = true
+	await _scene_opening()
+	clip("opening done")
+	await _scene_current()
+	clip("current done")
+	await _scene_wreck()
+
+
+func _demo_opening() -> void:
+	await _scene_opening()
+
+
+func _demo_current() -> void:
+	await _scene_current()
+
+
+func _demo_wreckscene() -> void:
+	await _scene_wreck()
+
+
+## All three play through, and holding the back button skips the long one and leaves everything where it should be.
+func _scenes_check() -> void:
+	await _scene_opening()
+	await _scene_current()
+	await _scene_wreck()
+	await _scene_voyage()
+	game.scene.auto = false
+	game.scene.play("opening")
+	await wait(3.0)
+	press("back", true)
+	await wait(1.2)
+	press("back", false)
+	await wait(0.6)
+	say(not game.scene.on, "holding back skips it")
+	say(game.player.visible and not game.player.acting and game.ship.visible and game.mate.visible and is_equal_approx(game.player.modulate.a, 1.0), "and you're on the pier beside your ship")
+	say(game._told.has("talk_greta_deal"), "and Greta's said her piece")
+	game.talks_in_checks = false
+
+
 ## Every crate opened, so there's nothing left to carry back, and she's too full to go (Steve, 2026-12-26). There's always a way off.
 func _overfull_check() -> void:
 	const World := preload("res://world.gd")

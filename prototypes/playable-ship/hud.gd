@@ -509,6 +509,9 @@ func end_talk() -> void:
 ## Nobody talks over a warning, a menu or a new ship's name, and the radio doesn't reach you on a wreck. The box steps
 ## aside and comes back afterwards with its whole time to run.
 func talk_held() -> bool:
+	if scene != null and scene.on and not dialogue.is_empty() and dialogue["key"] != "greta_deal":
+		# Whoever was on the radio waits until the scene's over.
+		return true
 	return is_talking() or has_alert() or panel.is_open() or _christen_age < CHRISTEN_TIME or not dialogue.is_empty() and dialogue["radio"] and away
 
 
@@ -856,6 +859,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _title.visible:
+		return
+	if scene != null and scene.on:
+		if (event.is_action_pressed("next") or event.is_action_pressed("jump") or event.is_action_pressed("grab")) and not event.is_echo() and not dialogue.is_empty():
+			next_box()
+		get_viewport().set_input_as_handled()
 		return
 	if _who.visible:
 		if event.is_action_pressed("logbook"):
@@ -1403,12 +1411,44 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+## The short scenes (cutscene.gd). While one's on, there's nothing up here but its bars, its fades and what people say.
+var scene: Node2D = null
+
+
+func _draw_scene() -> void:
+	if scene.night > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.16, 0.5 * scene.night))
+	if scene.black > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.03, scene.black))
+	_draw_bars()
+	if scene.card_shown > 0.0 and scene.card != "":
+		_centered(scene.card, size * 0.5, 34, Color(Color("e8cf9a"), scene.card_shown))
+	_draw_dialogue()
+	if scene.hint > 0.0:
+		var words: String = "Hold to skip"
+		var wide: float = _icon_width("back") + 8.0 + _text_width(words, 15)
+		var at: Vector2 = Vector2(size.x - 24.0 - wide, 24.0)
+		_draw_icon("back", at)
+		var from: Vector2 = at + Vector2(_icon_width("back") + 8.0, 5.0)
+		draw_string(_font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.85 * minf(1.0, scene.hint)))
+		draw_rect(Rect2(from + Vector2(0, 6.0), Vector2(_text_width(words, 15) * minf(1.0, scene.skipping), 2.0)), Color("e8cf9a"))
+
+
+func _draw_bars() -> void:
+	var tall: float = size.y * 0.075 * scene.bars
+	draw_rect(Rect2(0, 0, size.x, tall), Color(0.02, 0.015, 0.03))
+	draw_rect(Rect2(0, size.y - tall, size.x, tall), Color(0.02, 0.015, 0.03))
+
+
 func _draw() -> void:
 	boxes.clear()
 	texts.clear()
 	box_of_text.clear()
 	pause_rect = Rect2()
 	if _title.visible:
+		return
+	if scene != null and scene.on:
+		_draw_scene()
 		return
 	if blackout > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, clampf(blackout / 1.2, 0.0, 1.0)))
