@@ -226,6 +226,7 @@ func _ready() -> void:
 	add_child(mate)
 	scene = Cutscene.new()
 	scene.game = self
+	scene.behind = behind
 	add_child(scene)
 	hud.scene = scene
 	music.is_title = func() -> bool: return hud.is_title() or scene.on and scene.tune == "title"
@@ -1499,7 +1500,7 @@ func _process(dt: float) -> void:
 	var part: float = Engine.get_physics_interpolation_fraction()
 	var lean_now: float = lerpf(_lean_was, flight.lean, part)
 	var shown: float = 0.0 if steady else lean_now
-	var storm: float = minf(1.0, flight.in_storm() * 1.8)
+	var storm: float = minf(1.0, (scene.in_storm() if scene.aloft else flight.in_storm()) * 1.8)
 	ship.lean = lean_now
 	ship.at_wheel = at_wheel
 	ship.hook_at = _hook_was.lerp(winch.hook(), part)
@@ -1535,7 +1536,12 @@ func _process(dt: float) -> void:
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
 	_sky.moons_near = Jobs.moons_near(flight) if open_sky else 0.0
-	_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
+	if scene.aloft:
+		# Up with the ferry, a long way from your own ship.
+		_sky.show_at(dt, scene.fly_x, scene.fly_h, Vector2.ZERO, scene.sky_zoom(), shown, lean_now, flash, steady)
+		scene.match_sky(_sky)
+	else:
+		_sky.show_at(dt, flight.x, flight.height, _look, _zoom, shown, lean_now, flash, steady)
 	var holder: Node2D = _front.get_parent()
 	holder.position = get_viewport_rect().size * 0.5
 	holder.rotation = shown - lean_now
@@ -1547,10 +1553,14 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("storm", storm * (1.0 - 0.85 * under))
 	mat.set_shader_parameter("cover", _cover)
 	mat.set_shader_parameter("flash", flash)
+	if scene.aloft:
+		holder.scale = Vector2.ONE * sqrt(scene.sky_zoom() / T.ZOOM_HOME)
+		mat.set_shader_parameter("drift", Vector2(_drift + scene.fly_x * T.UNIT * 0.7, 0))
+		mat.set_shader_parameter("lift", (scene.fly_h - T.START_HEIGHT) * 8.0)
 	mat.set_shader_parameter("tint", Vector3(_sky.tint.r, _sky.tint.g, _sky.tint.b))
 	mat.set_shader_parameter("tint_deep", _sky.tint_deep * (1.0 - under))
 	mat.set_shader_parameter("tint_glow", _sky.tint_glow)
-	holder.modulate = Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under)
+	holder.modulate = Color(Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under), 1.0 - scene.space if scene.aloft else 1.0)
 	_update_hud()
 	_update_prompts()
 	_update_mate(dt)
@@ -2501,7 +2511,7 @@ func _step_city(dt: float) -> void:
 		return
 	hands.city_close = false
 	# Tied up or hauling in, she's right beside it. Out of reach it was hidden, so it has to be shown again here.
-	_city.visible = true
+	_city.visible = not scene.aloft
 	if not docked:
 		_city.position = _city.position.move_toward(_city_dock(), (HOIST if _hoisting else HAUL_IN * 2.0) * dt)
 		if _city.position.distance_to(_city_dock()) < 0.5:

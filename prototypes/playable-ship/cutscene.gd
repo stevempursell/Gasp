@@ -15,6 +15,19 @@ const LINER_TOUCH := Vector2(1790.0, 505.0)
 const PLANK_TOP := Vector2(-140.0, -76.0)
 const PLANK_FOOT := Vector2(112.0, 0.0)
 const STROLL := 82.0
+## How far below the pier's end she is when she's in the middle of the screen, out on her own.
+const LINER_MIDDLE := Vector2(-1134.0, -207.0)
+const CLOUDS := preload("res://sky/clouds.gdshader")
+const ORBIT := preload("res://sky/orbit.gdshader")
+const T := preload("res://tuning.gd")
+## The tops of the clouds she goes down through, close to you: how high each lies, which painting it is, how big, and how fast it goes by.
+const DECKS: Array[Dictionary] = [
+	{"at": 78.0, "art": "banks", "size": Vector2(4200, 1150), "speed": 1.5, "start": 300.0},
+	{"at": 52.0, "art": "banks", "size": Vector2(5200, 1050), "speed": 1.9, "start": 1500.0},
+	{"at": 26.0, "art": "banks", "size": Vector2(4600, 1000), "speed": 2.3, "start": 2600.0},
+	{"at": 9.0, "art": "towers", "size": Vector2(5200, 1900), "speed": 1.6, "start": 900.0},
+]
+const DECK_RISE := 34.0          # Pixels a cloud top goes up the screen for every unit she sinks.
 const SKIP_HOLD := 0.7
 
 signal over(scene: String)
@@ -39,6 +52,21 @@ var skipped: bool = false
 ## Which music it wants: "title" for the grand one, or "" for whatever's playing.
 var tune: String = ""
 
+## Out on her own, far from Ember Reach: where she is in the sky, how much of what's behind her is space, and Hesper's place in it.
+var aloft: bool = false
+var fly_x: float = 0.0
+var fly_h: float = 92.0
+var space: float = 0.0
+var planet: Vector2 = Vector2.ZERO
+var planet_size: float = 1100.0
+var name_shown: float = 0.0
+var behind: CanvasLayer
+var _name_to: float = 0.0
+var _orbit: ColorRect
+var _orbit_moons: Node2D
+var _near: CanvasLayer
+var _decks: Array[ColorRect] = []
+var _near_show: float = 1.0
 var _cam_from: Array = []
 var _cam_to: Array = []
 var _cam_t: float = 1.0
@@ -60,11 +88,103 @@ var _t: float = 0.0
 func _ready() -> void:
 	z_index = 5
 	_liner = Node2D.new()
+	_liner.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_liner.z_as_relative = false
 	_liner.z_index = 1
 	_liner.visible = false
 	_liner.draw.connect(_draw_liner)
 	add_child(_liner)
+	_orbit = ColorRect.new()
+	_orbit.size = Vector2(5200, 5200)
+	_orbit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_orbit.material = ShaderMaterial.new()
+	(_orbit.material as ShaderMaterial).shader = ORBIT
+	_orbit.visible = false
+	behind.add_child(_orbit)
+	_orbit_moons = Node2D.new()
+	_orbit_moons.visible = false
+	behind.add_child(_orbit_moons)
+	for row: Array in [["moon-solid", 0.2], ["moon-seeker", 0.13]]:
+		var moon: Sprite2D = Sprite2D.new()
+		moon.texture = load("res://pictures/sky/%s.png" % row[0])
+		moon.scale = Vector2.ONE * float(row[1])
+		_orbit_moons.add_child(moon)
+	_near = CanvasLayer.new()
+	_near.layer = 2
+	_near.visible = false
+	add_child(_near)
+	for d: Dictionary in DECKS:
+		var rect: ColorRect = ColorRect.new()
+		rect.size = Vector2(5200, (d["size"] as Vector2).y)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = CLOUDS
+		mat.set_shader_parameter("size", d["size"])
+		mat.set_shader_parameter("warm_to", 2500.0)
+		mat.set_shader_parameter("mixed", 900.0)
+		mat.set_shader_parameter("fades_at", 0.8)
+		rect.material = mat
+		_near.add_child(rect)
+		_decks.append(rect)
+
+
+# --- Out on her own, far from the city ---
+
+func in_storm() -> float:
+	return clampf((T.STORM_TOP - fly_h) / T.STORM_DEPTH, 0.0, 1.0)
+
+
+## The sky's only painted so wide, so it stops shrinking before its edges would show.
+func sky_zoom() -> float:
+	return maxf(zoom, 0.36)
+
+
+## The close clouds take the colours the rest of the sky has just been given.
+func match_sky(sky: Node2D) -> void:
+	var middle: Vector2 = get_viewport_rect().size * 0.5
+	var k: float = middle.y / 400.0
+	var shown: Dictionary[String, ShaderMaterial] = {}
+	for l: Variant in sky.layers:
+		if l.rect != null and l.info["name"] in ["towers", "banks"]:
+			shown[l.info["art"]] = l.mat
+	for i: int in DECKS.size():
+		var d: Dictionary = DECKS[i]
+		var from: ShaderMaterial = shown[d["art"]]
+		var mat: ShaderMaterial = _decks[i].material
+		for key: String in ["art", "cool", "warm", "haze", "flash", "daylight"]:
+			mat.set_shader_parameter(key, from.get_shader_parameter(key))
+		var y: float = (fly_h - float(d["at"])) * DECK_RISE
+		var tall: float = _decks[i].size.y
+		_decks[i].scale = Vector2(k, k)
+		_decks[i].position = middle + Vector2(-2600.0, y - tall * 0.25) * k
+		_decks[i].visible = sky.ready_to_show and _near_show > 0.01 and absf(y) < tall + 500.0
+		mat.set_shader_parameter("scroll", float(d["start"]) + fly_x * T.UNIT * float(d["speed"]) * 0.4)
+		mat.set_shader_parameter("show", _near_show)
+	var o: ShaderMaterial = _orbit.material
+	_orbit.visible = space > 0.004
+	_orbit.position = middle - Vector2(2600, 2600)
+	o.set_shader_parameter("streaks", sky._backdrop.mat.get_shader_parameter("streaks"))
+	o.set_shader_parameter("show", space)
+	o.set_shader_parameter("scroll", Vector2(fly_x * 0.9, 0.0))
+	o.set_shader_parameter("planet", planet * k)
+	o.set_shader_parameter("radius", planet_size * k)
+	o.set_shader_parameter("turned", _t * 0.012)
+	o.set_shader_parameter("t", _t)
+	_orbit_moons.visible = space > 0.004
+	_orbit_moons.modulate.a = space
+	_orbit_moons.position = middle
+	_orbit_moons.scale = Vector2(k, k)
+
+
+func _set_aloft(yes: bool) -> void:
+	aloft = yes
+	_near.visible = yes
+	_orbit.visible = yes and space > 0.0
+	_orbit_moons.visible = _orbit.visible
+	game._view.visible = not yes
+	game._city.visible = not yes
+	if yes:
+		_liner_at = -_pier(0.0) - LINER_MIDDLE
 
 
 ## Plays one, and says when it's over. The game has to be somewhere that suits it.
@@ -93,8 +213,11 @@ func play(scene: String) -> void:
 			await _current()
 		"wreck":
 			await _wreck()
+	_set_aloft(false)
 	on = false
 	holds = false
+	name_shown = 0.0
+	_name_to = 0.0
 	tune = ""
 	card = ""
 	black = 0.0
@@ -216,23 +339,24 @@ func _opening() -> void:
 	city.greta_waits = false
 	_liner.visible = true
 	_plank = 0.0
-	_liner_at = Vector2(-3300.0, -420.0)
 	_put_kid(-600.0, 1.0)
-	_cam(_pier(-2500.0, -520.0), 0.34)
-	await _pause(0.6)
+	await _voyage()
+	_liner_at = Vector2(-3300.0, -420.0)
+	_cam(_pier(-1500.0, -470.0), 0.34)
+	await _pause(0.4)
 	# She comes in out of the west with all her lamps lit.
-	_fade(0.0, 2.4)
-	_cam(_pier(-250.0, -330.0), 0.42, 13.0)
+	_fade(0.0, 1.4)
+	_cam(_pier(-250.0, -330.0), 0.42, 10.0)
 	game._sounds.play("bell", 0.7, 0.55)
 	var t: float = 0.0
 	var rung: bool = false
-	while t < 14.0 and not skipped:
+	while t < 11.0 and not skipped:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
-		var k: float = clampf(t / 14.0, 0.0, 1.0)
+		var k: float = clampf(t / 11.0, 0.0, 1.0)
 		var e: float = 1.0 - pow(1.0 - k, 3.0)
 		_liner_at = Vector2(lerpf(-3300.0, 0.0, e), lerpf(-420.0, 0.0, smoothstep(0.0, 0.92, k)))
-		if t > 9.0 and not rung:
+		if t > 7.0 and not rung:
 			rung = true
 			game._sounds.play("bell", 0.7, 0.55)
 	_liner_at = Vector2.ZERO
@@ -322,6 +446,85 @@ func _opening() -> void:
 			_face_greta(1.0)
 			_cam(_pier(200.0, -88.0), 2.0, 1.6)})
 	_done_opening()
+
+
+## The way down, before any of that. She leaves orbit, sinks through the high clouds and the blue ones into a storm, and then you
+## see how small she is beside the whole of Hesper.
+func _voyage() -> void:
+	fly_x = 0.0
+	fly_h = 118.0
+	space = 1.0
+	_near_show = 1.0
+	planet = Vector2(-240.0, 1290.0)
+	planet_size = 1130.0
+	# The moons are where the sky has them, so they stay put as it comes up round her.
+	var half: Vector2 = get_viewport_rect().size * 400.0 / get_viewport_rect().size.y
+	(_orbit_moons.get_child(0) as Node2D).position = Vector2(-half.x * 0.42, -203.0)
+	(_orbit_moons.get_child(1) as Node2D).position = Vector2(half.x * 0.20, -115.0)
+	_set_aloft(true)
+	# Close in on her bow, among the stars, and then back until you can see all of her.
+	_cam(Vector2(1120.0, -60.0), 0.95)
+	await _pause(0.5)
+	_fade(0.0, 2.6)
+	_cam(Vector2(-60.0, -70.0), 0.40, 8.5)
+	await _fly(8.5, 118.0, 116.0, 5.0)
+	# Down out of the dark, and into the sky.
+	_cam(Vector2(60.0, -40.0), 0.46, 6.0)
+	await _fly(5.0, 116.0, 84.0, 24.0, func(k: float) -> void:
+		space = 1.0 - smoothstep(0.1, 0.75, k)
+		planet = Vector2(-240.0, 1290.0 + 500.0 * k * k))
+	space = 0.0
+	await _fly(4.5, 84.0, 62.0, 34.0)
+	_cam(Vector2(-120.0, 10.0), 0.38, 6.0)
+	await _fly(5.0, 62.0, 37.0, 38.0)
+	if not skipped:
+		game._sounds.play("thunder", 0.5, 0.8)
+	_cam(Vector2(40.0, -60.0), 0.50, 6.0)
+	await _fly(2.6, 37.0, 14.0, 36.0)
+	if not skipped:
+		game._flash = 1.0
+		game._sounds.play("thunder", 0.8, 0.7)
+	await _fly(3.4, 14.0, 6.0, 32.0)
+	# And back, and back, until there's all of Hesper and she's a speck going by underneath.
+	var from: float = zoom
+	var at: Vector2 = -look * zoom
+	(_orbit_moons.get_child(0) as Node2D).position = Vector2(430.0, -215.0)
+	(_orbit_moons.get_child(1) as Node2D).position = Vector2(-450.0, -120.0)
+	_cam_t = 1.0
+	await _fly(7.0, 6.0, 46.0, 14.0, func(k: float) -> void:
+		var e: float = smoothstep(0.0, 1.0, k)
+		_near_show = 1.0 - smoothstep(0.15, 0.5, k)
+		space = smoothstep(0.30, 0.62, k)
+		planet_size = lerpf(2600.0, 255.0, 1.0 - pow(1.0 - e, 2.2))
+		planet = Vector2(0.0, lerpf(1500.0, -30.0, 1.0 - pow(1.0 - e, 2.2)))
+		_far_off(from * pow(0.036 / from, e), at.lerp(Vector2(-150.0, 290.0), e)))
+	_name_to = 1.0
+	await _fly(6.5, 46.0, 46.0, 5.0, func(k: float) -> void:
+		_far_off(0.036, Vector2(-150.0 + 380.0 * k, 290.0)))
+	_name_to = 0.0
+	await _fade(1.0, 1.0)
+	name_shown = 0.0
+	space = 0.0
+	_set_aloft(false)
+
+
+## Sets the view so that she's at a place on the screen, measured from its middle.
+func _far_off(z: float, at: Vector2) -> void:
+	zoom = z
+	look = -at * (get_viewport_rect().size.y / 800.0) / z
+
+
+## She flies on for a bit, from one height to another. "also" gets how far through it is.
+func _fly(secs: float, from: float, to: float, speed: float, also: Callable = Callable()) -> void:
+	var t: float = 0.0
+	while t < secs and not skipped:
+		await get_tree().process_frame
+		var dt: float = get_process_delta_time()
+		t += dt
+		fly_x += speed * dt
+		fly_h = lerpf(from, to, clampf(t / secs, 0.0, 1.0))
+		if also.is_valid():
+			also.call(clampf(t / secs, 0.0, 1.0))
 
 
 ## However it ended, this is how things stand afterwards.
@@ -434,6 +637,7 @@ func _process(dt: float) -> void:
 	black = move_toward(black, _black_to, dt * _black_rate)
 	night = move_toward(night, _night_to, dt)
 	card_shown = move_toward(card_shown, 1.0 if card != "" else 0.0, dt * 2.0)
+	name_shown = move_toward(name_shown, _name_to, dt * 0.8)
 	hint = maxf(0.0, hint - dt)
 	if Input.is_action_pressed("ui_cancel"):
 		hint = 2.0
@@ -442,7 +646,7 @@ func _process(dt: float) -> void:
 			skipped = true
 	else:
 		skipping = 0.0
-	_liner.position = _pier(0.0) + _liner_at + Vector2(0.0, sin(_t * 0.8) * 5.0 * clampf(-_liner_at.x / 300.0, 0.0, 1.0))
+	_liner.position = _pier(0.0) + _liner_at + Vector2(0.0, sin(_t * 0.8) * 5.0 * (3.0 if aloft else clampf(-_liner_at.x / 300.0, 0.0, 1.0)))
 	_liner.queue_redraw()
 	queue_redraw()
 

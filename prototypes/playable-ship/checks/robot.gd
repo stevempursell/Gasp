@@ -7835,7 +7835,7 @@ func _watch_scene(scene: String, every: float) -> float:
 	game.scene.play(scene)
 	var t: float = 0.0
 	var next: float = every
-	while game.scene.on and t < 150.0:
+	while game.scene.on and t < 220.0:
 		await wait(0.1)
 		t += 0.1
 		if t >= next:
@@ -7847,7 +7847,7 @@ func _watch_scene(scene: String, every: float) -> float:
 
 func _scene_opening() -> void:
 	await _scene_voyage()
-	await _watch_scene("opening", 3.0)
+	await _watch_scene("opening", 2.0)
 	say(game.player.visible and not game.player.acting and game.ship.visible and not game.hud.scene.on, "you can walk about afterwards")
 	await wait(0.8)
 	say(String(game.hud.dialogue.get("key", "")) == "greta_hello" and String(game.hud.dialogue["lines"][0]).begins_with("I haven't"), "and Greta carries straight on")
@@ -7893,6 +7893,12 @@ func _demo_scenesfilm() -> void:
 	await _scene_current()
 	clip("current done")
 	await _scene_wreck()
+
+
+func _demo_openingfilm() -> void:
+	game.filming = true
+	await _scene_opening()
+	clip("opening done")
 
 
 func _demo_opening() -> void:
