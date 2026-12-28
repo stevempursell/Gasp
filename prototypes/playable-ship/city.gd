@@ -59,7 +59,7 @@ const FLUE_AT := Vector2(890.0, 160.0)
 ## Streets with a painting of their own (tools/cut_highstair.py and cut_cinder.py), by pier. Highstair's are each one length of
 ## the city, so stacked up, the shaft and the hoist's rail run through them all. "rect" is where the painting goes, if it's not STREET.
 ## "quay" is how far along you can walk. Its stalls stand where they're painted: how far along, and the board over each. "plaque" is
-## a blank board for the street's own name. "lights" are where, how wide, and the colour. "embers" rise from there, and "weld" is
+## a blank board for the street's own name. A pale board has dark "ink". "lights" are where, how wide, and the colour. "embers" rise from there, and "weld" is
 ## where the mender's arm throws sparks.
 ## All of that is in the painting's own measure, and "size" is how big the painting is in the game: the art scale is a person of
 ## 60 and a door of 66 to 78 (docs/agents/art.md). "door" is how tall a front door is painted, and the check "cities" holds it to that.
@@ -95,6 +95,15 @@ const STREETS: Dictionary[String, Dictionary] = {
 			[Vector2(364, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)], [Vector2(760, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)],
 			[Vector2(1144, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)], [Vector2(1527, 180), 170.0, Color(1.0, 0.3, 0.1, 0.4)]],
 		"embers": Rect2(795, -130, 82, 25)},
+	# Put together out of scrap (art/elsewhere/make_elsewhere.py), and in the game's own measure already. "cut" is where the ropes hang
+	# that it cut to get away: the post each is still tied to, how long it is, and where it is in its swing.
+	"elsewhere": {"picture": "elsewhere", "size": 1.0, "door": 72.0, "rect": Rect2(-48.0, -770.0, 1542.0, 980.0), "quay": 1238.0,
+		"stalls": {"jobs": {"x": 204.0, "sign": Vector2(204, -119), "px": 10, "wide": 62.0}, "kettle": {"x": 394.0, "sign": Vector2(394, -129), "px": 19, "wide": 150.0, "ink": Color("5a3524")},
+			"fuel": {"x": 1146.0, "sign": Vector2(1146, -134), "px": 12, "wide": 72.0}},
+		"lights": [[Vector2(1107, -60), 70.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(1184, -60), 70.0, Color(1.0, 0.45, 0.16, 0.5)], [Vector2(38, -62), 34.0, Color(1.0, 0.65, 0.3, 0.5)],
+			[Vector2(1018, -62), 34.0, Color(1.0, 0.65, 0.3, 0.5)], [Vector2(591, -82), 50.0, Color(1.0, 0.6, 0.25, 0.4)], [Vector2(192, 32), 50.0, Color(1.0, 0.65, 0.3, 0.45)],
+			[Vector2(621, -330), 60.0, Color(1.0, 0.8, 0.4, 0.3)]],
+		"cut": [[Vector2(14, -14), 150.0, 0.0], [Vector2(806, 8), 104.0, 1.7], [Vector2(1200, 10), 126.0, 3.1]]},
 }
 
 ## Which pier this is, and the city it belongs to (cities.gd). Ember Reach's street, unless it's told otherwise.
@@ -740,8 +749,8 @@ func _draw_signs() -> void:
 		# Lettered at four times the size and drawn a quarter as big, so it's sharp with the camera in close.
 		const SHARP := 4.0
 		draw_set_transform(base, 0.0, Vector2.ONE / SHARP)
-		draw_string(_font, Vector2(0, SHARP * 0.6), name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("2a1d22"))
-		draw_string(_font, Vector2.ZERO, name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("f2dfb0"))
+		draw_string(_font, Vector2(0, SHARP * 0.6), name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), Color("f4e8d2") if s.has("ink") else Color("2a1d22"))
+		draw_string(_font, Vector2.ZERO, name, HORIZONTAL_ALIGNMENT_CENTER, w * SHARP, int(px * SHARP), s.get("ink", Color("f2dfb0")))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -756,12 +765,9 @@ func _painted_sign(key: String) -> Texture2D:
 
 
 ## The ropes that used to hold the town where it was. They were cut, and they trail from the end of the pier: which post, how long, and its own time.
-const CUT_ROPES: Array[Array] = [[Vector2(71, 1452), 150.0, 0.0], [Vector2(196, 1452), 104.0, 1.7], [Vector2(356, 1452), 176.0, 3.1]]
-
-
 func _draw_cut_ropes() -> void:
-	for rope: Array in CUT_ROPES:
-		var post: Vector2 = on_page(rope[0])
+	for rope: Array in street()["cut"]:
+		var post: Vector2 = rope[0]
 		var long: float = rope[1]
 		# Twice round the post, then over the edge, and blown back by the way it's going.
 		var line: PackedVector2Array = PackedVector2Array([post, post + Vector2(-7.0, 9.0), Vector2(post.x - 9.0, 3.0)])

@@ -38,7 +38,7 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M13 | The first missions teach flying and scooping before growing the ship (Steve, 2026-12-13): Greta's test flight, heat for the Holloways, Marlow's lost crate, then the hold | Built (2026-12-13), check and demo "missions". Work that isn't fetching, once she has her hold (2026-12-14, check and demo "trips"): Odile's soup for the Long Table, which goes cold, Doctor Sen's reading from the third band, and Elias's three strikes once there's a storm battery. They come round again |
 | M14 | **A much bigger map, up and down as well as across** (Steve, 2026-12-14: "in the future we need to greatly expand the map vertically and horizontally"). The main story needs it: the core is far below the third band | **Going down: first version built 2026-12-21**, the dark under the fire, for Steve to play. Still to do: the rest of the way down to the core, weather that differs from place to place, and a wider map. See "The bigger map" below |
 | M15 | **Other planets, and travelling between the stars** (Steve, 2026-12-14) | An idea for much later. See "Other planets" below |
-| M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). Highstair and Cinder have their own paintings; Elsewhere still borrows Ember Reach's. The people in the street talk, and each city has a job of its own (2026-12-22). They still need named characters. See "More cities" below |
+| M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). All three have their own look; Elsewhere's is put together from our own scrap (2026-12-28, Steve: "We should have plenty of scrap"). The people in the street talk, and each city has a job of its own (2026-12-22). They still need named characters. See "More cities" below |
 | M17 | **A better guide for new players** (Steve, 2026-12-27: "Tutorial or parrot popups or something"). **Built 2026-12-28**, on his go-ahead: the opening plays when you start a new voyage, your first hot current and first wreck each have a short scene, and so does the first time you tie up at Highstair, Cinder and Elsewhere (`cutscene.gd`). P4.RR.0T goes to each new thing, shines his lamp on it and says which button (`guide.gd`), and the "next" button asks him what to do when nobody's talking. "Hints" in the settings turns his showing off | Checks "scenes", "guide" and "firstdock". Steve still has to read his lines and say what he thinks of the scenes |
 
 ### The bigger map (M14)
@@ -158,7 +158,8 @@ people you've helped living aboard.
   - **The race** is in `chase.gd`. The kite turns round at each edge of the map, Vender only ever gets a bit of its tail, and if you drop out it waits for you.
   - Elsewhere drifts between 38 and 52 now. It used to go up to 88, which would put its towers in the wind.
   - Checks "elsewhere" and "kite", with pictures of the same names.
-- **Next:** Elsewhere's own painting, which needs Gemini credit. Then chapter five with Steve.
+- **Its own street (2026-12-28):** old paintings that never got used, lashed together by `art/elsewhere/make_elsewhere.py`: two early Ember Reaches, a wall of rooftops, and the first ship's hull. It cost nothing.
+- **Next:** chapter five with Steve.
 
 **Highstair's painting (2026-12-22, Steve picked it to go first).** Three streets that stack on one lift shaft, with the hoist's rail up the west side:
 glassblowers at the bottom, homes and the mender in the middle, marble and gardens at the top. The originals are in `art/highstair/`,
@@ -173,7 +174,7 @@ on end is the tower, a broken one roofs the smithy, and a stern cabin is somebod
 is in `art/cinder/`, and `tools/cut_cinder.py` cuts it and makes a few corrections by hand, because the Gemini account ran out of credit after the first
 picture. Worth another pass with Gemini one day: the street's seen slightly from above, and the balloon could be baggier. Pictures "cinder".
 
-**Still to do:** a painting for Elsewhere (it needs Gemini credit), a few people in each with something to say (they only have strollers now), and work on a board of their own. The
+**Still to do:** a few people in each with something to say (they only have strollers now), and work on a board of their own. The
 blank signboards in the borrowed painting are stalls with nothing in them yet.
 
 **For Steve:** the names, whether any of them belongs to the story, and whether Highstair is too far west (the story's line

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The cities, as data. Ember Reach is the first and the only one with a mission office and a yard. Each of the others has
-## one thing about it that no other place has. city.gd draws them all. Highstair and Cinder have paintings of their own
-## (city.gd's STREETS), and until Elsewhere does it borrows Ember Reach's, washed with a colour ("tint").
+## one thing about it that no other place has. city.gd draws them all, each from its own painting (city.gd's STREETS). "tint" is
+## a wash of colour over it.
 ##
 ## A city has one or more piers. Each is a street you can tie up at, and its "at" is the left end of it. A city with
 ## more than one has a hoist that lifts your ship between them. The piers go from the lowest up.
@@ -53,7 +53,7 @@ const CITIES: Array[Dictionary] = [
 					{"key": "cinder_fill", "spot": "fuel", "name": "The fire", "do": "Fill her heat tank", "does": "heat"},
 					{"key": "cinder_mend", "spot": "repair", "name": "Smith", "do": "Have her mended", "does": "mend"}]}]},
 	# The one that's never in the same place twice. "wanders" means its "at" is World.wander's.
-	{"key": "elsewhere", "name": "Elsewhere", "tint": Color(0.78, 1.0, 0.84), "flue": 0, "wanders": true,
+	{"key": "elsewhere", "name": "Elsewhere", "tint": Color.WHITE, "flue": 0, "wanders": true,
 		"word": "There's a city that cut its own moorings, and it goes wherever the wind does. They call it Elsewhere.",
 		"lies": "This is where somebody last saw it. It might have moved on.",
 		"found": "That's Elsewhere! Quick, before it's somewhere else.",

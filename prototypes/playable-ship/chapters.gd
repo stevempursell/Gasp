@@ -165,34 +165,34 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"Carry it aboard and take it to your shipwright. With that behind your rod, every strike is heat in your tank."]}]},
 	# Chapter four, Elsewhere. It's never where you left it, so nobody there expects to see a visitor twice. Coming back is what counts.
 	"e_post": {"town": "elsewhere", "after": "", "steps": [
-		{"kind": "talk", "pier": "elsewhere", "who": 7, "x": 300.0, "todo": "Somebody in Elsewhere has a crate and nowhere to put it down. Ask them about it.", "lines": [
+		{"kind": "talk", "pier": "elsewhere", "who": 7, "x": 590.0, "todo": "Somebody in Elsewhere has a crate and nowhere to put it down. Ask them about it.", "lines": [
 			"We're all very nice to visitors, but nobody tells them anything. You only ever get the one visit, you see.",
 			"This is for my neighbour. They got off at the Holloway raft to buy a pumpkin, and we drifted away while they were choosing.",
 			"Would you take it to them, and then come back and tell me you did? Nobody's ever managed the second part."]},
 		{"kind": "raft", "pier": "elsewhere", "raft": "holloway", "gives": "parcel", "todo": "Take the parcel to the Holloway raft, stop beside them and pass it across from the bow.",
 			"says": "It's their own slippers, and they've put them straight on."},
-		{"kind": "talk", "pier": "elsewhere", "who": 7, "x": 300.0, "todo": "Go back to Elsewhere and tell the one with the crate that the parcel got there.", "lines": [
+		{"kind": "talk", "pier": "elsewhere", "who": 7, "x": 590.0, "todo": "Go back to Elsewhere and tell the one with the crate that the parcel got there.", "lines": [
 			"You came back! Everybody, look, they came back!",
 			"The slippers! Did they fit? Of course they fit, they're theirs.",
 			"Here's your money. From now on we'll always send word to you when we move, so you'll know where to find us.",
 			"The one with the spanner wants to see you. They've been walking round your ship and shaking their head."]}]},
 	# The sail, in two jobs. The mast's under the fire and the canvas is in the dark, so they want what Cinder and Highstair gave you.
 	"e_mast": {"town": "elsewhere", "after": "e_post", "needs": "c_weight", "steps": [
-		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 420.0, "todo": "The one with the spanner in Elsewhere has been looking at your ship. Ask why.", "lines": [
+		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 800.0, "todo": "The one with the spanner in Elsewhere has been looking at your ship. Ask why.", "lines": [
 			"You go everywhere on that propeller? There's a wind up there that would take you right across the sky for nothing.",
 			"We've never used anything else. You want a sail, and I'll build you one if you can find me the bits.",
 			"I'll need a mast first. The Quick Sister had the best there was, and she went down through the fire west of Cinder."]},
-		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 420.0, "bring": true, "short": "It's the Quick Sister's mast I want. She's down under the fire, a good way west of Cinder.",
+		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 800.0, "bring": true, "short": "It's the Quick Sister's mast I want. She's down under the fire, a good way west of Cinder.",
 			"todo": "The Quick Sister's under the fire, west of Cinder. Let your weight out, tie up to her and bring back her mast.",
 			"then": "Take the mast to the one with the spanner in Elsewhere.", "lines": [
 			"There isn't a crack in it! I've wanted to get my hands on this since I was small.",
 			"Here's something for your trouble. A mast's no good with nothing on it, though, so don't go far."]}]},
 	"e_sail": {"town": "elsewhere", "after": "e_mast", "steps": [
-		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 420.0, "todo": "Your mast's ready in Elsewhere. Ask the one with the spanner what's next.", "lines": [
+		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 800.0, "todo": "Your mast's ready in Elsewhere. Ask the one with the spanner what's next.", "lines": [
 			"Now I need canvas, and it has to be old, because new canvas tears the first time the wind leans on it.",
 			"The Paper Moon had a whole set. She flew into the black cloud east of Ember Reach, and she's never flown out.",
 			"You'd want a good light to go in after her. Mind how you go."]},
-		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 420.0, "bring": true, "fit": "sail",
+		{"kind": "talk", "pier": "elsewhere", "who": 1, "x": 800.0, "bring": true, "fit": "sail",
 			"todo": "The Paper Moon's inside the black cloud east of Ember Reach. Find her with your great lamp and bring back her canvas.",
 			"dark": "The Paper Moon's inside a black cloud, and you've no light that would show her. The glassblower in Highstair might make you one.",
 			"then": "Take the canvas to the one with the spanner in Elsewhere.",
@@ -207,7 +207,7 @@ const JOBS: Dictionary[String, Dictionary] = {
 			"Take it in before you go down in the weather, or the weather will do it for you."]}]},
 	# The last page. It's been a kite for years, and somebody else has come for it.
 	"page_else": {"town": "elsewhere", "after": "", "needs": "e_sail", "board": true, "steps": [
-		{"kind": "talk", "pier": "elsewhere", "who": 5, "x": 520.0, "todo": "Ask round Elsewhere about the last page. Try the child with the kite.", "lines": [
+		{"kind": "talk", "pier": "elsewhere", "who": 5, "x": 695.0, "todo": "Ask round Elsewhere about the last page. Try the child with the kite.", "lines": [
 			"You're the one who comes back! Are you looking for something? Everybody's looking for something today.",
 			"A page? A lady gave my gran one to look after. Gran said paper that good ought to fly, so we made this.",
 			"There's a captain who wants it as well. He's bought everybody supper, but I don't like him.",

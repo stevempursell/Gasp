@@ -299,6 +299,9 @@ func _score(t: Thing) -> float:
 		score += -60.0 if t.crate == player.leaned else (0.0 if player.in_hold else 10.0)
 	if target != null and t.key == target.key and t.crate == target.crate and t.piece == target.piece:
 		score -= 6.0
+	# With a raft alongside, passing things across comes before the scoop, whose handle is a step further along the bow.
+	if t.key == "trade":
+		score -= 8.0
 	return score
 
 
