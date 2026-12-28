@@ -49,6 +49,8 @@ signal over(scene: String)
 
 var game: Node2D
 var on: bool = false
+## For looking at the end of the opening by itself.
+var only_talk: bool = false
 var called: String = ""
 ## The ship hangs where she is while you look at something else.
 var holds: bool = false
@@ -75,6 +77,12 @@ var space: float = 0.0
 var planet: Vector2 = Vector2.ZERO
 var planet_size: float = 1100.0
 var name_shown: float = 0.0
+## Whether people talk large, with their whole painting up. How far in they've come, how long they've been there, and how long this line has.
+var grand: bool = false
+var grand_in: float = 0.0
+var grand_age: float = 0.0
+var grand_line: float = 0.0
+var _grand_at: int = -1
 var behind: CanvasLayer
 var _name_to: float = 0.0
 var _orbit: ColorRect
@@ -272,6 +280,7 @@ func play(scene: String) -> void:
 		"wreck":
 			await _wreck()
 	_set_aloft(false)
+	grand = false
 	on = false
 	holds = false
 	name_shown = 0.0
@@ -388,6 +397,7 @@ func _show_ship(yes: bool) -> void:
 func _opening() -> void:
 	var city: Node2D = game._city
 	tune = "title"
+	grand = true
 	bars = 1.0
 	black = 1.0
 	_black_to = 1.0
@@ -398,6 +408,11 @@ func _opening() -> void:
 	_liner.visible = true
 	_plank = 0.0
 	_put_kid(-600.0, 1.0)
+	if only_talk:
+		_liner.visible = false
+		await _meet_greta()
+		_done_opening()
+		return
 	await _voyage()
 	_liner_at = Vector2(-3300.0, -420.0)
 	_cam(_pier(-1500.0, -470.0), 0.34)
@@ -485,13 +500,21 @@ func _opening() -> void:
 	card = ""
 	await _pause(0.5)
 
-	# Greta, on the pier, with something to show him.
+	await _meet_greta()
+	_done_opening()
+
+
+## Greta, on the pier, with something to show him.
+func _meet_greta() -> void:
+	var city: Node2D = game._city
+	game.player.visible = true
 	_night_to = 0.0
 	night = 0.0
 	_show_ship(true)
 	city.greta_waits = true
 	_put_kid(430.0, -1.0)
-	_cam(_pier(235.0, -88.0), 1.85)
+	# Everything sits up and to the right, clear of Greta's painting and her words.
+	_cam(_pier(188.0, -34.0), 1.85)
 	_fade(0.0, 0.8)
 	await _walked(city.GANGWAY + 46.0)
 	_face_greta(1.0)
@@ -499,11 +522,10 @@ func _opening() -> void:
 	await _say("greta_deal", {
 		2: func() -> void:
 			_face_greta(-1.0)
-			_cam(Vector2(20.0, -150.0), 1.0, 1.8),
+			_cam(Vector2(-115.0, -36.0), 1.0, 1.8),
 		4: func() -> void:
 			_face_greta(1.0)
-			_cam(_pier(200.0, -88.0), 2.0, 1.6)})
-	_done_opening()
+			_cam(_pier(182.0, -32.0), 2.1, 1.6)})
 
 
 ## The way down, before any of that. She leaves orbit, sinks through the high clouds and the blue ones into a storm, and then you
@@ -692,6 +714,18 @@ func _process(dt: float) -> void:
 	night = move_toward(night, _night_to, dt)
 	card_shown = move_toward(card_shown, 1.0 if card != "" else 0.0, dt * 2.0)
 	name_shown = move_toward(name_shown, _name_to, dt * 0.8)
+	var said: Dictionary = game.hud.dialogue
+	if grand and not said.is_empty():
+		grand_in = minf(1.0, grand_in + dt * 1.8)
+		grand_age = minf(4.0, grand_age + dt * 0.25)
+		grand_line += dt
+		if int(said["at"]) != _grand_at:
+			_grand_at = int(said["at"])
+			grand_line = 0.0
+	else:
+		grand_in = 0.0
+		grand_age = 0.0
+		_grand_at = -1
 	hint = maxf(0.0, hint - dt)
 	if Input.is_action_pressed("ui_cancel"):
 		hint = 2.0

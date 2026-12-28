@@ -7901,6 +7901,13 @@ func _demo_openingfilm() -> void:
 	clip("opening done")
 
 
+## Only the end of it, where Greta talks.
+func _demo_deal() -> void:
+	await _scene_voyage()
+	game.scene.only_talk = true
+	await _watch_scene("opening", 1.5)
+
+
 func _demo_opening() -> void:
 	await _scene_opening()
 

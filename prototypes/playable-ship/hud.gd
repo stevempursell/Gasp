@@ -1428,7 +1428,10 @@ func _draw_scene() -> void:
 	_draw_bars()
 	if scene.card_shown > 0.0 and scene.card != "":
 		_centered(scene.card, size * 0.5, 34, Color(Color("e8cf9a"), scene.card_shown))
-	_draw_dialogue()
+	if scene.grand:
+		_draw_grand_talk()
+	else:
+		_draw_dialogue()
 	if scene.hint > 0.0:
 		var words: String = "Hold to skip"
 		var wide: float = _icon_width("back") + 8.0 + _text_width(words, 15)
@@ -1437,6 +1440,46 @@ func _draw_scene() -> void:
 		var from: Vector2 = at + Vector2(_icon_width("back") + 8.0, 5.0)
 		draw_string(_font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.85 * minf(1.0, scene.hint)))
 		draw_rect(Rect2(from + Vector2(0, 6.0), Vector2(_text_width(words, 15) * minf(1.0, scene.skipping), 2.0)), Color("e8cf9a"))
+
+
+## Talking in the opening: whoever it is stands at the bottom left, painted in full, with their words large beside them.
+## Everywhere else, people talk out of the cog (_draw_dialogue).
+func _draw_grand_talk() -> void:
+	_talk_at = Rect2()
+	if dialogue.is_empty() or talk_held():
+		return
+	var k: float = minf(size.y / 800.0, size.x / 1280.0)
+	var come: float = 1.0 - pow(1.0 - scene.grand_in, 3.0)
+	var who: Texture2D = People.portrait(dialogue["who"])
+	var tall: float = 560.0 * k * (1.0 + 0.012 * scene.grand_age)
+	var wide: float = tall * who.get_width() / who.get_height()
+	var figure: Rect2 = Rect2(lerpf(-wide, 8.0 * k, come), size.y - tall, wide, tall)
+	var words: int = int(34.0 * k)
+	var name_size: int = int(30.0 * k)
+	while words > 18 and _lines(dialogue["lines"][dialogue["at"]], words, size.x - (404.0 + 118.0 + 38.0) * k).size() > 3:
+		words -= 1
+	# Always room for three lines, so it never jumps about between them.
+	var line_h: float = _text_size("A", words).y
+	var box_h: float = 20.0 * k + _text_size("A", name_size).y + 2.0 * k + line_h * 3.0 + 26.0 * k
+	var box: Rect2 = Rect2(372.0 * k, size.y - box_h - 20.0 * k, size.x - 404.0 * k, box_h)
+	_talk_at = box
+	_frame(box, 0.62 * k, come)
+	draw_texture_rect(who, figure, false, Color(1, 1, 1, come))
+	var x: float = box.position.x + 118.0 * k
+	var right: float = box.end.x - 38.0 * k
+	var rows: Array[String] = _lines(dialogue["lines"][dialogue["at"]], words, right - x)
+	var y: float = box.position.y + 20.0 * k
+	draw_string(_font, Vector2(x, y + _font.get_ascent(name_size)), People.PEOPLE[dialogue["who"]]["says"], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(AMBER, come))
+	var word: String = "next" if int(dialogue["at"]) + 1 < dialogue["lines"].size() else "done"
+	var from: float = right - _text_width(word, 18)
+	draw_string(_font, Vector2(from, y + _font.get_ascent(name_size)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(PAPER, 0.75 * come))
+	_draw_icon("next", Vector2(from - 8.0 - _icon_width("next"), _base(y + _font.get_ascent(name_size) * 0.68, 18) - _font.get_ascent(18) * 0.5))
+	y += _text_size("A", name_size).y + 2.0 * k
+	texts.append(Rect2(Vector2(x, y), Vector2(right - x, line_h * float(rows.size()))))
+	box_of_text.append(box)
+	for row: String in rows:
+		draw_string(_font, Vector2(x, y + _font.get_ascent(words)), row, HORIZONTAL_ALIGNMENT_LEFT, -1, words, Color(PAPER, come * minf(1.0, scene.grand_line * 4.0)))
+		y += line_h
 
 
 func _draw_bars() -> void:
