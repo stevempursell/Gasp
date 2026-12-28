@@ -1424,7 +1424,7 @@ func _draw_scene() -> void:
 		var name_art: Texture2D = load("res://pictures/brand/name.png")
 		var wide: float = minf(size.x * 0.56, size.y * 0.9) * (0.96 + 0.04 * scene.name_shown)
 		var tall: float = wide * name_art.get_height() / name_art.get_width()
-		draw_texture_rect(name_art, Rect2(size * Vector2(0.5, 0.45) - Vector2(wide, tall) * 0.5, Vector2(wide, tall)), false, Color(1, 1, 1, scene.name_shown))
+		draw_texture_rect(name_art, Rect2(size * Vector2(0.5, 0.36) - Vector2(wide, tall) * 0.5, Vector2(wide, tall)), false, Color(1, 1, 1, scene.name_shown))
 	_draw_bars()
 	if scene.card_shown > 0.0 and scene.card != "":
 		_centered(scene.card, size * 0.5, 34, Color(Color("e8cf9a"), scene.card_shown))

@@ -210,6 +210,10 @@ static func _dim(c: Color, k: float) -> Color:
 ## camera's zoom, shown is how tipped the ship looks, and lean is how tipped it really is. calm is the steady view.
 ## 1 on the title screen, which poses the planet for it.
 var title: float = 0.0
+## A scene can move Hesper too: how far she's gone to her new place, where that is from the middle of the screen, and how big she is there.
+var posed: float = 0.0
+var posed_at: Vector2 = Vector2.ZERO
+var posed_size: float = 600.0
 
 
 func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, shown: float, lean: float, flash: float, calm: bool) -> void:
@@ -241,8 +245,8 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	# The planet's so big that it hardly moves. It drops away a little as you climb, and turns as you fly.
 	var drop: float = 95.0 + maxf(lift, -1500.0) * 0.045 - look.y * 0.03 - lean * 20.0
 	# On the title screen the planet fills the sky up and to the right, as in the painting the screen is based on.
-	b.set_shader_parameter("radius", lerpf(PLANET, 860.0, title))
-	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title))
+	b.set_shader_parameter("radius", lerpf(lerpf(PLANET, 860.0, title), posed_size, posed))
+	b.set_shader_parameter("planet", Vector2(20.0 - look.x * 0.02 - lean * 60.0, drop + PLANET).lerp(Vector2(330.0, -560.0), title).lerp(posed_at, posed))
 	b.set_shader_parameter("turned", x * 0.0011 + _t * 0.0016)
 	_show_moons(dt, middle, look, lift, shown - lean, clear, zoomed)
 	var haze: Color = _dim(_cast(_mix(SKY["haze"], height)), dim)
@@ -251,6 +255,8 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 			continue
 		var depth: float = l.info["depth"]
 		var show: float = _mix(l.info["zones"], height)
+		if l.info["name"] in ["towers", "far_towers", "horizon"]:
+			show *= 1.0 - posed   # The scene has its own, and they'd hide her.
 		if l.info.has("shades"):
 			show *= 1.0 - dim   # The fire's behind you.
 		l.rect.visible = ready_to_show and show > 0.004

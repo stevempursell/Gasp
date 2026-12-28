@@ -27,6 +27,21 @@ const DECKS: Array[Dictionary] = [
 	{"at": 26.0, "art": "banks", "size": Vector2(4600, 1000), "speed": 2.3, "start": 2600.0},
 	{"at": 9.0, "art": "towers", "size": Vector2(5200, 1900), "speed": 1.6, "start": 900.0},
 ]
+## The wide view of the cloud sea, from the back to the front. "at" is how far under the middle of the screen each one's top edge is,
+## and the ones in "front" pass between you and her. Each goes from its first colour on the left to its second on the right, around "turns".
+const VISTA: Array[Dictionary] = [
+	{"at": -80.0, "art": "towers", "size": Vector2(2500, 560), "speed": 0.10, "start": 700.0, "left": "gold", "right": "storm", "turns": 120.0, "hazy": 0.34, "front": false},
+	{"at": 50.0, "art": "banks", "size": Vector2(2300, 430), "speed": 0.18, "start": 300.0, "left": "rose", "right": "blue", "turns": -60.0, "hazy": 0.20, "front": false},
+	{"at": 70.0, "art": "towers", "size": Vector2(2300, 600), "speed": 0.28, "start": 1250.0, "left": "blue", "right": "storm", "turns": 260.0, "hazy": 0.06, "front": false},
+	{"at": 165.0, "art": "banks", "size": Vector2(2500, 460), "speed": 0.50, "start": 900.0, "left": "gold", "right": "blue", "turns": -160.0, "hazy": 0.0, "front": true},
+	{"at": 265.0, "art": "banks", "size": Vector2(3300, 640), "speed": 0.85, "start": 2300.0, "left": "rose", "right": "storm", "turns": 220.0, "hazy": 0.0, "front": true},
+]
+const VISTA_SHADES: Dictionary[String, Array] = {
+	"gold": [Color("8b6a78"), Color("c98663"), Color("eca964"), Color("fdd999")],
+	"rose": [Color("5d4d78"), Color("9a6b86"), Color("cf9090"), Color("f3c3ae")],
+	"blue": [Color("2b4670"), Color("3d7098"), Color("56a0ba"), Color("98d6de")],
+	"storm": [Color("1c2146"), Color("343566"), Color("50508a"), Color("8582b8")],
+}
 const DECK_RISE := 34.0          # Pixels a cloud top goes up the screen for every unit she sinks.
 const SKIP_HOLD := 0.7
 
@@ -67,6 +82,10 @@ var _orbit_moons: Node2D
 var _near: CanvasLayer
 var _decks: Array[ColorRect] = []
 var _near_show: float = 1.0
+## How far the view's gone from being beside her to seeing the whole cloud sea.
+var _wide: float = 0.0
+var _far_clouds: Node2D
+var _vista: Array[ColorRect] = []
 var _cam_from: Array = []
 var _cam_to: Array = []
 var _cam_t: float = 1.0
@@ -104,11 +123,14 @@ func _ready() -> void:
 	_orbit_moons = Node2D.new()
 	_orbit_moons.visible = false
 	behind.add_child(_orbit_moons)
-	for row: Array in [["moon-solid", 0.2], ["moon-seeker", 0.13]]:
+	for row: Array in [["moon-solid", 0.18], ["moon-seeker", 0.146]]:
 		var moon: Sprite2D = Sprite2D.new()
 		moon.texture = load("res://pictures/sky/%s.png" % row[0])
 		moon.scale = Vector2.ONE * float(row[1])
 		_orbit_moons.add_child(moon)
+	_far_clouds = Node2D.new()
+	_far_clouds.visible = false
+	behind.add_child(_far_clouds)
 	_near = CanvasLayer.new()
 	_near.layer = 2
 	_near.visible = false
@@ -126,6 +148,22 @@ func _ready() -> void:
 		rect.material = mat
 		_near.add_child(rect)
 		_decks.append(rect)
+	for d: Dictionary in VISTA:
+		var rect: ColorRect = ColorRect.new()
+		rect.size = Vector2(5200, (d["size"] as Vector2).y)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = CLOUDS
+		mat.set_shader_parameter("size", d["size"])
+		mat.set_shader_parameter("warm_to", 2600.0 + float(d["turns"]))
+		mat.set_shader_parameter("mixed", 500.0)
+		mat.set_shader_parameter("hazy", d["hazy"])
+		mat.set_shader_parameter("fades_at", 0.7)
+		mat.set_shader_parameter("warm", PackedColorArray(VISTA_SHADES[d["left"]]))
+		mat.set_shader_parameter("cool", PackedColorArray(VISTA_SHADES[d["right"]]))
+		rect.material = mat
+		(_near if d["front"] else _far_clouds).add_child(rect)
+		_vista.append(rect)
 
 
 # --- Out on her own, far from the city ---
@@ -160,6 +198,22 @@ func match_sky(sky: Node2D) -> void:
 		_decks[i].visible = sky.ready_to_show and _near_show > 0.01 and absf(y) < tall + 500.0
 		mat.set_shader_parameter("scroll", float(d["start"]) + fly_x * T.UNIT * float(d["speed"]) * 0.4)
 		mat.set_shader_parameter("show", _near_show)
+	sky.posed = _wide
+	sky.posed_at = Vector2(130.0, 95.0) * k
+	sky.posed_size = 410.0 * k
+	for i: int in VISTA.size():
+		var d: Dictionary = VISTA[i]
+		var mat: ShaderMaterial = _vista[i].material
+		# They draw in from all round as the view goes back, the near ones the most.
+		var big: float = k * lerpf(2.2 + float(d["speed"]) * 2.0, 1.0, _wide)
+		_vista[i].visible = sky.ready_to_show and _wide > 0.01
+		_vista[i].scale = Vector2(big, big)
+		_vista[i].position = middle + Vector2(-2600.0, float(d["at"])) * big
+		var from: ShaderMaterial = shown[d["art"]]
+		for key: String in ["art", "haze", "flash"]:
+			mat.set_shader_parameter(key, from.get_shader_parameter(key))
+		mat.set_shader_parameter("scroll", float(d["start"]) + fly_x * T.UNIT * float(d["speed"]) * 0.2)
+		mat.set_shader_parameter("show", smoothstep(0.05, 0.6, _wide))
 	var o: ShaderMaterial = _orbit.material
 	_orbit.visible = space > 0.004
 	_orbit.position = middle - Vector2(2600, 2600)
@@ -179,6 +233,10 @@ func match_sky(sky: Node2D) -> void:
 func _set_aloft(yes: bool) -> void:
 	aloft = yes
 	_near.visible = yes
+	_far_clouds.visible = yes
+	if not yes:
+		_wide = 0.0
+		game._sky.posed = 0.0
 	_orbit.visible = yes and space > 0.0
 	_orbit_moons.visible = _orbit.visible
 	game._view.visible = not yes
@@ -449,7 +507,7 @@ func _opening() -> void:
 
 
 ## The way down, before any of that. She leaves orbit, sinks through the high clouds and the blue ones into a storm, and then you
-## see how small she is beside the whole of Hesper.
+## see how small she is in the middle of it all.
 func _voyage() -> void:
 	fly_x = 0.0
 	fly_h = 118.0
@@ -459,8 +517,8 @@ func _voyage() -> void:
 	planet_size = 1130.0
 	# The moons are where the sky has them, so they stay put as it comes up round her.
 	var half: Vector2 = get_viewport_rect().size * 400.0 / get_viewport_rect().size.y
-	(_orbit_moons.get_child(0) as Node2D).position = Vector2(-half.x * 0.42, -203.0)
-	(_orbit_moons.get_child(1) as Node2D).position = Vector2(half.x * 0.20, -115.0)
+	(_orbit_moons.get_child(0) as Node2D).position = Vector2(-half.x * 0.42, -203.0) * 0.855
+	(_orbit_moons.get_child(1) as Node2D).position = Vector2(half.x * 0.20, -115.0) * 0.855
 	_set_aloft(true)
 	# Close in on her bow, among the stars, and then back until you can see all of her.
 	_cam(Vector2(1120.0, -60.0), 0.95)
@@ -480,27 +538,23 @@ func _voyage() -> void:
 	if not skipped:
 		game._sounds.play("thunder", 0.5, 0.8)
 	_cam(Vector2(40.0, -60.0), 0.50, 6.0)
-	await _fly(2.6, 37.0, 14.0, 36.0)
+	await _fly(2.6, 37.0, 22.0, 36.0)
 	if not skipped:
 		game._flash = 1.0
 		game._sounds.play("thunder", 0.8, 0.7)
-	await _fly(3.4, 14.0, 6.0, 32.0)
-	# And back, and back, until there's all of Hesper and she's a speck going by underneath.
+	await _fly(2.8, 22.0, 20.0, 34.0)
+	# She stays down in the cloud sea, and the view goes back until there's a whole country of cloud round her and Hesper behind it.
 	var from: float = zoom
 	var at: Vector2 = -look * zoom
-	(_orbit_moons.get_child(0) as Node2D).position = Vector2(430.0, -215.0)
-	(_orbit_moons.get_child(1) as Node2D).position = Vector2(-450.0, -120.0)
 	_cam_t = 1.0
-	await _fly(7.0, 6.0, 46.0, 14.0, func(k: float) -> void:
+	await _fly(6.5, 20.0, 43.0, 26.0, func(k: float) -> void:
 		var e: float = smoothstep(0.0, 1.0, k)
-		_near_show = 1.0 - smoothstep(0.15, 0.5, k)
-		space = smoothstep(0.30, 0.62, k)
-		planet_size = lerpf(2600.0, 255.0, 1.0 - pow(1.0 - e, 2.2))
-		planet = Vector2(0.0, lerpf(1500.0, -30.0, 1.0 - pow(1.0 - e, 2.2)))
-		_far_off(from * pow(0.036 / from, e), at.lerp(Vector2(-150.0, 290.0), e)))
-	_name_to = 1.0
-	await _fly(6.5, 46.0, 46.0, 5.0, func(k: float) -> void:
-		_far_off(0.036, Vector2(-150.0 + 380.0 * k, 290.0)))
+		_near_show = 1.0 - smoothstep(0.1, 0.55, k)
+		_wide = e
+		_far_off(from * pow(0.105 / from, e), at.lerp(Vector2(-250.0, 145.0), e)))
+	await _fly(9.5, 43.0, 43.0, 22.0, func(k: float) -> void:
+		_name_to = 1.0 if k > 0.2 else 0.0
+		_far_off(0.105, Vector2(-250.0 + 290.0 * k, 145.0 - 12.0 * k)))
 	_name_to = 0.0
 	await _fade(1.0, 1.0)
 	name_shown = 0.0
