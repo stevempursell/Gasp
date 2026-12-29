@@ -7686,7 +7686,25 @@ func _demo_islands() -> void:
 			ore = c
 	say(ore != null and _wreck_crate(Crate.Kind.CRYSTAL) != null, "there's ore and crystal on her")
 	if ore != null:
+		# Put down on the rock it just stands there, as there's nothing to tie it to.
+		say(await pick_up(ore), "picked up a lump of ore")
+		await run_to(Ship.DOCK.x + 60.0)
+		await tap("grab")
+		await wait(1.5)
+		say(ore.supported and not ore.carried and not ore.tied and ore.rings.is_empty() and ore.position.x > Ship.DECK_RIGHT + 30.0, "put down on the island, it isn't tied (%s)" % ore.position.round())
+		await shot("ore-on-the-rock")
 		say(await carry_crate(ore, Ship.DECK_RIGHT - 60.0), "carried a lump of ore aboard")
+		await until(func() -> bool: return ore.tied, 2.0)
+		say(ore.tied and ore.rings[0].x < ore.position.x and ore.rings[1].x > ore.position.x and ore.rings[1].x <= Ship.DECK_RIGHT and ore.rings[1].x - ore.rings[0].x < ore.size.x * 2.0 + 60.0, "put down on your own deck, it's tied, with a ring either side (%s, rings %s)" % [ore.position.round(), ore.rings])
+		# Yours, left ashore: casting off warns you once.
+		var ours: Crate = game._add_crate(Crate.Kind.JUNK, Vector2(Ship.DOCK.x + 60.0, -14.0))
+		await wait(1.0)
+		game._cast_off()
+		await wait(0.2)
+		say(game.grappled and game.docked and game.hud._message != "", "with a crate of yours on the island, casting off warns you first (%s)" % game.hud._message)
+		game._left_told = false
+		game.crates.erase(ours)
+		ours.queue_free()
 		await shot("ore-aboard")
 		var scrap: int = f.stores.count["scrap"]
 		await use_crate(ore, "open")
@@ -12174,6 +12192,13 @@ func _cinderdeep_check() -> void:
 	var packed: bool = game.crates.any(func(c: Crate) -> bool: return c.kind == Crate.Kind.MODULE and c.tag.contains("storm"))
 	say(heard.contains("pickle") and f.stores.count["fire_ice"] == 0 and packed and Jobs.state(f, "c_battery") == Jobs.DONE, "the jars and three lumps, and there's a storm battery in a crate on the pier (%s)" % heard)
 	await run_to(100.0, 40.0)
+	# It's still out there, so the first try at casting off only says so.
+	await put_down()
+	await _to_wheel()
+	await wait(0.5)
+	await tap("grab")
+	await wait(0.5)
+	say(game.docked and game.hud._message.contains("still on the pier"), "casting off without the battery warns you first (%s)" % game.hud._message)
 	await _leave_by_wheel()
 	say(World.target == 0 and game._sky_objective().contains("Head home"), "to do: " + game._sky_objective())
 	await _tie_up("ember")

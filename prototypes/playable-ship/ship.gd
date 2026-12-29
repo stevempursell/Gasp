@@ -558,6 +558,11 @@ static func aboard(p: Vector2) -> bool:
 	return DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p) or extra_deck.has_point(p) or in_wreck(p)
 
 
+## On your own ship: her decks or her rooms, but not a wreck, an island or a pier alongside.
+static func on_her(p: Vector2) -> bool:
+	return p.x < DECK_RIGHT and not in_wreck(p) and (DECK_AREA.has_point(p) or HOLD.grow(14.0).has_point(p))
+
+
 static func in_hold(p: Vector2) -> bool:
 	return p.y > 14.0 and HOLD.grow(14.0).has_point(p) or in_wreck(p)
 

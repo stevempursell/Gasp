@@ -1754,13 +1754,13 @@ func back() -> bool:
 
 
 ## Lets go of a crate. It falls from your hands and lands wherever it lands. With "tie_it", it's tied down once it's
-## landed and stopped.
+## landed and stopped, if that's on your own ship.
 func _drop(c: Crate, tie_it: bool = false) -> void:
 	c.drop(player.drop_point(c), Vector2(player.linear_velocity.x * 0.3, 0.0))
 	player.hands_free()
 	sounds.play("knock", 0.25, 1.2)
 	let_go()
-	if tie_it:
+	if tie_it and Ship.on_her(c.position):
 		_to_tie[c] = 0.0
 		player.tie_started.emit()
 
@@ -1775,10 +1775,11 @@ func _step_tying(dt: float) -> void:
 		elif c.supported and c.linear_velocity.length() < 20.0 and _to_tie[c] > 0.15:
 			_to_tie.erase(c)
 			c.tie()
-			player.tied_down.emit(c)
+			if c.tied:
+				player.tied_down.emit(c)
 
 
-## Carrying a crate: the use key or jump puts it down, and it's tied down where it lands.
+## Carrying a crate: the use key or jump puts it down, and on your own ship it's tied down where it lands.
 func _use_crate(confirm: bool) -> void:
 	var c: Crate = held.crate
 	# The body lets go by itself if the crate gets away from you.

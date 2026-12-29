@@ -8,6 +8,8 @@ what was uploaded where.
 
 - The opening starts up in the clouds now. The ferry hangs from balloons, so she had no business being in space. There are people out on her decks, too.
 - **Fixed:** Ansel's legs went backwards when he walked, as if he were moonwalking.
+- **Fixed:** crates only tie themselves down on your own ship now. Put down on a wreck, an island or a pier, they'd stretch ropes all
+  the way back to your deck. If you try to leave with one still ashore, you're warned first.
 
 ## v0.0.16, 2026-12-28: Coming down to Ember Reach
 

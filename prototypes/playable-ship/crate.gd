@@ -5,6 +5,7 @@ const T := preload("res://tuning.gd")
 const Stores := preload("res://stores.gd")
 const Art := preload("res://art.gd")
 const World := preload("res://world.gd")
+const Ship := preload("res://ship.gd")
 
 signal thumped(crate: RigidBody2D, strength: float)
 signal broke_loose(crate: RigidBody2D)
@@ -422,7 +423,10 @@ func break_free() -> void:
 	broke_loose.emit(self)
 
 
+## Ropes it to the rings in your ship's deck. There are none anywhere else, so off her it just stands where it is.
 func tie() -> void:
+	if not Ship.on_her(position):
+		return
 	tied = true
 	held = false
 	loose = false
@@ -430,15 +434,20 @@ func tie() -> void:
 	linear_velocity = Vector2.ZERO
 	angular_velocity = 0.0
 	tie_flash = 0.5
+	place_rings()
+	set_deferred("freeze", true)
+
+
+## The rings are in the floor either side of it, and never past the end of the deck or through the wall of a room.
+func place_rings() -> void:
 	var half: float = 0.0
 	for c: Vector2 in corners():
 		half = maxf(half, absf((c - position).x))
 	var bottom: float = position.y + size.y * 0.5
-	var down_below: bool = bottom > 50.0
-	var left: float = maxf(position.x - half - 17.0, 196.0 if down_below else -516.0)
-	var right: float = minf(position.x + half + 17.0, 388.0 if down_below else 517.0)
-	rings = PackedVector2Array([Vector2(left, bottom), Vector2(right, bottom)])
-	set_deferred("freeze", true)
+	var ends: Vector2 = Vector2(Ship.DECK_LEFT, Ship.DECK_RIGHT)
+	if bottom > 50.0:
+		ends = preload("res://marks/built.gd").span_at(Vector2(position.x, bottom)) if Ship.BUILT != null else Vector2(Ship.HOLD.position.x, Ship.HOLD.end.x)
+	rings = PackedVector2Array([Vector2(maxf(position.x - half - 17.0, ends.x + 6.0), bottom), Vector2(minf(position.x + half + 17.0, ends.y - 6.0), bottom)])
 
 
 func untie() -> void:

@@ -421,6 +421,8 @@ func relayout(layout: RefCounted) -> void:
 		if c.position.x <= Ship.DECK_RIGHT + 30.0:
 			c.position = _stands_on(c.position, 14.0)
 		c.linear_velocity = Vector2.ZERO
+		if c.tied:
+			c.place_rings()
 		c.reset_physics_interpolation()
 	var was_ashore: bool = player.position.x > was_end + 30.0
 	player.position.x += ashore if was_ashore else aboard
@@ -2470,6 +2472,7 @@ func _dock() -> void:
 	docked = true
 	if not World.place().get("island", false):
 		start_talk("josie_mask")
+	_left_told = false
 	_had_aboard = hold_used()
 	_wreck.place = World.place() if World.open else {}
 	_wreck.position = Ship.DOCK
@@ -2716,6 +2719,7 @@ func _grapple_city() -> void:
 
 ## Makes the ship and the pier one floor. Tying up does this, and so does opening a voyage saved at the pier.
 func _moor() -> void:
+	_left_told = false
 	grappled = true
 	at_city = true
 	docked = true
@@ -3141,10 +3145,25 @@ func _leave_city() -> void:
 	hud.say("You've cast off from %s." % _city.called(), 3.5, "done")
 
 
+## Whether you've been told there's a crate of yours ashore, since you tied up here.
+var _left_told: bool = false
+
+
+## Whether a crate of yours is still ashore. What was on the wreck when you came doesn't count, as it stays with her.
+func _left_ashore() -> bool:
+	return crates.any(func(c: Crate) -> bool: return not c.gone() and not c.carried and not c.hung and not _wreck_crates.has(c) and c.position.x > Ship.DECK_RIGHT + 30.0)
+
+
 ## Lets the wreck go. Anything left on its deck stays with it. She won't go with more aboard than her hold takes,
 ## unless the wreck's gone from under you.
 func _cast_off(forced: bool = false) -> void:
 	if not grappled:
+		return
+	if not forced and not _left_told and _left_ashore():
+		# Once is a warning. Cast off again and it stays behind.
+		_left_told = true
+		_sounds.play("click", 0.5, 0.8)
+		hud.no("There's a crate of ours still on %s. Cast off again to leave it." % ("the pier" if at_city else "the rock" if World.place().get("island", false) else "the wreck"))
 		return
 	if at_city:
 		_leave_city()

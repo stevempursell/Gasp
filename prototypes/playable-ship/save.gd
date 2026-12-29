@@ -355,6 +355,12 @@ static func unpack(game: Node, d: Dictionary) -> bool:
 		if int(i) < World.salvage().size():
 			game.winch.salvage_left.append(int(i))
 	game.trip_from_save(d["trip"])
+	if not game.docked:
+		# Crates used to tie themselves down on a pier too, and then hung in the air beside the ship when she left.
+		for c: Crate in game.crates:
+			if not c.gone() and c.position.x > Ship.DECK_RIGHT:
+				c.position = game._stands_on(c.position, c.size.y * 0.5)
+				c.reset_physics_interpolation()
 	return true
 
 
