@@ -1564,7 +1564,7 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("tint", Vector3(_sky.tint.r, _sky.tint.g, _sky.tint.b))
 	mat.set_shader_parameter("tint_deep", _sky.tint_deep * (1.0 - under))
 	mat.set_shader_parameter("tint_glow", _sky.tint_glow)
-	holder.modulate = Color(Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under), 1.0 - scene.space if scene.aloft else 1.0)
+	holder.modulate = Color(Color(1, 1, 1).lerp(Color(0.5, 0.62, 0.95), under))
 	_update_hud()
 	_update_prompts()
 	_update_mate(dt)

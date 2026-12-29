@@ -15,10 +15,34 @@ const LINER_TOUCH := Vector2(1790.0, 505.0)
 const PLANK_TOP := Vector2(-140.0, -76.0)
 const PLANK_FOOT := Vector2(112.0, 0.0)
 const STROLL := 82.0
+## The ferry's passengers (art/travellers/make_travellers.py), and where they are on her decks: the stretch of deck they walk, in the
+## painting's own pixels, how high their feet are in it, how fast they go, and how far through they start. No speed means they stand and look out.
+const TRAVELLERS: Array[Texture2D] = [
+	preload("res://pictures/city/traveller_0_walk.png"), preload("res://pictures/city/traveller_1_walk.png"),
+	preload("res://pictures/city/traveller_2_walk.png"), preload("res://pictures/city/traveller_3_walk.png"),
+	preload("res://pictures/city/traveller_4_walk.png"), preload("res://pictures/city/traveller_5_walk.png"),
+	preload("res://pictures/city/traveller_6_walk.png"), preload("res://pictures/city/traveller_7_walk.png")]
+const ON_DECK: Array[Dictionary] = [
+	{"who": 7, "from": 300.0, "to": 300.0, "y": 446.0, "v": 0.0, "at": 0.00, "face": -1.0},
+	{"who": 3, "from": 335.0, "to": 335.0, "y": 444.0, "v": 0.0, "at": 0.00, "face": 1.0},
+	{"who": 0, "from": 470.0, "to": 780.0, "y": 497.0, "v": 26.0, "at": 0.20},
+	{"who": 1, "from": 700.0, "to": 700.0, "y": 497.0, "v": 0.0, "at": 0.00, "face": 1.0},
+	{"who": 5, "from": 480.0, "to": 600.0, "y": 497.0, "v": 34.0, "at": 0.70},
+	{"who": 4, "from": 735.0, "to": 735.0, "y": 497.0, "v": 0.0, "at": 0.00, "face": -1.0},
+	{"who": 3, "from": 895.0, "to": 1040.0, "y": 440.0, "v": 24.0, "at": 0.10},
+	{"who": 6, "from": 1010.0, "to": 1010.0, "y": 440.0, "v": 0.0, "at": 0.00, "face": 1.0},
+	{"who": 1, "from": 975.0, "to": 975.0, "y": 440.0, "v": 0.0, "at": 0.00, "face": -1.0},
+	{"who": 4, "from": 1140.0, "to": 1450.0, "y": 497.0, "v": 22.0, "at": 0.65},
+	{"who": 6, "from": 1330.0, "to": 1470.0, "y": 497.0, "v": 46.0, "at": 0.30},
+	{"who": 7, "from": 1220.0, "to": 1400.0, "y": 497.0, "v": 28.0, "at": 0.15},
+	{"who": 5, "from": 1175.0, "to": 1175.0, "y": 497.0, "v": 0.0, "at": 0.00, "face": -1.0},
+	{"who": 2, "from": 1560.0, "to": 1660.0, "y": 436.0, "v": 24.0, "at": 0.35},
+	{"who": 0, "from": 1706.0, "to": 1706.0, "y": 436.0, "v": 0.0, "at": 0.00, "face": 1.0},
+	{"who": 3, "from": 1682.0, "to": 1682.0, "y": 436.0, "v": 0.0, "at": 0.00, "face": -1.0}]
 ## How far below the pier's end she is when she's in the middle of the screen, out on her own.
 const LINER_MIDDLE := Vector2(-1134.0, -207.0)
 const CLOUDS := preload("res://sky/clouds.gdshader")
-const ORBIT := preload("res://sky/orbit.gdshader")
+
 const T := preload("res://tuning.gd")
 ## The tops of the clouds she goes down through, close to you: how high each lies, which painting it is, how big, and how fast it goes by.
 const DECKS: Array[Dictionary] = [
@@ -77,13 +101,10 @@ var skipped: bool = false
 ## Which music it wants: "title" for the grand one, or "" for whatever's playing.
 var tune: String = ""
 
-## Out on her own, far from Ember Reach: where she is in the sky, how much of what's behind her is space, and Hesper's place in it.
+## Out on her own, far from Ember Reach, and where she is in the sky.
 var aloft: bool = false
 var fly_x: float = 0.0
 var fly_h: float = 92.0
-var space: float = 0.0
-var planet: Vector2 = Vector2.ZERO
-var planet_size: float = 1100.0
 var name_shown: float = 0.0
 ## Which city's name is up, or "" for the game's own, and how long it's been there.
 var name_of: String = ""
@@ -101,8 +122,6 @@ var grand_line: float = 0.0
 var _grand_at: int = -1
 var behind: CanvasLayer
 var _name_to: float = 0.0
-var _orbit: ColorRect
-var _orbit_moons: Node2D
 var _near: CanvasLayer
 var _decks: Array[ColorRect] = []
 var _near_show: float = 1.0
@@ -124,6 +143,8 @@ var _on_plank: bool = false
 var _liner: Node2D
 var _liner_at: Vector2 = Vector2.ZERO
 var _plank: float = 0.0
+## Whether her passengers are still on deck.
+var _aboard: bool = true
 var _walkers: Array[Dictionary] = []
 var _t: float = 0.0
 
@@ -137,21 +158,6 @@ func _ready() -> void:
 	_liner.visible = false
 	_liner.draw.connect(_draw_liner)
 	add_child(_liner)
-	_orbit = ColorRect.new()
-	_orbit.size = Vector2(5200, 5200)
-	_orbit.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_orbit.material = ShaderMaterial.new()
-	(_orbit.material as ShaderMaterial).shader = ORBIT
-	_orbit.visible = false
-	behind.add_child(_orbit)
-	_orbit_moons = Node2D.new()
-	_orbit_moons.visible = false
-	behind.add_child(_orbit_moons)
-	for row: Array in [["moon-solid", 0.18], ["moon-seeker", 0.146]]:
-		var moon: Sprite2D = Sprite2D.new()
-		moon.texture = load("res://pictures/sky/%s.png" % row[0])
-		moon.scale = Vector2.ONE * float(row[1])
-		_orbit_moons.add_child(moon)
 	_far_clouds = Node2D.new()
 	_far_clouds.visible = false
 	behind.add_child(_far_clouds)
@@ -238,20 +244,6 @@ func match_sky(sky: Node2D) -> void:
 			mat.set_shader_parameter(key, from.get_shader_parameter(key))
 		mat.set_shader_parameter("scroll", float(d["start"]) + fly_x * T.UNIT * float(d["speed"]) * 0.2)
 		mat.set_shader_parameter("show", smoothstep(0.05, 0.6, _wide))
-	var o: ShaderMaterial = _orbit.material
-	_orbit.visible = space > 0.004
-	_orbit.position = middle - Vector2(2600, 2600)
-	o.set_shader_parameter("streaks", sky._backdrop.mat.get_shader_parameter("streaks"))
-	o.set_shader_parameter("show", space)
-	o.set_shader_parameter("scroll", Vector2(fly_x * 0.9, 0.0))
-	o.set_shader_parameter("planet", planet * k)
-	o.set_shader_parameter("radius", planet_size * k)
-	o.set_shader_parameter("turned", _t * 0.012)
-	o.set_shader_parameter("t", _t)
-	_orbit_moons.visible = space > 0.004
-	_orbit_moons.modulate.a = space
-	_orbit_moons.position = middle
-	_orbit_moons.scale = Vector2(k, k)
 
 
 func _set_aloft(yes: bool) -> void:
@@ -261,8 +253,6 @@ func _set_aloft(yes: bool) -> void:
 	if not yes:
 		_wide = 0.0
 		game._sky.posed = 0.0
-	_orbit.visible = yes and space > 0.0
-	_orbit_moons.visible = _orbit.visible
 	game._view.visible = not yes
 	game._city.visible = not yes
 	if yes:
@@ -467,8 +457,9 @@ func _opening() -> void:
 	await _fade(1.0, 0.5)
 	_cam(_pier(20.0, -120.0), 1.35)
 	_plank = 1.0
+	_aboard = false
 	_walkers.assign([
-		{"who": 17, "x": 40.0, "v": 62.0}, {"who": 9, "x": -62.0, "v": 58.0}, {"who": 15, "x": -132.0, "v": 60.0}])
+		{"who": 4, "x": 40.0, "v": 62.0}, {"who": 2, "x": -62.0, "v": 58.0}, {"who": 0, "x": -132.0, "v": 60.0}])
 	_kid = Vector2(PLANK_TOP.x - 6.0, 0.0)
 	_on_plank = true
 	_place_kid(0.0)
@@ -554,33 +545,19 @@ func _meet_greta() -> void:
 			_cam(_pier(182.0, -32.0), 2.1, 1.6)})
 
 
-## The way down, before any of that. She leaves orbit, sinks through the high clouds and the blue ones into a storm, and then you
-## see how small she is in the middle of it all.
+## The way down, before any of that. She sinks through the high clouds and the blue ones into a storm, and then you see how small
+## she is in the middle of it all.
 func _voyage() -> void:
 	fly_x = 0.0
-	fly_h = 118.0
-	space = 1.0
+	fly_h = 92.0
 	_near_show = 1.0
-	planet = Vector2(-240.0, 1290.0)
-	planet_size = 1130.0
-	# The moons are where the sky has them, so they stay put as it comes up round her.
-	var half: Vector2 = get_viewport_rect().size * 400.0 / get_viewport_rect().size.y
-	(_orbit_moons.get_child(0) as Node2D).position = Vector2(-half.x * 0.42, -203.0) * 0.855
-	(_orbit_moons.get_child(1) as Node2D).position = Vector2(half.x * 0.20, -115.0) * 0.855
 	_set_aloft(true)
-	# Close in on her bow, among the stars, and then back until you can see all of her.
+	# Close in on her bow, up in the high clouds, and then back until you can see all of her.
 	_cam(Vector2(1120.0, -60.0), 0.95)
 	await _pause(0.5)
-	_fade(0.0, 2.6)
-	_cam(Vector2(-60.0, -70.0), 0.40, 8.5)
-	await _fly(8.5, 118.0, 116.0, 5.0)
-	# Down out of the dark, and into the sky.
-	_cam(Vector2(60.0, -40.0), 0.46, 6.0)
-	await _fly(5.0, 116.0, 84.0, 24.0, func(k: float) -> void:
-		space = 1.0 - smoothstep(0.1, 0.75, k)
-		planet = Vector2(-240.0, 1290.0 + 500.0 * k * k))
-	space = 0.0
-	await _fly(4.5, 84.0, 62.0, 34.0)
+	_fade(0.0, 2.0)
+	_cam(Vector2(-20.0, -50.0), 0.42, 8.0)
+	await _fly(8.5, 92.0, 62.0, 30.0)
 	_cam(Vector2(-120.0, 10.0), 0.38, 6.0)
 	await _fly(5.0, 62.0, 37.0, 38.0)
 	if not skipped:
@@ -606,7 +583,6 @@ func _voyage() -> void:
 	_name_to = 0.0
 	await _fade(1.0, 1.0)
 	name_shown = 0.0
-	space = 0.0
 	_set_aloft(false)
 
 
@@ -920,8 +896,29 @@ func _process(dt: float) -> void:
 
 
 func _draw_liner() -> void:
+	# People first, so her rails and rigging are in front of them.
+	if _aboard:
+		for d: Dictionary in ON_DECK:
+			var long: float = (float(d["to"]) - float(d["from"])) * LINER_SIZE
+			var x: float = 0.0
+			var face: float = d.get("face", 1.0)
+			var along: float = 11.0 * face
+			if long > 0.0:
+				# There, a look over the side, back again, and another look.
+				var walk: float = long / float(d["v"])
+				var t: float = fposmod(_t + float(d["at"]) * (walk + 3.0) * 2.0, (walk + 3.0) * 2.0)
+				face = 1.0 if t < walk + 3.0 else -1.0
+				var k: float = fmod(t, walk + 3.0) / walk
+				x = long * (minf(k, 1.0) if face > 0.0 else 1.0 - minf(k, 1.0))
+				along = x if k < 1.0 else 11.0 * face
+			var at: Vector2 = Vector2(-15.0 + x, 0.0) + (Vector2(d["from"], d["y"]) - LINER_TOUCH) * LINER_SIZE
+			_draw_traveller(_liner, int(d["who"]), at, face, along)
 	var size: Vector2 = LINER.get_size() * LINER_SIZE
 	_liner.draw_texture_rect(LINER, Rect2(Vector2(-15.0, 0.0) - LINER_TOUCH * LINER_SIZE, size), false)
+
+
+func _draw_traveller(onto: Node2D, who: int, at: Vector2, face: float, along: float) -> void:
+	game._city.draw_steps(onto, TRAVELLERS[who], float(TRAVELLERS[who].get_height()) * 0.178, at, face, along)
 
 
 func _draw() -> void:
@@ -947,4 +944,4 @@ func _draw() -> void:
 		if x < PLANK_TOP.x:
 			continue
 		var y: float = lerpf(PLANK_TOP.y, 0.0, clampf(inverse_lerp(PLANK_TOP.x, PLANK_FOOT.x, x), 0.0, 1.0))
-		game._city.draw_walker(self, int(w["who"]), _pier(x, y), 1.0, x)
+		_draw_traveller(self, int(w["who"]), _pier(x, y), 1.0, x)

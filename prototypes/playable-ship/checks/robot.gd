@@ -7957,6 +7957,25 @@ func _demo_opening() -> void:
 	await _scene_opening()
 
 
+## Close up: the people on the ferry's deck, and then Ansel's walk, a step at a time.
+func _demo_walks() -> void:
+	await _scene_voyage()
+	game.scene.auto = true
+	game.scene.play("opening")
+	await wait(1.6)
+	await shot("bow")
+	await wait(3.0)
+	await shot("deck")
+	while not game.player.visible and game.scene.on:
+		await wait(0.1)
+	await wait(1.0)
+	while game.scene.on and not (game.player.position.x > game.scene._pier(30.0).x):
+		await wait(0.05)
+	for i: int in 10:
+		await wait(0.05)
+		await shot("step%02d" % i)
+
+
 func _demo_current() -> void:
 	await _scene_current()
 

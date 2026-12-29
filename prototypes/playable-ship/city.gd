@@ -823,10 +823,13 @@ func _draw_people() -> void:
 func draw_walker(onto: Node2D, who: int, at: Vector2, face: float, along: float) -> void:
 	if who >= _walks.size() or _walks[who] == null:
 		return
-	var strip: Texture2D = _walks[who]
-	var beat: float = absf(along) / 11.0
+	draw_steps(onto, _walks[who], float(_people[who].get_height()) * 0.178, at, face, along)
+
+
+## The same with any strip of four steps. "along" is where they are, so the steps go forwards whichever way they face.
+static func draw_steps(onto: Node2D, strip: Texture2D, tall: float, at: Vector2, face: float, along: float) -> void:
+	var beat: float = fposmod(along * face / 11.0, 4.0)
 	var cell: float = float(strip.get_width()) / 4.0
-	var tall: float = float(_people[who].get_height()) * 0.178
 	onto.draw_set_transform(at + Vector2(0.0, -absf(sin(beat * PI)) * 0.8), 0.0, Vector2(face, 1.0))
 	onto.draw_texture_rect_region(strip, Rect2(-cell * 0.089, -tall, cell * 0.178, tall), Rect2(cell * float(int(beat) % 4), 0.0, cell, float(strip.get_height())))
 	onto.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

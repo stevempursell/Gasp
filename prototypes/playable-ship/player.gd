@@ -542,7 +542,7 @@ func _process(dt: float) -> void:
 		_phase += absf(linear_velocity.y) * dt * 0.05
 	elif grounded:
 		var old: float = _phase
-		_phase += absf(run) * dt * (0.085 if acting else 0.052)
+		_phase += absf(run) * dt * (0.112 if acting else 0.052)
 		if absf(run) > 40.0 and int(old / PI) != int(_phase / PI):
 			stepped.emit()
 	_squash = lerpf(_squash, 0.0, 1.0 - exp(-12.0 * dt))
@@ -597,7 +597,7 @@ func _draw() -> void:
 	var flip: Transform2D = Transform2D(0.0, Vector2((1.0 + _squash * 0.5) * facing, 1.0 - _squash * 0.5), 0.0, Vector2.ZERO)
 	var base: Transform2D = Transform2D(_tilt, Vector2(0, HALF)) * flip
 	var run: float = _run_speed() * facing
-	var stride: float = clampf(absf(run) / (120.0 if acting else 260.0), 0.0, 1.0) if grounded else 0.0
+	var stride: float = clampf(absf(run) / (80.0 if acting else 260.0), 0.0, 1.0) if grounded else 0.0
 	var working: bool = held != null or fixing
 	var climbing: bool = ladder >= 0
 	var breath: float = sin(_art_t * 2.2) * 0.6 * (1.0 - stride)
@@ -606,7 +606,8 @@ func _draw() -> void:
 	var hip: Vector2 = Vector2(0, -23.0 - absf(sin(_phase)) * 2.5 * stride)
 	if working:
 		hip.y += 4.0
-	var way: float = -1.0 if run < -5.0 else 1.0
+	# The lifted foot swings the way you're going, and the one on the floor is left behind.
+	var way: float = 1.0 if run < -5.0 else -1.0
 	var foot: Array[Vector2] = []
 	var hand: Array[Vector2] = []
 	var shoulder: Vector2 = hip + Vector2(1.0 + 2.0 * stride, -16.0 + breath)
