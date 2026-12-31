@@ -11085,7 +11085,7 @@ func _trips_check() -> void:
 	say(_trips_up().is_empty(), "nothing but wrecks until she has a hold (%s)" % [World.board])
 	f.jobs["first_room"] = Jobs.DONE
 	# The story's missions (check "story") are done already, so they don't come up on the board here.
-	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "page_else", "call_home", "getting_ready"]:
+	for key: String in ["tams_keel", "first_piece", "second_piece", "notebook", "page_high", "page_cinder", "page_else", "call_home", "getting_ready", "the_night"]:
 		f.jobs[key] = Jobs.DONE
 	f.standing = 4
 	say(Jobs.board_behind(f), "with the hold in, there's new work to go up")
@@ -12496,6 +12496,183 @@ func _kite_check() -> void:
 
 func _demo_elsewhere() -> void:
 	await _elsewhere_check()
+
+
+func _demo_night() -> void:
+	await _night_check()
+
+
+func _demo_nightrace() -> void:
+	await _nightrace_check()
+
+
+## The night the storm opens: out west, up high, the wait, the drop past everything, and the light at the bottom.
+func _night_check() -> void:
+	const World := preload("res://world.gd")
+	const Night := preload("res://night.gd")
+	await _before_the_night()
+	var f: Flight = game.flight
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("the_night"), "Josie's put tonight on the board (%s)" % [World.board])
+	f.jobs["the_night"] = Jobs.TAKEN
+	game._aim(game._next_target())
+	say(World.target == World.NIGHT and World.at().x == Night.AT_X, "the beacon's far out west (%s)" % World.at())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await wait(0.3)
+	say(game._sky_objective().contains("far out west"), "to do: " + game._sky_objective())
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds()
+	f.x = Night.AT_X + 90.0
+	f.height = 100.0
+	f.trim_to(f.height)
+	await put_down()
+	await _to_wheel()
+	await until(func() -> bool: return game.hud.dialogue.get("key", "") == "nora_night", 6.0)
+	say(game.hud.dialogue.get("key", "") == "nora_night", "your gran catches you before you go")
+	f.x = Night.AT_X
+	await until(func() -> bool: return game._night.stage == "gathers", 5.0)
+	say(game._night.stage == "gathers", "and the storm's gathering")
+	await wait(12.0)
+	say(game._night.fury() > 0.7 and f.storm.hush == 0.0, "it gets worse (%.1f)" % game._night.fury())
+	await shot("gathers")
+	await until(func() -> bool: return game._night.hush > 0.95, 25.0)
+	say(game._night.stage == "open" and game.music.quiet, "then it all stops, and the music with it")
+	await wait(4.0)
+	await shot("opens")
+	say(f.storm.hush > 0.9, "it's calm round the ship")
+	await until(func() -> bool: return game._night.vender != Vector2.INF, 15.0)
+	say(game._told.has("talk_vender_night"), "Vender comes by")
+	await wait(4.0)
+	await shot("waits")
+	say(game._night.stage == "open", "and he waits for you to go")
+	# How fast she is decides whether it can be won at all.
+	note("this ship does %.0f%%" % (f.pace() * 100.0))
+	var was: float = float(Flight.STATS["speed"])
+	Flight.STATS["speed"] = 20.0
+	await _race_down(true)
+	say(game.at_home() and not game._told.has("night_open"), "a ship that does 120 loses however well she's flown, and you're home again")
+	say(f.tank > f.tank_holds() - 1.0 and f.sinker == 0.0 and absf(f.height - 52.0) < 3.0, "with her tanks full (%.0f up)" % f.height)
+	await until(func() -> bool: return game._told.has("talk_greta_slow"), 40.0)
+	say(game._told.has("talk_greta_slow"), "and Greta tells you why")
+	await wait(3.0)
+	await shot("home")
+
+
+## The same race in a ship that's fast enough: lost if she's only dropped, won if she's flown well, and then the light at the bottom.
+func _nightrace_check() -> void:
+	const Planet := preload("res://planet.gd")
+	const Night := preload("res://night.gd")
+	await _before_the_night()
+	var f: Flight = game.flight
+	f.jobs["the_night"] = Jobs.TAKEN
+	game._aim(game._next_target())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	var was: float = float(Flight.STATS["speed"])
+	Flight.STATS["speed"] = 30.0
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds()
+	await _back_to_the_shaft()
+	await _race_down(false)
+	say(game.at_home(), "one that does 130 loses if she's only dropped straight down")
+	await _back_to_the_shaft()
+	var hurt: int = f.how_many_broken()
+	await _race_down(true, true)
+	say(game._night != null and game._night.stage == "down", "and wins if she's flown well (%.0f ahead)" % (game._night.vender.y - f.height if game._night != null else 0.0))
+	say(f.how_many_broken() == hurt, "and nothing broke")
+	Flight.STATS["speed"] = was
+	await wait(4.0)
+	await shot("core")
+	say(f.height < -270.0, "she stays down there (%.0f)" % f.height)
+	say(Jobs.missing(f, "the_night") == "" and game._sky_objective() == "Look for a light.", "to do: " + game._sky_objective())
+	# There's heat and air down here, so nobody's stranded.
+	say(f.storm.heat_at(f.x, f.height) > 2.0 and f.storm.air_at(f.x, f.height) > 2.0, "the core's warm, and the air's good")
+	# The sides turn you back.
+	f.x = Night.AT_X + 90.0
+	await wait(0.3)
+	say(absf(f.x - Night.centre(f.height)) <= Night.half(f.height) + 1.0, "there's no way out through the sides (%.0f)" % (f.x - Night.AT_X))
+	# Up again, on nothing but what she's got.
+	var began: float = _time
+	f.tank = f.tank_holds()
+	while f.height < -100.0 and _time - began < 90.0:
+		hold("up", true)
+		await wait(0.1)
+	hold("up", false)
+	say(f.height >= -100.0, "and she comes back up (%.0f in %.0f seconds)" % [f.height, _time - began])
+	# Nothing's left over once it's done.
+	f.jobs["the_night"] = Jobs.DONE
+	await wait(0.3)
+	say(game._night == null and f.storm.hush == 0.0 and f.ground == Planet.GROUND and not game.music.quiet, "and after it the weather's back")
+
+
+## A voyage with everything up to the night done, tied up at home, in a ship with a sinking weight.
+func _before_the_night() -> void:
+	const People := preload("res://people.gd")
+	const Built := preload("res://marks/built.gd")
+	const OpenSky := preload("res://open_sky.gd")
+	await _in_the_fire()
+	var f: Flight = game.flight
+	for j: Dictionary in OpenSky.STORY:
+		if j["key"] != "the_night":
+			f.jobs[j["key"]] = Jobs.DONE
+	for k: String in People.TALKS:
+		if not k in ["nora_night", "josie_opens", "vender_night", "vender_won", "vender_lost", "greta_slow", "greta_ready"]:
+			game._told["talk_" + k] = true
+	var d: RefCounted = Built.design
+	d.parts[d.column_of("coil")] = "sinker"
+	game.relayout(d)
+	await wait(0.3)
+	f.standing = 30
+	game.talks_in_checks = true
+
+
+## Out over the way down again, with it open.
+func _back_to_the_shaft() -> void:
+	const Night := preload("res://night.gd")
+	var f: Flight = game.flight
+	# You come round on the cabin floor, and it takes a moment to get up.
+	await wait(6.0)
+	game.hud.dialogue = {}
+	game._cast_off(true)
+	game._told["night_open"] = true
+	game._told["talk_nora_night"] = true
+	game._night = null
+	f.x = Night.AT_X
+	f.height = 100.0
+	f.trim_to(f.height)
+	await put_down()
+	await _to_wheel()
+	await wait(0.5)
+
+
+## Flies the race to its end. "well" follows the air down the middle, and otherwise she only drops.
+func _race_down(well: bool, pictures: bool = false) -> void:
+	const Night := preload("res://night.gd")
+	var f: Flight = game.flight
+	var began: float = _time
+	var next: Array[float] = [60.0, 0.0, -60.0, -110.0, -160.0, -215.0, -260.0]
+	var clips: int = 0
+	var was_clipped: bool = false
+	while game._night != null and game._night.stage in ["open", "race"] and _time - began < 120.0:
+		var racing: bool = game._night.stage == "race"
+		hold("down", not racing)
+		if racing and well:
+			var ahead: float = Night.centre(f.height - f.draught * 0.9)
+			var want: float = clampf((ahead - f.x - f.speed * 0.2) / 0.8 / f.full_speed(), -1.0, 1.0)
+			hold("left", want < f.set_speed - 0.06)
+			hold("right", want > f.set_speed + 0.06)
+		if game._night.clipped > 0.0 and not was_clipped:
+			clips += 1
+		was_clipped = game._night.clipped > 0.0
+		if pictures and not next.is_empty() and f.height < next[0]:
+			await shot("down_%d" % int(-next[0]))
+			next.pop_front()
+		await wait(0.05)
+	for k: String in ["down", "left", "right"]:
+		hold(k, false)
+	await wait(0.2)
+	note("the race took %.0fs, and she hit the sides %d times" % [_time - began, clips])
 
 
 func _demo_kite() -> void:

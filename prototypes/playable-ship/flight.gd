@@ -143,6 +143,12 @@ var joints: Array[int] = []
 var band_reached: int = 0
 ## How far the sinking weight's been let out, from 0 (wound in) to 1.
 var sinker: float = 0.0
+## How low that is. The night the storm opens there's a way on down (night.gd), and "way_down" is while it's under her.
+var ground: float = Planet.GROUND
+var way_down: bool = false
+## How fast the air in the shaft is taking her down, in the race to the core. 0 when it isn't.
+var draught: float = 0.0
+var _held_back: float = 0.0          # She answers the wheel quicker in it too.
 ## The sail: whether you've let it out, how far out it is, and what the wind's adding to her speed. Rough air takes it in for you.
 static var HAS_SAIL: bool = false
 const SAIL_TIME := 1.4
@@ -293,6 +299,11 @@ func full_speed() -> float:
 	return T.FULL_SPEED * _swift() * (T.BRASS_SPEED if fitted.has("propeller") else 1.0)
 
 
+## Her speed as it's shown in the yard, where 1 is 100%.
+func pace() -> float:
+	return full_speed() / T.FULL_SPEED
+
+
 ## What the propeller burns at full speed. The brass one needs less.
 func propeller_use() -> float:
 	return T.PROPELLER_USE * (T.BRASS_USE if fitted.has("propeller") else 1.0)
@@ -369,7 +380,7 @@ func extra_weight() -> float:
 
 
 func height_with(balloon_heat: float) -> float:
-	return floats_at(balloon_heat) - sinker * (floats_at(0.0) - Planet.GROUND)
+	return floats_at(balloon_heat) - sinker * (floats_at(0.0) - ground)
 
 
 ## The same with the weight wound in, which is always there for the doing and takes no heat.
@@ -504,18 +515,21 @@ func scoop_could_gather() -> float:
 func steer(dt: float, sideways: float, up: float) -> void:
 	if absf(sideways) > 0.15:
 		# It has to stop before it can go the other way.
-		var still_turning: bool = set_speed == 0.0 and speed * sideways < -0.35 * absf(sideways)
+		var still_turning: bool = set_speed == 0.0 and speed * sideways < -0.35 * absf(sideways) and draught <= 0.0
 		if not still_turning:
 			var was: float = set_speed
-			set_speed = clampf(was + sideways * T.SPEED_CHANGE * dt, -1.0, 1.0)
+			set_speed = clampf(was + sideways * T.SPEED_CHANGE * (3.0 if draught > 0.0 else 1.0) * dt, -1.0, 1.0)
 			if was * set_speed < 0.0:
 				set_speed = 0.0
-	if up > -0.15:
-		may_sink = HAS_SINKER and (sinker > 0.0 or height < floats_at(0.0) + Planet.SINK_NEAR) and set_left + set_right < 0.5
+	_held_back = clampf(up, 0.0, 1.0)
+	if draught > 0.0:
+		return
+	if up > -0.15 or way_down:
+		may_sink = (HAS_SINKER or way_down) and (sinker > 0.0 or height < floats_at(0.0) + Planet.SINK_NEAR) and set_left + set_right < 0.5
 	if up > 0.15 and sinker > 0.0:
 		sinker = maxf(0.0, sinker - up * dt / Planet.HAUL_TIME)
 	elif up < -0.15 and may_sink:
-		sinker = minf(1.0, sinker - up * dt / Planet.SINK_TIME)
+		sinker = minf(1.0, sinker - up * dt / (Planet.SINK_TIME * (floats_at(0.0) - ground) / (floats_at(0.0) - Planet.GROUND)))
 	elif absf(up) > 0.15:
 		_change_lift(up * T.LIFT_CHANGE * dt)
 
@@ -591,7 +605,7 @@ func cost_of(what: int) -> float:
 func step(dt: float) -> void:
 	storm.step(dt)
 	storm.look_from(x)
-	if not HAS_SINKER:
+	if not HAS_SINKER and not way_down:
 		sinker = 0.0
 	_catch_ice(dt)
 	deepest = minf(deepest, height)
@@ -655,14 +669,20 @@ func _fly(dt: float) -> void:
 	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
 	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
-	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick if turning else T.COAST) * dt))
+	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick * (2.2 if draught > 0.0 else 1.0) if turning else T.COAST) * dt))
 	if sail_up and (not HAS_SAIL or rough > SAIL_BLOWN):
 		sail_blown = HAS_SAIL
 		sail_up = false
 	sail = move_toward(sail, 1.0 if sail_up else 0.0, dt / SAIL_TIME)
-	wind = lerpf(wind, Planet.wind(height) * lerpf(Planet.WIND_BARE, Planet.WIND_SAIL, sail), 1.0 - exp(-1.2 * dt))
+	wind = lerpf(wind, Planet.wind(height) * (1.0 - storm.hush) * lerpf(Planet.WIND_BARE, Planet.WIND_SAIL, sail), 1.0 - exp(-1.2 * dt))
 	x += (speed + wind) * dt
 	var up: float = clampf((height_with(left + right) - height) * T.DRIFT, -T.TOP_SPEED, T.TOP_SPEED)
+	if draught > 0.0:
+		# Pressing up holds her back for a bend. Her balloons empty into the tank, and the weight goes down with her.
+		up = -draught * (1.0 - 0.5 * _held_back)
+		set_left = 0.0
+		set_right = 0.0
+		sinker = clampf((floats_at(left + right) - height) / (floats_at(0.0) - ground), 0.0, 1.0)
 	climb_speed = lerpf(climb_speed, up, 1.0 - exp(-T.HEAVE * quick * dt))
 	height += climb_speed * dt
 
@@ -872,7 +892,7 @@ func _feel_storm(dt: float) -> void:
 	var deep: float = in_storm()
 	var gust: float = 0.5 + 0.5 * sin(storm.time * 0.7) * sin(storm.time * 0.23 + 1.0)
 	# Under the fire it's nearly still.
-	buffet = pow(deep, 1.5) * (0.35 + 0.65 * gust) * (1.0 - 0.85 * Planet.under(height))
+	buffet = pow(deep, 1.5) * (0.35 + 0.65 * gust) * (1.0 - 0.85 * Planet.under(height)) * (1.0 - storm.hush)
 	lean_v += (sin(storm.time * 5.3) + sin(storm.time * 8.9 + 2.0) * 0.6) * T.BAND_TIP * buffet * dt
 	climb_speed += sin(storm.time * 3.1 + 0.7) * T.BAND_SHOVE * buffet * dt
 	speed += sin(storm.time * 2.3) * T.BAND_SHOVE * 0.6 * buffet * dt

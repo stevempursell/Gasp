@@ -1943,7 +1943,7 @@ func _draw_height() -> void:
 		_piece("flame_medal", p + Vector2(13.0, 0.0), 24.0)
 		if at_wheel:
 			var enough: bool = best > goal.y
-			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and (World.target == 0 or World.target <= -100) else "the kite" if World.open and World.target == World.KITE else "the raft" if World.open and World.target < 0 else "the wreck")
+			var words: String = ("Enough heat to reach " if enough else "Not enough heat to reach ") + ("the city" if World.open and (World.target == 0 or World.target <= -100) else "the place on Josie's chart" if World.open and World.target == World.NIGHT else "the kite" if World.open and World.target == World.KITE else "the raft" if World.open and World.target < 0 else "the wreck")
 			if not enough and flight.how_many_broken() > 0 and flight.reach_if_fixed(goal.x) > goal.y:
 				words = "Damage is wasting the heat you need"
 			var s: Vector2 = _text_size(words, 14)

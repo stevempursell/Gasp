@@ -15,6 +15,8 @@ var is_title: Callable = func() -> bool: return false
 ## The storm piece stays a while after you climb out, so it doesn't flicker at the storm's edge.
 var _storm_hold: float = 0.0
 var _on_wreck: bool = false
+## Everything stops when the storm opens.
+var quiet: bool = false
 
 
 func _ready() -> void:
@@ -49,7 +51,7 @@ func _process(dt: float) -> void:
 		mood = "title"
 	for piece: String in _players:
 		var p: AudioStreamPlayer = _players[piece]
-		var want: float = 1.0 if piece == mood else 0.0
+		var want: float = 1.0 if piece == mood and not (quiet and mood != "title") else 0.0
 		_level[piece] = move_toward(_level[piece], want, dt / FADE)
 		var level: float = _level[piece]
 		if level > 0.0 and not p.playing:

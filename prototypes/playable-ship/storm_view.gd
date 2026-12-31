@@ -166,6 +166,7 @@ func _draw() -> void:
 	_draw_streams()
 	_draw_winds()
 	_draw_chase()
+	_draw_night()
 
 
 # --- Hot currents: rivers of glowing gas inside the storm. A shader paints them, so they fray into the cloud ---
@@ -219,6 +220,68 @@ const BOW_PIC := preload("res://pictures/things/kite_bow.png")
 const VENDER_PIC := preload("res://pictures/vender_ship.png")
 const VENDER_SIZE := Vector2(900.0, 582.0)
 
+## The night the storm opens (night.gd), or null.
+var night: RefCounted = null
+
+## The clouds down both sides of the way to the core, two deep, each a thunderhead that's stopped where it was.
+var _knot: Storm.Patch = Storm.Patch.new()
+
+func _draw_shaft() -> void:
+	if night == null or night.hush < 0.05:
+		return
+	const STEP := 13.0
+	var top: int = int(ceil(minf(night.START + 12.0, flight.height + 60.0) / STEP))
+	for i: int in range(top, int(floor((flight.height - 60.0) / STEP)) - 1, -1):
+		var h: float = float(i) * STEP
+		var light: float = Planet.core(h)
+		if light > 0.75:
+			continue
+		for side: float in [-1.0, 1.0]:
+			for row: int in 2:
+				var odd: float = float(hash(i * 5 + row * 3 + int(side)) % 1000) / 1000.0
+				_knot.r = (15.0 + 5.0 * odd + 9.0 * float(row)) * smoothstep(0.0, 1.0, night.hush) * (1.0 - light)
+				_knot.x = night.centre(h) + side * (night.half(h) + 13.0 + 15.0 + 5.0 * odd + 24.0 * float(row))
+				_knot.h = h + (odd - 0.5) * 6.0
+				_knot.phase = odd * 40.0
+				_draw_patch(_knot)
+
+
+## The air going down the middle, which is where you want to be.
+func _draw_draught() -> void:
+	if night == null or night.hush < 0.5 or not night.stage in ["open", "race"]:
+		return
+	var puff: Texture2D = preload("res://ship.gd").soft_puff()
+	const TALL := 80.0
+	for i: int in 46:
+		var a: float = float(hash(i * 7 + 1) % 1000) / 1000.0
+		var b: float = float(hash(i * 7 + 2) % 1000) / 1000.0
+		var c: float = float(hash(i * 7 + 3) % 1000) / 1000.0
+		var h: float = flight.height + fposmod(a * TALL - _t * lerpf(16.0, 26.0, c) - flight.height, TALL) - TALL * 0.5
+		if h > night.START + 8.0 or h < night.FINISH - 6.0:
+			continue
+		var long: float = lerpf(3.0, 7.0, c)
+		var from: Vector2 = Vector2(night.centre(h + long) + (b - 0.5) * 13.0, h + long)
+		var to: Vector2 = Vector2(night.centre(h) + (b - 0.5) * 13.0, h)
+		var mid: Vector2 = offset_to(flight, (from + to) * 0.5)
+		var along: Vector2 = (to - from) * Vector2(1.0, -1.0)
+		var faint: float = (0.22 + 0.25 * c) * clampf((TALL * 0.5 - absf(h - flight.height)) / 10.0, 0.0, 1.0)
+		draw_set_transform(mid, along.angle(), Vector2.ONE)
+		draw_texture_rect(puff, Rect2(-long * T.UNIT * 0.5, -8.0, long * T.UNIT, 16.0), false, Color(0.93, 0.97, 1.0, faint))
+		draw_texture_rect(puff, Rect2(-long * T.UNIT * 0.4, -1.5, long * T.UNIT * 0.8, 3.0), false, Color(1.0, 1.0, 1.0, faint * 1.5))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_night() -> void:
+	_draw_draught()
+	if night == null or night.vender == Vector2.INF:
+		return
+	var v: Vector2 = offset_to(flight, night.vender)
+	if absf(v.y) < 2800.0:
+		draw_set_transform(v + Vector2(0, sin(_t * 0.8) * 7.0), sin(_t * 0.6) * 0.012, Vector2(-1.0, 1.0))
+		draw_texture_rect(VENDER_PIC, Rect2(-VENDER_SIZE * 0.5, VENDER_SIZE), false, FAR)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_chase() -> void:
 	if chase == null:
 		return
@@ -264,6 +327,8 @@ static var _stones: Array[Texture2D] = []
 static var _strewn: Array[Vector3] = []
 
 func _draw_streams() -> void:
+	if flight.storm.hush > 0.9:
+		return
 	if flight.height > Planet.STREAM_TOP + 55.0:
 		return
 	if _stones.is_empty():
@@ -354,6 +419,7 @@ func _draw_current(c: Storm.Current) -> void:
 # --- Rough patches: dark knots of cloud that turn slowly, lit from inside by lightning ---
 
 func _draw_patches() -> void:
+	_draw_shaft()
 	for p: Storm.Patch in flight.storm.patches:
 		_draw_patch(p)
 

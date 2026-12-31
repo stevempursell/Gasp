@@ -107,7 +107,7 @@ var _glow: GradientTexture2D = GradientTexture2D.new()
 var _moons: Node2D
 var _solid: Sprite2D
 var _seeker: Sprite2D
-## How near the moons are to lining up, from 0 (far apart) to 1 (the seeker's gone behind the solid one). The story
+## How near the moons are to lining up, from 0 to 1 (they're right across the planet from each other). The story
 ## moves it, not the clock, and it glides there.
 var moons_near: float = 0.0
 var _near_shown: float = -1.0
@@ -233,7 +233,7 @@ func show_at(dt: float, x: float, height: float, look: Vector2, zoom: float, sho
 	var across: float = x * T.UNIT + look.x
 	_backdrop.rect.position.y = -WIDE * 0.5
 	var b: ShaderMaterial = _backdrop.mat
-	var dim: float = Planet.under(height)
+	var dim: float = Planet.under(height) * (1.0 - Planet.core(height))
 	for key: String in SKY:
 		if key != "haze":
 			b.set_shader_parameter(key, _dim(_cast(_mix(SKY[key], height)), dim))
@@ -294,10 +294,11 @@ func _show_moons(dt: float, middle: Vector2, look: Vector2, lift: float, turn: f
 	_moons.rotation = turn
 	_moons.scale = Vector2.ONE * pow(zoomed, 0.1)
 	var at: Vector2 = Vector2(-middle.x * 0.42, -middle.y * 0.62 + clampf(lift, -1500.0, 1500.0) * 0.03) - look * 0.02
-	_solid.position = at
-	# Far apart she's off to the right and lower. When they line up she's right behind the solid one.
+	# They start out near each other and drift apart, until on the night one's going down as the other comes up across from it.
 	var k: float = smoothstep(0.0, 1.0, _near_shown)
-	_seeker.position = at + Vector2(lerpf(middle.x * 0.62, 0.0, k), lerpf(middle.y * 0.22, 0.0, k))
+	var low: float = middle.y * 0.04 + clampf(lift, -1500.0, 3300.0) * 0.03 - look.y * 0.02
+	_solid.position = at.lerp(Vector2(-middle.x * 0.80 - look.x * 0.02, low), k)
+	_seeker.position = (at + Vector2(middle.x * 0.36, middle.y * 0.14)).lerp(Vector2(middle.x * 0.80 - look.x * 0.02, low), k)
 	var a: float = clampf((clear - 0.05) / 0.4, 0.0, 1.0)
 	_solid.modulate = Color(1, 1, 1, a * 0.92)
 	_seeker.modulate = Color(1, 1, 1, a * 0.92)

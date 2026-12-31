@@ -123,6 +123,9 @@ func step(dt: float) -> void:
 ## like depends on where the one nearest the ship is.
 var stretches: bool = false
 
+## How quiet the storm's gone round the ship on the night it opens (night.gd), from 0 to 1.
+var hush: float = 0.0
+
 func look_from(x: float) -> void:
 	if not stretches:
 		return
@@ -131,12 +134,12 @@ func look_from(x: float) -> void:
 	for k: Pocket in pockets:
 		k.air = k.usual * float(Planet.sky("air", x + gap(x, k.x)))
 	for p: Patch in patches:
-		p.r = p.usual * float(Planet.sky("rough", x + gap(x, p.x)))
+		p.r = p.usual * float(Planet.sky("rough", x + gap(x, p.x))) * maxf(0.001, 1.0 - hush)
 
 
 ## One thing about the sky here, or 1 where every stretch is the same.
 func sky(what: String, x: float) -> float:
-	return float(Planet.sky(what, x)) if stretches else 1.0
+	return (float(Planet.sky(what, x)) if stretches else 1.0) * (1.0 - hush if what in ["strike", "rain", "foul"] else 1.0)
 
 
 ## How far it is from one place across to another, the short way around.
@@ -156,6 +159,8 @@ func current_thickness(c: Current, along: float) -> float:
 
 ## How much good air a scoop would gather here each second, in seconds of breathing. Thickest in a pocket's middle.
 func air_at(x: float, h: float) -> float:
+	if Planet.core(h) > 0.0:
+		return Planet.core(h) * CORE_AIR
 	if grid != null:
 		return grid.rich("oxygen", x, h) * grid.OXYGEN_FULL
 	var best: float = 0.0
@@ -183,12 +188,17 @@ func ice_at(x: float, h: float) -> float:
 	for s: Stream in streams:
 		var off: float = absf(gap(s.x + stream_bend(s, h), x)) / s.half
 		best = maxf(best, s.rich * clampf((1.0 - off) * 1.8, 0.0, 1.0))
-	return best * clampf((Planet.STREAM_TOP - h) / 6.0, 0.0, 1.0)
+	return best * clampf((Planet.STREAM_TOP - h) / 6.0, 0.0, 1.0) * (1.0 - hush)
 
+
+## The core's warm, and the air's good, so there's always enough of both to get out again on.
+const CORE_HEAT := 4.0
+const CORE_AIR := 8.0
 
 ## How much heat a scoop would gather here each second.
 func heat_at(x: float, h: float) -> float:
 	var best: float = T.FLOOR_HEAT * clampf((T.FLOOR_TOP - h) / 5.0, 0.0, 1.0) * clampf((h - Planet.FIRE_ENDS) / 3.0, 0.0, 1.0)
+	best = maxf(best, CORE_HEAT * Planet.core(h))
 	if grid != null:
 		# Ember gas burns far hotter than any current.
 		best += grid.rich("ember", x, h) * grid.EMBER_FULL

@@ -41,6 +41,16 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). All three have their own look; Elsewhere's is put together from our own scrap (2026-12-28, Steve: "We should have plenty of scrap"). The people in the street talk, and each city has a job of its own (2026-12-22). They still need named characters. See "More cities" below |
 | M17 | **A better guide for new players** (Steve, 2026-12-27: "Tutorial or parrot popups or something"). **Built 2026-12-28**, on his go-ahead: the opening plays when you start a new voyage, your first hot current and first wreck each have a short scene, and so does the first time you tie up at Highstair, Cinder and Elsewhere (`cutscene.gd`). P4.RR.0T goes to each new thing, shines his lamp on it and says which button (`guide.gd`), and the "next" button asks him what to do when nobody's talking. "Hints" in the settings turns his showing off | Checks "scenes", "guide" and "firstdock". Steve still has to read his lines and say what he thinks of the scenes **The part in orbit came off the front on 2026-12-28** (Steve: the airship "wouldn't work in space", and he'd "want to draw a spaceship probably"). If he does, the old orbit view is in git at `3f4c0f2` (`sky/orbit.gdshader` and `_voyage()` in `cutscene.gd`). |
 
+### Wildlife in the clouds (Steve's idea, 2026-12-30)
+
+> I keep thinking we might need creatures down in the clouds. Native wildlife even.
+
+Nothing's built or settled. A suggestion to start from: big, slow drifters that graze along the hot currents, so following them finds you heat, and that scatter
+just before lightning. On the night the storm opens they could hang still in the shaft as you go down past them.
+
+For Steve: on 2026-12-14 he said "of course life couldn't have originated here", about where people came from. Native creatures would mean Hesper has life of its own.
+They need painted art, so pictures come first.
+
 ### The bigger map (M14)
 
 **The dark under the fire (built 2026-12-21, on Steve's yes to starting the deeper map).** The design is development's, so it's

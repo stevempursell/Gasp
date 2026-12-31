@@ -172,6 +172,36 @@ crew in trouble because they took too much. You can help them or not.
 **Afterwards** there's a second ship in the sky over the city. Grandma came. You've been down the path and back, so nobody can call it a crackpot theory
 in front of you. Whether you can go down again before the moons line up next is for later.
 
+## Chapter five, Going down: the plan
+
+Put to Steve on 2026-12-30. He turned down one line (Bess mentioning pumpkins early: "Not everything needs foreshadowed") and raised nothing else,
+so it's being built this way. Any of it can still change.
+
+1. **The night.** Josie calls to say it's tonight. Most of the city still thinks it's nonsense. Greta checks the ship over, and Ansel calls Gran before he goes, as she asked.
+2. **Out west.** He rides the high wind past Highstair with Vender's ship behind him. The storm there is the worst in the game, and at first nothing happens.
+   Then one moon goes down as the other comes up across from it, and the wind, the thunder and the music all stop.
+3. **The drop.** A calm shaft opens straight down. He races Vender through every layer, all of them silent, and on past the bottom of Josie's chart.
+   The race is a real one (Steve, 2026-12-30): it should be a challenge, and if your ship isn't fast enough by then you have to go and earn a faster one. Vender's
+   ship does 130 on the yard's own speed number, and Greta tells you his and yours before you go. The air goes down fastest in the middle of the shaft, which
+   winds about, and hitting the cloud at the sides costs you. Lose and you're back at home before you set off, with everything you had. Built, with the night,
+   in `night.gd`.
+4. **The core.** Warm, white and quiet, with diamonds ringing on the hull. He can fill his hold and there's no catch. A lamp far off is the Pneuma Horizon.
+5. **His parents.** They last saw him when he was three. P4.RR.0T was his dad's, so Artimus knows the robot before he knows his son.
+6. **The way out.** The storm starts to close. He cuts out as many of the Horizon's rooms as he can carry, gets both parents aboard and climbs as the layers wake up behind him.
+7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.
+
+Running out of heat or air starts you again from the shaft, so nobody loses the ending.
+
+**How they lived down there for twelve years.** The core is the still centre of the storm, warm and with good air of its own, so masks come off. They grew apples and
+pumpkins from a Holloway crate and are sick of pumpkin. Water runs down the hull out of the mist. The Horizon's forge kept her patched up as a home.
+
+**Why they couldn't leave.** The storm tore her balloons as it shut, and a forge can't make balloon cloth. It's nobody's fault, and it isn't because they took too much.
+They knew which night it would open again and had no way to fly up through it.
+
+**Vender.** The closing storm cripples his ship and you choose whether to throw him a line. He gets home either way, but he only owes you if you helped.
+
+**Gran and his parents** meet briefly and it isn't quite mended: she's glad, she's furious, and she puts the kettle on.
+
 ## How it sounds
 
 - Greta: "Your mother had a theory about the moons. Didn't they ever tell you that?"

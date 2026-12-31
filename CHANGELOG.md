@@ -6,6 +6,8 @@ what was uploaded where.
 
 ## Not released yet
 
+- **The night the storm opens.** Once Greta's happy with your ship, Josie tells you it's tonight. Go far out west, wait for it, and race Captain Vender down
+  through everything to the core. He has a fast ship, so you may need a faster one before you can beat him. What's down there isn't finished yet.
 - The opening starts up in the clouds now. The ferry hangs from balloons, so she had no business being in space. There are people out on her decks, too.
 - **Fixed:** Ansel's legs went backwards when he walked, as if he were moonwalking.
 - **Fixed:** crates only tie themselves down on your own ship now. Put down on a wreck, an island or a pier, they'd stretch ropes all

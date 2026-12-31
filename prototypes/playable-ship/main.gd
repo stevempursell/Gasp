@@ -504,6 +504,7 @@ func restart() -> void:
 	diving = 0.0
 	_steered = false
 	_told = {}
+	_end_night()
 	hud.forget_talks()
 	_talk_gap = 0.0
 	_after_talk.clear()
@@ -711,7 +712,7 @@ func start_talk(key: String, leave: Array = []) -> bool:
 	var lines: Array[String] = []
 	for i: int in t["lines"].size():
 		if not i in leave:
-			lines.append(String(t["lines"][i]).replace("{debt}", OpenSky.money(flight.debt)))
+			lines.append(String(t["lines"][i]).replace("{debt}", OpenSky.money(flight.debt)).replace("{speed}", str(int(round(flight.pace() * 100.0)))))
 	if t["when"] == "later" and (_talk_gap > 0.0 or not hud.dialogue.is_empty()):
 		hud.note_talk(t["who"], lines)
 		return false
@@ -858,6 +859,8 @@ func _greta_speaks() -> void:
 			start_talk("greta_early")
 		return
 	if _city.greta_waits:
+		return
+	if _greta_on_speed():
 		return
 	if Jobs.state(flight, "first_piece") == Jobs.DONE and start_talk("greta_piece"):
 		return
@@ -1223,7 +1226,9 @@ func _physics_process(dt: float) -> void:
 		_check_overboard(c, down)
 	_sounds.set_loop("scrape", minf(0.5, moving * 0.3), 0.75 + minf(0.5, moving * 0.25))
 	_sounds.set_loop("rattle", maxf(rattle * 0.22, maxf(flight.rough * 0.3, flight.buffet * 0.12)))
-	var storm: float = minf(1.0, flight.in_storm() * 1.8)
+	var storm: float = minf(1.0, flight.in_storm() * 1.8) * (1.0 - flight.storm.hush)
+	if _night != null and absf(flight.x - Night.AT_X) < 200.0:
+		storm = maxf(storm, _night.fury())
 	music.choose(on_wreck(), flight.in_storm())
 	var rushing: float = Vector2(flight.speed, flight.climb_speed).length()
 	_sounds.set_loop("wind", 0.08 + storm * 0.4 + rushing * 0.02 + flight.rough * 0.3, 0.8 + storm * 0.3 + rushing * 0.03)
@@ -1542,6 +1547,21 @@ func _process(dt: float) -> void:
 	_weather.rise = flight.climb_speed
 	_weather.speed = flight.speed
 	_sky.moons_near = Jobs.moons_near(flight) if open_sky else 0.0
+	if _night != null:
+		var gone: float = flight.storm.hush
+		var fury: float = _night.fury() * clampf(1.0 - absf(flight.x - Night.AT_X) / 200.0, 0.0, 1.0)
+		_sky.moons_near = 0.95 if _night.stage == "far" else 1.0
+		_weather.storm = maxf(_weather.storm, fury) * (1.0 - gone)
+		_weather.thunder = lerpf(_weather.thunder, 5.0, fury) * (1.0 - gone)
+		_weather.rain = maxf(_weather.rain, fury * 1.5) * (1.0 - gone)
+		_weather.snow *= 1.0 - gone
+		var lit: float = Planet.core(flight.height)
+		_sky.tint = _sky.tint.lerp(Color(1.0, 0.93, 0.82), lit)
+		_sky.tint_deep = lerpf(_sky.tint_deep, 0.85, lit)
+		_sky.tint_glow = lerpf(_sky.tint_glow, 9.0, lit)
+		storm *= 1.0 - lit
+		_dark.color = _dark.color.lerp(Color(1.0, 0.97, 0.92), lit)
+		under *= 1.0 - lit
 	if scene.aloft:
 		# Up with the ferry, a long way from your own ship.
 		_sky.show_at(dt, scene.fly_x, scene.fly_h, Vector2.ZERO, scene.sky_zoom(), shown, lean_now, flash, steady)
@@ -1945,7 +1965,7 @@ func _update_hud() -> void:
 	hud.show_beacon = choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck())
 	if World.open:
 		# The beacon's on the wreck you're working, and when there isn't one it points you home.
-		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck())
+		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck()) and (_night == null or World.target != World.NIGHT or _night.stage == "far")
 	hud.choosing = next_seen and not _carried_on and World.index == 0
 	hud.objective = objective()
 	hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
@@ -3104,6 +3124,8 @@ func _on_city(key: String) -> void:
 func _on_jobs_closed() -> void:
 	if not at_home():
 		return
+	if _greta_on_speed():
+		return
 	if Jobs.state(flight, "getting_ready") == Jobs.DONE:
 		start_talk("josie_where")
 	elif Jobs.state(flight, "page_high") == Jobs.DONE and Jobs.state(flight, "call_home") == Jobs.NEW and not _told.has("talk_josie_page"):
@@ -3922,6 +3944,8 @@ func _next_target() -> int:
 			return int(p["id"])
 	if _chapter_on("kite") != "":
 		return World.KITE
+	if Jobs.state(flight, "the_night") == Jobs.TAKEN and Jobs.missing(flight, "the_night") != "":
+		return World.NIGHT
 	if _chapter_on("raft") != "":
 		return World.raft_target(_post_raft())
 	# The story waits its turn behind a job you've picked up.
@@ -4064,6 +4088,120 @@ func _hand_over_post() -> void:
 	hands.raft_trade = _raft_word()
 
 
+# --- The night the storm opens (night.gd) ---
+
+const Night := preload("res://night.gd")
+var _night: Night = null
+
+
+func _step_night(dt: float) -> void:
+	if Jobs.state(flight, "the_night") != Jobs.TAKEN:
+		if _night != null:
+			_end_night()
+		return
+	var at: Vector2 = Vector2(flight.x, flight.height)
+	if _night == null:
+		_night = Night.new()
+		_view.night = _night
+		if _told.has("night_open"):
+			_night.already_open(_told.has("night_won"), at)
+	if get_tree().paused:
+		return
+	if not docked and flight.height > Night.LOWEST_WAIT and flight.x < -500.0:
+		start_talk("nora_night")
+	match _night.step(dt, at):
+		"gathers":
+			hud.say("This is the place. The storm doesn't look like it's going to stop for anybody.", 7.0, "chat")
+		"opens":
+			_told["night_open"] = true
+			start_talk("josie_opens")
+			save_now()
+		"vender":
+			start_talk("vender_night")
+		"race":
+			_sounds.play("bell", 0.6, 1.0)
+		"won":
+			_told["night_won"] = true
+			start_talk("vender_lost")
+			save_now()
+		"lost":
+			_night_lost()
+			return
+	var clear: float = _night.keep(at)
+	if absf(clear - flight.x) > 0.01:
+		var way: float = signf(clear - flight.x)
+		if _night.clipped <= 0.0 and _night.stage == "race":
+			_sounds.play("boom", 0.6, 1.2)
+			_bump(0.35)
+		_night.clipped = Night.CLIP_TIME
+		flight.x = clear
+		flight.speed = way * maxf(2.0, absf(flight.speed) * 0.4)
+		flight.set_speed = 0.0
+	flight.storm.hush = _night.hush_at(flight.x)
+	flight.way_down = _night.over()
+	flight.ground = Planet.CORE if flight.way_down or flight.height < Planet.GROUND - 1.0 else Planet.GROUND
+	flight.draught = _night.fall(at, flight.pace()) if _night.stage == "race" else 0.0
+	music.quiet = flight.storm.hush > 0.3
+
+
+## Puts the sky back as it was.
+func _end_night() -> void:
+	_night = null
+	_view.night = null
+	flight.storm.hush = 0.0
+	flight.ground = Planet.GROUND
+	flight.way_down = false
+	flight.draught = 0.0
+	music.quiet = false
+
+
+## He got there first. It goes dark, and you're tied up at home before you set off, with everything you had.
+func _night_lost() -> void:
+	start_talk("vender_won")
+	_end_night()
+	hands.let_go()
+	_blackout = 4.0
+	for key: String in ["night_open", "talk_nora_night", "talk_josie_opens", "talk_vender_night", "talk_vender_won", "talk_greta_slow", "talk_greta_ready"]:
+		_told.erase(key)
+	flight.sinker = 0.0
+	flight.speed = 0.0
+	flight.climb_speed = 0.0
+	flight.set_speed = 0.0
+	flight.x = City.AT.x
+	flight.height = City.AT.y
+	flight.tank = flight.tank_holds()
+	flight.air_tank = flight.air_holds()
+	flight.trim_to(City.AT.y)
+	_city = _piers["ember"]
+	_moor()
+	player.wake_at(Ship.WAKE_AT)
+	save_now()
+	hud.talk_over.connect(func(_key: String) -> void: _greta_on_speed(), CONNECT_ONE_SHOT)
+
+
+## Greta tells you whether she's fast enough yet.
+func _greta_on_speed() -> bool:
+	if Jobs.state(flight, "the_night") != Jobs.TAKEN or not at_home():
+		return false
+	return start_talk("greta_ready" if flight.pace() >= Night.VENDER - 0.005 else "greta_slow")
+
+
+## What to do about it.
+func _night_step() -> String:
+	match _night.stage:
+		"gathers":
+			return "Wait up here, over the weather."
+		"open":
+			if not _night.over():
+				return "Get back up over the way down. It's far out west."
+			return "Take her down the shaft. Captain Vender goes when you do."
+		"race":
+			return "Get to the bottom before Captain Vender. Stay in the middle, where the air's quickest."
+		"down":
+			return "Look for a light."
+	return "Fly far out west, past Highstair, and wait up high over the weather."
+
+
 # --- The fast winds, and the race for the kite (planet.gd's WINDS, chase.gd) ---
 
 const Chase := preload("res://chase.gd")
@@ -4073,6 +4211,7 @@ var _chase: Chase = null
 func _step_wind() -> void:
 	if not World.open:
 		return
+	_step_night(get_process_delta_time())
 	if flight.sail_blown:
 		flight.sail_blown = false
 		_sounds.play("unrope", 0.7, 0.6)
@@ -4929,6 +5068,8 @@ func _sky_objective() -> String:
 		if waiting.is_empty():
 			return "Take a job at the mission office."
 		return "You've taken on %s. Cast off from the wheel." % " and ".join(waiting)
+	if _night != null and not at_city and (World.target == World.NIGHT or _night.stage in ["race", "down"]):
+		return _night_step()
 	if World.target < 0 and Jobs.trip_taken(flight, "soup") != "" and World.target == World.raft_target("long_table"):
 		var is_now: String = ["The soup's piping hot.", "The soup's only warm now.", "The soup's gone cold."][Jobs.soup_is(flight)]
 		if _raft_job() != "":
@@ -6214,14 +6355,14 @@ func _step_home(dt: float) -> void:
 	if _home_need > 0.0 and flight.far > 0.2:
 		_tell("home_heat", "See the pale mark on the heat bar? That's how much it takes to get home from here.", 9.0)
 	var short: bool = _home_need < 0.0 or flight.tank < _home_need
-	if short and _home_warned < 2 and flight.flow_scoop < 0.01:
+	if short and _home_warned < 2 and flight.flow_scoop < 0.01 and flight.draught <= 0.0:
 		if _home_warned < 1:
 			hud.robot("We don't have the heat to get home! Scoop some up!", true)
 		_home_warned = 2
 		hud.say("She hasn't the heat left to get home! Find a current and scoop it.", 8.0, "danger")
 		hud.warn("heat")
 		_sounds.play("bell", 0.4, 0.7)
-	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25:
+	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25 and flight.draught <= 0.0:
 		hud.robot("We've only just got the heat to get home.", true)
 		_home_warned = 1
 		hud.say("She's getting near the heat it'd take to get home, so don't go much further.", 7.0, "danger")

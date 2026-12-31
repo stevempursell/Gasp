@@ -17,6 +17,8 @@ const BANDS: Array[Dictionary] = [
 const FIRE_ENDS := -118.0
 ## The deepest a sinking weight takes her.
 const GROUND := -175.0
+## How far down the core is. Nothing gets there but on the night the storm opens (night.gd).
+const CORE := -300.0
 ## You can start letting the weight out once she's this near to where she comes to rest with no heat.
 const SINK_NEAR := 10.0
 ## Below this, the wrecks under the fire start to be put there.
@@ -49,6 +51,11 @@ const RESTING_FOUND: Array[String] = [
 	"She's lying quite still, with fire ice piled up along her rails, still burning blue.",
 	"Whatever sinks up there ends up down here. This one's been here a long time.",
 ]
+
+
+## How near a height is to the light of the core, from 0 to 1.
+static func core(height: float) -> float:
+	return smoothstep(0.0, 1.0, clampf((CORE + 90.0 - height) / 70.0, 0.0, 1.0))
 
 
 # --- The fast winds, high over the weather ---

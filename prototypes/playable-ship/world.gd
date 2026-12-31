@@ -12,6 +12,7 @@ extends RefCounted
 
 ## What kind of place it is. You winch salvage from a wreck. You only have to reach a light.
 const OpenSky := preload("res://open_sky.gd")
+const Night := preload("res://night.gd")
 const Cities := preload("res://cities.gd")
 const WRECK := "wreck"
 const LIGHT := "light"
@@ -211,6 +212,8 @@ static func said(name: String) -> String:
 
 ## The beacon's number for the kite from Elsewhere while it's loose, and where that is (chase.gd).
 const KITE := -50
+## And for where the storm opens, on the night (night.gd).
+const NIGHT := -51
 static var kite_at: Vector2 = Vector2.ZERO
 
 
@@ -219,6 +222,8 @@ static func place() -> Dictionary:
 		return city_place(Cities.by_target(target))
 	if open and target == KITE:
 		return {"name": "the kite", "at": kite_at, "kind": "kite", "job": "", "salvage": [], "key": -1, "gives": "", "finds": {}, "found": "", "log": ""}
+	if open and target == NIGHT:
+		return {"name": "the place on Josie's chart", "at": Vector2(Night.AT_X, Night.WAIT_HIGH), "kind": "night", "job": "", "salvage": [], "key": -1, "gives": "", "finds": {}, "found": "", "log": ""}
 	if open and target < 0:
 		return _raft_place(-1 - target)
 	if open:

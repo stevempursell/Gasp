@@ -212,6 +212,11 @@ const STORY: Array[Dictionary] = [
 		"ask": "If you're going down there you want air for three on the way back up, so fit a tank room. And a forge, because the way down won't be kind to her. Her burners want two amber crystals as well if they're to take her that deep. They grow on the Lantern Rock, far out east and down in the deep, so fill up before you go. Come and show me when she's got the lot.",
 		"proof": {"rooms": ["tank", "forge"]}, "give": {"crystal": 2}, "pay": 0,
 		"thanks": "Greta went over every rivet twice and said she'd do."},
+	# Eleven: the night itself (night.gd).
+	{"key": "the_night", "after": 99, "built": 0, "mark": 4, "story_after": "getting_ready", "from": "Josie", "short": "Josie", "title": "Tonight",
+		"ask": "It's tonight. One moon goes down in the west just as the other comes up in the east, and there's nothing between them but us. Go far out west, past Highstair, and wait up high over the weather. Marlow says I want a lie down as well. Fill both your tanks, take that weight, and see Greta before you go.",
+		"proof": {"depth": -285.0, "depth_words": "whatever's past the bottom of Josie's chart"}, "pay": 0,
+		"thanks": "Josie's drawing the rest of her chart, and she won't let anybody talk to her until it's done."},
 	# The third ship. When it comes up, and how deep her plans lie, are placeholders until Steve sets them.
 	{"key": "horizon_plans", "after": 8, "mark": 2, "type": "plans", "from": "the shipwright", "title": "Plans for the Pneuma Horizon",
 		"ask": "When I was an apprentice I helped build a ship called the Pneuma Horizon, and her plans went down with the Gallant Reach, far out to the west and deep in the weather. Bring them home with thirty-six scrap for her frame, and I'll build her for you. She takes the best rooms there are.",

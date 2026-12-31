@@ -413,6 +413,37 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"And the moons are nearly there. Look up next time you're over the weather.",
 		"I'll tell you the night as soon as I'm sure. Be ready when I do.",
 	]},
+	# The night (night.gd).
+	"nora_night": {"who": "nora", "when": "now", "lines": [
+		"It's your gran. Josie says you're up high, so I thought I'd catch you.",
+		"I'm not going to tell you to come home. I've had all week to think of what else to say.",
+		"I was cross with them, the last time. I had the radio in my hand and I was cross.",
+		"So I'm not cross with you. Have you eaten? Go on, then. Go and get them.",
+	]},
+	"josie_opens": {"who": "josie", "when": "now", "lines": [
+		"It's stopped. Everything's stopped! I can hear people opening their windows.",
+		"There's a hole in it, Ansel. It goes all the way down. They were right!",
+	]},
+	# How fast she is, before you go and again if he's beaten you. {speed} is her speed as the yard shows it.
+	"greta_slow": {"who": "greta", "when": "now", "lines": [
+		"Before you go. Vender's ship does a hundred and thirty, I've timed him. She does {speed}.",
+		"You'll not beat him down there in that, however well you fly her.",
+		"Another propeller, or a better boiler, and get some weight off her. I'll be in the yard.",
+	]},
+	"greta_ready": {"who": "greta", "when": "now", "lines": [
+		"Vender's ship does a hundred and thirty, I've timed him. She does {speed}, so she's as quick as he is.",
+		"The rest's up to you. Stay in the middle, where the air's going down fastest, and keep her off the sides.",
+	]},
+	"vender_won": {"who": "vender", "when": "now", "lines": [
+		"And that's the bottom! Bad luck. You wanted a quicker boat.",
+	]},
+	"vender_lost": {"who": "vender", "when": "now", "lines": [
+		"Well, I'm damned. Your dad never flew like that!",
+	]},
+	"vender_night": {"who": "vender", "when": "now", "lines": [
+		"Twelve years I've waited to see that again! Good evening to you.",
+		"I did say I'd follow your stern. I never said I'd stay behind it. After you!",
+	]},
 	"greta_paid_off": {"who": "greta", "when": "city", "lines": [
 		"That's the last of it. She's yours. I can't even tell you off about the paintwork now.",
 		"You'll pay a fifth less here from today. Don't tell the others or they'll all want to be liked.",
