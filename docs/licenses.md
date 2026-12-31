@@ -78,7 +78,7 @@ Square One went to Apple with no licence text at all and had to ship 1.0.1. Don'
 | Item | Source and how it was made | Licence | Status |
 |---|---|---|---|
 | Recorded sound effects in `prototypes/playable-ship/sfx/` | Cut from the Sonniss #GameAudioGDC bundles with `tools/sfx_cut.py`. The bundle's licence PDF is kept beside them | Sonniss #GameAudioGDC Bundle Licensing Agreement: royalty-free, commercial use, modification allowed, no attribution needed. The sounds may not be resold or passed on as sounds | In the game. Credited on the credits screen anyway |
-| Music in `prototypes/playable-ship/music/` (title, calm, storm, wreck) | Generated with Google's Lyria through Steve's Gemini API key, then trimmed, looped and levelled by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
+| Music in `prototypes/playable-ship/music/` ("Skies of Hesper", title.ogg; "Over the Weather", calm.ogg; "Into the Storm", storm.ogg; "Aboard the Wreck", wreck.ogg) | Generated with Google's Lyria through Steve's Gemini API key, then trimmed, looped and levelled by script | Google's Gemini API terms for generated output. **Check** the current terms for commercial use before a store release | In the game. Named on the credits screen |
 | A few sounds still made in code (footsteps, flowing heat, rolling cargo) | Synthesised by `sounds.gd` | Ours | In the game, to be replaced with recordings |
 
 ## The repo itself
