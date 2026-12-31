@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.17, 2026-12-30: The night the storm opens
 
 - **The night the storm opens.** Once Greta's happy with your ship, Josie tells you it's tonight. Go far out west, wait for it, and race Captain Vender down
   through everything to the core. He has a fast ship, so you may need a faster one before you can beat him. What's down there isn't finished yet.

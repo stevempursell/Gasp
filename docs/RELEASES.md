@@ -13,7 +13,7 @@ Changed 2026-12-09 on Steve's word: playtest builds are numbered, starting at 0.
 - The version lives in `prototypes/playable-ship/project.godot` (`config/version`). The title screen shows it.
 - `CHANGELOG.md` has an entry for every numbered build: what's in it, what changed, and what's known to be wrong.
 - `main` runs ahead of every build. Nothing is pushed to a git remote until Steve says "push".
-- The current version is **0.0.16**, the build with the opening, a first scene for each city, P4.RR.0T's hints and Elsewhere's own street.
+- The current version is **0.0.17**, the build with the night the storm opens and the race down to the core.
 
 ## Where builds go
 
@@ -45,7 +45,8 @@ test checks it. An update never wipes a player.
 
 1. Raise `config/version` and write the build's entry in `CHANGELOG.md`.
 2. Run the whole check (`tools/check_all.sh`). All pass.
-3. Export Windows, Linux, Windows with checks and Web, and run a check on the exported Windows build.
+3. Run `tools/export_release.sh`. It exports Windows, Linux, Windows with checks and Web, and runs eight parts of the check on the exported Windows build.
+   Name other parts after it to run those instead.
 4. Commit "Playtest X.Y.Z" and tag `vX.Y.Z`.
 5. Copy the Windows export to `F:\Dev\gasp-playtest\windows` and the Web export to `F:\Dev\gasp-playtest\html5`, and push each with butler
    (channels `windows` and `html5`), and the Linux export to `F:\Dev\gasp-playtest\linux` (channel `linux`, from 0.0.6), with `--userversion X.Y.Z`. On the itch page the `html5` file is the one marked to play in the browser.
@@ -72,3 +73,4 @@ test checks it. An update never wipes a player.
 | 2026-12-25 | 0.0.14 | Web, Windows and Linux, 13:59 | `a52c128`, tag `v0.0.14` | GitHub main, the playable copy, and itch `neon-arterial/skyship-project:html5`, build #2883138; `:windows`, build #2883140; `:linux`, build #2883139 (not run on Linux, and not yet played from itch) | New gear is earned with jobs. Whole check 2344 of 2344 on this version; eight checks on the exported Windows build passed (menu, credits, save, cities, highstair, cinder, cinderdeep, firstroom). See `CHANGELOG.md` |
 | 2026-12-26 | 0.0.15 | Web, Windows and Linux, 13:46 | `02ac977`, tag `v0.0.15` | GitHub main, the playable copy, and itch `neon-arterial/skyship-project:html5`, build #2901802; `:windows`, build #2901804; `:linux`, build #2901806 (not run on Linux, and not yet played from itch) | The Elsewhere chapter, the sail and the fast winds. Whole check 2433 of 2433 on this version; eight checks on the exported Windows build passed (menu, credits, save, cities, highstair, cinderdeep, elsewhere, kite). See `CHANGELOG.md` |
 | 2026-12-28 | 0.0.16 | Web, Windows and Linux, 15:02 | `3f4c0f2`, tag `v0.0.16` | GitHub main, the playable copy, and itch `neon-arterial/skyship-project:html5`, build #2944389; `:windows`, build #2944391; `:linux`, build #2944390 (not run on Linux, and not yet played from itch) | The opening, a first scene for each city, P4.RR.0T's hints, Elsewhere's own street, and the fix for being stuck when she's too full. Whole check 2559 of 2559 on this version; eight checks on the exported Windows build passed (menu, credits, save, guide, firstdock, scenes, kite, elsewhere). See `CHANGELOG.md` |
+| 2026-12-30 | 0.0.17 | Web, Windows and Linux, 22:44 | tag `v0.0.17` | GitHub main and the playable copy only; not uploaded to itch | The night the storm opens and the race down to the core, which stops at the core for now. The opening starts in the clouds, and crates tie down only on your own ship. Whole check 2596 of 2596 on this version; eight checks on the exported Windows build passed (night, nightrace, scenes, firstdock, guide, save, menu, credits). First build made with `tools/export_release.sh`. See `CHANGELOG.md` |
