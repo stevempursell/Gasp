@@ -1,0 +1,18 @@
+A small, old, lived-in spaceship, seen straight on from the side, standing upright on her own rocket engines like a short, stout tower. Hand-painted pixel art for a 2D game: small crisp pixels, dark plum-brown outlines, weathered surfaces, warm lamplight against cool iron.
+
+From top to bottom:
+- A domed glass cockpit with brass ribs, glowing softly from inside, and a small dish antenna beside it.
+- A round, three-storey living section made of big riveted iron plates, slate blue-grey, with one band of plates in faded cream that clearly came from some other ship. Wide brass rings where the sections bolt together. Small round brass portholes, warmly lit.
+- On the middle floor, one much larger round window. Through it you see a cosy room with a line of washing hung across it, a kettle and a lamp. The washing is inside the ship, behind the glass.
+- On the lowest floor, a green airlock door with rounded corners, a small railed platform outside it, and a thin ladder down to the ground.
+- Below that, a ring of fat upright iron fuel tanks with brass bands, one of them a mismatched faded red.
+- At the bottom, a cluster of copper rocket engine bells pointing straight down, one large and four small, scorched at the rims. Engines off: no flames, no smoke.
+- Four sturdy landing legs with brass pistons and round feet, spread wide.
+
+Scale: the airlock door is about one tenth of her whole height, just taller than a person.
+
+Mood: a grandmother's home that has been round many worlds. Patched and mended for decades, rust at the seams, well cared for. Sturdy and homely, not sleek and not military.
+
+She must look built for space. No wood, no planks, no boat-shaped hull, no keel, no masts, sails, ropes or rigging, no balloon or gasbag, no propellers, no ship's wheel, no figurehead, no cannons.
+
+The whole ship is in frame with space around it. Flat plain magenta (#FF00FF) background, with no sky, ground, shadow or glow on it. No people, no text, no border. Portrait format.
