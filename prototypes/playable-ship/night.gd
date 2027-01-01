@@ -34,6 +34,9 @@ const LEAVES := FINISH + 20.0    # Once you're this high it comes up after you.
 const BEHIND := 14.0             # How far below you it starts...
 const FARTHEST := 15.5           # ...and how far you can leave it behind, so you can always see it coming...
 const CHASE := 0.98              # ...and how fast it comes, where 1 is what the air does for your ship. Any ship can outrun it, however full she is.
+const TOWS := 0.95               # How much of her speed she keeps with Vender on the end of a line.
+const REACH := Vector2(30.0, 14.0)   # How near you have to be to throw him one.
+const ASTERN := Vector2(16.0, -9.0)  # Where he hangs once you have.
 const TOUCH := 5.0               # How near it has to get to have you.
 const SETTLES := 5.0             # How long the weather takes to come back once you're out.
 
@@ -49,6 +52,9 @@ var clipped: float = 0.0
 ## How high it's shut behind you, or INF before it's moved.
 var shut_to: float = INF
 var _hurried: bool = false
+## The storm's had Vender's propeller, and whether you've a line on him.
+var crippled: bool = false
+var towing: bool = false
 var _t: float = 0.0
 
 
@@ -65,6 +71,14 @@ func shut() -> void:
 	shut_to = INF
 	_hurried = false
 	_t = 0.0
+	crippled = true
+	if not towing:
+		vender = Vector2(beside(FINISH), FINISH)
+
+
+## Whether he's near enough to throw a line to.
+func can_tow(ship: Vector2) -> bool:
+	return stage == "shuts" and crippled and not towing and absf(ship.x - vender.x) < REACH.x and absf(ship.y - vender.y) < REACH.y
 
 
 ## You got out of it, on a voyage that's just been loaded.
@@ -94,7 +108,7 @@ static func half(height: float) -> float:
 ## How fast the air's taking a ship down, for how fast she is.
 func fall(ship: Vector2, pace: float) -> float:
 	var off: float = absf(ship.x - centre(ship.y))
-	return FALL * pace * lerpf(BEST, WORST, smoothstep(5.0, 18.0, off)) * (CLIPPED if clipped > 0.0 else 1.0)
+	return FALL * pace * lerpf(BEST, WORST, smoothstep(5.0, 18.0, off)) * (CLIPPED if clipped > 0.0 else 1.0) * (TOWS if towing else 1.0)
 
 
 ## Moves everything on. What's just happened: "gathers", "opens", "vender", "race", "won", "lost", "hurry", "reached", "climb", "caught",
@@ -102,6 +116,8 @@ func fall(ship: Vector2, pace: float) -> float:
 func step(dt: float, ship: Vector2, pace: float = 1.0, tied: bool = false) -> String:
 	_t += dt
 	clipped = maxf(0.0, clipped - dt)
+	if towing and stage in ["shuts", "climb"]:
+		vender = vender.lerp(ship + ASTERN, 1.0 - exp(-3.0 * dt))
 	var off: float = absf(ship.x - centre(ship.y))
 	if ship.y >= START:
 		inside = off < half(ship.y)
@@ -164,6 +180,9 @@ func step(dt: float, ship: Vector2, pace: float = 1.0, tied: bool = false) -> St
 			if ship.y - shut_to < TOUCH:
 				return "caught"
 		"out":
+			# He lets go of the line and limps off.
+			if towing:
+				vender += Vector2(9.0, 1.5) * dt
 			hush = maxf(0.0, hush - dt / SETTLES)
 			inside = false
 	return ""

@@ -12,6 +12,7 @@ what was uploaded where.
   Their pictures are stand-ins until they've been painted.
 - **The way out.** Once you've talked to them both, the storm starts to shut. They go over to your ship, and you've a few minutes to take what you can. Then it's back up the shaft with the storm
   coming up behind you. If it catches you, you're back at the bottom with everything you had.
+- **Captain Vender loses his propeller** down there. You can leave him, or throw him a line from your bow and take him up with you. She's slower with him on the end of it.
 - **Diamonds come down all through the core.** They ring on the hull and do her no harm. Put your scoop down and it catches them, and the chandler at home buys them.
 - The core has good air, so you don't need your mask down there.
 - **Fixed:** on a wreck with decks one over another, you could grab or cut something on the deck above you, through the floor.

@@ -155,7 +155,7 @@ func _ready() -> void:
 	_view = StormView.new()
 	_view.z_index = -5
 	_kin.z_index = 5
-	_kin.draw.connect(func() -> void: if Horizon.aboard: Horizon.draw_folk(_kin, 1.0, Time.get_ticks_msec() * 0.001))
+	_kin.draw.connect(_draw_kin)
 	add_child(_kin)
 	_view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_view)
@@ -573,6 +573,7 @@ func restart() -> void:
 	hands.cast_off.connect(_cast_off)
 	hud.back_held = hands.back
 	hands.grapple_city.connect(_grapple_city)
+	hands.grapple_vender.connect(_grapple_vender)
 	hands.hoist.connect(_on_hoist)
 	hands.city_use.connect(_on_city)
 	boarding = not checking or boarding_in_checks
@@ -4161,6 +4162,8 @@ func _step_night(dt: float) -> void:
 		elif _told.has("night_won"):
 			_light_the_lamp()
 			if _told.has("night_shuts"):
+				_night.towing = _told.has("vender_towed")
+				_night.vender = at + Night.ASTERN
 				_night.shut()
 				Horizon.stand_aboard(_dads_spot(), _mums_spot())
 	if get_tree().paused:
@@ -4205,7 +4208,10 @@ func _step_night(dt: float) -> void:
 			_sounds.play("thunder", 1.0, 0.7)
 			_bump(0.8)
 			start_talk("gesta_out")
-			_after_talk["gesta_out"] = func() -> void: start_talk("artimus_soup")
+			start_talk("artimus_soup")
+			if _night.towing:
+				_sounds.play("unrope", 0.6, 0.9)
+				start_talk("vender_thanks")
 			_aim(_next_target())
 			save_now()
 	var clear: float = _night.keep(at)
@@ -4223,6 +4229,7 @@ func _step_night(dt: float) -> void:
 	flight.ground = Planet.CORE if flight.way_down or flight.height < Planet.GROUND - 1.0 else Planet.GROUND
 	flight.draught = _night.fall(at, flight.pace()) * (1.0 if _night.stage == "race" else -1.0) if _night.stage in ["race", "climb"] else 0.0
 	_step_shutting(dt)
+	hands.vender_close = not docked and not grappled and _night.can_tow(at)
 	music.quiet = flight.storm.hush > 0.3
 
 
@@ -4289,6 +4296,23 @@ var _rumble: float = 0.0
 var _kin: Node2D = Node2D.new()
 
 
+func _draw_kin() -> void:
+	var t: float = Time.get_ticks_msec() * 0.001
+	if Horizon.aboard:
+		Horizon.draw_folk(_kin, 1.0, t)
+	if _night != null and _night.towing and _night.stage != "out":
+		# The line goes over your bow and down to Vender's deck.
+		var from: Vector2 = Ship.LINE_AT + Vector2(6.0, -16.0)
+		var to: Vector2 = (StormView.offset_to(flight, _night.vender) + Vector2(80.0, 58.0)).rotated(-flight.lean)
+		var sag: Vector2 = (from + to) * 0.5 + Vector2(26.0 + sin(t * 1.7) * 7.0, 20.0)
+		var rope: PackedVector2Array = PackedVector2Array()
+		for i: int in 17:
+			var q: float = float(i) / 16.0
+			rope.append(from.lerp(sag, q).lerp(sag.lerp(to, q), q))
+		_kin.draw_polyline(rope, Color("2a1d22"), 5.0)
+		_kin.draw_polyline(rope, Color("b89a6a"), 2.5)
+
+
 ## Where his mum and dad stand on your ship.
 func _dads_spot() -> float:
 	return Ship.LINE_AT.x - 112.0
@@ -4317,6 +4341,8 @@ func _step_shutting(dt: float) -> void:
 		Horizon.walk(dt, player.position.x if not on_wreck() else INF)
 		if _night.stage == "shuts" and Horizon.all_there() and hud.dialogue.is_empty():
 			start_talk("artimus_aboard")
+		if _night.stage == "shuts" and not docked and not grappled:
+			_vender_calls()
 	if not _night.stage in ["shuts", "climb"]:
 		return
 	_rumble -= dt
@@ -4325,6 +4351,23 @@ func _step_shutting(dt: float) -> void:
 		_rumble = lerpf(16.0, 2.5, near) * _rng.randf_range(0.8, 1.2)
 		_sounds.play("thunder", lerpf(0.35, 1.0, near), lerpf(0.55, 0.8, near))
 		_bump(lerpf(0.08, 0.4, near))
+
+
+## Vender's in trouble. You hear about it once you've let go of the Horizon.
+func _vender_calls() -> void:
+	if start_talk("vender_hit"):
+		start_talk("artimus_vender")
+		start_talk("gesta_line")
+
+
+## You've thrown him a line, and he comes up with you.
+func _grapple_vender() -> void:
+	_night.towing = true
+	_told["vender_towed"] = true
+	_sounds.play("clang", 0.5, 0.8)
+	_bump(0.2)
+	start_talk("vender_line")
+	save_now()
 
 
 ## You stopped too long. His dad's carried you aboard and they've let her go.
@@ -4368,6 +4411,8 @@ func _end_night() -> void:
 	_night = null
 	_view.night = null
 	Horizon.aboard = false
+	if hands != null:
+		hands.vender_close = false
 	_kin.queue_redraw()
 	flight.storm.hush = 0.0
 	flight.ground = Planet.GROUND
@@ -4421,7 +4466,9 @@ func _night_step() -> String:
 		"shuts":
 			if docked:
 				return "The storm's shutting. Get what you can carry back to your ship, and cast off."
-			return "Get under the shaft and go up."
+			if _night.towing:
+				return "Take her up the shaft. You've Captain Vender on a line."
+			return "Get under the shaft and go up. Captain Vender's there, if you want to throw him a line."
 		"climb":
 			return "Stay ahead of the storm. The air's quickest in the middle."
 		"out":

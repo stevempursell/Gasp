@@ -335,7 +335,16 @@ func _draw_night() -> void:
 		return
 	var v: Vector2 = offset_to(flight, night.vender)
 	if absf(v.y) < 2800.0:
-		draw_set_transform(v + Vector2(0, sin(_t * 0.8) * 7.0), sin(_t * 0.6) * 0.012, Vector2(-1.0, 1.0))
+		var list: float = -0.10 if night.crippled else 0.0
+		if night.crippled:
+			# Smoke, where his propeller was.
+			var smoke: Texture2D = preload("res://ship.gd").soft_puff()
+			for i: int in 22:
+				var age: float = fposmod(_t * 0.16 + float(i) / 22.0, 1.0)
+				var big: float = lerpf(70.0, 290.0, age)
+				var puff_at: Vector2 = v + Vector2(VENDER_SIZE.x * 0.44 + 170.0 * age, 120.0 - 330.0 * age + sin(age * 9.0 + float(i)) * 14.0)
+				draw_texture_rect(smoke, Rect2(puff_at - Vector2(big, big) * 0.5, Vector2(big, big)), false, Color(0.13, 0.10, 0.14, (1.0 - age) * minf(1.0, age * 8.0)))
+		draw_set_transform(v + Vector2(0, sin(_t * 0.8) * 7.0), list + sin(_t * 0.6) * 0.012, Vector2(-1.0, 1.0))
 		draw_texture_rect(VENDER_PIC, Rect2(-VENDER_SIZE * 0.5, VENDER_SIZE), false, FAR)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

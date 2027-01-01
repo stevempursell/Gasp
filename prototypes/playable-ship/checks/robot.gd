@@ -12750,7 +12750,7 @@ func _wayout_check() -> void:
 	await _leave_by_wheel()
 	for key: String in ["night_open", "night_won", "talk_nora_night", "talk_josie_opens", "talk_vender_night", "talk_vender_lost"]:
 		game._told[key] = true
-	for key: String in ["gesta_shutting", "artimus_aboard", "gesta_hurry", "artimus_carried", "gesta_climb", "gesta_caught", "gesta_out", "artimus_soup", "artimus_gems"]:
+	for key: String in ["gesta_shutting", "artimus_aboard", "gesta_hurry", "artimus_carried", "gesta_climb", "gesta_caught", "gesta_out", "artimus_soup", "artimus_gems", "vender_hit", "artimus_vender", "gesta_line", "vender_line", "vender_thanks"]:
 		game._told.erase("talk_" + key)
 	game.hud.dialogue = {}
 	game._night = null
@@ -12797,13 +12797,27 @@ func _wayout_check() -> void:
 	say(Horizon.aboard and f.tank > f.tank_holds() * 0.9 and f.how_many_broken() == 0, "with everything you had, and full tanks")
 	await wait(4.0)
 	await _hear_them_out(10.0)
-	# And then well.
+	# Vender's lying there with no propeller, and there's a line at the bow.
+	say(game._told.has("talk_gesta_line") and game._night.vender.x - Night.AT_X < 20.0, "Vender's lost his propeller, and it's up to you")
+	say(game.hands.vender_close, "he's near enough to throw a line to")
+	f.height += 10.0
+	await wait(0.2)
+	await shot("vender")
+	await take("line")
+	await wait(0.3)
+	say(game._night.towing and not game.hands.vender_close, "he's on the end of it")
+	await wait(2.0)
+	await shot("towing")
+	await _hear_them_out(10.0)
+	await put_down()
+	# And then well, which is enough to get him out as well.
 	await _up_the_shaft(true)
 	say(game._night.stage == "out", "flown well, she gets out of it (%.0f)" % f.height)
 	await wait(1.0)
 	await shot("out")
 	await _hear_them_out(15.0)
 	say(game._told.has("talk_artimus_soup"), "and his dad asks about soup")
+	say(game._told.has("talk_vender_thanks"), "and Vender owes you")
 	await wait(Night.SETTLES + 1.0)
 	say(f.storm.hush < 0.05 and f.height > 60.0 and f.draught == 0.0, "the weather's back, and she's over the top of it (%.0f)" % f.height)
 	say(game._sky_objective() == "Take your mum and dad home to Ember Reach.", "to do: " + game._sky_objective())

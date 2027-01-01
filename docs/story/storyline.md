@@ -198,7 +198,7 @@ so it's being built this way. Any of it can still change.
    Built (`night.gd`, stages "shuts", "climb" and "out"). It starts to shut once both of them have said their piece, and they walk over to your ship: Artimus to see P4, Gesta by the
    wheel. You've four minutes. Gesta shouts when there's one left, and if you still don't go Artimus carries you aboard and they cast off. It shuts from the bottom and pushes the air up
    the shaft in front of it, so it's the race again the other way up, with the cloud always in sight behind you. How fast it comes goes by your own ship's speed, so a full hold
-   doesn't lose it for you. If it catches you, you're back at the bottom with everything you had and full tanks. Vender and the line aren't built yet.
+   doesn't lose it for you. If it catches you, you're back at the bottom with everything you had and full tanks.
 7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.
 
 Running out of heat or air starts you again from the shaft, so nobody loses the ending.
@@ -210,6 +210,8 @@ pumpkins from a Holloway crate and are sick of pumpkin. Water runs down the hull
 They knew which night it would open again and had no way to fly up through it.
 
 **Vender.** The closing storm cripples his ship and you choose whether to throw him a line. He gets home either way, but he only owes you if you helped.
+Built: he's lying under the shaft with no propeller when you let go of the Horizon, and he tells you not to stop. Stop near him and the line at your bow goes to him. With him on it
+your ship keeps 95% of her speed on the climb, so it's tighter but still there to be done. `vender_towed` remembers it. What he does about owing you comes with the homecoming.
 
 **Gran and his parents** meet briefly and it isn't quite mended: she's glad, she's furious, and she puts the kettle on.
 

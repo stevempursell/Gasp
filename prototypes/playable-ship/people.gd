@@ -488,6 +488,22 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"artimus_aboard": {"who": "artimus", "when": "aboard", "lines": [
 		"Hello, P4! Did you miss me? I don't think he did, you know. He's pretending he hasn't seen me.",
 	]},
+	"vender_hit": {"who": "vender", "when": "now", "lines": [
+		"Well, that's my propeller gone. I'd only just got her how I like her.",
+		"Don't you stop for me. I've got out of worse than this. I can't think when, but I have.",
+	]},
+	"artimus_vender": {"who": "artimus", "when": "aboard", "lines": [
+		"Is that Vender? He still owes me four crates of apples!",
+	]},
+	"gesta_line": {"who": "gesta", "when": "aboard", "lines": [
+		"We've got a line, if you want to throw him one. It's up to you. She'll be slower with him on the end of it.",
+	]},
+	"vender_line": {"who": "vender", "when": "now", "lines": [
+		"I'd not have thrown you one, you know. I'd have waved. Right then, pull!",
+	]},
+	"vender_thanks": {"who": "vender", "when": "now", "lines": [
+		"I owe you for that, and I can't stand owing people. You'll be seeing me.",
+	]},
 	"gesta_hurry": {"who": "gesta", "when": "aboard", "lines": [
 		"Ansel! Leave the rest of it, we have to go now!",
 	]},

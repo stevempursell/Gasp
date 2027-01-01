@@ -70,6 +70,7 @@ var docked: bool = false
 var refit_ready: bool = false
 ## The city: whether its pier is in reach of the line, whether you're tied up at it, and where its pier ends.
 var city_close: bool = false
+var vender_close: bool = false
 var city_docked: bool = false
 var city_at: Vector2 = Vector2.ZERO
 ## The stalls along the street you're tied up at (city.gd).
@@ -149,6 +150,8 @@ signal bumped(amount: float)
 signal grapple
 ## The line went onto the city's pier.
 signal grapple_city
+## You've thrown Captain Vender a line (night.gd).
+signal grapple_vender
 ## Up (1) or down (-1) at the wheel, tied up in a city with a hoist.
 signal hoist(way: int)
 ## The use key went down at one of the city's stalls.
@@ -362,7 +365,7 @@ func action_words(t: Thing) -> String:
 		"sail":
 			return "Take in the sail" if flight.sail_up else "Let out the sail"
 		"line":
-			return "Cast off" if grappled or docked else "Throw the line"
+			return "Cast off" if grappled or docked else "Throw Vender a line" if vender_close else "Throw the line"
 		"room":
 			return String(Modules.USES.get(String(flight.rooms[int(t.menu)].get("room", "")), "Look round the room")) if Ship.BUILT != null and int(t.menu) < flight.rooms.size() else "Look round the room"
 		var k when k.begins_with("city_"):
@@ -1844,6 +1847,11 @@ func _throw_line() -> void:
 	if grappled or docked:
 		# The line that tied her up lets her go again.
 		cast_off.emit()
+	elif vender_close:
+		if slow_enough():
+			grapple_vender.emit()
+		else:
+			hud.no("Too fast for the line")
 	elif city_close and not wreck_close():
 		if slow_enough():
 			grapple_city.emit()
