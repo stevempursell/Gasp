@@ -17,6 +17,21 @@ Thank you for playing.
 
 © 2026 KnotTheory Games"
 
+## What goes up the screen at the end of the story, a row at a time. A row that starts with "#" is a bigger one.
+const ROLL: Array[String] = [
+	"#A game about keeping a home aloft", "", "",
+	"KnotTheory Games", "", "",
+	"Designed and directed by", "#stevemp", "", "",
+	"The code was written with", "#Claude, from Anthropic", "", "",
+	"The ships, the people and the skies were painted with", "#Gemini, from Google", "after the designer's concept art", "", "",
+	"The music was made with", "#Lyria, from Google", "", "",
+	"Recorded sounds", "#The Sonniss GameAudioGDC bundles", "", "",
+	"The Breath Bubble's shimmer", "#Hugo Duprez, Sprite Fusion", "", "",
+	"The lettering", "#The Alegreya Project Authors", "", "",
+	"Made in", "#Godot Engine", "", "", "", "",
+	"#Thank you for playing",
+]
+
 ## Things by other people that are in the game.
 const BORROWED := "Sound effects
 Recorded sounds come from the Sonniss GameAudioGDC bundles, used under the Sonniss GameAudioGDC bundle licence.

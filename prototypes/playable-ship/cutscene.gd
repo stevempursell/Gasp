@@ -122,6 +122,10 @@ var grand_line: float = 0.0
 var _grand_at: int = -1
 var behind: CanvasLayer
 var _name_to: float = 0.0
+## How far up the screen the credits at the end have gone, from 0 to 1, or less than 0 when they're not showing.
+var roll: float = -1.0
+## What's being said as part of the scene. Anything else waits until it's over.
+var saying: String = ""
 var _near: CanvasLayer
 var _decks: Array[ColorRect] = []
 var _near_show: float = 1.0
@@ -291,7 +295,10 @@ func play(scene: String) -> void:
 			await _cinder()
 		"elsewhere":
 			await _elsewhere()
+		"homecoming":
+			await _homecoming()
 	_set_aloft(false)
+	roll = -1.0
 	grand = false
 	on = false
 	holds = false
@@ -376,6 +383,7 @@ func _door(inside: bool) -> void:
 func _say(key: String, cues: Dictionary = {}) -> void:
 	if skipped or not game.start_talk(key):
 		return
+	saying = key
 	var hud: Control = game.hud
 	var at: int = -1
 	var left: float = 0.0
@@ -389,6 +397,7 @@ func _say(key: String, cues: Dictionary = {}) -> void:
 		left -= get_physics_process_delta_time()
 		if auto and left <= 0.0 and not hud.dialogue.is_empty():
 			hud.next_box()
+	saying = ""
 
 
 func _act(yes: bool) -> void:
@@ -825,6 +834,106 @@ func _elsewhere() -> void:
 
 # --- Every frame ---
 
+# --- Home, with his mum and dad ---
+
+const Horizon := preload("res://horizon.gd")
+const ROLL_TAKES := 36.0
+## Everything they say, so it's been said if you skip it.
+const HOME_TALKS: Array[String] = ["artimus_ship", "gesta_ship", "nora_here", "gesta_hello", "nora_cross", "gesta_right", "nora_right", "artimus_hello", "nora_kettle", "nora_ansel"]
+
+
+## His gran's come back to the planet she said she'd never come back to. It isn't mended, but she puts the kettle on.
+func _homecoming() -> void:
+	holds = true
+	_act(true)
+	_kid = Vector2.INF
+	var was: Array = [look, zoom]
+	await _fade(1.0, 0.7)
+	bars = 1.0
+	# Her ship's hanging over the roofs, and the three of them are still aboard yours.
+	_aboard = true
+	_liner.scale = Vector2.ONE * 0.5
+	_liner_at = Vector2(1560.0, -1010.0)
+	_liner.visible = true
+	game._kin.position = game._city.position
+	game._kin.visible = true
+	Horizon.aboard = false
+	Horizon.folk_at = {"gesta": -168.0, "artimus": -232.0, "nora": 336.0}
+	Horizon.folk_to = Horizon.folk_at.duplicate()
+	Horizon.folk_face = {"gesta": 1.0, "artimus": 1.0, "nora": -1.0}
+	_put_kid(-96.0, 1.0)
+	# The street gives them some room. Marlow does too (city.gd).
+	for f: Dictionary in game._city._folk:
+		if not f.has("stands"):
+			_stage("ember", int(f["who"]), maxf(float(f["x"]), 640.0 + float(f["who"]) * 31.0), -1.0)
+	game._city.staged = true
+	_cam(_pier(900.0, -1060.0), 0.62)
+	await _fade(0.0, 1.2)
+	await _pause(1.4)
+	await _say("artimus_ship")
+	await _say("gesta_ship")
+	_cam(_pier(226.0, -14.0), 2.5, 3.8)
+	await _pause(2.4)
+	Horizon.folk_to["gesta"] = 226.0
+	Horizon.folk_to["artimus"] = 136.0
+	await _walked(182.0)
+	await _all_there()
+	await _say("nora_here")
+	await _pause(0.6)
+	await _say("gesta_hello")
+	await _pause(0.5)
+	await _say("nora_cross", {1: func() -> void:
+		_cam(_pier(240.0, -12.0), 2.9, 2.4)
+		Horizon.folk_to["nora"] = 272.0})
+	await _say("gesta_right")
+	await _say("nora_right")
+	_cam(_pier(206.0, -14.0), 2.6, 1.4)
+	await _say("artimus_hello")
+	await _say("nora_kettle")
+	# The two of them go on ahead, and she stops for him.
+	Horizon.folk_to["gesta"] = 1160.0
+	Horizon.folk_to["artimus"] = 1096.0
+	await _pause(2.2)
+	await _say("nora_ansel")
+	await _pause(0.5)
+	Horizon.folk_to["nora"] = 1030.0
+	_walk(960.0, Horizon.WALKS)
+	_cam(_pier(880.0, -500.0), 0.44, 8.0)
+	await _pause(4.0)
+	tune = "title"
+	name_of = ""
+	_name_to = 1.0
+	await _pause(5.0)
+	_name_to = 0.0
+	await _pause(1.4)
+	roll = 0.0
+	while roll < 1.0 and not skipped:
+		await get_tree().physics_frame
+		roll = minf(1.0, roll + get_physics_process_delta_time() / ROLL_TAKES)
+	await _fade(1.0, 1.0)
+	# And then it's just the city, with them in it.
+	roll = -1.0
+	_unstage()
+	game._city.staged = false
+	_liner.visible = false
+	_liner.scale = Vector2.ONE
+	for key: String in HOME_TALKS:
+		game._told["talk_" + key] = true
+		if not game.hud.dialogue.is_empty() and game.hud.dialogue["key"] == key:
+			game.hud.end_talk()
+	Horizon.go_home()
+	_put_kid(262.0, 1.0)
+	_cam(was[0], was[1])
+	if not skipped:
+		await _fade(0.0, 0.8)
+	_act(false)
+
+
+func _all_there() -> void:
+	while not skipped and not Horizon.all_there():
+		await get_tree().physics_frame
+
+
 func _place_kid(speed: float) -> void:
 	if _kid == Vector2.INF:
 		return
@@ -853,6 +962,9 @@ func _physics_process(dt: float) -> void:
 		_place_kid(speed)
 	for w: Dictionary in _walkers:
 		w["x"] = float(w["x"]) + float(w["v"]) * dt
+	if called == "homecoming":
+		Horizon.walk(dt, INF)
+		game._kin.queue_redraw()
 
 
 func _process(dt: float) -> void:

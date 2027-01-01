@@ -504,6 +504,67 @@ const TALKS: Dictionary[String, Dictionary] = {
 	"vender_thanks": {"who": "vender", "when": "now", "lines": [
 		"I owe you for that, and I can't stand owing people. You'll be seeing me.",
 	]},
+	# Home (cutscene.gd, "homecoming").
+	"artimus_ship": {"who": "artimus", "when": "city", "lines": [
+		"That's your mother's ship.",
+	]},
+	"gesta_ship": {"who": "gesta", "when": "city", "lines": [
+		"I know whose ship it is, Artimus.",
+	]},
+	"nora_here": {"who": "nora", "when": "city", "lines": [
+		"I said I'd never come back to this planet. Well. Here I am.",
+	]},
+	"gesta_hello": {"who": "gesta", "when": "city", "lines": [
+		"Hello, Mum.",
+	]},
+	"nora_cross": {"who": "nora", "when": "city", "lines": [
+		"Twelve years, Gesta. I told you not to go, and you went.",
+		"I've been so cross with you that I didn't know where to put it all. And now look at you. You're so thin.",
+		"I'm still cross. I'm going to be cross for a good while yet.",
+	]},
+	"gesta_right": {"who": "gesta", "when": "city", "lines": [
+		"You were right about going. I was right about the night, though.",
+	]},
+	"nora_right": {"who": "nora", "when": "city", "lines": [
+		"Yes. You were right about the night.",
+	]},
+	"artimus_hello": {"who": "artimus", "when": "city", "lines": [
+		"Hello, Nora! You haven't got any soup, have you?",
+	]},
+	"nora_kettle": {"who": "nora", "when": "city", "lines": [
+		"Hello, Artimus. You can carry the bags.",
+		"Come on, all of you. I'll put the kettle on.",
+	]},
+	"nora_ansel": {"who": "nora", "when": "city", "lines": [
+		"Not you, not yet. Let me look at you a minute.",
+		"You went all the way down there and you fetched them. I don't know what to say to you.",
+		"Have you eaten?",
+	]},
+	# And once they live here.
+	"gesta_home": {"who": "gesta", "when": "city", "lines": [
+		"Greta's let me loose on the yard's sums. She says they haven't added up since I left.",
+		"Your gran and I had breakfast. We didn't say much. It was nice, though.",
+		"You'll be off out again, I expect. Go on. I know what it's like.",
+	]},
+	"artimus_home": {"who": "artimus", "when": "city", "lines": [
+		"This is my third bowl. Odile says I can have a fourth if I stop crying on the counter.",
+		"She asked me what I'd like in it tomorrow and I said anything that isn't orange.",
+	]},
+	"nora_home": {"who": "nora", "when": "city", "lines": [
+		"I've taken a room over the Kettle. It's only until the next ship up.",
+		"There've been two of those already. I had things to do.",
+	]},
+	"vender_debt": {"who": "vender", "when": "now", "lines": [
+		"I've been to see Greta, and you don't owe her a thing. So that's us straight.",
+		"If you tell anybody I'm a decent sort I'll say you made it up.",
+	]},
+	"vender_coin": {"who": "vender", "when": "now", "lines": [
+		"I've left you something with Josie. It's what the line was worth to me, so that's us straight.",
+		"If you tell anybody I'm a decent sort I'll say you made it up.",
+	]},
+	"vender_back": {"who": "vender", "when": "now", "lines": [
+		"I got myself out of there, you'll be glad to hear. It took me till morning and I swore the whole way up.",
+	]},
 	"gesta_hurry": {"who": "gesta", "when": "aboard", "lines": [
 		"Ansel! Leave the rest of it, we have to go now!",
 	]},

@@ -297,6 +297,9 @@ var greta_waits: bool = false
 func where(who: String) -> float:
 	if not home():
 		return INF
+	# Marlow stands outside the office, where his gran waits for them. He moves along for the homecoming.
+	if who == "marlow" and staged:
+		return 510.0
 	return GANGWAY if who == "greta" and greta_waits else float(STANDS[who][1]) if STANDS.has(who) and int(STANDS[who][0]) < _people.size() else INF
 
 

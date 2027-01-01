@@ -199,7 +199,9 @@ so it's being built this way. Any of it can still change.
    wheel. You've four minutes. Gesta shouts when there's one left, and if you still don't go Artimus carries you aboard and they cast off. It shuts from the bottom and pushes the air up
    the shaft in front of it, so it's the race again the other way up, with the cloud always in sight behind you. How fast it comes goes by your own ship's speed, so a full hold
    doesn't lose it for you. If it catches you, you're back at the bottom with everything you had and full tanks.
-7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.
+7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city. Built (`_homecoming` in `cutscene.gd`): she's waiting on the
+   pier, she's furious and glad, and she puts the kettle on. Afterwards his mum does the yard's sums, his dad's at the Kettle having soup, and his gran's taken a room over it
+   "only until the next ship up". You still tell Josie what's past the bottom of her chart. All their lines are mine and may be changed.
 
 Running out of heat or air starts you again from the shaft, so nobody loses the ending.
 
@@ -211,7 +213,7 @@ They knew which night it would open again and had no way to fly up through it.
 
 **Vender.** The closing storm cripples his ship and you choose whether to throw him a line. He gets home either way, but he only owes you if you helped.
 Built: he's lying under the shaft with no propeller when you let go of the Horizon, and he tells you not to stop. Stop near him and the line at your bow goes to him. With him on it
-your ship keeps 95% of her speed on the climb, so it's tighter but still there to be done. `vender_towed` remembers it. What he does about owing you comes with the homecoming.
+your ship keeps 95% of her speed on the climb, so it's tighter but still there to be done. `vender_towed` remembers it. Once you're home he pays off whatever you still owe Greta, or leaves you 300 with Josie if you owe her nothing. Left down there, he calls to say he got himself out.
 
 **Gran and his parents** meet briefly and it isn't quite mended: she's glad, she's furious, and she puts the kettle on.
 

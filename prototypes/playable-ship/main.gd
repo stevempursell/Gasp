@@ -1054,6 +1054,7 @@ func _at_raft() -> void:
 func _step_talks(dt: float) -> void:
 	_step_people()
 	_step_parents(dt)
+	_step_family(dt)
 	_step_chapters()
 	_step_glooms(dt)
 	_step_passers(dt)
@@ -2801,6 +2802,8 @@ func _dock_city() -> void:
 	_sounds.play("thump", 0.5, 0.7)
 	_sounds.play("bell", 0.5, 1.2)
 	_bump(0.2)
+	if _told.has("night_out"):
+		_play_once("homecoming")
 	if World.open:
 		_rumour_in = RUMOUR_AFTER
 		Jobs.refresh_board(flight, _rng)
@@ -4158,7 +4161,8 @@ func _step_night(dt: float) -> void:
 			_night.already_open(_told.has("night_won"), at)
 		if _told.has("night_out"):
 			_night.already_out()
-			Horizon.stand_aboard(_dads_spot(), _mums_spot())
+			if not _told.has("scene_homecoming"):
+				Horizon.stand_aboard(_dads_spot(), _mums_spot())
 		elif _told.has("night_won"):
 			_light_the_lamp()
 			if _told.has("night_shuts"):
@@ -4298,7 +4302,7 @@ var _kin: Node2D = Node2D.new()
 
 func _draw_kin() -> void:
 	var t: float = Time.get_ticks_msec() * 0.001
-	if Horizon.aboard:
+	if _night != null and Horizon.aboard or _told.has("scene_homecoming"):
 		Horizon.draw_folk(_kin, 1.0, t)
 	if _night != null and _night.towing and _night.stage != "out":
 		# The line goes over your bow and down to Vender's deck.
@@ -4311,6 +4315,53 @@ func _draw_kin() -> void:
 			rope.append(from.lerp(sag, q).lerp(sag.lerp(to, q), q))
 		_kin.draw_polyline(rope, Color("2a1d22"), 5.0)
 		_kin.draw_polyline(rope, Color("b89a6a"), 2.5)
+
+
+## They live in the city now. They're on the pier whenever it's in sight, with something to say the first time you stop by them.
+func _step_family(dt: float) -> void:
+	if scene.on or not World.open or not _told.has("scene_homecoming"):
+		return
+	var home: Node2D = _piers["ember"]
+	if not Horizon.folk_at.has("nora"):
+		Horizon.go_home()
+	_kin.position = home.position
+	_kin.visible = home.visible
+	var near: bool = at_home() and absf(player.position.y - home.position.y) < 90.0
+	var you: float = player.position.x - home.position.x
+	Horizon.walk(dt, you if near else INF)
+	_kin.queue_redraw()
+	if not at_home() or not hud.dialogue.is_empty() or get_tree().paused:
+		return
+	if near:
+		for who: String in Horizon.AT_HOME:
+			if absf(you - Horizon.folk_at[who]) < TALK_NEAR and start_talk(who + "_home"):
+				return
+	# It's a call, so it waits until you're back at your own radio.
+	if not hud.away and Jobs.state(flight, "the_night") == Jobs.DONE:
+		_vender_squares_up()
+
+
+const VENDER_PAYS := 300
+
+
+## He can't stand owing people. If you left him down there, he only lets you know he got out.
+func _vender_squares_up() -> void:
+	if not _told.has("vender_towed"):
+		start_talk("vender_back")
+	elif _told.has("vender_paid"):
+		return
+	elif flight.debt > 0:
+		if start_talk("vender_debt"):
+			_told["vender_paid"] = true
+			_told["ev_paid"] = true
+			flight.debt = 0
+			_sounds.play("clang", 0.5, 1.3)
+			save_now()
+	elif start_talk("vender_coin"):
+		_told["vender_paid"] = true
+		flight.money += VENDER_PAYS
+		_sounds.play("clink", 0.6, 1.1)
+		save_now()
 
 
 ## Where his mum and dad stand on your ship.
@@ -4336,8 +4387,10 @@ func _start_shutting() -> void:
 
 ## It gets louder the longer you leave it.
 func _step_shutting(dt: float) -> void:
-	_kin.queue_redraw()
 	if Horizon.aboard:
+		_kin.position = Vector2.ZERO
+		_kin.visible = true
+		_kin.queue_redraw()
 		Horizon.walk(dt, player.position.x if not on_wreck() else INF)
 		if _night.stage == "shuts" and Horizon.all_there() and hud.dialogue.is_empty():
 			start_talk("artimus_aboard")
@@ -4447,7 +4500,7 @@ func _night_lost() -> void:
 
 ## Greta tells you whether she's fast enough yet.
 func _greta_on_speed() -> bool:
-	if Jobs.state(flight, "the_night") != Jobs.TAKEN or not at_home():
+	if Jobs.state(flight, "the_night") != Jobs.TAKEN or not at_home() or _told.has("night_won"):
 		return false
 	return start_talk("greta_ready" if flight.pace() >= Night.VENDER - 0.005 else "greta_slow")
 
@@ -4472,7 +4525,7 @@ func _night_step() -> String:
 		"climb":
 			return "Stay ahead of the storm. The air's quickest in the middle."
 		"out":
-			return "Take your mum and dad home to Ember Reach."
+			return "Tell Josie what's past the bottom of her chart." if _told.has("scene_homecoming") else "Take your mum and dad home to Ember Reach."
 		"down":
 			if docked and Horizon.here(World.place()):
 				if not on_wreck():

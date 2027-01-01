@@ -12828,6 +12828,121 @@ func _wayout_check() -> void:
 	say(game._night.stage == "out" and Horizon.aboard and not game._night.over(), "a saved voyage has them aboard, and the way down's shut")
 
 
+## Home with his mum and dad: the scene on the pier with his gran, the credits, and then the city with them living in it.
+func _demo_homecoming() -> void:
+	await _home_from_the_core()
+	await _tie_up("ember")
+	game.scene.auto = true
+	var t: float = 0.0
+	while game.scene.on and t < 260.0:
+		await wait(3.0)
+		t += 3.0
+		await shot("home%03d" % int(t))
+	print("THE SCENE TOOK %.0f" % t)
+	game.scene.auto = false
+	await wait(1.0)
+	await shot("after")
+	for who: String in ["gesta", "nora", "artimus"]:
+		await run_to(game._city.position.x + float(game.Horizon.AT_HOME[who]) - 34.0, 12.0)
+		await until(func() -> bool: return game._told.has("talk_" + who + "_home"), 4.0)
+		await wait(1.0)
+		await shot("home_" + who)
+		await _through_talk()
+
+
+## Tied up nowhere, out of the storm with the two of them aboard.
+func _home_from_the_core() -> void:
+	await _before_the_night()
+	var f: Flight = game.flight
+	f.jobs["the_night"] = Jobs.TAKEN
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	for key: String in ["night_open", "night_won", "night_shuts", "night_out"]:
+		game._told[key] = true
+	for key: String in game.Cutscene.HOME_TALKS + (["gesta_home", "artimus_home", "nora_home", "vender_debt", "vender_coin", "vender_back"] as Array[String]):
+		game._told.erase("talk_" + key)
+	game._told.erase("scene_homecoming")
+	game._told.erase("vender_towed")
+	game._told.erase("vender_paid")
+	f.deepest = -290.0
+	game.hud.dialogue = {}
+	game._night = null
+	await wait(0.3)
+	say(game.Horizon.aboard, "his mum and dad are aboard")
+	game.scenes_in_checks = true
+	await put_down()
+
+
+func _homecoming_check() -> void:
+	var f: Flight = game.flight
+	await _home_from_the_core()
+	f = game.flight
+	await _tie_up("ember")
+	say(game.scene.on and game.scene.called == "homecoming", "tie up at home with them aboard and his gran's there")
+	game.scene.auto = true
+	var t: float = 0.0
+	var rolled: float = 0.0
+	while game.scene.on and t < 260.0:
+		await wait(0.2)
+		t += 0.2
+		rolled = maxf(rolled, game.scene.roll)
+	game.scene.auto = false
+	say(not game.scene.on and rolled > 0.95, "it plays to the end of the credits (%.0fs)" % t)
+	say(game.Cutscene.HOME_TALKS.all(func(key: String) -> bool: return game._told.has("talk_" + key)), "and they've said all of it")
+	await wait(0.5)
+	say(not game.Horizon.aboard and not game.player.acting and game.docked and game._kin.visible, "you're on the pier, and they've moved in")
+	say(game._sky_objective() == "Hand in what Josie asked for at the mission office.", "to do: " + game._sky_objective())
+	for who: String in ["gesta", "nora", "artimus"]:
+		await run_to(game._city.position.x + float(game.Horizon.AT_HOME[who]), 20.0)
+		say(await until(func() -> bool: return game._told.has("talk_" + who + "_home"), 4.0), "%s has something to say" % who)
+		await shot(who)
+		await _through_talk()
+	# He only calls once Josie's been told.
+	say(not game._told.has("talk_vender_back"), "no word from Vender yet")
+	say(Jobs.missing(f, "the_night") == "" and Jobs.hand_in(f, "the_night"), "Josie takes what you found")
+	await run_to(100.0, 30.0)
+	say(await until(func() -> bool: return game._told.has("talk_vender_back"), 5.0), "left down there, he gets himself out and owes you nothing")
+	await _through_talk()
+	game._told["vender_towed"] = true
+	f.debt = 500
+	var had: int = f.money
+	say(await until(func() -> bool: return game._told.has("talk_vender_debt"), 5.0), "towed out, he goes to see Greta")
+	await _through_talk()
+	await wait(0.3)
+	say(f.debt == 0 and f.money == had, "and what you owed her's gone")
+	game._told.erase("vender_paid")
+	say(await until(func() -> bool: return game._told.has("talk_vender_coin"), 5.0), "owe her nothing, and he leaves it with Josie instead")
+	await _through_talk()
+	await wait(0.3)
+	say(f.money == had + game.VENDER_PAYS, "which is %d" % game.VENDER_PAYS)
+	await wait(1.0)
+	say(f.money == had + game.VENDER_PAYS, "once")
+	# They're still here next time, and the scene isn't played again.
+	await run_to(game._city.position.x + 260.0, 30.0)
+	await _cast_off()
+	game.Horizon.folk_at.erase("nora")
+	await put_down()
+	await _tie_up("ember")
+	await wait(0.5)
+	say(not game.scene.on and game.Horizon.folk_at.has("nora"), "come home again and they're all there, with no scene")
+	# And you can skip it.
+	await _cast_off()
+	f.jobs["the_night"] = Jobs.TAKEN
+	game._told.erase("scene_homecoming")
+	await wait(0.3)
+	say(game.Horizon.aboard, "aboard again")
+	await put_down()
+	await _tie_up("ember")
+	await wait(1.5)
+	press("back", true)
+	await wait(1.2)
+	press("back", false)
+	await until(func() -> bool: return not game.scene.on, 4.0)
+	await wait(0.3)
+	say(not game.scene.on and not game.Horizon.aboard and not game.player.acting and game.scene._liner.scale == Vector2.ONE and not game.scene._liner.visible, "holding back skips it, and it leaves everything as it should be")
+	game.scenes_in_checks = false
+
+
 ## Flies up the shaft to the end of it. "well" follows the middle, and otherwise she's held back and never steered.
 func _up_the_shaft(well: bool) -> void:
 	const Night := preload("res://night.gd")

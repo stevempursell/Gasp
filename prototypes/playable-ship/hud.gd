@@ -532,7 +532,7 @@ func end_talk() -> void:
 ## Nobody talks over a warning, a menu or a new ship's name, and the radio doesn't reach you on a wreck. The box steps
 ## aside and comes back afterwards with its whole time to run.
 func talk_held() -> bool:
-	if scene != null and scene.on and not dialogue.is_empty() and dialogue["key"] != "greta_deal":
+	if scene != null and scene.on and not dialogue.is_empty() and dialogue["key"] != scene.saying:
 		# Whoever was on the radio waits until the scene's over.
 		return true
 	return is_talking() or has_alert() or panel.is_open() or _christen_age < CHRISTEN_TIME or not dialogue.is_empty() and dialogue["radio"] and away
@@ -1457,6 +1457,8 @@ func _draw_scene() -> void:
 		var wide: float = minf(size.x * 0.56, size.y * 0.9) * (0.96 + 0.04 * scene.name_shown)
 		var tall: float = wide * name_art.get_height() / name_art.get_width()
 		draw_texture_rect(name_art, Rect2(size * Vector2(0.5, 0.36) - Vector2(wide, tall) * 0.5, Vector2(wide, tall)), false, Color(1, 1, 1, scene.name_shown))
+	if scene.roll >= 0.0:
+		_draw_roll()
 	_draw_bars()
 	if scene.card_shown > 0.0 and scene.card != "":
 		_centered(scene.card, size * 0.5, 34, Color(Color("e8cf9a"), scene.card_shown))
@@ -1472,6 +1474,20 @@ func _draw_scene() -> void:
 		var from: Vector2 = at + Vector2(_icon_width("back") + 8.0, 5.0)
 		draw_string(_font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.85 * minf(1.0, scene.hint)))
 		draw_rect(Rect2(from + Vector2(0, 6.0), Vector2(_text_width(words, 15) * minf(1.0, scene.skipping), 2.0)), Color("e8cf9a"))
+
+
+## The credits at the end of the story, going up over the city.
+func _draw_roll() -> void:
+	const ROW := 31.0
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.03, 0.08, 0.58 * smoothstep(0.0, 0.05, scene.roll)))
+	var y: float = lerpf(size.y + 30.0, -ROW * Credits.ROLL.size() - 30.0, scene.roll)
+	for i: int in Credits.ROLL.size():
+		var row: String = Credits.ROLL[i]
+		var at: float = y + ROW * float(i)
+		if row == "" or at < -40.0 or at > size.y + 40.0:
+			continue
+		var big: bool = row.begins_with("#")
+		_centered(row.trim_prefix("#"), Vector2(size.x * 0.5, at), 30 if big else 18, Color("f0dcae") if big else Color(PAPER, 0.85))
 
 
 ## A city's name across the view of it, made of what it's made of. Highstair's goes up a letter at a time, Cinder's flares up out of the

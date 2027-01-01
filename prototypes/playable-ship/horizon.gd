@@ -63,6 +63,7 @@ static func taken(p: Dictionary) -> int:
 const FOLK: Dictionary[String, Array] = {
 	"artimus": [preload("res://pictures/people/artimus_stand.png"), preload("res://pictures/people/artimus_walk.png")],
 	"gesta": [preload("res://pictures/people/gesta_stand.png"), preload("res://pictures/people/gesta_walk.png")],
+	"nora": [preload("res://pictures/people/nora_stand.png"), preload("res://pictures/people/nora_walk.png")],
 }
 ## Where they are when you come aboard: he's by the stern window, where he can see your bow, and she's at the forge.
 const FIRST: Dictionary[String, float] = {"artimus": CABIN + 52.0, "gesta": CABIN + 282.0}
@@ -94,6 +95,18 @@ static func stand_aboard(dad: float, mum: float) -> void:
 	aboard = true
 	folk_at = {"artimus": dad, "gesta": mum}
 	folk_to = folk_at.duplicate()
+
+
+## Home at Ember Reach, for good. From here on "folk_at" is measured along the pier: his mum by the yard, his dad outside the Kettle, and
+## his gran not far from him.
+const AT_HOME: Dictionary[String, float] = {"gesta": 684.0, "artimus": 1290.0, "nora": 1206.0}
+
+
+static func go_home() -> void:
+	aboard = false
+	folk_at = AT_HOME.duplicate()
+	folk_to = AT_HOME.duplicate()
+	folk_face = {"gesta": -1.0, "artimus": 1.0, "nora": 1.0}
 
 
 static func all_there() -> bool:
