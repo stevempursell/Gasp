@@ -839,7 +839,7 @@ func _elsewhere() -> void:
 const Horizon := preload("res://horizon.gd")
 const ROLL_TAKES := 36.0
 ## Everything they say, so it's been said if you skip it.
-const HOME_TALKS: Array[String] = ["artimus_ship", "gesta_ship", "nora_here", "gesta_hello", "nora_cross", "gesta_right", "nora_right", "artimus_hello", "nora_kettle", "nora_ansel"]
+const HOME_TALKS: Array[String] = ["artimus_sees", "gesta_sees", "nora_here", "gesta_hello", "nora_cross", "gesta_right", "nora_right", "artimus_hello", "nora_kettle", "nora_ansel"]
 
 
 ## His gran's come back to the planet she said she'd never come back to. It isn't mended, but she puts the kettle on.
@@ -850,11 +850,7 @@ func _homecoming() -> void:
 	var was: Array = [look, zoom]
 	await _fade(1.0, 0.7)
 	bars = 1.0
-	# Her ship's hanging over the roofs, and the three of them are still aboard yours.
-	_aboard = true
-	_liner.scale = Vector2.ONE * 0.5
-	_liner_at = Vector2(1560.0, -1010.0)
-	_liner.visible = true
+	# She's on the pier already, and the three of them are still aboard yours. Her own ship isn't painted yet, and the ferry isn't hers.
 	game._kin.position = game._city.position
 	game._kin.visible = true
 	Horizon.aboard = false
@@ -867,13 +863,15 @@ func _homecoming() -> void:
 		if not f.has("stands"):
 			_stage("ember", int(f["who"]), maxf(float(f["x"]), 640.0 + float(f["who"]) * 31.0), -1.0)
 	game._city.staged = true
-	_cam(_pier(900.0, -1060.0), 0.62)
+	_cam(_pier(336.0, -24.0), 2.9)
 	await _fade(0.0, 1.2)
-	await _pause(1.4)
-	await _say("artimus_ship")
-	await _say("gesta_ship")
-	_cam(_pier(226.0, -14.0), 2.5, 3.8)
+	await _pause(1.8)
+	_cam(_pier(40.0, -40.0), 1.8, 2.6)
 	await _pause(2.4)
+	await _say("artimus_sees")
+	await _say("gesta_sees")
+	_cam(_pier(226.0, -14.0), 2.5, 3.4)
+	await _pause(1.0)
 	Horizon.folk_to["gesta"] = 226.0
 	Horizon.folk_to["artimus"] = 136.0
 	await _walked(182.0)
@@ -915,8 +913,6 @@ func _homecoming() -> void:
 	roll = -1.0
 	_unstage()
 	game._city.staged = false
-	_liner.visible = false
-	_liner.scale = Vector2.ONE
 	for key: String in HOME_TALKS:
 		game._told["talk_" + key] = true
 		if not game.hud.dialogue.is_empty() and game.hud.dialogue["key"] == key:

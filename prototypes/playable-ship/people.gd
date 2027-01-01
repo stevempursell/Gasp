@@ -505,11 +505,11 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"I owe you for that, and I can't stand owing people. You'll be seeing me.",
 	]},
 	# Home (cutscene.gd, "homecoming").
-	"artimus_ship": {"who": "artimus", "when": "city", "lines": [
-		"That's your mother's ship.",
+	"artimus_sees": {"who": "artimus", "when": "city", "lines": [
+		"That's your mother, on the pier.",
 	]},
-	"gesta_ship": {"who": "gesta", "when": "city", "lines": [
-		"I know whose ship it is, Artimus.",
+	"gesta_sees": {"who": "gesta", "when": "city", "lines": [
+		"I know who it is, Artimus.",
 	]},
 	"nora_here": {"who": "nora", "when": "city", "lines": [
 		"I said I'd never come back to this planet. Well. Here I am.",
@@ -551,8 +551,8 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"She asked me what I'd like in it tomorrow and I said anything that isn't orange.",
 	]},
 	"nora_home": {"who": "nora", "when": "city", "lines": [
-		"I've taken a room over the Kettle. It's only until the next ship up.",
-		"There've been two of those already. I had things to do.",
+		"I've taken a room over the Kettle. It's only until my ship's ready to go back up.",
+		"She's been ready since last week. I had things to do.",
 	]},
 	"vender_debt": {"who": "vender", "when": "now", "lines": [
 		"I've been to see Greta, and you don't owe her a thing. So that's us straight.",

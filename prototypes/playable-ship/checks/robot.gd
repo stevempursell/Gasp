@@ -12939,7 +12939,7 @@ func _homecoming_check() -> void:
 	press("back", false)
 	await until(func() -> bool: return not game.scene.on, 4.0)
 	await wait(0.3)
-	say(not game.scene.on and not game.Horizon.aboard and not game.player.acting and game.scene._liner.scale == Vector2.ONE and not game.scene._liner.visible, "holding back skips it, and it leaves everything as it should be")
+	say(not game.scene.on and not game.Horizon.aboard and not game.player.acting and not game.scene._liner.visible, "holding back skips it, and it leaves everything as it should be")
 	game.scenes_in_checks = false
 
 
