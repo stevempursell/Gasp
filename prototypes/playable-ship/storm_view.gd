@@ -107,7 +107,7 @@ func _place_wrecks() -> void:
 			if p.get("island", false) or absf(at.x) > 4200.0 or absf(at.y) > 2800.0:
 				continue
 			seen[id] = true
-			var cut: bool = Wrecks.below(p).get("cut", false)
+			var cut: int = Wrecks.Horizon.taken(p) if Wrecks.Horizon.here(p) else int(Wrecks.below(p).get("cut", false))
 			if _wrecks.has(id) and _wrecks[id].get_meta("cut") != cut:
 				_wrecks[id].queue_free()
 				_wrecks.erase(id)
@@ -130,6 +130,9 @@ func _place_wrecks() -> void:
 static func boiler_spot(flight_now: Flight) -> Vector2:
 	if not World.is_wreck():
 		return offset_to(flight_now, World.at())
+	# The Pneuma Horizon has no crate to aim for. The line goes to her stern.
+	if Wrecks.Horizon.here(World.place()):
+		return offset_to(flight_now, World.at()) + Vector2(0.0, -14.0)
 	return salvage_spot(flight_now, World.key_crate())
 
 
@@ -167,6 +170,7 @@ func _draw() -> void:
 	_draw_winds()
 	_draw_chase()
 	_draw_night()
+	_draw_lamp()
 
 
 # --- Hot currents: rivers of glowing gas inside the storm. A shader paints them, so they fray into the cloud ---
@@ -244,6 +248,31 @@ func _draw_shaft() -> void:
 				_knot.h = h + (odd - 0.5) * 6.0
 				_knot.phase = odd * 40.0
 				_draw_patch(_knot)
+
+
+## The lamp on the Pneuma Horizon's mast. It lights up the haze a long way off, so there's a glow at the edge of the sky on her side.
+func _draw_lamp() -> void:
+	if not World.open:
+		return
+	for p: Dictionary in World.live:
+		if not Wrecks.Horizon.here(p):
+			continue
+		var lit: float = Planet.core(flight.height)
+		var at: Vector2 = offset_to(flight, p["at"]) + Wrecks.Horizon.LAMP
+		if lit < 0.05:
+			return
+		var puff: Texture2D = preload("res://ship.gd").soft_puff()
+		var beat: float = 0.92 + 0.08 * sin(_t * 1.1)
+		for k: int in 4:
+			var r: float = (260.0 + 330.0 * float(k)) * beat
+			draw_texture_rect(puff, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.72, 0.34, 0.30 * lit))
+		# Too far off to see her, there's only the light coming through.
+		var far: float = smoothstep(1500.0, 2300.0, absf(at.x))
+		if far > 0.0:
+			var edge: Vector2 = Vector2(signf(at.x) * 1250.0, clampf(at.y, -360.0, 360.0))
+			for k: int in 3:
+				var r2: float = (150.0 + 190.0 * float(k)) * beat
+				draw_texture_rect(puff, Rect2(edge - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, Color(1.0, 0.70, 0.30, 0.34 * lit * far))
 
 
 ## The air going down the middle, which is where you want to be.
@@ -534,6 +563,8 @@ func _draw_salvage(i: int) -> void:
 
 ## One thing left on a wreck whose middle is at "at". A room that's still part of her is drawn with her instead.
 func _draw_left(p: Dictionary, row: Array, i: int, at: Vector2) -> void:
+	if Wrecks.Horizon.here(p):
+		return
 	var spot: Vector2 = at + Vector2(float(row[1]), -14.0)
 	var below: Dictionary = Wrecks.below(p)
 	if below.get("i", -1) == i:

@@ -347,6 +347,20 @@ static func add_island(w: Dictionary) -> int:
 	return int(p["id"])
 
 
+## The Pneuma Horizon, at the core (horizon.gd). She's there from when the race is won, and the beacon stays off her: you look for her lamp.
+static func add_horizon() -> int:
+	const Horizon := preload("res://horizon.gd")
+	for p: Dictionary in live:
+		if Horizon.here(p):
+			return int(p["id"])
+	var salvage: Array = Horizon.salvage()
+	var p: Dictionary = {"id": next_id, "job": "", "name": Horizon.NAME, "at": Vector2(Night.AT_X + Horizon.ALONG, Horizon.HEIGHT), "kind": WRECK,
+		"salvage": salvage, "key": -1, "gives": "", "finds": {}, "found": "", "log": "", "plans": 0, "left": range(salvage.size()), "horizon": true}
+	next_id += 1
+	live.append(p)
+	return int(p["id"])
+
+
 ## A place leaves the sky: its job's done. Its logbook page is kept.
 static func remove_place(id: int) -> void:
 	var p: Dictionary = live_place(id)

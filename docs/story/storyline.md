@@ -186,6 +186,9 @@ so it's being built this way. Any of it can still change.
    winds about, and hitting the cloud at the sides costs you. Lose and you're back at home before you set off, with everything you had. Built, with the night,
    in `night.gd`.
 4. **The core.** Warm, white and quiet, with diamonds ringing on the hull. He can fill his hold and there's no catch. A lamp far off is the Pneuma Horizon.
+   Built so far (`horizon.gd`): her lamp, tying up to her, the cabin his parents live in, her open deck with the torn balloons lying on it, and fourteen class A rooms, any
+   of which can be cut out. Her deck's level with yours, so the plank comes down at the cabin door. Still to come: the diamonds. The fire ice from the layer above
+   drifts down here too, and shouldn't.
 5. **His parents.** They last saw him when he was three. P4.RR.0T was his dad's, so Artimus knows the robot before he knows his son.
 6. **The way out.** The storm starts to close. He cuts out as many of the Horizon's rooms as he can carry, gets both parents aboard and climbs as the layers wake up behind him.
 7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.

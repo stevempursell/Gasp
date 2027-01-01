@@ -12606,6 +12606,128 @@ func _nightrace_check() -> void:
 	say(game._night == null and f.storm.hush == 0.0 and f.ground == Planet.GROUND and not game.music.quiet, "and after it the weather's back")
 
 
+func _demo_homecore() -> void:
+	await _homecore_check()
+
+
+## The Pneuma Horizon at the core: her lamp's all there is to steer by. You tie up, walk through the cabin and along her deck, climb down
+## to both decks of rooms, and cut one out of each.
+func _homecore_check() -> void:
+	const Night := preload("res://night.gd")
+	const Horizon := preload("res://horizon.gd")
+	const World := preload("res://world.gd")
+	await _before_the_night()
+	var f: Flight = game.flight
+	f.jobs["the_night"] = Jobs.TAKEN
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	for key: String in ["night_open", "night_won", "talk_nora_night", "talk_josie_opens", "talk_vender_night", "talk_vender_lost"]:
+		game._told[key] = true
+	game.hud.dialogue = {}
+	game._night = null
+	f.x = Night.AT_X
+	f.height = Horizon.HEIGHT
+	# Her weight's wound in, as it is when you come down the shaft.
+	f.ground = preload("res://planet.gd").CORE
+	f.sinker = clampf((f.floats_at(f.left + f.right) - f.height) / (f.floats_at(0.0) - f.ground), 0.0, 1.0)
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds()
+	game.air_in_checks = true
+	await put_down()
+	await _to_wheel()
+	await wait(3.0)
+	var p: Dictionary = World.place()
+	say(Horizon.here(p), "she's what you can tie up to down here (%s)" % p["name"])
+	say(not game.hud.show_beacon, "nothing points at her")
+	say(game._sky_objective() == "Look for a light.", "to do: " + game._sky_objective())
+	await shot("far")
+	# Over to her on the wheel.
+	var began: float = _time
+	while World.at().x - f.x > 80.0 and _time - began < 45.0:
+		hold("right", true)
+		await wait(0.1)
+	hold("right", false)
+	say(World.at().x - f.x <= 80.0, "flew over to her lamp (%.0f seconds)" % (_time - began))
+	await shot("near")
+	# In the rest of the way, and stop beside her.
+	began = _time
+	while _time - began < 30.0 and not (game.hands.wreck_close() and absf(f.speed) < 0.3 and absf(f.set_speed) < 0.1):
+		var gap: float = World.at().x - f.x - 30.0
+		var want: float = clampf(gap * 0.035, -1.0, 1.0) if absf(gap) > 4.0 else 0.0
+		hold("right", f.set_speed < want - 0.04)
+		hold("left", f.set_speed > want + 0.04)
+		await wait(0.05)
+	hold("right", false)
+	hold("left", false)
+	say(game.hands.wreck_close(), "stopped beside her (%.0f off, %.1f above, speed %.1f)" % [World.at().x - f.x, f.height - World.at().y, f.speed])
+	if not game.hands.wreck_close():
+		return
+	say(f.height < -270.0, "still down in the core (%.0f)" % f.height)
+	say(await _dock_wreck(), "tied up to her")
+	if not game.docked:
+		return
+	say(not game._told.has("talk_josie_mask") or not game.player.outside, "and the air's good, so no mask")
+	await wait(1.0)
+	await shot("tied")
+	var at: Vector2 = game._wreck.position
+	say(await run_to(at.x - 60.0, 20.0), "through the cabin")
+	await shot("cabin")
+	say(await run_to(at.x + 600.0, 20.0), "and out along her deck")
+	await wait(0.5)
+	await shot("deck")
+	say(not game.player.outside and game.player.air > 0.99, "still breathing easily (%s)" % game.hud.air_from)
+	var rooms: Array = game.crates.filter(func(c: Crate) -> bool: return c.tag.begins_with("fixed-"))
+	say(rooms.size() == 14, "she has fourteen rooms to cut (%d)" % rooms.size())
+	# Down both ladders, cutting a room on each deck. Nobody's taught this ship to cut anything as good as class A.
+	f.cut_rank = 1
+	say(await climb(Ship.LADDERS.find(Ship.extra_ladder), false) and Ship.in_wreck(game.player.position), "down the first ladder")
+	say(await _cut_here(0, 4), "cut a room out of the first deck")
+	await shot("first")
+	say(await run_to(at.x + Horizon.ladder_x(1), 20.0) and await _down_ladder(Ship.extra_ladders[0]), "down the second ladder")
+	say(await _cut_here(1, 2), "cut one out of the second deck")
+	await shot("second")
+	say(Horizon.taken(World.place()) == 2, "and she's two rooms short now (%d)" % Horizon.taken(World.place()))
+	# She's the same when you come back to a saved voyage.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(World.to_save()))
+	var id: int = World.target
+	World.from_save(saved)
+	var again: Dictionary = World.live_place(id)
+	say(Horizon.here(again) and Horizon.taken(again) == 2 and _horizons() == 1, "a saved voyage keeps her, and what you've taken")
+	World.add_horizon()
+	say(_horizons() == 1, "and there's only ever one of her")
+
+
+## How many of the Pneuma Horizon there are in the sky.
+func _horizons() -> int:
+	const Horizon := preload("res://horizon.gd")
+	var n: int = 0
+	for q: Dictionary in preload("res://world.gd").live:
+		if Horizon.here(q):
+			n += 1
+	return n
+
+
+## Cuts out one of the Horizon's rooms by standing in it and holding the key.
+func _cut_here(row: int, col: int) -> bool:
+	const Horizon := preload("res://horizon.gd")
+	var at: Vector2 = game._wreck.position + Vector2(Horizon.BELOW + Horizon.ROOM.x * (col + 0.5), Horizon.floor_of(row))
+	var room: Crate = null
+	for c: Crate in game.crates:
+		if c.tag.begins_with("fixed-") and absf(c.position.x - at.x) < 20.0 and absf(c.position.y - at.y) < 60.0:
+			room = c
+	if room == null:
+		note("no room there")
+		return false
+	var was: int = Horizon.taken(preload("res://world.gd").place())
+	await run_to(at.x - 20.0, 20.0)
+	hold("grab", true)
+	await until(func() -> bool: return not room.tag.begins_with("fixed-"), 12.0)
+	hold("grab", false)
+	await wait(0.6)
+	# Only that one, and nothing on the deck over it.
+	return not room.tag.begins_with("fixed-") and room.visible and Horizon.taken(preload("res://world.gd").place()) == was + 1
+
+
 ## A voyage with everything up to the night done, tied up at home, in a ship with a sinking weight.
 func _before_the_night() -> void:
 	const People := preload("res://people.gd")

@@ -52,9 +52,9 @@ static func centre(height: float) -> float:
 	return AT_X + most * (27.0 * sin(down / 36.0) + 5.0 * sin(down / 19.0))
 
 
-## Half as wide as it is at a height. It opens out at the bottom.
+## Half as wide as it is at a height. It opens right out at the bottom, with room for a ship to lie there (horizon.gd).
 static func half(height: float) -> float:
-	return HALF + 40.0 * clampf((Planet.CORE + 35.0 - height) / 30.0, 0.0, 1.0)
+	return HALF + 190.0 * clampf((Planet.CORE + 35.0 - height) / 30.0, 0.0, 1.0)
 
 
 ## How fast the air's taking a ship down, for how fast she is.

@@ -4,6 +4,13 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
+## Not released yet
+
+- **There's a ship at the core.** Win the race and there's a light a long way off. It's the lamp on the Pneuma Horizon. Tie up to her and you can walk through her
+  cabin, along her deck and down to two decks of rooms, and cut out any of them. Nobody's aboard yet.
+- The core has good air, so you don't need your mask down there.
+- **Fixed:** on a wreck with decks one over another, you could grab or cut something on the deck above you, through the floor.
+
 ## v0.0.17, 2026-12-30: The night the storm opens
 
 - **The night the storm opens.** Once Greta's happy with your ship, Josie tells you it's tonight. Go far out west, wait for it, and race Captain Vender down

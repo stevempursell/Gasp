@@ -74,6 +74,9 @@ func set_docked(on: bool) -> void:
 		return
 	var left: float = Ship.DECK_RIGHT - 4.0 - position.x
 	var right: float = deck_right()
+	if Wrecks.Horizon.here(place):
+		_build_horizon(left)
+		return
 	if not place.is_empty() and Wrecks.deep(place):
 		_build_deep(left, right)
 		return
@@ -125,6 +128,36 @@ func _build_deep(left: float, right: float) -> void:
 		_solid(Rect2(float(d["x"]) - 6.0, floor_y - Wrecks.DECK_HIGH + 16.0, 12.0, Wrecks.DECK_HIGH - 16.0), Ship.L_WALL)
 		_door_bodies[i] = _floors[-1]
 	# The deck's ladder top is level with your own deck; the rest are where each floor is.
+	ladders[0].y = 0.0
+	var first: Vector3 = ladders.pop_front()
+	Ship.open_below(Rect2(rooms.position + position, rooms.size), first, ladders)
+
+
+## The Pneuma Horizon (horizon.gd): one floor from the plank through the cabin and along her deck, then two decks of rooms under it.
+func _build_horizon(left: float) -> void:
+	const H := Wrecks.Horizon
+	var tops: Array[float] = [H.FLOOR]
+	for row: int in H.ROOMS.size():
+		tops.append(H.floor_of(row))
+	var wide: float = H.ROOM.x * H.ROOMS[0].size()
+	var ladders: Array[Vector3] = []
+	for line: int in tops.size():
+		var y: float = tops[line]
+		var from: float = left if line == 0 else H.BELOW
+		var to: float = H.DECK_END if line == 0 else H.BELOW + wide
+		if line == H.ROOMS.size():
+			_solid(Rect2(from, y, to - from, 16.0), Ship.L_WALL)
+			continue
+		var x: float = H.ladder_x(line)
+		_solid(Rect2(from, y, x - 17.0 - from, 16.0), Ship.L_WALL)
+		_solid(Rect2(x - 19.0, y, 38.0, 8.0), Ship.L_PLANK | Ship.L_GRATING)
+		_solid(Rect2(x + 17.0, y, to - x - 17.0, 16.0), Ship.L_WALL)
+		ladders.append(Vector3(x + position.x, y + position.y, tops[line + 1] + position.y))
+	var rooms: Rect2 = Rect2(H.BELOW, 2.0, wide, tops[-1] - 2.0)
+	for side: float in [rooms.position.x - 10.0, rooms.end.x - 2.0]:
+		_solid(Rect2(side, rooms.position.y, 12.0, rooms.size.y), Ship.L_WALL)
+	# Her raised bow stops you at the far end of the deck.
+	_solid(Rect2(H.DECK_END, H.FLOOR - 90.0, 12.0, 100.0), Ship.L_WALL)
 	ladders[0].y = 0.0
 	var first: Vector3 = ladders.pop_front()
 	Ship.open_below(Rect2(rooms.position + position, rooms.size), first, ladders)

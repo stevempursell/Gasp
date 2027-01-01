@@ -7,6 +7,7 @@ const Design := preload("res://design.gd")
 const View := preload("res://ship_view.gd")
 const Modules := preload("res://modules.gd")
 const Ship := preload("res://ship.gd")
+const Horizon := preload("res://horizon.gd")
 
 ## The game draws ships at half the size their pieces are painted.
 const SCALE := 0.5
@@ -31,7 +32,7 @@ const FLOOR_BELOW := FLOOR + (View.CELL.y + View.STAND) * SCALE
 ## "i" (its place in her salvage), "ladder" and "x" (from her middle), "col", "id" and whether it's been "cut".
 ## Fittings stand on deck instead, and so does everything on the older ships, which can't send anyone below on a wreck.
 static func below(p: Dictionary) -> Dictionary:
-	if Ship.BUILT == null or p.is_empty() or p.get("island", false):
+	if Ship.BUILT == null or p.is_empty() or p.get("island", false) or Horizon.here(p):
 		return {}
 	var salvage: Array = p["salvage"]
 	for i: int in salvage.size():
@@ -139,11 +140,15 @@ static func _room(trade: Array, rng: RandomNumberGenerator) -> String:
 
 ## Where her deck ends, from her middle.
 static func deck_right(p: Dictionary) -> float:
+	if Horizon.here(p):
+		return Horizon.DECK_END
 	return START + ROOM * (layout(p).last() + 1) + 60.0
 
 
 ## A view of her, to stand at her middle.
 static func view(p: Dictionary) -> Node2D:
+	if Horizon.here(p):
+		return Horizon.view(p)
 	var v := View.new()
 	v.ship = layout(p)
 	v.ruin = 1 + absi(hash(String(p["name"])) + int(p.get("id", 0))) % 1000

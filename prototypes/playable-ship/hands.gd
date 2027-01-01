@@ -279,6 +279,11 @@ func _score(t: Thing) -> float:
 		gap = player.distance_to(t.crate)
 		if gap > T.REACH or Ship.in_hold(t.crate.position) != player.in_hold:
 			return INF
+		# On a ship with decks one over another, you can't reach through a floor.
+		if Ship.in_wreck(player.position):
+			var over: float = player.feet().y - t.crate.position.y
+			if over > 85.0 or over < -20.0:
+				return INF
 		if player.in_hold:
 			# You can be right in front of one down there.
 			gap = minf(gap, 0.0) * 0.5
@@ -1823,7 +1828,7 @@ func wreck_in_reach() -> bool:
 
 ## Near enough to get a line on the wreck, with something still on it.
 func wreck_close() -> bool:
-	return World.is_wreck() and not (World.detour < 0 and World.consumed.has(World.index)) and not winch.salvage_left.is_empty() and Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
+	return World.is_wreck() and not (World.detour < 0 and World.consumed.has(World.index)) and (not winch.salvage_left.is_empty() or World.place().get("horizon", false)) and Flight.WINCH_REACH.has_point(StormView.boiler_spot(flight))
 
 
 func boiler_close() -> bool:

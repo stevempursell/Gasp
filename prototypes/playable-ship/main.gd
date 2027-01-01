@@ -1965,7 +1965,7 @@ func _update_hud() -> void:
 	hud.show_beacon = choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck())
 	if World.open:
 		# The beacon's on the wreck you're working, and when there isn't one it points you home.
-		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck()) and (_night == null or World.target != World.NIGHT or _night.stage == "far")
+		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck()) and not Horizon.here(World.place()) and (_night == null or World.target != World.NIGHT or _night.stage == "far")
 	hud.choosing = next_seen and not _carried_on and World.index == 0
 	hud.objective = objective()
 	hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
@@ -2490,7 +2490,7 @@ var _had_aboard: float = 0.0
 
 func _dock() -> void:
 	docked = true
-	if not World.place().get("island", false):
+	if not World.place().get("island", false) and not Horizon.here(World.place()):
 		start_talk("josie_mask")
 	_left_told = false
 	_had_aboard = hold_used()
@@ -2507,6 +2507,11 @@ func _dock() -> void:
 		if World.open and _wreck.Wrecks.deep(World.place()) and row.size() == 3:
 			# On a deep wreck, some of it's down on one of her decks below.
 			c.position.y += _wreck.Wrecks.floor_of(int(row[2])) - _wreck.Wrecks.FLOOR
+		if Horizon.here(World.place()):
+			# Every room on her is part of her until it's cut out.
+			c.position.y = Ship.DOCK.y + float(row[5])
+			c.visible = String(row[4]) == "cut"
+			c.collision_layer = 4 if c.visible else 0
 		if below.get("i", -1) == i:
 			# It's one of her rooms until it's cut out, and then it's a crate standing in the empty bay.
 			c.position += Vector2(float(below["x"]) - float(World.salvage()[i][1]), _wreck.Wrecks.FLOOR_BELOW - _wreck.Wrecks.FLOOR)
@@ -2519,6 +2524,8 @@ func _dock() -> void:
 	winch.salvage_left.clear()
 	_sounds.play("thump", 0.5, 0.7)
 	_bump(0.3)
+	if Horizon.here(World.place()):
+		return
 	if World.open and World.place().get("island", false):
 		hud.say("This is %s. The iron makes scrap and the amber crystals sell, but it's all heavy, so don't be greedy." % World.place()["name"], 8.0)
 		return
@@ -3430,6 +3437,10 @@ func _step_air(dt: float) -> void:
 	if at_city and docked:
 		indoors = true
 		from = "%s's air" % _city.called()
+	# The core has good air of its own, everywhere.
+	if Planet.core(flight.height) > 0.9:
+		indoors = true
+		from = "Good air"
 	# A ship with an oxygen tank: the good air by the tank is the tank's, and it runs down as you breathe it.
 	var tanked: bool = Flight.AIR_HOLDS > 0.0 and indoors and from == Ship.AIR_NAME
 	if tanked and flight.air_tank <= 0.0:
@@ -3944,6 +3955,10 @@ func _next_target() -> int:
 			return int(p["id"])
 	if _chapter_on("kite") != "":
 		return World.KITE
+	if Jobs.state(flight, "the_night") == Jobs.TAKEN and _told.has("night_won") and Planet.core(flight.height) > 0.5:
+		for p: Dictionary in World.live:
+			if Horizon.here(p):
+				return int(p["id"])
 	if Jobs.state(flight, "the_night") == Jobs.TAKEN and Jobs.missing(flight, "the_night") != "":
 		return World.NIGHT
 	if _chapter_on("raft") != "":
@@ -4091,6 +4106,7 @@ func _hand_over_post() -> void:
 # --- The night the storm opens (night.gd) ---
 
 const Night := preload("res://night.gd")
+const Horizon := preload("res://horizon.gd")
 var _night: Night = null
 
 
@@ -4105,6 +4121,8 @@ func _step_night(dt: float) -> void:
 		_view.night = _night
 		if _told.has("night_open"):
 			_night.already_open(_told.has("night_won"), at)
+		if _told.has("night_won"):
+			_light_the_lamp()
 	if get_tree().paused:
 		return
 	if not docked and flight.height > Night.LOWEST_WAIT and flight.x < -500.0:
@@ -4122,6 +4140,7 @@ func _step_night(dt: float) -> void:
 			_sounds.play("bell", 0.6, 1.0)
 		"won":
 			_told["night_won"] = true
+			_light_the_lamp()
 			start_talk("vender_lost")
 			save_now()
 		"lost":
@@ -4142,6 +4161,12 @@ func _step_night(dt: float) -> void:
 	flight.ground = Planet.CORE if flight.way_down or flight.height < Planet.GROUND - 1.0 else Planet.GROUND
 	flight.draught = _night.fall(at, flight.pace()) if _night.stage == "race" else 0.0
 	music.quiet = flight.storm.hush > 0.3
+
+
+## His parents' ship is down there, and she's what you can tie up to. Nothing points at her: you look for her lamp.
+func _light_the_lamp() -> void:
+	World.add_horizon()
+	_aim(_next_target())
 
 
 ## Puts the sky back as it was.
@@ -4198,6 +4223,10 @@ func _night_step() -> String:
 		"race":
 			return "Get to the bottom before Captain Vender. Stay in the middle, where the air's quickest."
 		"down":
+			if docked and Horizon.here(World.place()):
+				return "Look round her." if on_wreck() else "Go aboard her."
+			if absf(World.at().x - flight.x) < 45.0 and Horizon.here(World.place()):
+				return "Stop beside her and throw the line."
 			return "Look for a light."
 	return "Fly far out west, past Highstair, and wait up high over the weather."
 
@@ -5561,7 +5590,7 @@ func _cut_free(c: Crate) -> void:
 	if m.is_empty():
 		return
 	var need: int = Modules.class_index(m[1]) + 1
-	if flight.cut_rank < need:
+	if flight.cut_rank < need and not (docked and Horizon.here(World.place())):
 		hud.no("You can't cut a class %s room loose yet" % Modules.class_word(m[1]))
 		return
 	c.tag = Modules.tag(m[0], m[1])
