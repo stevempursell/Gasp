@@ -10308,7 +10308,7 @@ func _talk_check() -> void:
 	var long: Array[String] = []
 	for key: String in people.TALKS:
 		var t: Dictionary = people.TALKS[key]
-		if not people.PEOPLE.has(t["who"]) or not t["when"] in ["city", "now", "later"]:
+		if not people.PEOPLE.has(t["who"]) or not t["when"] in ["city", "now", "later", "aboard"]:
 			long.append(key)
 		for line: String in t["lines"]:
 			if line.length() > 112 or hud._lines(line, 18, 440.0).size() > 3:
@@ -12707,7 +12707,9 @@ func _homecore_check() -> void:
 	await shot("deck")
 	heard = await _hear_them_out(25.0)
 	say(", ".join(heard) == "artimus_gems", "his dad's out there listening to the diamonds %s" % [heard])
-	say(game._sky_objective() == "Take whatever rooms you can carry.", "to do: " + game._sky_objective())
+	await until(func() -> bool: return game._night.stage == "shuts", 3.0)
+	say(game._night.stage == "shuts", "and with that the storm starts to shut")
+	say(game._sky_objective().begins_with("The storm's shutting."), "to do: " + game._sky_objective())
 	game.talks_in_checks = false
 	say(not game.player.outside and game.player.air > 0.99, "still breathing easily (%s)" % game.hud.air_from)
 	var rooms: Array = game.crates.filter(func(c: Crate) -> bool: return c.tag.begins_with("fixed-"))
@@ -12730,6 +12732,119 @@ func _homecore_check() -> void:
 	say(Horizon.here(again) and Horizon.taken(again) == 2 and _horizons() == 1, "a saved voyage keeps her, and what you've taken")
 	World.add_horizon()
 	say(_horizons() == 1, "and there's only ever one of her")
+
+
+func _demo_wayout() -> void:
+	await _wayout_check()
+
+
+## It starts to shut, and you go up the shaft with his mum and dad aboard and the storm coming up behind.
+func _wayout_check() -> void:
+	const Night := preload("res://night.gd")
+	const Horizon := preload("res://horizon.gd")
+	const World := preload("res://world.gd")
+	await _before_the_night()
+	var f: Flight = game.flight
+	f.jobs["the_night"] = Jobs.TAKEN
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	for key: String in ["night_open", "night_won", "talk_nora_night", "talk_josie_opens", "talk_vender_night", "talk_vender_lost"]:
+		game._told[key] = true
+	for key: String in ["gesta_shutting", "artimus_aboard", "gesta_hurry", "artimus_carried", "gesta_climb", "gesta_caught", "gesta_out", "artimus_soup", "artimus_gems"]:
+		game._told.erase("talk_" + key)
+	game.hud.dialogue = {}
+	game._night = null
+	f.x = Night.AT_X + Horizon.ALONG - 30.0
+	f.height = Horizon.HEIGHT
+	f.ground = preload("res://planet.gd").CORE
+	f.sinker = clampf((f.floats_at(f.left + f.right) - f.height) / (f.floats_at(0.0) - f.ground), 0.0, 1.0)
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds()
+	game.air_in_checks = true
+	await put_down()
+	await _to_wheel()
+	await wait(2.0)
+	say(await _dock_wreck(), "tied up to the Horizon")
+	if not game.docked:
+		return
+	await wait(1.0)
+	var at: Vector2 = game._wreck.position
+	await run_to(at.x + 600.0, 20.0)
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 15.0)
+	while game.hud.dialogue.get("key", "") == "artimus_gems":
+		await tap("next")
+	await until(func() -> bool: return game._night.stage == "shuts", 3.0)
+	say(game._night.stage == "shuts" and Horizon.aboard, "it starts to shut, and his mum and dad set off for your ship")
+	await shot("shuts")
+	game._cast_off()
+	say(game.docked, "you can't go without them")
+	await until(func() -> bool: return game.Horizon.all_there(), 40.0)
+	say(Horizon.all_there() and Horizon.folk_at["artimus"] < Ship.DECK_RIGHT + 60.0, "they've both got there (%s)" % [Horizon.folk_at])
+	# Stop too long and they fetch you.
+	game._night._t = Night.STAYS - Night.HURRY + 0.1
+	await until(func() -> bool: return game._told.has("talk_gesta_hurry"), 3.0)
+	say(game._told.has("talk_gesta_hurry"), "his mum shouts when there's a minute left")
+	await _hear_them_out(10.0)
+	game._night._t = Night.STAYS
+	await until(func() -> bool: return not game.docked, 3.0)
+	say(not game.docked and not game.on_wreck() and game.player.position.x < Ship.DECK_RIGHT, "stop too long and his dad carries you out")
+	await wait(3.5)
+	await _hear_them_out(10.0)
+	await shot("aboard")
+	# Up it, badly. She's held back and not steered, and it has her.
+	await _up_the_shaft(false)
+	say(game._night.stage == "shuts" and f.height < -250.0, "hold her back and it throws you to the bottom again (%.0f)" % f.height)
+	say(Horizon.aboard and f.tank > f.tank_holds() * 0.9 and f.how_many_broken() == 0, "with everything you had, and full tanks")
+	await wait(4.0)
+	await _hear_them_out(10.0)
+	# And then well.
+	await _up_the_shaft(true)
+	say(game._night.stage == "out", "flown well, she gets out of it (%.0f)" % f.height)
+	await wait(1.0)
+	await shot("out")
+	await _hear_them_out(15.0)
+	say(game._told.has("talk_artimus_soup"), "and his dad asks about soup")
+	await wait(Night.SETTLES + 1.0)
+	say(f.storm.hush < 0.05 and f.height > 60.0 and f.draught == 0.0, "the weather's back, and she's over the top of it (%.0f)" % f.height)
+	say(game._sky_objective() == "Take your mum and dad home to Ember Reach.", "to do: " + game._sky_objective())
+	# A saved voyage has them aboard.
+	game._night = null
+	Horizon.aboard = false
+	await wait(0.3)
+	say(game._night.stage == "out" and Horizon.aboard and not game._night.over(), "a saved voyage has them aboard, and the way down's shut")
+
+
+## Flies up the shaft to the end of it. "well" follows the middle, and otherwise she's held back and never steered.
+func _up_the_shaft(well: bool) -> void:
+	const Night := preload("res://night.gd")
+	var f: Flight = game.flight
+	await _to_wheel()
+	var began: float = _time
+	var next: Array[float] = [-220.0, -120.0, 0.0]
+	if not well:
+		next = [-200.0]
+	var least: float = 999.0
+	while _time - began < 150.0 and (game._night.stage == "climb" or game._night.stage == "shuts" and (_time - began < 40.0 and least > 900.0)):
+		var rising: bool = game._night.stage == "climb"
+		var ahead: float = Night.centre(f.height - f.draught * 0.9)
+		var want: float = clampf((ahead - f.x - f.speed * 0.2) / 0.8 / f.full_speed(), -1.0, 1.0)
+		if rising:
+			least = minf(least, f.height - game._night.shut_to)
+		if not rising or well:
+			hold("left", want < f.set_speed - 0.06)
+			hold("right", want > f.set_speed + 0.06)
+		else:
+			hold("left", false)
+			hold("right", false)
+		hold("up", not rising)
+		hold("down", rising and not well)
+		if not next.is_empty() and f.height > next[0]:
+			await shot("up_%d" % int(next[0]))
+			next.pop_front()
+		await wait(0.05)
+	for k: String in ["up", "down", "left", "right"]:
+		hold(k, false)
+	note("the climb took %.0fs, and the nearest it got was %.0f" % [_time - began, least])
 
 
 ## Presses on through everything people are saying until they've stopped, and gives back what it was.

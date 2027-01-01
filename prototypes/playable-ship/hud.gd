@@ -488,9 +488,9 @@ func hush_robot(text: String) -> void:
 
 ## Somebody says something: the lines go up one box at a time, after anybody who's already talking. Over the radio each
 ## box goes by itself once there's been time to read it. Face to face it waits for you.
-func talk(key: String, who: String, lines: Array[String], radio: bool) -> void:
+func talk(key: String, who: String, lines: Array[String], radio: bool, aboard: bool = false) -> void:
 	note_talk(who, lines)
-	_talks.append({"key": key, "who": who, "lines": lines, "at": 0, "radio": radio})
+	_talks.append({"key": key, "who": who, "lines": lines, "at": 0, "radio": radio, "aboard": aboard})
 	if dialogue.is_empty():
 		_next_talk()
 
@@ -727,7 +727,7 @@ func _draw_dialogue() -> void:
 	box_of_text.append(box)
 	var called: String = People.PEOPLE[dialogue["who"]]["says"]
 	draw_string(_font, Vector2(x, y + _font.get_ascent(19)), called, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, AMBER)
-	if dialogue["radio"]:
+	if dialogue["radio"] and not dialogue.get("aboard", false):
 		draw_string(_font, Vector2(x + _text_width(called, 19) + 10.0, y + _font.get_ascent(19)), "on the radio", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(PAPER, 0.65))
 	# The key for the next box, at the end of the name's line.
 	var word: String = "next" if at + 1 < dialogue["lines"].size() else "done"

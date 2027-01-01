@@ -519,14 +519,14 @@ func scoop_could_gather() -> float:
 func steer(dt: float, sideways: float, up: float) -> void:
 	if absf(sideways) > 0.15:
 		# It has to stop before it can go the other way.
-		var still_turning: bool = set_speed == 0.0 and speed * sideways < -0.35 * absf(sideways) and draught <= 0.0
+		var still_turning: bool = set_speed == 0.0 and speed * sideways < -0.35 * absf(sideways) and draught == 0.0
 		if not still_turning:
 			var was: float = set_speed
-			set_speed = clampf(was + sideways * T.SPEED_CHANGE * (3.0 if draught > 0.0 else 1.0) * dt, -1.0, 1.0)
+			set_speed = clampf(was + sideways * T.SPEED_CHANGE * (3.0 if draught != 0.0 else 1.0) * dt, -1.0, 1.0)
 			if was * set_speed < 0.0:
 				set_speed = 0.0
-	_held_back = clampf(up, 0.0, 1.0)
-	if draught > 0.0:
+	_held_back = clampf(up * signf(draught), 0.0, 1.0)
+	if draught != 0.0:
 		return
 	if up > -0.15 or way_down:
 		may_sink = (HAS_SINKER or way_down) and (sinker > 0.0 or height < floats_at(0.0) + Planet.SINK_NEAR) and set_left + set_right < 0.5
@@ -677,7 +677,7 @@ func _fly(dt: float) -> void:
 	top *= 1.0 + T.CLEAR_AIR * clampf((height - T.STORM_TOP) / 20.0, 0.0, 1.0)
 	var turning: bool = propeller_power > 0.05
 	var want: float = set_speed * top * propeller_power if turning else 0.0
-	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick * (2.2 if draught > 0.0 else 1.0) if turning else T.COAST) * dt))
+	speed = lerpf(speed, want, 1.0 - exp(-(T.PUSH * quick * (2.2 if draught != 0.0 else 1.0) if turning else T.COAST) * dt))
 	if sail_up and (not HAS_SAIL or rough > SAIL_BLOWN):
 		sail_blown = HAS_SAIL
 		sail_up = false
@@ -685,8 +685,8 @@ func _fly(dt: float) -> void:
 	wind = lerpf(wind, Planet.wind(height) * (1.0 - storm.hush) * lerpf(Planet.WIND_BARE, Planet.WIND_SAIL, sail), 1.0 - exp(-1.2 * dt))
 	x += (speed + wind) * dt
 	var up: float = clampf((height_with(left + right) - height) * T.DRIFT, -T.TOP_SPEED, T.TOP_SPEED)
-	if draught > 0.0:
-		# Pressing up holds her back for a bend. Her balloons empty into the tank, and the weight goes down with her.
+	if draught != 0.0:
+		# Pressing the other way holds her back for a bend. Her balloons empty into the tank, and the weight goes down with her.
 		up = -draught * (1.0 - 0.5 * _held_back)
 		set_left = 0.0
 		set_right = 0.0

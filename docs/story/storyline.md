@@ -195,6 +195,10 @@ so it's being built this way. Any of it can still change.
    telling Ansel since Tam. Then she's at the forge, where she says why they never came home: the storm took all four balloons. The air's so thick at the core that the ship
    floats on it, but she can't go up. He's out on deck with the diamonds and says to take the rooms. Both of them are stand-ins until they're painted.
 6. **The way out.** The storm starts to close. He cuts out as many of the Horizon's rooms as he can carry, gets both parents aboard and climbs as the layers wake up behind him.
+   Built (`night.gd`, stages "shuts", "climb" and "out"). It starts to shut once both of them have said their piece, and they walk over to your ship: Artimus to see P4, Gesta by the
+   wheel. You've four minutes. Gesta shouts when there's one left, and if you still don't go Artimus carries you aboard and they cast off. It shuts from the bottom and pushes the air up
+   the shaft in front of it, so it's the race again the other way up, with the cloud always in sight behind you. How fast it comes goes by your own ship's speed, so a full hold
+   doesn't lose it for you. If it catches you, you're back at the bottom with everything you had and full tanks. Vender and the line aren't built yet.
 7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.
 
 Running out of heat or air starts you again from the shaft, so nobody loses the ending.

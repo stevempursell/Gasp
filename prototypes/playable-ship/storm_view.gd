@@ -251,6 +251,32 @@ func _draw_shaft() -> void:
 				_draw_patch(_knot)
 
 
+## It shutting behind you on the way out: cloud right across, boiling up from the bottom, with lightning in it.
+func _draw_shutting() -> void:
+	if night == null or night.stage != "climb" or flight.height - night.shut_to > 70.0:
+		return
+	for row: int in range(3, -1, -1):
+		var h: float = night.shut_to - 11.0 - 13.0 * float(row)
+		for col: int in range(-2, 3):
+			var odd: float = float(hash(row * 11 + col * 3) % 1000) / 1000.0
+			_knot.r = 17.0 + 5.0 * odd
+			_knot.x = night.centre(h) + float(col) * 15.0 + sin(_t * 1.3 + odd * 9.0) * 1.5
+			_knot.h = h + sin(_t * 2.1 + odd * 20.0) * 2.0
+			_knot.phase = odd * 40.0 + _t * 0.6
+			_draw_patch(_knot)
+
+
+## The lightning in it.
+func _draw_shut_light() -> void:
+	if night == null or night.stage != "climb" or flight.height - night.shut_to > 70.0:
+		return
+	var lit: float = maxf(0.0, sin(_t * 7.0) * sin(_t * 2.3 + 1.0) - 0.35)
+	if lit > 0.0:
+		var puff: Texture2D = preload("res://ship.gd").soft_puff()
+		var at: Vector2 = offset_to(flight, Vector2(night.centre(night.shut_to) + sin(floorf(_t * 2.0) * 4.7) * 18.0, night.shut_to - 9.0))
+		draw_texture_rect(puff, Rect2(at - Vector2(520, 330), Vector2(1040, 660)), false, Color(0.86, 0.90, 1.0, lit * 0.8))
+
+
 ## The lamp on the Pneuma Horizon's mast. It lights up the haze a long way off, so there's a glow at the edge of the sky on her side.
 func _draw_lamp() -> void:
 	if not World.open:
@@ -278,15 +304,16 @@ func _draw_lamp() -> void:
 
 ## The air going down the middle, which is where you want to be.
 func _draw_draught() -> void:
-	if night == null or night.hush < 0.5 or not night.stage in ["open", "race"]:
+	if night == null or night.hush < 0.5 or not night.stage in ["open", "race", "climb"]:
 		return
 	var puff: Texture2D = preload("res://ship.gd").soft_puff()
 	const TALL := 80.0
+	var way: float = -1.0 if night.stage == "climb" else 1.0
 	for i: int in 46:
 		var a: float = float(hash(i * 7 + 1) % 1000) / 1000.0
 		var b: float = float(hash(i * 7 + 2) % 1000) / 1000.0
 		var c: float = float(hash(i * 7 + 3) % 1000) / 1000.0
-		var h: float = flight.height + fposmod(a * TALL - _t * lerpf(16.0, 26.0, c) - flight.height, TALL) - TALL * 0.5
+		var h: float = flight.height + fposmod(a * TALL - way * _t * lerpf(16.0, 26.0, c) - flight.height, TALL) - TALL * 0.5
 		if h > night.START + 8.0 or h < night.FINISH - 6.0:
 			continue
 		var long: float = lerpf(3.0, 7.0, c)
@@ -303,6 +330,7 @@ func _draw_draught() -> void:
 
 func _draw_night() -> void:
 	_draw_draught()
+	_draw_shut_light()
 	if night == null or night.vender == Vector2.INF:
 		return
 	var v: Vector2 = offset_to(flight, night.vender)
@@ -489,6 +517,7 @@ func _draw_current(c: Storm.Current) -> void:
 
 func _draw_patches() -> void:
 	_draw_shaft()
+	_draw_shutting()
 	for p: Storm.Patch in flight.storm.patches:
 		_draw_patch(p)
 

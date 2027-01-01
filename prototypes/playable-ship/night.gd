@@ -27,7 +27,18 @@ const WORST := 0.90              # ...and out by the sides.
 const CLIPPED := 0.45            # How much of her speed is left when she's hit the side...
 const CLIP_TIME := 0.9           # ...and for how long.
 
-## "far" until you're there, then "gathers", "open", "race", and "down" once you've won it.
+# The way out. It shuts from the bottom, and pushes the air up the shaft in front of it.
+const STAYS := 240.0             # Seconds from the first thunder until it reaches the Horizon.
+const HURRY := 60.0              # How many of them are left when his mum shouts.
+const LEAVES := FINISH + 20.0    # Once you're this high it comes up after you.
+const BEHIND := 14.0             # How far below you it starts...
+const FARTHEST := 15.5           # ...and how far you can leave it behind, so you can always see it coming...
+const CHASE := 0.98              # ...and how fast it comes, where 1 is what the air does for your ship. Any ship can outrun it, however full she is.
+const TOUCH := 5.0               # How near it has to get to have you.
+const SETTLES := 5.0             # How long the weather takes to come back once you're out.
+
+## "far" until you're there, then "gathers", "open", "race", and "down" once you've won it. After that it's "shuts" while you load up,
+## "climb" on the way out, and "out".
 var stage: String = "far"
 ## How quiet it is in the middle of the shaft, from 0 to 1.
 var hush: float = 0.0
@@ -35,6 +46,9 @@ var vender: Vector2 = Vector2.INF
 ## Whether the ship's in the shaft. You can only get in from the top.
 var inside: bool = false
 var clipped: float = 0.0
+## How high it's shut behind you, or INF before it's moved.
+var shut_to: float = INF
+var _hurried: bool = false
 var _t: float = 0.0
 
 
@@ -43,6 +57,26 @@ func already_open(won: bool, ship: Vector2) -> void:
 	stage = "down" if won else "open"
 	hush = 1.0
 	inside = absf(ship.x - centre(ship.y)) <= half(ship.y) + 1.0
+
+
+## It starts to shut.
+func shut() -> void:
+	stage = "shuts"
+	shut_to = INF
+	_hurried = false
+	_t = 0.0
+
+
+## You got out of it, on a voyage that's just been loaded.
+func already_out() -> void:
+	stage = "out"
+	hush = 0.0
+	inside = false
+
+
+## Seconds left before it reaches the Horizon.
+func left() -> float:
+	return maxf(0.0, STAYS - _t)
 
 
 ## Where the middle of the way down is at a height. It's straight at the top and winds about further down.
@@ -63,8 +97,9 @@ func fall(ship: Vector2, pace: float) -> float:
 	return FALL * pace * lerpf(BEST, WORST, smoothstep(5.0, 18.0, off)) * (CLIPPED if clipped > 0.0 else 1.0)
 
 
-## Moves everything on. What's just happened: "gathers", "opens", "vender", "race", "won", "lost", or "".
-func step(dt: float, ship: Vector2) -> String:
+## Moves everything on. What's just happened: "gathers", "opens", "vender", "race", "won", "lost", "hurry", "reached", "climb", "caught",
+## "out", or "". "pace" is how fast the ship is, and "tied" is whether she's alongside the Horizon.
+func step(dt: float, ship: Vector2, pace: float = 1.0, tied: bool = false) -> String:
 	_t += dt
 	clipped = maxf(0.0, clipped - dt)
 	var off: float = absf(ship.x - centre(ship.y))
@@ -110,6 +145,27 @@ func step(dt: float, ship: Vector2) -> String:
 			if vender != Vector2.INF:
 				vender.y = maxf(FINISH, vender.y - FALL * VENDER * dt)
 				vender.x = beside(vender.y)
+		"shuts":
+			if ship.y > LEAVES:
+				stage = "climb"
+				shut_to = ship.y - BEHIND
+				return "climb"
+			if tied and left() <= 0.0:
+				return "reached"
+			if tied and not _hurried and left() < HURRY:
+				_hurried = true
+				return "hurry"
+		"climb":
+			shut_to = maxf(shut_to + FALL * pace * CHASE * dt, ship.y - FARTHEST)
+			if ship.y >= START:
+				stage = "out"
+				_t = 0.0
+				return "out"
+			if ship.y - shut_to < TOUCH:
+				return "caught"
+		"out":
+			hush = maxf(0.0, hush - dt / SETTLES)
+			inside = false
 	return ""
 
 
@@ -142,4 +198,4 @@ func hush_at(x: float) -> float:
 
 ## Whether the way down is under you.
 func over() -> bool:
-	return stage in ["open", "race", "down"] and hush > 0.6 and inside
+	return stage in ["open", "race", "down", "shuts", "climb"] and hush > 0.6 and inside

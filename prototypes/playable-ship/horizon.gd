@@ -77,8 +77,32 @@ static var folk_to: Dictionary[String, float] = FIRST.duplicate()
 static var folk_face: Dictionary[String, float] = {"artimus": -1.0, "gesta": 1.0}
 
 
+## Once it starts to shut they come over to your ship, and from then on "folk_at" is measured along her and not the Horizon.
+static var aboard: bool = false
+
+
+## They set off for your ship: his dad goes to see P4, and his mum stands by the wheel. "off" is how far along the Horizon is from her.
+static func come_aboard(off: float, dad: float, mum: float) -> void:
+	aboard = true
+	for who: String in folk_at:
+		folk_at[who] += off
+	folk_to = {"artimus": dad, "gesta": mum}
+
+
+## They're on your ship already.
+static func stand_aboard(dad: float, mum: float) -> void:
+	aboard = true
+	folk_at = {"artimus": dad, "gesta": mum}
+	folk_to = folk_at.duplicate()
+
+
+static func all_there() -> bool:
+	return folk_at.keys().all(func(who: String) -> bool: return absf(folk_to[who] - folk_at[who]) < 2.0)
+
+
 ## Puts them where they belong, for a voyage that's just been loaded or has just got here.
 static func settle(met: bool) -> void:
+	aboard = false
 	folk_at = (AFTER if met else FIRST).duplicate()
 	folk_to = folk_at.duplicate()
 	folk_face = {"artimus": -1.0, "gesta": 1.0}
@@ -107,17 +131,22 @@ func _process(dt: float) -> void:
 
 ## They're drawn over her rooms, afresh every frame.
 func _draw_folk() -> void:
+	if not aboard:
+		draw_folk(_folk, FLOOR + 1.0, _t)
+
+
+static func draw_folk(onto: Node2D, floor_at: float, t: float) -> void:
 	for who: String in folk_at:
-		var at: Vector2 = Vector2(folk_at[who], FLOOR + 1.0)
+		var at: Vector2 = Vector2(folk_at[who], floor_at)
 		var stand: Texture2D = FOLK[who][0]
 		var tall: float = float(stand.get_height()) * 0.178
 		if absf(folk_to[who] - folk_at[who]) > 1.0:
-			City.draw_steps(_folk, FOLK[who][1], tall, at, folk_face[who], folk_at[who])
+			City.draw_steps(onto, FOLK[who][1], tall, at, folk_face[who], folk_at[who])
 			continue
 		var wide: float = float(stand.get_width()) * 0.178
-		_folk.draw_set_transform(at + Vector2(0.0, sin(_t * 1.6 + float(who.length())) * 0.6), 0.0, Vector2(folk_face[who], 1.0))
-		_folk.draw_texture_rect(stand, Rect2(-wide * 0.5, -tall, wide, tall), false)
-		_folk.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		onto.draw_set_transform(at + Vector2(0.0, sin(t * 1.6 + float(who.length())) * 0.6), 0.0, Vector2(folk_face[who], 1.0))
+		onto.draw_texture_rect(stand, Rect2(-wide * 0.5, -tall, wide, tall), false)
+		onto.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw() -> void:

@@ -154,6 +154,9 @@ func _ready() -> void:
 	add_child(_dark)
 	_view = StormView.new()
 	_view.z_index = -5
+	_kin.z_index = 5
+	_kin.draw.connect(func() -> void: if Horizon.aboard: Horizon.draw_folk(_kin, 1.0, Time.get_ticks_msec() * 0.001))
+	add_child(_kin)
 	_view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_view)
 	ship = Ship.new()
@@ -718,7 +721,7 @@ func start_talk(key: String, leave: Array = []) -> bool:
 		return false
 	_talk_from = player.global_position
 	_talk_gap = TALK_GAP
-	hud.talk(key, t["who"], lines, t["when"] != "city")
+	hud.talk(key, t["who"], lines, t["when"] != "city", t["when"] == "aboard")
 	return true
 
 
@@ -1992,7 +1995,7 @@ func _update_hud() -> void:
 	hud.show_beacon = choice == "" and not World.ended and (boiler_on_wreck() or next_seen or not World.is_wreck())
 	if World.open:
 		# The beacon's on the wreck you're working, and when there isn't one it points you home.
-		hud.show_beacon = choice == "" and not (at_city and docked) and not (docked and World.is_wreck()) and not Horizon.here(World.place()) and (_night == null or World.target != World.NIGHT or _night.stage == "far")
+		hud.show_beacon = choice == "" and flight.draught == 0.0 and not (at_city and docked) and not (docked and World.is_wreck()) and not Horizon.here(World.place()) and (_night == null or World.target != World.NIGHT or _night.stage == "far")
 	hud.choosing = next_seen and not _carried_on and World.index == 0
 	hud.objective = objective()
 	hud.pin = Tech.pin_line(flight) if choice == "" and not hud.is_title() else ""
@@ -3224,6 +3227,10 @@ func _cast_off(forced: bool = false) -> void:
 	if at_city:
 		_leave_city()
 		return
+	if not forced and Horizon.aboard and not Horizon.all_there():
+		_sounds.play("click", 0.5, 0.8)
+		hud.no("Your mum and dad aren't aboard yet.")
+		return
 	if not forced and World.open and hold_used() > hold_space() + 0.01:
 		_sounds.play("click", 0.5, 0.8)
 		hud.no("She's too full to cast off. We've %s aboard and she takes %s, so something has to stay behind." % [_crates_word(hold_used()), _crates_word(hold_space())])
@@ -4148,13 +4155,19 @@ func _step_night(dt: float) -> void:
 		_view.night = _night
 		if _told.has("night_open"):
 			_night.already_open(_told.has("night_won"), at)
-		if _told.has("night_won"):
+		if _told.has("night_out"):
+			_night.already_out()
+			Horizon.stand_aboard(_dads_spot(), _mums_spot())
+		elif _told.has("night_won"):
 			_light_the_lamp()
+			if _told.has("night_shuts"):
+				_night.shut()
+				Horizon.stand_aboard(_dads_spot(), _mums_spot())
 	if get_tree().paused:
 		return
 	if not docked and flight.height > Night.LOWEST_WAIT and flight.x < -500.0:
 		start_talk("nora_night")
-	match _night.step(dt, at):
+	match _night.step(dt, at, flight.pace(), docked):
 		"gathers":
 			hud.say("This is the place. The storm doesn't look like it's going to stop for anybody.", 7.0, "chat")
 		"opens":
@@ -4173,10 +4186,32 @@ func _step_night(dt: float) -> void:
 		"lost":
 			_night_lost()
 			return
+		"hurry":
+			start_talk("gesta_hurry")
+		"reached":
+			_carried_out()
+		"climb":
+			_sounds.play("thunder", 1.0, 0.8)
+			_bump(0.6)
+			start_talk("gesta_climb")
+		"caught":
+			_thrown_back()
+			return
+		"out":
+			_told["night_out"] = true
+			flight.draught = 0.0
+			flight.sinker = 0.0
+			flight.trim_to(flight.height + 6.0)
+			_sounds.play("thunder", 1.0, 0.7)
+			_bump(0.8)
+			start_talk("gesta_out")
+			_after_talk["gesta_out"] = func() -> void: start_talk("artimus_soup")
+			_aim(_next_target())
+			save_now()
 	var clear: float = _night.keep(at)
 	if absf(clear - flight.x) > 0.01:
 		var way: float = signf(clear - flight.x)
-		if _night.clipped <= 0.0 and _night.stage == "race":
+		if _night.clipped <= 0.0 and _night.stage in ["race", "climb"]:
 			_sounds.play("boom", 0.6, 1.2)
 			_bump(0.35)
 		_night.clipped = Night.CLIP_TIME
@@ -4186,7 +4221,8 @@ func _step_night(dt: float) -> void:
 	flight.storm.hush = _night.hush_at(flight.x)
 	flight.way_down = _night.over()
 	flight.ground = Planet.CORE if flight.way_down or flight.height < Planet.GROUND - 1.0 else Planet.GROUND
-	flight.draught = _night.fall(at, flight.pace()) if _night.stage == "race" else 0.0
+	flight.draught = _night.fall(at, flight.pace()) * (1.0 if _night.stage == "race" else -1.0) if _night.stage in ["race", "climb"] else 0.0
+	_step_shutting(dt)
 	music.quiet = flight.storm.hush > 0.3
 
 
@@ -4210,7 +4246,7 @@ func _met_parents() -> bool:
 
 
 func _step_parents(dt: float) -> void:
-	if not docked or _wreck == null or not Horizon.here(World.place()):
+	if Horizon.aboard or not docked or _wreck == null or not Horizon.here(World.place()):
 		return
 	var you: float = player.position.x - _wreck.position.x
 	Horizon.walk(dt, you if on_wreck() else INF)
@@ -4229,6 +4265,10 @@ func _step_parents(dt: float) -> void:
 					_after_talk[key] = _parents_part
 			return
 		return
+	if THEN.values().all(func(key: String) -> bool: return _told.has("talk_" + key)):
+		if _night != null and _night.stage == "down":
+			_start_shutting()
+		return
 	# In case you walked off before the end of it.
 	if Horizon.folk_to != Horizon.AFTER:
 		_parents_part()
@@ -4242,10 +4282,93 @@ func _parents_part() -> void:
 	Horizon.folk_to = Horizon.AFTER.duplicate()
 
 
+# --- The way out (night.gd) ---
+
+var _rumble: float = 0.0
+## His mum and dad, when they're on your ship.
+var _kin: Node2D = Node2D.new()
+
+
+## Where his mum and dad stand on your ship.
+func _dads_spot() -> float:
+	return Ship.LINE_AT.x - 112.0
+
+
+func _mums_spot() -> float:
+	return Ship.WAKE_AT.x + 62.0
+
+
+## Once they've both said their piece, it starts to shut and they come over to your ship.
+func _start_shutting() -> void:
+	_told["night_shuts"] = true
+	_night.shut()
+	_rumble = 6.0
+	_sounds.play("thunder", 0.9, 0.6)
+	_bump(0.5)
+	Horizon.come_aboard(_wreck.position.x, _dads_spot(), _mums_spot())
+	start_talk("gesta_shutting")
+	save_now()
+
+
+## It gets louder the longer you leave it.
+func _step_shutting(dt: float) -> void:
+	_kin.queue_redraw()
+	if Horizon.aboard:
+		Horizon.walk(dt, player.position.x if not on_wreck() else INF)
+		if _night.stage == "shuts" and Horizon.all_there() and hud.dialogue.is_empty():
+			start_talk("artimus_aboard")
+	if not _night.stage in ["shuts", "climb"]:
+		return
+	_rumble -= dt
+	if _rumble <= 0.0:
+		var near: float = 1.0 if _night.stage == "climb" else 1.0 - _night.left() / Night.STAYS
+		_rumble = lerpf(16.0, 2.5, near) * _rng.randf_range(0.8, 1.2)
+		_sounds.play("thunder", lerpf(0.35, 1.0, near), lerpf(0.55, 0.8, near))
+		_bump(lerpf(0.08, 0.4, near))
+
+
+## You stopped too long. His dad's carried you aboard and they've let her go.
+func _carried_out() -> void:
+	hands.let_go()
+	_cast_off(true)
+	Horizon.stand_aboard(_dads_spot(), _mums_spot())
+	player.wake_at(Ship.WAKE_AT)
+	_blackout = 2.5
+	start_talk("artimus_carried")
+
+
+## It caught you on the way up. It goes dark, and you're back at the bottom with everything you had, and full tanks.
+func _thrown_back() -> void:
+	hands.let_go()
+	_sounds.play("boom", 0.9, 0.8)
+	_bump(0.8)
+	_blackout = 3.0
+	flight.draught = 0.0
+	flight.speed = 0.0
+	flight.climb_speed = 0.0
+	flight.set_speed = 0.0
+	flight.height = Night.FINISH
+	flight.x = Night.centre(flight.height)
+	flight.left = 0.0
+	flight.right = 0.0
+	flight.set_left = 0.0
+	flight.set_right = 0.0
+	flight.sinker = clampf((flight.floats_at(0.0) - flight.height) / (flight.floats_at(0.0) - Planet.CORE), 0.0, 1.0)
+	flight.tank = flight.tank_holds()
+	flight.air_tank = flight.air_holds()
+	_night.shut()
+	player.wake_at(Ship.WAKE_AT)
+	for key: String in ["talk_gesta_caught", "talk_gesta_climb"]:
+		_told.erase(key)
+	start_talk("gesta_caught")
+
+
 ## Puts the sky back as it was.
 func _end_night() -> void:
 	_night = null
 	_view.night = null
+	Horizon.aboard = false
+	_kin.queue_redraw()
 	flight.storm.hush = 0.0
 	flight.ground = Planet.GROUND
 	flight.way_down = false
@@ -4295,6 +4418,14 @@ func _night_step() -> String:
 			return "Take her down the shaft. Captain Vender goes when you do."
 		"race":
 			return "Get to the bottom before Captain Vender. Stay in the middle, where the air's quickest."
+		"shuts":
+			if docked:
+				return "The storm's shutting. Get what you can carry back to your ship, and cast off."
+			return "Get under the shaft and go up."
+		"climb":
+			return "Stay ahead of the storm. The air's quickest in the middle."
+		"out":
+			return "Take your mum and dad home to Ember Reach."
 		"down":
 			if docked and Horizon.here(World.place()):
 				if not on_wreck():
@@ -5068,8 +5199,8 @@ func _step_sky(dt: float) -> void:
 	var done: Dictionary = World.live_place(_done_with)
 	if done.is_empty() or absf(done["at"].x - flight.x) > World.SIDE_NEAR + 5.0 or absf(done["at"].y - flight.height) > 30.0:
 		_done_with = -1
-	# Stopping beside a wreck in the sky makes her the one you're working.
-	if not grappled and absf(flight.speed) < flight.full_speed() * 0.4:
+	# Stopping beside a wreck in the sky makes her the one you're working. Being blown past one doesn't.
+	if not grappled and flight.draught == 0.0 and absf(flight.speed) < flight.full_speed() * 0.4:
 		for p: Dictionary in World.live:
 			var at: Vector2 = p["at"]
 			if int(p["id"]) != World.target and int(p["id"]) != _done_with and absf(at.x - flight.x) < World.SIDE_NEAR and absf(at.y - flight.height) < 25.0:
@@ -5175,7 +5306,7 @@ func _sky_objective() -> String:
 		if waiting.is_empty():
 			return "Take a job at the mission office."
 		return "You've taken on %s. Cast off from the wheel." % " and ".join(waiting)
-	if _night != null and not at_city and (World.target == World.NIGHT or _night.stage in ["race", "down"]):
+	if _night != null and not at_city and (World.target == World.NIGHT or _night.stage in ["race", "down", "shuts", "climb", "out"]):
 		return _night_step()
 	if World.target < 0 and Jobs.trip_taken(flight, "soup") != "" and World.target == World.raft_target("long_table"):
 		var is_now: String = ["The soup's piping hot.", "The soup's only warm now.", "The soup's gone cold."][Jobs.soup_is(flight)]
@@ -6459,19 +6590,22 @@ func _step_home(dt: float) -> void:
 		_home_need = flight.heat_to_reach(City.AT)
 	var holds: float = maxf(flight.tank_holds(), 0.001)
 	hud.home_heat = _home_need / holds if _home_need > 0.0 else (1.0 if _home_need < 0.0 else -1.0)
+	if flight.draught != 0.0:
+		# The air's carrying her, so it doesn't matter what she's got.
+		hud.home_heat = -1.0
 	if _home_need <= 0.0 and _home_need != -1.0:
 		return
 	if _home_need > 0.0 and flight.far > 0.2:
 		_tell("home_heat", "See the pale mark on the heat bar? That's how much it takes to get home from here.", 9.0)
 	var short: bool = _home_need < 0.0 or flight.tank < _home_need
-	if short and _home_warned < 2 and flight.flow_scoop < 0.01 and flight.draught <= 0.0:
+	if short and _home_warned < 2 and flight.flow_scoop < 0.01 and flight.draught == 0.0:
 		if _home_warned < 1:
 			hud.robot("We don't have the heat to get home! Scoop some up!", true)
 		_home_warned = 2
 		hud.say("She hasn't the heat left to get home! Find a current and scoop it.", 8.0, "danger")
 		hud.warn("heat")
 		_sounds.play("bell", 0.4, 0.7)
-	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25 and flight.draught <= 0.0:
+	elif not short and _home_warned < 1 and flight.tank < _home_need * 1.25 and flight.draught == 0.0:
 		hud.robot("We've only just got the heat to get home.", true)
 		_home_warned = 1
 		hud.say("She's getting near the heat it'd take to get home, so don't go much further.", 7.0, "danger")

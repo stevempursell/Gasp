@@ -480,6 +480,32 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"Greta's best rooms are down that ladder and this ship's not going anywhere. Take what you can carry.",
 		"I'd start with a forge. Your mum won't say so, but she'd hate to leave them both.",
 	]},
+	# The way out.
+	"gesta_shutting": {"who": "gesta", "when": "aboard", "lines": [
+		"Did you hear that? That's thunder. It's starting to shut again.",
+		"Get what you want off her, love, and we'll see you on your boat. We've a few minutes yet.",
+	]},
+	"artimus_aboard": {"who": "artimus", "when": "aboard", "lines": [
+		"Hello, P4! Did you miss me? I don't think he did, you know. He's pretending he hasn't seen me.",
+	]},
+	"gesta_hurry": {"who": "gesta", "when": "aboard", "lines": [
+		"Ansel! Leave the rest of it, we have to go now!",
+	]},
+	"artimus_carried": {"who": "artimus", "when": "aboard", "lines": [
+		"I had to carry you out of there. You'd have stopped for one more boiler, wouldn't you? So would I.",
+	]},
+	"gesta_climb": {"who": "gesta", "when": "aboard", "lines": [
+		"It's pushing all the air up in front of it. Keep to the middle and let it take us!",
+	]},
+	"gesta_caught": {"who": "gesta", "when": "aboard", "lines": [
+		"Is everybody all right? It's thrown us back to the bottom, that's all. Keep to the middle this time.",
+	]},
+	"gesta_out": {"who": "gesta", "when": "aboard", "lines": [
+		"Artimus, look up. That's the sky. I'd forgotten how much of it there is.",
+	]},
+	"artimus_soup": {"who": "artimus", "when": "aboard", "lines": [
+		"Is Odile still doing soup? Ansel, tell me she's still doing soup.",
+	]},
 	"vender_night": {"who": "vender", "when": "now", "lines": [
 		"Twelve years I've waited to see that again! Good evening to you.",
 		"I did say I'd follow your stern. I never said I'd stay behind it. After you!",
