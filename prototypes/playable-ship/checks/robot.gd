@@ -12943,6 +12943,166 @@ func _homecoming_check() -> void:
 	game.scenes_in_checks = false
 
 
+func _demo_goingdown() -> void:
+	await _goingdown_check()
+
+
+## The whole of chapter five in one voyage: the night, the race, his parents, the way out with Vender on a line, and home to his gran,
+## with the voyage saved and opened again on the way home and once it's all over.
+func _goingdown_check() -> void:
+	const Night := preload("res://night.gd")
+	const World := preload("res://world.gd")
+	await _before_the_night()
+	var f: Flight = game.flight
+	const SAID: Array[String] = ["nora_night", "josie_opens", "vender_night", "vender_won", "vender_lost", "greta_slow", "greta_ready",
+		"gesta_shutting", "artimus_aboard", "gesta_hurry", "artimus_carried", "gesta_climb", "gesta_caught", "gesta_out", "artimus_soup",
+		"vender_hit", "artimus_vender", "gesta_line", "vender_line", "vender_thanks", "gesta_home", "artimus_home", "nora_home",
+		"vender_debt", "vender_coin", "vender_back"]
+	for key: String in SAID + game.Cutscene.HOME_TALKS + game.MEETING:
+		game._told.erase("talk_" + key)
+	for key: String in game.THEN.values():
+		game._told.erase("talk_" + key)
+	game.scenes_in_checks = true
+	game._told["scene_current"] = true
+	game._told["scene_wreck"] = true
+	game.air_in_checks = true
+	game._random_wait = 99999.0
+	var was: float = float(Flight.STATS["speed"])
+	Flight.STATS["speed"] = 30.0
+	Jobs.refresh_board(f, game._rng)
+	say(World.board.has("the_night") and Jobs.take(f, "the_night"), "took \"Tonight\" off the board")
+	game._aim(game._next_target())
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	f.tank = f.tank_holds()
+	f.air_tank = f.air_holds()
+	# The flight out west is cut short. Nothing else is.
+	f.x = Night.AT_X + 90.0
+	f.height = 100.0
+	f.trim_to(f.height)
+	await put_down()
+	await _to_wheel()
+	await wait(8.0)
+	f.x = Night.AT_X
+	say(await until(func() -> bool: return game._night != null and game._night.stage == "open" and game._night.vender != Vector2.INF, 90.0), "it opens, and Vender comes")
+	await _hear_them_out(20.0)
+	await _race_down(true)
+	say(game._told.has("night_won") and game._night.stage == "down", "won the race")
+	await wait(3.0)
+	await _hear_them_out(20.0)
+	await _fly_over(World.at() - Vector2(30.0, 0.0), func() -> bool: return game.hands.wreck_close())
+	say(game.hands.wreck_close(), "over to the lamp")
+	say(await _dock_wreck(), "tied up to the Horizon")
+	if not game.docked:
+		return
+	await wait(1.0)
+	var at: Vector2 = game._wreck.position
+	await run_to(at.x + game.Horizon.FIRST["artimus"] - 40.0, 20.0)
+	await wait(0.5)
+	await _hear_them_out(60.0)
+	say(game._met_parents(), "met his mum and dad")
+	await until(func() -> bool: return game.Horizon.all_there(), 20.0)
+	for who: String in ["gesta", "artimus"]:
+		await run_to(at.x + float(game.Horizon.folk_at[who]) - 40.0, 20.0)
+		await wait(0.5)
+		await _hear_them_out(40.0)
+	say(await until(func() -> bool: return game._night.stage == "shuts", 8.0), "talked to them both, and the storm starts to shut")
+	await until(func() -> bool: return game.Horizon.all_there(), 40.0)
+	await _hear_them_out(20.0)
+	# Back to your own wheel, and off.
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await wait(1.0)
+	await _hear_them_out(20.0)
+	say(game._sky_objective().contains("Captain Vender"), "to do: " + game._sky_objective())
+	await _to_wheel()
+	await _fly_over(game._night.vender - Vector2(6.0, 0.0), func() -> bool: return game.hands.vender_close)
+	say(game.hands.vender_close, "over to Vender, and he's near enough for a line")
+	await put_down()
+	await take("line")
+	await wait(0.3)
+	say(game._night.towing, "and he's on it")
+	await _hear_them_out(20.0)
+	await _up_the_shaft(true)
+	say(game._told.has("night_out") and game._night.stage == "out", "out over the top with everybody")
+	await wait(Night.SETTLES + 1.0)
+	await _hear_them_out(20.0)
+	await _open_again()
+	f = game.flight
+	say(game._night != null and game._night.stage == "out" and game.Horizon.aboard and game._told.has("vender_towed"), "saved on the way home and opened again, they're still aboard")
+	say(game._sky_objective() == "Take your mum and dad home to Ember Reach.", "to do: " + game._sky_objective())
+	await _tie_up("ember")
+	say(game.scene.on and game.scene.called == "homecoming", "home, and his gran's there")
+	game.scene.auto = true
+	say(await until(func() -> bool: return not game.scene.on, 260.0), "through to the end of the credits")
+	game.scene.auto = false
+	await wait(0.5)
+	# Told to Josie over the counter, the way any other job is.
+	var owed: int = f.debt
+	await _counter("jobs")
+	await _through_talk()
+	await wait(0.5)
+	say(game.hud.board != null and game.hud.board.visible, "the board's open")
+	await shot("board")
+	await tap("jump")
+	await wait(0.5)
+	say(Jobs.state(f, "the_night") == Jobs.DONE, "and Josie's told")
+	await tap("back")
+	await wait(0.3)
+	await _through_talk()
+	say(game._night == null and f.draught == 0.0 and f.ground == preload("res://planet.gd").GROUND and f.storm.hush == 0.0, "nothing's left over from the night")
+	await run_to(100.0, 40.0)
+	say(await until(func() -> bool: return game._told.has("vender_paid"), 20.0), "Vender squares it with you (%d owed before, %d now)" % [owed, f.debt])
+	await _through_talk()
+	await _open_again()
+	f = game.flight
+	say(Jobs.state(f, "the_night") == Jobs.DONE and game.at_home() and not game.scene.on, "opened again once it's over, you're at home")
+	say(game.Horizon.folk_at.has("nora") and not game.Horizon.aboard and game._kin.visible and game._kin.position == game._piers["ember"].position, "and so are they")
+	say(f.debt == 0, "and it's still squared")
+	# And there's still a game to play.
+	Jobs.refresh_board(f, game._rng)
+	say(not World.board.is_empty(), "there's other work on the board (%s)" % [World.board])
+	await run_to(100.0, 40.0)
+	await _leave_by_wheel()
+	await wait(3.0)
+	say(not game.docked and not game.scene.on and game.hud.show_beacon == (World.target >= 0), "and you can fly off to it")
+	await shot("after")
+	Flight.STATS["speed"] = was
+	game.scenes_in_checks = false
+	game.talks_in_checks = false
+
+
+## Saves the voyage and opens it again, as if you'd closed the game in between.
+func _open_again() -> void:
+	const FILE := "user://goingdown-check.json"
+	var Save: GDScript = load("res://save.gd")
+	say(Save.write(game, FILE), "saved")
+	game.restart()
+	await wait(0.4)
+	say(Save.load_into(game, FILE), "and opened again")
+	await wait(0.6)
+	Save.erase(FILE)
+
+
+## Flies over to a place on the wheel and stops there, as soon as "there" says she's near enough.
+func _fly_over(to: Vector2, there: Callable) -> void:
+	var f: Flight = game.flight
+	await _to_wheel()
+	var began: float = _time
+	while _time - began < 90.0 and not (there.call() and absf(f.speed) < 0.3 and absf(f.set_speed) < 0.1):
+		var gap: float = to.x - f.x
+		var up: float = to.y - f.height
+		var want: float = clampf(gap * 0.035, -1.0, 1.0) if absf(gap) > 4.0 else 0.0
+		hold("right", f.set_speed < want - 0.04)
+		hold("left", f.set_speed > want + 0.04)
+		hold("up", up > 4.0)
+		hold("down", up < -4.0)
+		await wait(0.05)
+	for k: String in ["up", "down", "left", "right"]:
+		hold(k, false)
+	note("flew over in %.0fs" % (_time - began))
+
+
 ## Flies up the shaft to the end of it. "well" follows the middle, and otherwise she's held back and never steered.
 func _up_the_shaft(well: bool) -> void:
 	const Night := preload("res://night.gd")
