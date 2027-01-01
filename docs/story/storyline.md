@@ -190,6 +190,10 @@ so it's being built this way. Any of it can still change.
    of which can be cut out. Her deck's level with yours, so the plank comes down at the cabin door. The diamonds fall all through the core and nowhere else. They ring on the hull in tune with each other, the scoop
    catches them, and no shop mentions them until you've got some.
 5. **His parents.** They last saw him when he was three. P4.RR.0T was his dad's, so Artimus knows the robot before he knows his son.
+   Built (`horizon.gd`, `_step_parents` in `main.gd`, and the lines in `people.gd`, which are mine and Steve's to change). Artimus is at the stern window and shouts about P4 on
+   your bow. He left him on the pier with Greta because P4 wouldn't get on. Gesta makes him look at who's brought him, and they argue about whose chin it is, which everybody's been
+   telling Ansel since Tam. Then she's at the forge, where she says why they never came home: the storm took all four balloons. The air's so thick at the core that the ship
+   floats on it, but she can't go up. He's out on deck with the diamonds and says to take the rooms. Both of them are stand-ins until they're painted.
 6. **The way out.** The storm starts to close. He cuts out as many of the Horizon's rooms as he can carry, gets both parents aboard and climbs as the layers wake up behind him.
 7. **Home.** Gran's ship is over Ember Reach. After the credits you can keep flying, with his parents in the city.
 

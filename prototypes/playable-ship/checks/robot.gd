@@ -12678,11 +12678,37 @@ func _homecore_check() -> void:
 	await wait(1.0)
 	await shot("tied")
 	var at: Vector2 = game._wreck.position
-	say(await run_to(at.x - 60.0, 20.0), "through the cabin")
-	await shot("cabin")
+	# His mum and dad.
+	for key: String in game.MEETING + game.THEN.values():
+		game._told.erase("talk_" + key)
+	Horizon.settle(false)
+	game.talks_in_checks = true
+	await run_to(at.x + Horizon.FIRST["artimus"] - 40.0, 20.0)
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 4.0)
+	say(game.hud.dialogue.get("key", "") == "artimus_p4", "his dad knows the robot before he knows him")
+	await shot("dad")
+	# Walk off in the middle, and they pick it up when he's back.
+	await run_to(at.x + Horizon.FIRST["artimus"] - 330.0, 20.0)
+	await wait(0.3)
+	say(game.hud.dialogue.is_empty(), "walking off stops them")
+	await run_to(at.x + Horizon.FIRST["artimus"] - 40.0, 20.0)
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 4.0)
+	var heard: Array[String] = await _hear_them_out(25.0)
+	say(heard == game.MEETING.slice(1), "and then the two of them argue about his chin %s" % [heard])
+	say(game._sky_objective() == "Talk to your mum and dad.", "to do: " + game._sky_objective())
+	await until(func() -> bool: return absf(game.Horizon.folk_at["gesta"] - game.Horizon.AFTER["gesta"]) < 2.0, 8.0)
+	await run_to(at.x + Horizon.AFTER["gesta"] - 45.0, 20.0)
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 4.0)
+	await shot("mum")
+	heard = await _hear_them_out(25.0)
+	say(", ".join(heard) == "gesta_stuck", "his mum tells him why they never came home %s" % [heard])
 	say(await run_to(at.x + 600.0, 20.0), "and out along her deck")
-	await wait(0.5)
+	await until(func() -> bool: return not game.hud.dialogue.is_empty(), 15.0)
 	await shot("deck")
+	heard = await _hear_them_out(25.0)
+	say(", ".join(heard) == "artimus_gems", "his dad's out there listening to the diamonds %s" % [heard])
+	say(game._sky_objective() == "Take whatever rooms you can carry.", "to do: " + game._sky_objective())
+	game.talks_in_checks = false
 	say(not game.player.outside and game.player.air > 0.99, "still breathing easily (%s)" % game.hud.air_from)
 	var rooms: Array = game.crates.filter(func(c: Crate) -> bool: return c.tag.begins_with("fixed-"))
 	say(rooms.size() == 14, "she has fourteen rooms to cut (%d)" % rooms.size())
@@ -12704,6 +12730,27 @@ func _homecore_check() -> void:
 	say(Horizon.here(again) and Horizon.taken(again) == 2 and _horizons() == 1, "a saved voyage keeps her, and what you've taken")
 	World.add_horizon()
 	say(_horizons() == 1, "and there's only ever one of her")
+
+
+## Presses on through everything people are saying until they've stopped, and gives back what it was.
+func _hear_them_out(limit: float) -> Array[String]:
+	var heard: Array[String] = []
+	var began: float = _time
+	var quiet: float = 0.0
+	while _time - began < limit and quiet < 0.5:
+		var key: String = game.hud.dialogue.get("key", "")
+		if key == "":
+			quiet += 0.05
+			await wait(0.05)
+			continue
+		quiet = 0.0
+		if not heard.has(key):
+			heard.append(key)
+		await wait(0.25)
+		if key == "gesta_ansel" and int(game.hud.dialogue.get("at", 0)) == 1:
+			await shot("chin")
+		await tap("next")
+	return heard
 
 
 ## Whether the chandler at home has a line on his counter for something.

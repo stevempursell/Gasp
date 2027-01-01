@@ -1049,6 +1049,7 @@ func _at_raft() -> void:
 
 func _step_talks(dt: float) -> void:
 	_step_people()
+	_step_parents(dt)
 	_step_chapters()
 	_step_glooms(dt)
 	_step_passers(dt)
@@ -4192,7 +4193,53 @@ func _step_night(dt: float) -> void:
 ## His parents' ship is down there, and she's what you can tie up to. Nothing points at her: you look for her lamp.
 func _light_the_lamp() -> void:
 	World.add_horizon()
+	Horizon.settle(_met_parents())
 	_aim(_next_target())
+
+
+# --- His mum and dad, aboard the Pneuma Horizon (horizon.gd) ---
+
+## What they say when you first come aboard, one after the other. Walk off in the middle and they pick it up when you're back.
+const MEETING: Array[String] = ["artimus_p4", "gesta_look", "artimus_chin", "gesta_ansel", "artimus_pumpkin"]
+## And what each of them has to say afterwards, where you find them.
+const THEN: Dictionary[String, String] = {"gesta": "gesta_stuck", "artimus": "artimus_gems"}
+
+
+func _met_parents() -> bool:
+	return _told.has("talk_" + MEETING[-1])
+
+
+func _step_parents(dt: float) -> void:
+	if not docked or _wreck == null or not Horizon.here(World.place()):
+		return
+	var you: float = player.position.x - _wreck.position.x
+	Horizon.walk(dt, you if on_wreck() else INF)
+	# They're up in the cabin and on the deck, so they don't talk to you through the floor.
+	if not on_wreck() or not hud.dialogue.is_empty() or get_tree().paused or absf(player.feet().y - _wreck.position.y - Horizon.FLOOR) > 40.0:
+		return
+	if not _met_parents():
+		for key: String in MEETING:
+			if _told.has("talk_" + key):
+				continue
+			if absf(you - Horizon.folk_at["artimus"]) < (TALK_NEAR if key == MEETING[0] else TALK_FAR * 0.6) and start_talk(key):
+				if key == MEETING[0]:
+					mate.speak("happy")
+					Horizon.folk_to["gesta"] = Horizon.COMES_TO
+				elif key == MEETING[-1]:
+					_after_talk[key] = _parents_part
+			return
+		return
+	# In case you walked off before the end of it.
+	if Horizon.folk_to != Horizon.AFTER:
+		_parents_part()
+	for who: String in THEN:
+		if absf(you - Horizon.folk_at[who]) < TALK_NEAR and absf(Horizon.folk_to[who] - Horizon.folk_at[who]) < 2.0 and start_talk(THEN[who]):
+			return
+
+
+## She goes back to the forge, and he goes out on deck.
+func _parents_part() -> void:
+	Horizon.folk_to = Horizon.AFTER.duplicate()
 
 
 ## Puts the sky back as it was.
@@ -4250,7 +4297,12 @@ func _night_step() -> String:
 			return "Get to the bottom before Captain Vender. Stay in the middle, where the air's quickest."
 		"down":
 			if docked and Horizon.here(World.place()):
-				return "Look round her." if on_wreck() else "Go aboard her."
+				if not on_wreck():
+					return "Go aboard her."
+				for who: String in THEN:
+					if not _told.has("talk_" + THEN[who]):
+						return "Talk to your mum and dad."
+				return "Take whatever rooms you can carry."
 			if absf(World.at().x - flight.x) < 45.0 and Horizon.here(World.place()):
 				return "Stop beside her and throw the line."
 			return "Look for a light."

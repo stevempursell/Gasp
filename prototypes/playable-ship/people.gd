@@ -46,6 +46,12 @@ const PEOPLE: Dictionary[String, Dictionary] = {
 	"vender": {"name": "Captain Vender", "says": "Vender", "job": "Captain of a much bigger ship", "thing": "",
 		"about": "Vender's ship is three times the size of anything at the pier and he'd like you to notice. He was after the same thing as your parents twelve years ago, and he never stopped. He buys everybody's supper and he remembers all their names.",
 		"good": "Letting other people do the finding", "bad": "Coming second"},
+	"artimus": {"name": "Artimus", "says": "Dad", "job": "Your dad", "thing": "",
+		"about": "Your dad went down to look for the core with your mum when you were three, and he's been there ever since. He left P4 on the pier and he's missed him nearly as much as soup. Most of the stories Fig told you were his to start with.",
+		"good": "Stories, and robots", "bad": "Pumpkin"},
+	"gesta": {"name": "Gesta", "says": "Mum", "job": "Your mum", "thing": "",
+		"about": "Your mum worked out which night the storm would open, and she was right. Then she worked out which night it would open again, and she was right about that too. She's kept the Pneuma Horizon in one piece for twelve years with a forge and whatever she could find.",
+		"good": "Sums, and mending things", "bad": "Waiting"},
 }
 
 ## What they say. "when" is "city" for somebody standing in front of you, where you press a key for the next box. The others
@@ -439,6 +445,40 @@ const TALKS: Dictionary[String, Dictionary] = {
 	]},
 	"vender_lost": {"who": "vender", "when": "now", "lines": [
 		"Well, I'm damned. Your dad never flew like that!",
+	]},
+	# His mum and dad, at the core (horizon.gd). The first five are all one talk: MEETING in main.gd.
+	"artimus_p4": {"who": "artimus", "when": "city", "lines": [
+		"That's P4! Gesta, come and look at this! Somebody's got P4 on their boat!",
+		"He took one look at where we were going and wouldn't get on. I had to leave him on the pier with Greta.",
+		"He's hardly changed. Who's been polishing him?",
+	]},
+	"gesta_look": {"who": "gesta", "when": "city", "lines": [
+		"Artimus, leave the robot alone a minute and look who's brought him.",
+	]},
+	"artimus_chin": {"who": "artimus", "when": "city", "lines": [
+		"Oh. That's my chin.",
+	]},
+	"gesta_ansel": {"who": "gesta", "when": "city", "lines": [
+		"It's my chin, and it's Ansel.",
+		"You were three when we went, and you were asleep. I told your gran not to wake you.",
+		"I've wished I'd woken you every day since. Look how tall you are. Come here.",
+	]},
+	"artimus_pumpkin": {"who": "artimus", "when": "city", "lines": [
+		"Are you hungry? There's pumpkin. I'm sorry, it's always pumpkin.",
+		"If you've got anything on that boat that isn't pumpkin I think I might cry.",
+	]},
+	"gesta_stuck": {"who": "gesta", "when": "city", "lines": [
+		"It shut right behind us, twelve years ago, and it took all four balloons with it.",
+		"The air's so thick down here that she just floats on it. It's going back up she can't do.",
+		"I can mend most things at this forge, but you can't make balloon cloth on an anvil.",
+		"We always knew which night it'd open again. We just had no way of getting up to it.",
+		"Is your gran still cross with me? No, don't tell me yet. Tell me on the way up.",
+	]},
+	"artimus_gems": {"who": "artimus", "when": "city", "lines": [
+		"Can you hear it? That's diamonds. They've been keeping me awake for twelve years.",
+		"Put your scoop down and have as many as you like. We filled a bucket once, and then we needed the bucket.",
+		"Greta's best rooms are down that ladder and this ship's not going anywhere. Take what you can carry.",
+		"I'd start with a forge. Your mum won't say so, but she'd hate to leave them both.",
 	]},
 	"vender_night": {"who": "vender", "when": "now", "lines": [
 		"Twelve years I've waited to see that again! Good evening to you.",

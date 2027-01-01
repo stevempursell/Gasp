@@ -5,6 +5,7 @@ extends Node2D
 
 const View := preload("res://ship_view.gd")
 const Planet := preload("res://planet.gd")
+const City := preload("res://city.gd")
 const PICTURE := preload("res://pictures/pneuma_horizon.png")   # Made by tools/art/horizon_art.py.
 
 const NAME := "the Pneuma Horizon"
@@ -56,7 +57,67 @@ static func taken(p: Dictionary) -> int:
 	return (p["salvage"] as Array).filter(func(r: Array) -> bool: return String(r[4]) == "cut").size()
 
 
+# --- Ansel's mum and dad ---
+
+## Their pictures are stand-ins until they've been painted (tools/art/parents_standin.py).
+const FOLK: Dictionary[String, Array] = {
+	"artimus": [preload("res://pictures/people/artimus_stand.png"), preload("res://pictures/people/artimus_walk.png")],
+	"gesta": [preload("res://pictures/people/gesta_stand.png"), preload("res://pictures/people/gesta_walk.png")],
+}
+## Where they are when you come aboard: he's by the stern window, where he can see your bow, and she's at the forge.
+const FIRST: Dictionary[String, float] = {"artimus": CABIN + 52.0, "gesta": CABIN + 282.0}
+## Where she comes to when he shouts.
+const COMES_TO := CABIN + 100.0
+## And where you'll find them once you've met: she's back at the forge, and he's out on deck by the ladder.
+const AFTER: Dictionary[String, float] = {"artimus": 660.0, "gesta": CABIN + 282.0}
+const WALKS := 70.0              # How fast they go, in pixels a second.
+
+static var folk_at: Dictionary[String, float] = FIRST.duplicate()
+static var folk_to: Dictionary[String, float] = FIRST.duplicate()
+static var folk_face: Dictionary[String, float] = {"artimus": -1.0, "gesta": 1.0}
+
+
+## Puts them where they belong, for a voyage that's just been loaded or has just got here.
+static func settle(met: bool) -> void:
+	folk_at = (AFTER if met else FIRST).duplicate()
+	folk_to = folk_at.duplicate()
+	folk_face = {"artimus": -1.0, "gesta": 1.0}
+
+
+## Walks them to where they're going. Anybody standing still turns to face you ("you" is INF when you're not aboard).
+static func walk(dt: float, you: float) -> void:
+	for who: String in folk_at:
+		var gap: float = folk_to[who] - folk_at[who]
+		if absf(gap) > 1.0:
+			folk_face[who] = signf(gap)
+			folk_at[who] = move_toward(folk_at[who], folk_to[who], WALKS * dt)
+		elif you != INF and absf(you - folk_at[who]) > 6.0:
+			folk_face[who] = signf(you - folk_at[who])
+
+
 var place: Dictionary = {}
+var _folk: Node2D = Node2D.new()
+var _t: float = 0.0
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_folk.queue_redraw()
+
+
+## They're drawn over her rooms, afresh every frame.
+func _draw_folk() -> void:
+	for who: String in folk_at:
+		var at: Vector2 = Vector2(folk_at[who], FLOOR + 1.0)
+		var stand: Texture2D = FOLK[who][0]
+		var tall: float = float(stand.get_height()) * 0.178
+		if absf(folk_to[who] - folk_at[who]) > 1.0:
+			City.draw_steps(_folk, FOLK[who][1], tall, at, folk_face[who], folk_at[who])
+			continue
+		var wide: float = float(stand.get_width()) * 0.178
+		_folk.draw_set_transform(at + Vector2(0.0, sin(_t * 1.6 + float(who.length())) * 0.6), 0.0, Vector2(folk_face[who], 1.0))
+		_folk.draw_texture_rect(stand, Rect2(-wide * 0.5, -tall, wide, tall), false)
+		_folk.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw() -> void:
@@ -81,4 +142,6 @@ static func view(p: Dictionary) -> Node2D:
 	v.place = p
 	v.show_behind_parent = true
 	v.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	v.add_child(v._folk)
+	v._folk.draw.connect(v._draw_folk)
 	return v
