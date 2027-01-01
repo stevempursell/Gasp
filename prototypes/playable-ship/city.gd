@@ -12,6 +12,7 @@ const Shield := preload("res://effects/shield.gd")
 const Cities := preload("res://cities.gd")
 const World := preload("res://world.gd")
 const Passers := preload("res://passers.gd")
+const Lander := preload("res://lander.gd")
 
 const NAME := "Ember Reach"
 const FLUE := "the Deep Flue"
@@ -19,15 +20,18 @@ const FLUE := "the Deep Flue"
 const AT := Vector2(62.0, 52.0)
 ## How the painting sits round the pier's end, and how far along you can walk.
 const PICTURE := Rect2(-12.9, -648.4, 1761.3, 983.0)
-const QUAY_RIGHT := 1960.0
-## Painted on afterwards: the tops of the two tall buildings, and the east end of the street. Where each goes, in the
-## painting's own pixels. They sit behind it.
-const MORE: Dictionary[String, Rect2] = {"tops": Rect2(1240, -884, 1900, 1112), "east": Rect2(3480, 380, 1184, 1360)}
+const QUAY_RIGHT := 2425.0
+## Where the street stops and the landing pad starts. Nobody out for a walk goes on past it.
+const STREET_END := 1960.0
+## Painted on afterwards: the tops of the two tall buildings, the east end of the street, and the landing pad past that
+## (tools/make_pad.py). Where each goes, in the painting's own pixels. They sit behind it.
+const MORE: Dictionary[String, Rect2] = {"tops": Rect2(1240, -884, 1900, 1112), "east": Rect2(3480, 380, 1184, 1360),
+	"pad": Rect2(4582, 1424, 1123, 358)}
 ## The skyline behind: its foot is hidden by the waterfront, and it thins into haze at its edges.
 const SKYLINE := Rect2(-700.0, -2640.0, 4500.0, 2512.0)
 ## The line reaches the pier from this far off the bow, and this far above or below.
 const REACH := Vector2(1100.0, 420.0)
-const BUBBLE := Rect2(-480.0, -1240.0, 2860.0, 1900.0)
+const BUBBLE := Rect2(-480.0, -1240.0, 3260.0, 1900.0)
 ## The upper districts, behind the street, put away for now (Steve, 2026-12-09): where each copy of the painting stands, whether it is turned round, and how far back it looks.
 const UPPER: Array[Dictionary] = []
 ## The pale far city behind is put away for now (Steve, 2026-12-09); the painting is kept.
@@ -159,6 +163,10 @@ func quay() -> float:
 	return street()["quay"] if painted() else QUAY_RIGHT
 
 
+func street_end() -> float:
+	return quay() if painted() else STREET_END
+
+
 ## What a ship can't fly through, from the pier's end.
 func solid() -> Rect2:
 	if painted():
@@ -255,6 +263,8 @@ static func on_page(p: Vector2) -> Vector2:
 var _bubble: Node2D
 ## The painting itself, on its own so its shader touches nothing else, with the Flue's shaft behind it.
 var _town: Node2D
+## The pad's fire, and Gran's ship once she's here. Only Ember Reach has one.
+var lander: Lander = null
 var _behind: Node2D
 var _alive: ShaderMaterial
 var _radial: GradientTexture2D
@@ -360,6 +370,10 @@ func _ready() -> void:
 		_alive.set_shader_parameter("map_b", load("res://pictures/city/map_b.png"))
 		_town.material = _alive
 	add_child(_town)
+	if home():
+		lander = Lander.new()
+		lander.show_behind_parent = true
+		add_child(lander)
 	var grad: Gradient = Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
 	grad.colors = PackedColorArray([Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.24), Color(1, 1, 1, 0.0)])
@@ -426,7 +440,7 @@ func _people_out() -> void:
 	if not home():
 		rng.seed = hash(pier)
 	for i: int in out:
-		var x: float = rng.randf_range(236.0, quay() - 60.0)
+		var x: float = rng.randf_range(236.0, street_end() - 60.0)
 		_folk.append({"who": i, "x": x, "home": x, "roam": rng.randf_range(260.0, 700.0), "v": 0.0, "wait": rng.randf_range(0.0, 5.0), "face": 1.0})
 
 
@@ -491,12 +505,12 @@ func _process(dt: float) -> void:
 				f["wait"] = 1.5 + fmod(absf(float(f["x"])) * 0.37 + _t, 4.0)
 			else:
 				var to: float = float(f["home"]) + float(f["roam"]) * sin(_t * 0.31 + float(f["home"]))
-				to = clampf(to, 215.0, quay() - 30.0)
+				to = clampf(to, 215.0, street_end() - 30.0)
 				# Strollers stop beside a stall's counter, not on the spot where its customer stands.
 				for sv: Dictionary in stalls():
 					if absf(to - float(sv["x"])) < 46.0:
 						# The last door's so near the end of the street that there's no room past it.
-						var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= quay() - 30.0
+						var past: bool = to >= float(sv["x"]) and float(sv["x"]) + 84.0 <= street_end() - 30.0
 						to = float(sv["x"]) + (84.0 if past else -52.0)
 				f["v"] = signf(to - float(f["x"])) * (26.0 if int(f["who"]) != 5 else 44.0)
 				f["face"] = signf(float(f["v"])) if float(f["v"]) != 0.0 else float(f["face"])
@@ -950,6 +964,15 @@ func _draw_glow() -> void:
 	for i: int in ENGINES.size():
 		var flick: float = 0.75 + 0.25 * sin(_t * 17.0 + float(i) * 2.1) * sin(_t * 7.3 + float(i))
 		_light(ENGINES[i] + Vector2(0, 62.0), 130.0, Color(1.0, 0.55, 0.25, 0.34 * flick))
+	if lander != null:
+		lander.steady = steady
+		for i: int in Lander.LIFTS.size():
+			_light(Lander.LIFTS[i] + Vector2(0, 62.0), 130.0, Color(1.0, 0.55, 0.25, 0.28 + (0.0 if steady else 0.05 * sin(_t * 15.0 + float(i) * 3.0))))
+		if lander.here and lander.fire > 0.01:
+			var mouth: Vector2 = lander.spot(Lander.ROCKETS[4][0])
+			_light(mouth + Vector2(0, 60.0), 300.0, Color(1.0, 0.6, 0.3, 0.5 * lander.fire))
+			# What it throws on the pad as she gets close.
+			_light(Vector2(mouth.x, 0.0), 340.0, Color(1.0, 0.62, 0.32, 0.7 * lander.fire * clampf(1.0 - lander.up / 420.0, 0.0, 1.0)))
 	if int(town["flue"]) == 0:
 		return
 	var breath: float = 0.5 + 0.5 * sin(_t * 0.7)

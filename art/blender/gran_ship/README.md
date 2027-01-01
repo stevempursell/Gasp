@@ -6,7 +6,7 @@ sailing ship or an airship, and there's no long cigar hull, because from the sid
 
 - `shapes.py` models three shapes at the game's scale (100 game units to the Blender unit, a person 60 units tall):
   `tower`, `hauler` and `tug`. Run one with `blender -b --factory-startup --python shapes.py -- <out_dir> tower 150`.
-- `prompt.txt` is the prompt Steve asked for, to get concept art himself. It describes the tower, which is only my
-  recommendation: Steve hasn't picked a shape.
-- These are guides to shape and never go in the game. Her picture goes back into the start of the homecoming
-  (`cutscene.gd`, `_homecoming()`); the old opening shot is in git before `e3f7aca`.
+- `prompt.txt` is the prompt Steve asked for, to get concept art himself. It describes the tower. His picture came back the
+  same day and is the one in the game: `art/nora_ship/ship.jpg`. He called her "a vertical lander".
+- These are guides to shape and never go in the game. She's cut out by `tools/make_pad.py`, drawn by `lander.gd`, and lands
+  at the start of the homecoming (`cutscene.gd`, `_lands()`).

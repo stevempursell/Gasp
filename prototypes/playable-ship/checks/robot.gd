@@ -4620,7 +4620,7 @@ func _citytanks_check() -> void:
 		for f: Dictionary in city._folk:
 			furthest = maxf(furthest, float(f["x"]))
 			nearest = minf(nearest, float(f["x"]))
-	say(furthest < city.QUAY_RIGHT - 10.0 and nearest > 200.0, "in ten minutes nobody walks off either end of the street (%.0f to %.0f)" % [nearest, furthest])
+	say(furthest < city.STREET_END - 10.0 and nearest > 200.0, "in ten minutes nobody walks off either end of the street (%.0f to %.0f)" % [nearest, furthest])
 	city.queue_free()
 
 
@@ -12829,14 +12829,59 @@ func _wayout_check() -> void:
 
 
 ## Home with his mum and dad: the scene on the pier with his gran, the credits, and then the city with them living in it.
+func _demo_landingpad() -> void:
+	await _landingpad_check()
+
+
+## The landing pad's there from the first day, with nothing on it, and you can walk out along it. Gran's ship is on it once she's home.
+func _landingpad_check() -> void:
+	await _scene_voyage()
+	game.scenes_in_checks = false
+	await wait(0.5)
+	if not game.docked:
+		await put_down()
+		await _tie_up("ember")
+	var town: Node2D = game._city
+	say(town.home() and town.lander != null and town.lander.is_visible_in_tree(), "Ember Reach has a landing pad on the first day")
+	say(not town.lander.here, "and there's nothing on it")
+	say(game._piers.keys().all(func(key: String) -> bool: return (game._piers[key].lander != null) == (key == "ember")), "it's the only town with one")
+	await run_to(town.position.x + town.STREET_END + 20.0, 40.0)
+	await wait(0.4)
+	await shot("across")
+	say(await run_to(town.position.x + town.Lander.AT.x, 20.0), "you can walk out onto it")
+	await wait(0.6)
+	say(absf(game.player.feet().y - town.position.y) < 6.0 and not game.player.overboard, "and it holds you up")
+	await shot("empty")
+	game.zoom_fixed = 0.4
+	await run_to(town.position.x + 1300.0, 30.0)
+	await wait(1.0)
+	await shot("whole")
+	# Once they've all come home she's standing there, for good.
+	game._told["scene_homecoming"] = true
+	await wait(0.3)
+	say(town.lander.here and town.lander.up == 0.0 and town.lander.fire == 0.0 and town.lander.ladder == 1.0, "once they're home, his gran's ship is standing on it")
+	await shot("hers")
+	game.zoom_fixed = 0.0
+	await run_to(town.position.x + town.Lander.AT.x - 60.0, 30.0)
+	await wait(1.0)
+	await shot("beside")
+	say(absf(game.player.feet().y - town.position.y) < 6.0, "and you can walk underneath her")
+	game._told.erase("scene_homecoming")
+	await wait(0.3)
+	say(not town.lander.here, "another voyage that hasn't got that far has an empty pad")
+
+
 func _demo_homecoming() -> void:
 	await _home_from_the_core()
 	await _tie_up("ember")
 	game.scene.auto = true
+	clip("homecoming")
 	var t: float = 0.0
 	while game.scene.on and t < 260.0:
-		await wait(3.0)
-		t += 3.0
+		# Closer together at the start, while his gran's ship comes down.
+		var gap: float = 1.0 if t < 14.0 else 3.0
+		await wait(gap)
+		t += gap
 		await shot("home%03d" % int(t))
 	print("THE SCENE TOOK %.0f" % t)
 	game.scene.auto = false
@@ -12891,6 +12936,8 @@ func _homecoming_check() -> void:
 	say(game.Cutscene.HOME_TALKS.all(func(key: String) -> bool: return game._told.has("talk_" + key)), "and they've said all of it")
 	await wait(0.5)
 	say(not game.Horizon.aboard and not game.player.acting and game.docked and game._kin.visible, "you're on the pier, and they've moved in")
+	var she: Node2D = game._city.lander
+	say(she.here and she.up == 0.0 and she.fire == 0.0 and she.give == 0.0 and game.scene.roar == 0.0, "his gran's ship is down on the pad with her rockets out")
 	say(game._sky_objective() == "Hand in what Josie asked for at the mission office.", "to do: " + game._sky_objective())
 	for who: String in ["gesta", "nora", "artimus"]:
 		await run_to(game._city.position.x + float(game.Horizon.AT_HOME[who]), 20.0)
@@ -12940,6 +12987,7 @@ func _homecoming_check() -> void:
 	await until(func() -> bool: return not game.scene.on, 4.0)
 	await wait(0.3)
 	say(not game.scene.on and not game.Horizon.aboard and not game.player.acting and not game.scene._liner.visible, "holding back skips it, and it leaves everything as it should be")
+	say(she.here and she.up == 0.0 and she.fire == 0.0 and she.ladder == 1.0 and game.scene.roar == 0.0, "skipped while she's still coming down, she's on the pad all the same")
 	game.scenes_in_checks = false
 
 

@@ -505,11 +505,11 @@ const TALKS: Dictionary[String, Dictionary] = {
 		"I owe you for that, and I can't stand owing people. You'll be seeing me.",
 	]},
 	# Home (cutscene.gd, "homecoming").
-	"artimus_sees": {"who": "artimus", "when": "city", "lines": [
-		"That's your mother, on the pier.",
+	"artimus_ship": {"who": "artimus", "when": "city", "lines": [
+		"That's your mother's ship.",
 	]},
-	"gesta_sees": {"who": "gesta", "when": "city", "lines": [
-		"I know who it is, Artimus.",
+	"gesta_ship": {"who": "gesta", "when": "city", "lines": [
+		"I know whose ship it is, Artimus.",
 	]},
 	"nora_here": {"who": "nora", "when": "city", "lines": [
 		"I said I'd never come back to this planet. Well. Here I am.",

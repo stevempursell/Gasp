@@ -45,6 +45,13 @@ func poof(at: Vector2) -> void:
 		_add(at, v, _rng.randf_range(0.6, 1.2), _rng.randf_range(10, 24), Color("fff2ea"), 0.0, 0)
 
 
+## Dust and steam blown out flat along a deck by something big coming down on it. "way" is which way it goes: -1 or 1.
+func billow(at: Vector2, way: float, strength: float) -> void:
+	var v: Vector2 = Vector2(way * _rng.randf_range(260, 620), _rng.randf_range(-70, -5)) * strength
+	_add(at + Vector2(_rng.randf_range(-16, 16), _rng.randf_range(-10, 0)), v, _rng.randf_range(0.8, 1.8), _rng.randf_range(24, 52) * strength,
+		Color(0.96, 0.92, 0.89, _rng.randf_range(0.5, 0.85) * strength), -0.01, 0)
+
+
 ## Sparkles: little four-pointed twinkles that drift up, for when something's been mended.
 func sparkle(at: Vector2, amount: int = 14) -> void:
 	for i: int in amount:
@@ -91,7 +98,7 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	for b: Bit in _bits:
 		var k: float = b.life / b.full
-		var c: Color = Color(b.color, minf(1.0, k * 1.6) * (0.75 if b.shape == 0 else 1.0))
+		var c: Color = Color(b.color, b.color.a * minf(1.0, k * 1.6) * (0.75 if b.shape == 0 else 1.0))
 		if b.shape == 2:
 			# A twinkle in chunky pixels: a cross that swells and shrinks as it fades.
 			var px: float = 1.5

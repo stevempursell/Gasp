@@ -1238,11 +1238,11 @@ func _physics_process(dt: float) -> void:
 	music.choose(on_wreck(), flight.in_storm())
 	var rushing: float = Vector2(flight.speed, flight.climb_speed).length()
 	_sounds.set_loop("wind", 0.08 + storm * 0.4 + rushing * 0.02 + flight.rough * 0.3, 0.8 + storm * 0.3 + rushing * 0.03)
-	_sounds.set_loop("roll", storm * 0.16 + flight.rough * 0.4, 0.6)
+	_sounds.set_loop("roll", maxf(storm * 0.16 + flight.rough * 0.4, scene.roar * 0.8), 0.6)
 	var flowing: float = absf(flight.flow_left) + absf(flight.flow_right) + flight.flow_workshop + flight.flow_scoop * 2.0
 	for leak: float in flight.leaks:
 		flowing += leak * 3.0
-	_sounds.set_loop("flow", minf(0.2, (flowing + flight.flow_vent * 2.0) * 0.016), 0.5)
+	_sounds.set_loop("flow", maxf(minf(0.2, (flowing + flight.flow_vent * 2.0) * 0.016), scene.roar * 0.45), 0.5)
 	_step_story(dt)
 	_step_mood(dt, storm)
 	_step_ending(dt)
@@ -4319,6 +4319,8 @@ func _draw_kin() -> void:
 
 ## They live in the city now. They're on the pier whenever it's in sight, with something to say the first time you stop by them.
 func _step_family(dt: float) -> void:
+	if not scene.on and _piers.has("ember"):
+		_piers["ember"].lander.here = World.open and _told.has("scene_homecoming")
 	if scene.on or not World.open or not _told.has("scene_homecoming"):
 		return
 	var home: Node2D = _piers["ember"]

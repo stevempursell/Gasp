@@ -839,7 +839,7 @@ func _elsewhere() -> void:
 const Horizon := preload("res://horizon.gd")
 const ROLL_TAKES := 36.0
 ## Everything they say, so it's been said if you skip it.
-const HOME_TALKS: Array[String] = ["artimus_sees", "gesta_sees", "nora_here", "gesta_hello", "nora_cross", "gesta_right", "nora_right", "artimus_hello", "nora_kettle", "nora_ansel"]
+const HOME_TALKS: Array[String] = ["artimus_ship", "gesta_ship", "nora_here", "gesta_hello", "nora_cross", "gesta_right", "nora_right", "artimus_hello", "nora_kettle", "nora_ansel"]
 
 
 ## His gran's come back to the planet she said she'd never come back to. It isn't mended, but she puts the kettle on.
@@ -850,11 +850,11 @@ func _homecoming() -> void:
 	var was: Array = [look, zoom]
 	await _fade(1.0, 0.7)
 	bars = 1.0
-	# She's on the pier already, and the three of them are still aboard yours. Her own ship isn't painted yet, and the ferry isn't hers.
+	# The three of them are still aboard yours, and his gran's on her way down.
 	game._kin.position = game._city.position
 	game._kin.visible = true
 	Horizon.aboard = false
-	Horizon.folk_at = {"gesta": -168.0, "artimus": -232.0, "nora": 336.0}
+	Horizon.folk_at = {"gesta": -168.0, "artimus": -232.0, "nora": 2160.0}
 	Horizon.folk_to = Horizon.folk_at.duplicate()
 	Horizon.folk_face = {"gesta": 1.0, "artimus": 1.0, "nora": -1.0}
 	_put_kid(-96.0, 1.0)
@@ -863,13 +863,15 @@ func _homecoming() -> void:
 		if not f.has("stands"):
 			_stage("ember", int(f["who"]), maxf(float(f["x"]), 640.0 + float(f["who"]) * 31.0), -1.0)
 	game._city.staged = true
-	_cam(_pier(336.0, -24.0), 2.9)
-	await _fade(0.0, 1.2)
-	await _pause(1.8)
-	_cam(_pier(40.0, -40.0), 1.8, 2.6)
-	await _pause(2.4)
-	await _say("artimus_sees")
-	await _say("gesta_sees")
+	await _lands()
+	await _say("artimus_ship")
+	await _fade(1.0, 0.4)
+	# She's come most of the way along the street to them by now.
+	Horizon.folk_at["nora"] = 660.0
+	Horizon.folk_to["nora"] = 336.0
+	_cam(_pier(40.0, -40.0), 1.8)
+	await _fade(0.0, 0.5)
+	await _say("gesta_ship")
 	_cam(_pier(226.0, -14.0), 2.5, 3.4)
 	await _pause(1.0)
 	Horizon.folk_to["gesta"] = 226.0
@@ -896,7 +898,7 @@ func _homecoming() -> void:
 	await _pause(0.5)
 	Horizon.folk_to["nora"] = 1030.0
 	_walk(960.0, Horizon.WALKS)
-	_cam(_pier(880.0, -500.0), 0.44, 8.0)
+	_cam(_pier(1040.0, -500.0), 0.41, 8.0)
 	await _pause(4.0)
 	tune = "title"
 	name_of = ""
@@ -913,6 +915,8 @@ func _homecoming() -> void:
 	roll = -1.0
 	_unstage()
 	game._city.staged = false
+	roar = 0.0
+	game._city.lander.rest()
 	for key: String in HOME_TALKS:
 		game._told["talk_" + key] = true
 		if not game.hud.dialogue.is_empty() and game.hud.dialogue["key"] == key:
@@ -923,6 +927,69 @@ func _homecoming() -> void:
 	if not skipped:
 		await _fade(0.0, 0.8)
 	_act(false)
+
+
+## How far up she starts, how long she takes to come down, and how loud her rockets are, for main.gd.
+const LANDS_FROM := 1500.0
+const LANDS_IN := 7.0
+var roar: float = 0.0
+
+
+## Gran's ship comes straight down on her rockets, slower and slower, and stands on the pad.
+func _lands() -> void:
+	var she: Node2D = game._city.lander
+	she.rest()
+	she.here = true
+	she.up = LANDS_FROM
+	she.fire = 0.9
+	she.ladder = 0.0
+	# Nobody's out of her yet.
+	Horizon.folk_at["nora"] = -9000.0
+	Horizon.folk_to["nora"] = -9000.0
+	_cam(_pier(2010.0, -370.0), 0.62)
+	_fade(0.0, 1.0)
+	_cam(_pier(2110.0, -330.0), 0.74, LANDS_IN)
+	var t: float = 0.0
+	var puff: float = 0.0
+	while t < LANDS_IN and not skipped:
+		await get_tree().physics_frame
+		var dt: float = get_physics_process_delta_time()
+		t += dt
+		var left: float = 1.0 - clampf(t / LANDS_IN, 0.0, 1.0)
+		she.up = LANDS_FROM * lerpf(left, left * left, 0.95)
+		# She burns hardest near the end, where she's nearly stopped.
+		she.fire = lerpf(0.72, 1.0, smoothstep(700.0, 60.0, she.up))
+		roar = lerpf(0.35, 1.0, smoothstep(1200.0, 0.0, she.up))
+		puff -= dt
+		if she.up < 330.0 and puff <= 0.0:
+			puff = 0.04
+			for side: float in [-1.0, 1.0]:
+				game._fx.billow(_pier(she.AT.x + side * randf_range(10.0, 60.0), -4.0), side, lerpf(1.0, 0.45, she.up / 330.0))
+	she.up = 0.0
+	if skipped:
+		return
+	game._sounds.play("boom", 0.7, 0.8)
+	game._sounds.play("clang", 0.35, 0.5)
+	for side: float in [-1.0, 1.0]:
+		for i: int in 7:
+			game._fx.billow(_pier(she.AT.x + side * 165.0, -2.0), side if i % 2 == 0 else -side, 0.7)
+	t = 0.0
+	while t < 1.5 and not skipped:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		she.fire = maxf(0.0, 1.0 - t / 0.35)
+		roar = maxf(0.0, 1.0 - t / 0.8)
+		she.give = 12.0 * exp(-t * 4.5) * sin(t * 9.0)
+	she.give = 0.0
+	game._sounds.play("rattle" if game._sounds.recorded("rattle") > 0 else "rope", 0.4, 0.9)
+	t = 0.0
+	while t < 0.8 and not skipped:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		she.ladder = smoothstep(0.0, 0.8, t)
+	if not skipped:
+		game._sounds.play("clunk", 0.5, 0.9)
+	await _pause(0.5)
 
 
 func _all_there() -> void:

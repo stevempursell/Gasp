@@ -169,7 +169,7 @@ your hold. Somewhere in it there's a light, and a ship tied up that he's only ev
 **Getting out again** before the storm comes back in is the last big climb, with a full hold, two more people aboard, and the other
 crew in trouble because they took too much. You can help them or not.
 
-**Afterwards** there's a second ship in the sky over the city. Grandma came. You've been down the path and back, so nobody can call it a crackpot theory
+**Afterwards** Grandma's ship is standing on the landing pad at the end of town. You've been down the path and back, so nobody can call it a crackpot theory
 in front of you. Whether you can go down again before the moons line up next is for later.
 
 ## Chapter five, Going down: the plan
@@ -199,7 +199,7 @@ so it's being built this way. Any of it can still change.
    wheel. You've four minutes. Gesta shouts when there's one left, and if you still don't go Artimus carries you aboard and they cast off. It shuts from the bottom and pushes the air up
    the shaft in front of it, so it's the race again the other way up, with the cloud always in sight behind you. How fast it comes goes by your own ship's speed, so a full hold
    doesn't lose it for you. If it catches you, you're back at the bottom with everything you had and full tanks.
-7. **Home.** Gran comes down in her own ship, which still has to be painted. It isn't the ferry (Steve, 2027-01-01). It lives in orbit, so it can't hang from balloons either. It's an old, lived-in spaceship in iron and brass, with nothing of a sailing ship or a balloon about it (Steve, 2027-01-01; shapes and prompt in `art/blender/gran_ship`). Until it's painted the scene only shows her on the pier. After the credits you can keep flying, with his parents in the city. Built (`_homecoming` in `cutscene.gd`): she's waiting on the
+7. **Home.** Gran comes down in her own ship. It isn't the ferry (Steve, 2027-01-01), and there's nothing of a sailing ship or a balloon about it: it's an old, lived-in spaceship in iron and brass that stands on its own rockets, from Steve's picture (`art/nora_ship`). She lands on the pad at the right of town, which has been there empty all game (both Steve's, 2027-01-01), and the ship stands there from then on. After the credits you can keep flying, with his parents in the city. Built (`_homecoming` in `cutscene.gd`): she lands, walks along to the
    pier, she's furious and glad, and she puts the kettle on. Afterwards his mum does the yard's sums, his dad's at the Kettle having soup, and his gran's taken a room over it
    "only until my ship's ready to go back up". You still tell Josie what's past the bottom of her chart. All their lines are mine and may be changed.
 

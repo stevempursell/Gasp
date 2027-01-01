@@ -41,6 +41,15 @@ replaces the fixed ships, slots and ship plans in the items further down (P1.2, 
 | M16 | **More cities** (Steve, 2026-12-21) | Three built (Steve, 2026-12-22). All three have their own look; Elsewhere's is put together from our own scrap (2026-12-28, Steve: "We should have plenty of scrap"). The people in the street talk, and each city has a job of its own (2026-12-22). They still need named characters. See "More cities" below |
 | M17 | **A better guide for new players** (Steve, 2026-12-27: "Tutorial or parrot popups or something"). **Built 2026-12-28**, on his go-ahead: the opening plays when you start a new voyage, your first hot current and first wreck each have a short scene, and so does the first time you tie up at Highstair, Cinder and Elsewhere (`cutscene.gd`). P4.RR.0T goes to each new thing, shines his lamp on it and says which button (`guide.gd`), and the "next" button asks him what to do when nobody's talking. "Hints" in the settings turns his showing off | Checks "scenes", "guide" and "firstdock". Steve still has to read his lines and say what he thinks of the scenes **The part in orbit came off the front on 2026-12-28** (Steve: the airship "wouldn't work in space", and he'd "want to draw a spaceship probably"). If he does, the old orbit view is in git at `3f4c0f2` (`sky/orbit.gdshader` and `_voyage()` in `cutscene.gd`). |
 
+### A town made of old spaceships (Steve's remark, 2027-01-01)
+
+> This is great it almost looks like the town is made up of old space ships
+
+He said it on seeing Gran's ship beside Ember Reach. It isn't story yet. It would fit what's there already: the first colonists lived in orbit before they came down
+(`docs/story/storyline.md`, "Who tells it"), so their ships could be what the first streets were built from.
+
+For Steve: do you want that to be true?
+
 ### Wildlife in the clouds (Steve's idea, 2026-12-30)
 
 > I keep thinking we might need creatures down in the clouds. Native wildlife even.
