@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.18, 2027-01-01: The end of the story
 
 - **There's a ship at the core.** Win the race and there's a light a long way off. It's the lamp on the Pneuma Horizon. Tie up to her and you can walk through her
   cabin, along her deck and down to two decks of rooms, and cut out any of them.
