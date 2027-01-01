@@ -167,6 +167,7 @@ func _draw() -> void:
 	if show_winch_reach > 0.0:
 		_draw_winch_reach()
 	_draw_streams()
+	_draw_gems()
 	_draw_winds()
 	_draw_chase()
 	_draw_night()
@@ -363,10 +364,7 @@ func _draw_streams() -> void:
 	if _stones.is_empty():
 		for i: int in 3:
 			_stones.append(load("res://pictures/things/fire_ice_%d.png" % (i + 1)))
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = 11
-		for i: int in 300:
-			_strewn.append(Vector3(rng.randf(), rng.randf() + rng.randf() - 1.0, rng.randf()))
+		_strew()
 	for s: Storm.Stream in flight.storm.streams:
 		var across: float = Storm.gap(flight.x, s.x)
 		if absf(across) > s.half + 75.0:
@@ -380,7 +378,7 @@ func _draw_streams() -> void:
 		for k: int in STEPS + 1:
 			var h: float = lerpf(from, flight.height - 45.0, float(k) / float(STEPS))
 			var mid: float = across + flight.storm.stream_bend(s, h)
-			var a: float = 0.13 * s.rich * clampf((Planet.STREAM_TOP - h) / 14.0, 0.0, 1.0)
+			var a: float = 0.13 * s.rich * clampf((Planet.STREAM_TOP - h) / 14.0, 0.0, 1.0) * (1.0 - Planet.core(h))
 			for side: float in [-1.0, 0.0, 1.0]:
 				glow.append(Vector2(mid + side * s.half, flight.height - h) * T.UNIT)
 				tints.append(Color(0.42, 0.72, 1.0, a if side == 0.0 else 0.0))
@@ -393,7 +391,7 @@ func _draw_streams() -> void:
 			var near: float = _strewn[i].z
 			var fall: float = flight.storm.time * STONE_FALL * lerpf(0.65, 1.15, near)
 			var h: float = flight.height - 40.0 + fposmod(_strewn[i].x * STONE_SPAN - fall - flight.height, STONE_SPAN)
-			var fade: float = clampf((Planet.STREAM_TOP - h) / 8.0, 0.0, 1.0)
+			var fade: float = clampf((Planet.STREAM_TOP - h) / 8.0, 0.0, 1.0) * (1.0 - Planet.core(h))
 			if fade <= 0.0:
 				continue
 			# Thickest in the middle.
@@ -408,6 +406,48 @@ func _draw_streams() -> void:
 			draw_set_transform(at, sin(_t * (1.0 + near) + float(i)) * 0.25, Vector2.ONE)
 			draw_texture_rect(Ship.soft_puff(), Rect2(-big * 1.3, -big * 1.7, big * 2.6, big * 2.6), false, Color(0.35, 0.5, 1.0, 0.16 * lit * burn))
 			draw_texture_rect(stone, Rect2(-big * 0.5, big * 0.5 - tall, big, tall), false, Color(burn * 1.35, burn * 1.25, burn * 0.95, lit))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func _strew() -> void:
+	if not _strewn.is_empty():
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 11
+	for i: int in 300:
+		_strewn.append(Vector3(rng.randf(), rng.randf() + rng.randf() - 1.0, rng.randf()))
+
+
+# --- At the core: diamonds, coming down slowly and turning over as they fall ---
+
+const GEMS := 170
+const GEM_FALL := 4.5            # Units a second.
+const GEM_WIDE := 110.0          # The pattern of them repeats this far along.
+static var _gems: Array[Texture2D] = []
+
+func _draw_gems() -> void:
+	if Planet.core(flight.height - 30.0) <= 0.0:
+		return
+	if _gems.is_empty():
+		for i: int in 3:
+			_gems.append(load("res://pictures/things/diamond_%d.png" % (i + 1)))
+	_strew()
+	for i: int in GEMS:
+		var near: float = _strewn[i].z
+		var h: float = flight.height - 40.0 + fposmod(_strewn[i].x * STONE_SPAN - flight.storm.time * GEM_FALL * lerpf(0.6, 1.3, near) - flight.height, STONE_SPAN)
+		var fade: float = Planet.core(h)
+		if fade <= 0.0:
+			continue
+		var along: float = fposmod(_strewn[(i * 7 + 3) % _strewn.size()].x * GEM_WIDE - flight.x, GEM_WIDE) - GEM_WIDE * 0.5
+		var big: float = lerpf(8.0, 19.0, near * near)
+		var gem: Texture2D = _gems[i % 3]
+		var tall: float = big * float(gem.get_height()) / float(gem.get_width())
+		var turn: float = _t * lerpf(0.5, 1.3, near) + float(i) * 1.7
+		# Each one flashes as it comes round to the light.
+		var flash: float = pow(maxf(0.0, sin(turn * 2.0)), 12.0)
+		var shade: float = lerpf(0.86, 1.0, near) + 0.5 * flash
+		draw_set_transform(Vector2(along, flight.height - h) * T.UNIT, sin(turn * 0.6) * 0.7, Vector2(0.45 + 0.55 * absf(cos(turn)), 1.0))
+		draw_texture_rect(gem, Rect2(-big * 0.5, -tall * 0.5, big, tall), false, Color(shade, shade, shade, fade * lerpf(0.55, 1.0, near)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

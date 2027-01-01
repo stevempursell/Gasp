@@ -12633,6 +12633,8 @@ func _homecore_check() -> void:
 	f.tank = f.tank_holds()
 	f.air_tank = f.air_holds()
 	game.air_in_checks = true
+	f.stores.count["diamond"] = 0
+	say(not _city_wants("diamond"), "the chandler says nothing about diamonds before you've got any")
 	await put_down()
 	await _to_wheel()
 	await wait(3.0)
@@ -12640,7 +12642,10 @@ func _homecore_check() -> void:
 	say(Horizon.here(p), "she's what you can tie up to down here (%s)" % p["name"])
 	say(not game.hud.show_beacon, "nothing points at her")
 	say(game._sky_objective() == "Look for a light.", "to do: " + game._sky_objective())
+	say(f.storm.ice_at(f.x, f.height) == 0.0 and f.hail == 0.0 and f.ringing > 0.9, "no fire ice down here, only diamonds")
 	await shot("far")
+	# The scoop catches them, once it's down.
+	f.lower_scoop()
 	# Over to her on the wheel.
 	var began: float = _time
 	while World.at().x - f.x > 80.0 and _time - began < 45.0:
@@ -12662,6 +12667,9 @@ func _homecore_check() -> void:
 	say(game.hands.wreck_close(), "stopped beside her (%.0f off, %.1f above, speed %.1f)" % [World.at().x - f.x, f.height - World.at().y, f.speed])
 	if not game.hands.wreck_close():
 		return
+	var gems: int = f.stores.count["diamond"]
+	say(gems > 3 and f.how_many_broken() == 0, "the scoop's caught some diamonds, and nothing's been hurt (%d)" % gems)
+	say(_city_wants("diamond"), "and now he'd like to buy them")
 	say(f.height < -270.0, "still down in the core (%.0f)" % f.height)
 	say(await _dock_wreck(), "tied up to her")
 	if not game.docked:
@@ -12683,7 +12691,8 @@ func _homecore_check() -> void:
 	say(await climb(Ship.LADDERS.find(Ship.extra_ladder), false) and Ship.in_wreck(game.player.position), "down the first ladder")
 	say(await _cut_here(0, 4), "cut a room out of the first deck")
 	await shot("first")
-	say(await run_to(at.x + Horizon.ladder_x(1), 20.0) and await _down_ladder(Ship.extra_ladders[0]), "down the second ladder")
+	await run_to(at.x + Horizon.ladder_x(1), 20.0)
+	say(await _down_ladder(Ship.extra_ladders[0]), "down the second ladder")
 	say(await _cut_here(1, 2), "cut one out of the second deck")
 	await shot("second")
 	say(Horizon.taken(World.place()) == 2, "and she's two rooms short now (%d)" % Horizon.taken(World.place()))
@@ -12695,6 +12704,14 @@ func _homecore_check() -> void:
 	say(Horizon.here(again) and Horizon.taken(again) == 2 and _horizons() == 1, "a saved voyage keeps her, and what you've taken")
 	World.add_horizon()
 	say(_horizons() == 1, "and there's only ever one of her")
+
+
+## Whether the chandler at home has a line on his counter for something.
+func _city_wants(good: String) -> bool:
+	game._show_market("city")
+	var found: bool = game.hud.yard.rows.any(func(r: Dictionary) -> bool: return r.get("do", "") == "sell:" + good)
+	game.hud.close_yard()
+	return found
 
 
 ## How many of the Pneuma Horizon there are in the sky.

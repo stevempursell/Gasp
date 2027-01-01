@@ -1068,7 +1068,7 @@ const ITEM_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
 	"apples": "Apples", "fish": "Fish", "pumpkin": "Pumpkin", "bottles": "Bottles",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice", "diamond": "Diamonds"}
 
 
 ## How full the hold is, in words ("3 crates of 4 crates"), in the open sky. "" on the fixed route, where the

@@ -35,6 +35,8 @@ const STREAM_TOP := -120.0
 const STREAM_BEND := 3.0         # How far each one wanders from side to side.
 const STREAM_FILL := 0.14        # Lumps a second into the scoop, in the thick of the thickest.
 const ICE_HEAT := 6.0            # The heat one lump gives, burned in the tank. It's the only heat down here.
+## Diamonds come down all through the core, and nowhere else. This many a second go in the scoop.
+const GEM_FILL := 0.7
 const STREAM_HURT := 0.075       # How fast they wear the hull down, on the same scale as a rough patch.
 
 ## The wrecks that lie down there: how many near you at once, how high they lie, and how far off a new one can be.

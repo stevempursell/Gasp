@@ -1472,6 +1472,7 @@ func _on_broke_loose(c: Crate) -> void:
 # --- Under the fire ---
 
 var _chime_wait: float = 0.0
+var _gem_wait: float = 0.0
 var _full_told: bool = false
 
 ## Fire ice knocks on her hull as it comes down on it, and what the scoop catches goes in the hold.
@@ -1482,6 +1483,7 @@ func _step_ice(dt: float) -> void:
 		_sounds.play("knock", 0.2 + 0.3 * flight.hail, randf_range(0.8, 1.4))
 		_fx.dust(Vector2(randf_range(Ship.DECK_LEFT, Ship.DECK_RIGHT), randf_range(-60.0, 0.0)), 3, 0.7, Color("a8d8c8"))
 		_bump(0.08 * flight.hail)
+	_step_gems(dt)
 	if flight.may_sink and flight.sinker <= 0.0 and at_wheel and flight.climb_speed > -1.0:
 		_tell("may_sink", "This is as low as she'll float. Press down again and the weight will pull us on through the fire.", 7.0, "chat")
 	if flight.just_caught == 0:
@@ -1498,6 +1500,30 @@ func _step_ice(dt: float) -> void:
 	flight.stores.add("fire_ice", n)
 	_sounds.play("clink", 0.6, 0.7)
 	_tell("fire_ice", "We've caught a lump! Pell will buy it, or you can burn it from the hold when the tank's low. It's the only heat down here.", 8.0, "news")
+
+
+## The notes the diamonds ring on her hull, as how much higher than the lowest. They all go together.
+const GEM_NOTES: Array[float] = [0.5, 0.5625, 0.625, 0.75, 0.8333, 1.0, 1.125, 1.25]
+
+## The core's diamonds ring on her hull, and the scoop catches them like it catches fire ice.
+func _step_gems(dt: float) -> void:
+	_gem_wait -= dt
+	if flight.ringing > 0.05 and _gem_wait <= 0.0:
+		_gem_wait = randf_range(0.12, 0.75) / flight.ringing
+		_sounds.play("chime", 0.10 + 0.16 * randf() * flight.ringing, GEM_NOTES[randi() % GEM_NOTES.size()], true)
+		_fx.dust(Vector2(randf_range(Ship.DECK_LEFT, Ship.DECK_RIGHT), randf_range(-20.0, 0.0)), 2, 0.5, Color("9cc4ee"))
+	if flight.just_gems == 0:
+		return
+	var n: int = flight.just_gems
+	flight.just_gems = 0
+	if not World.open or not hold_fits(float(preload("res://stores.gd").BULK["diamond"]) * n):
+		return
+	flight.stores.add("diamond", n)
+	_sounds.play("clink", 0.4, 1.3)
+	# They keep on coming, so the stores are only shown now and then, and never while you're looking round the Horizon.
+	var have: int = flight.stores.count["diamond"]
+	if on_wreck() or (have > n and have / 10 == (have - n) / 10):
+		_stores_was = flight.stores.describe()
 
 
 # --- What you see ---
@@ -6241,6 +6267,8 @@ func _show_market(where: String, note: String = "") -> void:
 	var buys: Dictionary = _market_buys(where)
 	for good: String in buys:
 		var n: int = _goods_aboard(good)
+		if n == 0 and OpenSky.UNHEARD.has(good):
+			continue
 		var price: int = int(buys[good])
 		var best: Array = _best_buyer(good, where)
 		var word: String = "Word is %s pays more." % best[0] if not best.is_empty() and int(best[1]) > price else "Nobody pays better."

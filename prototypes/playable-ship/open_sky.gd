@@ -284,7 +284,9 @@ static func make_trip(t: Dictionary, n: int, done: int) -> Dictionary:
 
 ## Prices are for one of a thing (one apple, one pumpkin); the game always shows the whole sum, so nobody has to work
 ## it out. A raft sells by the crate, and has a few crates of each to spare, more coming in as time goes by.
-const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9, "fire_ice": 12}
+const CITY_BUYS: Dictionary[String, int] = {"apples": 2, "bottles": 3, "fish": 3, "pumpkin": 10, "crystal": 9, "fire_ice": 12, "diamond": 15}
+## Nobody talks about wanting these until you've got some to sell.
+const UNHEARD: Array[String] = ["diamond"]
 const KETTLE_BUYS: Dictionary[String, int] = {"fish": 4}
 ## What the chandler pays for ember gas, for each of the measures her ember tank holds (a full Second Wind's is 40).
 const EMBER_PRICE := 1
@@ -326,10 +328,11 @@ const ISLANDS: Array[Dictionary] = [
 const ISLAND_REGROW := 240.0
 
 ## Each crate's worth, by good, as it comes out of a crate.
-const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1, "crystal": 2, "fire_ice": 5}
+const CRATE_OF: Dictionary[String, int] = {"apples": 6, "bottles": 4, "fish": 4, "pumpkin": 1, "crystal": 2, "fire_ice": 5, "diamond": 20}
 ## What one and many of each good are called.
 const GOOD_WORDS: Dictionary[String, Array] = {"apples": ["apple", "apples"], "bottles": ["bottle", "bottles"],
-	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"], "crystal": ["crystal", "crystals"], "fire_ice": ["lump of fire ice", "lumps of fire ice"]}
+	"fish": ["fish", "fish"], "pumpkin": ["pumpkin", "pumpkins"], "crystal": ["crystal", "crystals"], "fire_ice": ["lump of fire ice", "lumps of fire ice"],
+	"diamond": ["diamond", "diamonds"]}
 
 
 ## "6 apples", "a pumpkin".

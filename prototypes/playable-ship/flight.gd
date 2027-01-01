@@ -165,6 +165,10 @@ var just_caught: int = 0
 var flow_ice: float = 0.0
 ## How hard fire ice is coming down on her hull, from 0 to 1.
 var hail: float = 0.0
+## The same for the diamonds at the core, which do her no harm, and how many have just come aboard.
+var ringing: float = 0.0
+var gem_dust: float = 0.0
+var just_gems: int = 0
 var just_broke: Array[int] = []  # The game reads these, says what happened, then empties the list.
 var scoop_knocked: bool = false
 var queue: Array[int] = []       # What the workshop is making. It works on the first one.
@@ -647,6 +651,10 @@ func _catch_ice(dt: float) -> void:
 	while dust >= 1.0:
 		dust -= 1.0
 		just_caught += 1
+	gem_dust += storm.gems_at(mouth.y) * Planet.GEM_FILL * (T.BROKEN_SCOOP if broken(Part.SCOOP) else 1.0) * dt
+	while gem_dust >= 1.0:
+		gem_dust -= 1.0
+		just_gems += 1
 
 
 func _step_scoop(dt: float) -> void:
@@ -881,6 +889,7 @@ var tank_moment: float = 0.0
 
 func _feel_storm(dt: float) -> void:
 	rough = 0.0
+	ringing = storm.gems_at(height)
 	if sheltered:
 		buffet = 0.0
 		hail = 0.0

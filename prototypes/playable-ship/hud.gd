@@ -2548,7 +2548,7 @@ const PICTURE := 38.0
 const STORE_NAMES: Dictionary[String, String] = {
 	"scrap": "Scrap", "pipe": "Pipe", "part": "Repair parts", "boiler": "Boiler", "plans": "Store room plans",
 	"drawing": "Ship drawings", "sample": "Air samples", "instrument": "Instruments",
-	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice"}
+	"tank": "Bigger tank", "propeller": "Brass propeller", "plates": "Hull plates", "crystal": "Amber crystals", "fire_ice": "Fire ice", "diamond": "Diamonds"}
 
 
 ## The inventory screen, in the middle of the screen: three columns for what you're carrying, the stores and the hold.

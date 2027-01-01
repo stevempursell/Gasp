@@ -188,7 +188,13 @@ func ice_at(x: float, h: float) -> float:
 	for s: Stream in streams:
 		var off: float = absf(gap(s.x + stream_bend(s, h), x)) / s.half
 		best = maxf(best, s.rich * clampf((1.0 - off) * 1.8, 0.0, 1.0))
-	return best * clampf((Planet.STREAM_TOP - h) / 6.0, 0.0, 1.0) * (1.0 - hush)
+	# None of it gets down as far as the core.
+	return best * clampf((Planet.STREAM_TOP - h) / 6.0, 0.0, 1.0) * (1.0 - hush) * (1.0 - Planet.core(h))
+
+
+## How thick the diamonds are falling at a height, from 0 to 1.
+func gems_at(h: float) -> float:
+	return Planet.core(h)
 
 
 ## The core's warm, and the air's good, so there's always enough of both to get out again on.

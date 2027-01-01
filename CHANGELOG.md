@@ -8,6 +8,7 @@ what was uploaded where.
 
 - **There's a ship at the core.** Win the race and there's a light a long way off. It's the lamp on the Pneuma Horizon. Tie up to her and you can walk through her
   cabin, along her deck and down to two decks of rooms, and cut out any of them. Nobody's aboard yet.
+- **Diamonds come down all through the core.** They ring on the hull and do her no harm. Put your scoop down and it catches them, and the chandler at home buys them.
 - The core has good air, so you don't need your mask down there.
 - **Fixed:** on a wreck with decks one over another, you could grab or cut something on the deck above you, through the floor.
 

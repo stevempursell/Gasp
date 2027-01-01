@@ -35,6 +35,7 @@ func _ready() -> void:
 	_bank["pop"] = _wav(_zip(0.1, 700.0, 260.0))
 	_bank["zap"] = _wav(_zap(0.24))
 	_bank["chirp"] = _wav(_chirp(0.085, 760.0, 1350.0))
+	_bank["chime"] = _wav(_ring([2093.0, 4186.0, 6279.0], 1.3, 3.6))
 	_find_recordings()
 	preload("res://settings.gd").make_buses()
 	for i: int in 14:
@@ -49,7 +50,8 @@ func _ready() -> void:
 	_add_loop("rattle", _rattle(0.8))
 
 
-func play(sound: String, volume: float = 1.0, pitch: float = 1.0) -> void:
+## Everything comes out a little different each time, except what has to be in tune.
+func play(sound: String, volume: float = 1.0, pitch: float = 1.0, in_tune: bool = false) -> void:
 	var v: AudioStreamPlayer = _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	var takes: Array = _takes.get(sound, [])
@@ -57,7 +59,7 @@ func play(sound: String, volume: float = 1.0, pitch: float = 1.0) -> void:
 		return
 	v.stream = takes[_rng.randi() % takes.size()] if not takes.is_empty() else _bank[sound]
 	v.volume_db = linear_to_db(clampf(volume, 0.001, 1.0)) - 4.0
-	v.pitch_scale = maxf(0.1, pitch) * _rng.randf_range(0.94, 1.06)
+	v.pitch_scale = maxf(0.1, pitch) * (1.0 if in_tune else _rng.randf_range(0.94, 1.06))
 	v.play()
 
 
