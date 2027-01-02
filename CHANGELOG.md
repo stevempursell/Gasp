@@ -4,7 +4,7 @@ One entry per numbered build. The newest is at the top. The version is shown on 
 (for example "Playtest v0.0.2"), so a tester can say which build they played. `docs/RELEASES.md` has the rules and the log of
 what was uploaded where.
 
-## Not released yet
+## v0.0.19, 2027-01-01: Gran's own ship
 
 - **Gran comes home in her own ship.** At the end she lands on her rockets at the far end of town, lets her ladder down and walks along to meet you. Her ship stays there from then on.
 - **Ember Reach has a landing pad.** It's past the end of the street, on two lift engines of its own. It's been there since before you came and nobody's using it. You can walk out to the end of it.
